@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#08090a">
   <link rel="preload" href="fonts/Archivo-Variable.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="fisi-backend" content="http">
   <title>FISI Abschlussarbeit</title>
   <link rel="stylesheet" href="style.css">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -56,10 +57,11 @@
         <h2 class="side-heading" id="nav-material">Material</h2>
         <ul class="side-list" id="nav-material-list" aria-labelledby="nav-material"></ul>
       </nav>
+      <p class="side-note" id="ai-note" hidden>KI-Funktionen folgen.</p>
       <button type="button" class="project" id="project-button" data-view="setup">
         <svg class="icon"><use href="#i-folder"/></svg>
         <span class="project-text">
-          <span class="project-label">Projektordner</span>
+          <span class="project-label" id="project-label">Projektordner</span>
           <span class="project-name" id="project-name">…</span>
         </span>
       </button>
@@ -79,6 +81,10 @@
         <select id="file" class="select"></select>
         <button type="button" class="tb-button" id="reload-files" aria-label="Dateiliste neu laden" title="Dateiliste neu laden">
           <svg class="icon"><use href="#i-reload"/></svg>
+        </button>
+        <button type="button" class="tb-button" id="add-file" aria-label="Datei hinzufügen" title="Datei hinzufügen" hidden>
+          <svg class="icon"><use href="#i-export"/></svg>
+          <span class="tb-button-label">Datei hinzufügen</span>
         </button>
       </div>
       <button type="button" class="btn is-primary" id="tb-run" hidden></button>

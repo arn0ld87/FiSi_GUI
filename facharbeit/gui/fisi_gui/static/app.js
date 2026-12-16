@@ -1,11 +1,8 @@
+import { FileExistsError, loadBackend } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 
-// Token comes in the URL fragment (never sent to the server in requests or logs).
-const TOKEN = (() => {
-  const m = location.hash.match(/t=([\w-]+)/);
-  if (m) { sessionStorage.setItem("fisi-token", m[1]); history.replaceState(null, "", location.pathname + location.search); }
-  return sessionStorage.getItem("fisi-token") || "";
-})();
+/** @type {import("./backend/backend.js").Backend} */
+let backend;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
@@ -46,21 +43,6 @@ function icon(name) {
   use.setAttribute("href", `#i-${name}`);
   svg.append(use);
   return svg;
-}
-
-async function api(path, body) {
-  const opts = { headers: { "X-Fisi-Token": TOKEN } };
-  if (body !== undefined) {
-    opts.method = "POST";
-    opts.headers["Content-Type"] = "application/json";
-    opts.body = JSON.stringify(body);
-  }
-  let res;
-  try { res = await fetch(path, opts); }
-  catch { throw new Error("Der lokale Server antwortet nicht. Läuft das Startfenster noch?"); }
-  const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
-  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-  return data;
 }
 
 function setBusy(delta) {
@@ -112,8 +94,8 @@ const MATERIAL = [
   { view: "templates", label: "Vorlagen", icon: "stack", sub: "Ausfüllbare Vorlagen als Kopie in Deinen Projektordner legen" },
   { view: "library", label: "Nachschlagen", icon: "book", sub: "Lernbeispiele und Referenzen des Skills lesen" },
   { view: "history", label: "Verlauf", icon: "clock", sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
-  { view: "setup", label: "Einrichtung", icon: "gear", sub: "Projektordner, gefundene Werkzeuge und Profile" },
 ];
+const setupView = () => ({ view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub });
 const TOOLS = [
   ["claude", "Claude Code", "Alle Aufgaben „Mit Claude“. Ohne Claude Code kannst Du den Prompt kopieren."],
   ["pandoc", "pandoc", "DOCX, ODT, RTF und HTML lesen; jeder Export."],
@@ -122,6 +104,16 @@ const TOOLS = [
   ["pdfinfo", "pdfinfo", "Antrag und Nachweisblatt in die Abgabe-PDF einbinden."],
   ["mmdc", "mermaid-cli", "Mermaid-Diagramme beim Export zeichnen."],
 ];
+
+// The catalogue reduced to what this backend can run; phases left without a tool disappear.
+function offered(info) {
+  const actions = info.actions.filter(a => backend.can.actions.includes(a.key));
+  const modes = backend.can.ai ? info.modes : [];
+  const known = (keys, list) => keys.filter(k => list.some(x => x.key === k));
+  const phases = info.phases.map(p => ({ ...p, actions: known(p.actions, actions), modes: known(p.modes, modes) }))
+    .filter(p => p.actions.length || p.modes.length);
+  return { ...info, actions, modes, phases };
+}
 
 const mode = key => state.info.modes.find(m => m.key === key);
 const action = key => state.info.actions.find(a => a.key === key);
@@ -437,6 +429,7 @@ function rememberMarkers(r, file) {
 function buildActionPane(key) {
   const a = action(key);
   const result = h("div");
+  const progress = h("p", { class: "aside-line", role: "status" });
   const fileNote = h("span", { class: "actions-note", dataset: { fileNote: key } });
   const labels = { check_antrag: "Antrag prüfen", check_doc: "Dokument prüfen", check_pdf: "PDF messen", wirtschaftlichkeit: "Rechnen", export: "Exportieren" };
   const submit = h("button", { type: "submit", class: "btn is-primary", text: labels[key] || "Ausführen" });
@@ -458,7 +451,7 @@ function buildActionPane(key) {
     submit.classList.add("is-busy");
     setBusy(1);
     try {
-      const r = await api("/api/script", { action: key, params });
+      const r = await backend.runScript(key, params, text => { progress.textContent = text; });
       const ctx = { file: params.file || "", time: null };
       result.replaceChildren(renderScriptResult(r, ctx));
       rememberMarkers(r, params.file);
@@ -467,6 +460,7 @@ function buildActionPane(key) {
     } catch (e) {
       result.replaceChildren(notice(e.message, { error: true }));
     } finally {
+      progress.textContent = "";
       submit.disabled = false;
       submit.classList.remove("is-busy");
       setBusy(-1);
@@ -475,8 +469,8 @@ function buildActionPane(key) {
   });
   return h("div", { class: "detail-inner" },
     h("h2", { text: a.label }), h("p", { class: "lede", text: a.purpose + "." }),
-    h("p", { class: "aside-line", text: "Läuft auf Deinem Rechner, ohne KI und ohne Netz." }),
-    form, result);
+    h("p", { class: "aside-line", text: backend.texts.runsWhere }),
+    form, progress, result);
 }
 
 // ------------------------------------------------------------------ panes: Claude mode
@@ -544,7 +538,7 @@ function conversation({ modeKey, getPayload, permission }) {
   chat.start = async (payload, echo) => {
     if (state.job) { toast("Es läuft schon eine Anfrage an Claude."); return; }
     try {
-      const { job } = await api("/api/claude", payload);
+      const job = await backend.startRun(payload);
       renderEvents(talk, [{ kind: "user", text: echo }]);
       state.job = { id: job, chat, since: 0 };
       setBusy(1);
@@ -572,7 +566,7 @@ function conversation({ modeKey, getPayload, permission }) {
       session_id: chat.session, history_id: chat.historyId, followup: true }, answer);
   });
   text.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) composer.requestSubmit(); });
-  cancel.addEventListener("click", () => state.job && api(`/api/job/${state.job.id}/cancel`, {}).catch(e => toast(e.message)));
+  cancel.addEventListener("click", () => state.job && backend.cancelRun(state.job.id).catch(e => toast(e.message)));
   return chat;
 }
 
@@ -580,7 +574,7 @@ async function poll() {
   const job = state.job;
   if (!job) return;
   try {
-    const snap = await api(`/api/job/${job.id}?since=${job.since}`);
+    const snap = await backend.runStatus(job.id, job.since);
     job.since = snap.next;
     renderEvents(job.chat.talk, snap.events);
     // Follow the output while the run is live and the conversation is on screen.
@@ -632,11 +626,11 @@ function buildModePane(key) {
   const chat = conversation({ modeKey: key, getPayload: payload });
   const showPrompt = h("button", { type: "button", class: "btn", text: "Prompt anzeigen", onclick: async () => {
     if (!promptBox.hidden) { promptBox.hidden = true; showPrompt.textContent = "Prompt anzeigen"; return; }
-    try { promptBox.textContent = (await api("/api/prompt", payload())).prompt; promptBox.hidden = false; showPrompt.textContent = "Prompt ausblenden"; }
+    try { promptBox.textContent = await backend.prompt(payload()); promptBox.hidden = false; showPrompt.textContent = "Prompt ausblenden"; }
     catch (e) { toast(e.message); }
   } });
   const copyPrompt = h("button", { type: "button", class: "btn", text: "Prompt kopieren", onclick: async () => {
-    try { await navigator.clipboard.writeText((await api("/api/prompt", payload())).prompt); toast("Prompt kopiert"); }
+    try { await navigator.clipboard.writeText(await backend.prompt(payload())); toast("Prompt kopiert"); }
     catch (e) { toast(e.message); }
   } });
   form.append(h("div", { class: "actions" }, start, chat.cancel, showPrompt, copyPrompt,
@@ -754,8 +748,8 @@ function viewPhase(p) {
       list.append(row({ id: `a:${k}`, title: a.label, sub: a.purpose, iconName: ACTION_ICON[k] || "doc", selected: selected === `a:${k}`, onselect: () => openTool(`a:${k}`) }));
     }
   }
-  list.append(h("h2", { class: "list-heading", text: "Mit Claude" }));
-  if (!state.info.claude) list.append(h("p", { class: "list-note", text: "Claude Code fehlt. Prompts lassen sich kopieren." }));
+  if (p.modes.length) list.append(h("h2", { class: "list-heading", text: "Mit Claude" }));
+  if (p.modes.length && !state.info.claude) list.append(h("p", { class: "list-note", text: "Claude Code fehlt. Prompts lassen sich kopieren." }));
   for (const k of p.modes) {
     const m = mode(k);
     list.append(row({ id: `m:${k}`, title: m.label, sub: m.purpose, iconName: MODE_ICON[k] || "chat", selected: selected === `m:${k}`, onselect: () => openTool(`m:${k}`) }));
@@ -765,7 +759,7 @@ function viewPhase(p) {
 
 // ------------------------------------------------------------------ view: templates and library
 async function loadLibrary() {
-  if (!state.library) state.library = await api("/api/library");
+  if (!state.library) state.library = await backend.library();
   return state.library;
 }
 
@@ -774,28 +768,28 @@ async function showTemplate(item) {
   state.selected.templates = item.name;
   const name = input("target", { value: item.name, spellcheck: "false" });
   const msg = h("div");
-  const submit = h("button", { type: "submit", class: "btn is-primary", text: "In den Projektordner kopieren" });
+  const submit = h("button", { type: "submit", class: "btn is-primary", text: backend.texts.templateCopy });
   const form = h("form", { class: "form" },
-    h("div", { class: "fields" }, field("Dateiname der Kopie", name, { hint: "Unterordner sind möglich, wenn es sie schon gibt: anlagen/testprotokoll.md" })),
+    h("div", { class: "fields" }, field("Dateiname der Kopie", name, { hint: backend.texts.templateHint })),
     h("div", { class: "actions" }, submit), msg);
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
     submit.disabled = true;
     try {
-      const { file } = await api("/api/template/copy", { name: item.name, target: name.value });
+      const file = await backend.copyTemplate(item.name, name.value);
       await refreshFiles();
       setFile(file);
-      msg.replaceChildren(notice(`Kopie angelegt: ${file}`, { sub: "Sie ist oben als Datei gewählt. Die Platzhalter füllst Du in Deinem Editor oder mit „Abschnitt schreiben“." }));
+      msg.replaceChildren(notice(`Kopie angelegt: ${file}`, { sub: backend.texts.templateDone }));
     } catch (e) {
       msg.replaceChildren(notice(e.message, { error: true }));
     } finally { submit.disabled = false; }
   });
   const reader = h("div", { class: "reader md", text: "Vorlage wird geladen …" });
   setDetail(h("div", { class: "detail-inner" }, h("h2", { text: item.title }),
-    h("p", { class: "lede", text: "Vorlage aus dem Skill. Du arbeitest immer in einer Kopie in Deinem Projektordner; das Original bleibt unverändert." }),
+    h("p", { class: "lede", text: backend.texts.templateLede }),
     form, reader));
   try {
-    const doc = await api(`/api/library/doc?kind=templates&name=${encodeURIComponent(item.name)}`);
+    const doc = await backend.libraryDoc("templates", item.name);
     reader.innerHTML = renderMarkdown(doc.text);
   } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
 }
@@ -823,7 +817,7 @@ async function showDoc(kind, item) {
     h("p", { class: "lede", text: `${kind === "examples" ? "Beispiel" : "Referenz"} aus dem Skill · ${item.name}` }),
     h("div", { class: "form" }, head), h("div", { class: "reader" }, reader)));
   try {
-    const doc = await api(`/api/library/doc?kind=${kind}&name=${encodeURIComponent(item.name)}`);
+    const doc = await backend.libraryDoc(kind, item.name);
     if (item.name.endsWith(".csv")) reader.replaceChildren(h("pre", { class: "code", text: doc.text }));
     else reader.innerHTML = renderMarkdown(doc.text);
   } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
@@ -845,7 +839,7 @@ async function viewLibrary() {
 
 // ------------------------------------------------------------------ view: history
 async function refreshHistory() {
-  try { state.historyEntries = (await api("/api/history")).entries; } catch { state.historyEntries = []; }
+  try { state.historyEntries = await backend.history(); } catch { state.historyEntries = []; }
   const count = $("#count-history");
   if (count) count.textContent = state.historyEntries.length ? String(state.historyEntries.length) : "";
 }
@@ -853,7 +847,7 @@ async function refreshHistory() {
 async function showEntry(summary) {
   markSelected(`h:${summary.id}`);
   let entry;
-  try { entry = await api(`/api/history/${summary.id}`); }
+  try { entry = await backend.historyEntry(summary.id); }
   catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
   const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
     h("p", { class: "lede", text: [entry.datei, fmtTime(entry.zeit)].filter(Boolean).join(" · ") }));
@@ -877,14 +871,14 @@ async function viewHistory() {
   if (!entries.length) {
     list.replaceChildren(h("p", { class: "list-empty", text: "Noch kein Lauf in diesem Projekt." }));
     setDetail(h("div", { class: "detail-inner" }, h("h2", { text: "Verlauf" }),
-      h("p", { class: "lede", text: "Jede Prüfung und jedes Gespräch mit Claude wird im Projektordner abgelegt (Ordner .fisi-verlauf) und steht nach einem Neustart wieder hier." }),
+      h("p", { class: "lede", text: backend.texts.historyWhere }),
       h("div", { class: "form" }, h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Zur ersten Prüfung", onclick: () => go("phase:antrag") })))));
     return;
   }
   const clear = h("div", { class: "list-note" });
   const ask = () => clear.replaceChildren(h("button", { type: "button", class: "link", text: "Verlauf leeren …", onclick: () => {
     clear.replaceChildren(h("span", { text: `Alle ${entries.length} Einträge löschen? ` }),
-      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await api("/api/history/clear", {}).catch(e => toast(e.message)); viewHistory(); } }),
+      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await backend.clearHistory().catch(e => toast(e.message)); viewHistory(); } }),
       " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
   } }));
   ask();
@@ -893,7 +887,124 @@ async function viewHistory() {
   showEntry(entries[0]);
 }
 
-// ------------------------------------------------------------------ view: setup
+// ------------------------------------------------------------------ view: files (project lives in the browser)
+async function saveFile(path) {
+  try {
+    const url = URL.createObjectURL(new Blob([await backend.fileText(path)], { type: "text/plain;charset=utf-8" }));
+    h("a", { href: url, download: path.split("/").pop() }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  } catch (e) { toast(e.message); }
+}
+
+// Two steps for everything that cannot be undone: the question replaces the button.
+function confirmButton(label, question, yes, run) {
+  const box = h("span", { class: "confirm" });
+  const ask = () => box.replaceChildren(h("button", { type: "button", class: "link", text: label, onclick: () => {
+    const go = h("button", { type: "button", class: "link", text: yes, onclick: run });
+    box.replaceChildren(h("span", { text: `${question} ` }), go, " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
+    go.focus();
+  } }));
+  ask();
+  return box;
+}
+
+function viewFiles() {
+  const msg = h("div", { "aria-live": "polite" });
+  const list = h("div", { class: "env" });
+
+  const draw = () => list.replaceChildren(...(state.files.length ? state.files.map(f => h("div", { class: "env-row file-row" }, icon("doc"),
+    h("button", { type: "button", class: "link file-name", text: f, title: "Ansehen", onclick: () => { setFile(f); setInspector(true); } }),
+    h("span", { class: "file-tools" },
+      h("button", { type: "button", class: "link", text: "Herunterladen", "aria-label": `${f} herunterladen`, onclick: () => saveFile(f) }),
+      confirmButton("Löschen", "Wirklich löschen?", "Löschen", async () => {
+        try { await backend.removeFile(f); state.markers.delete(f); await refreshFiles(); draw(); msg.replaceChildren(notice(`Gelöscht: ${f}`)); }
+        catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
+      }))))
+    : [h("p", { class: "aside-line", text: "Noch keine Datei. Füge oben Deinen Antrag oder Deine Dokumentation hinzu." })]));
+
+  // Returns true when everything was stored; an existing file is only replaced after a click.
+  const add = async (files, replace = false) => {
+    const added = [];
+    const notes = [];
+    for (const file of files) {
+      try { added.push(await backend.addFile(file, replace)); }
+      catch (e) {
+        const note = notice(e.message, { error: !(e instanceof FileExistsError) });
+        if (e instanceof FileExistsError) {
+          note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Durch die neue Fassung ersetzen", onclick: () => add([file], true) })));
+        }
+        notes.push(note);
+      }
+    }
+    for (const path of added) state.markers.delete(path);   // old findings do not belong to the new text
+    if (added.length) {
+      await refreshFiles();
+      setFile(added[0]);
+      draw();
+      const first = state.info.phases[0];
+      const ok = notice(replace ? `Ersetzt: ${added[0]}` : `Hinzugefügt: ${added.join(", ")}`, { sub: "Oben in der Leiste ist die Datei schon gewählt." });
+      ok.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: `Weiter zu „${first.label}“`, onclick: () => go(`phase:${first.key}`) })));
+      notes.unshift(ok);
+    }
+    msg.replaceChildren(...notes);
+    return added.length === files.length;
+  };
+
+  const picker = h("input", { type: "file", multiple: true, accept: ".md,.txt,.csv,text/markdown,text/plain,text/csv", class: "file-input", id: "file-input",
+    onchange: async ev => { await add([...ev.target.files]); ev.target.value = ""; } });
+  const drop = h("label", { class: "drop", for: "file-input" }, picker, icon("folder"),
+    h("span", { class: "drop-text" }, h("strong", { text: "Dateien auswählen" }), h("span", { text: "oder hierher ziehen. Möglich sind .md, .txt und .csv." })));
+  drop.addEventListener("dragover", ev => { ev.preventDefault(); drop.classList.add("is-over"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("is-over"));
+  drop.addEventListener("drop", ev => { ev.preventDefault(); drop.classList.remove("is-over"); add([...ev.dataTransfer.files]); });
+
+  const text = h("textarea", { class: "textarea", name: "text", rows: "6", placeholder: "Text aus Word oder einem anderen Programm hier einfügen" });
+  const name = input("name", { value: "mein-text.md", spellcheck: "false" });
+  const paste = h("form", { class: "form", novalidate: true }, field("Dein Text", text, { wide: true }),
+    h("div", { class: "fields" }, field("Speichern als", name, { hint: "Die Endung .md passt für Antrag und Dokumentation." })),
+    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn", text: "Text hinzufügen" })));
+  paste.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (await add([{ name: /\.[^./]+$/.test(name.value.trim()) ? name.value : `${name.value.trim()}.md`, text: text.value }])) text.value = "";
+  });
+
+  const wipe = confirmButton("Alles löschen …", "Alle Dateien und den ganzen Verlauf aus diesem Browser löschen?", "Alles löschen", async () => {
+    try {
+      await backend.clearProject();
+      state.markers.clear();
+      state.panes.clear();                                  // old results show the deleted text
+      await Promise.all([refreshFiles(), refreshHistory()]);
+      viewFiles();
+      toast("Alles gelöscht");
+    } catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
+  });
+
+  const { berufe, kammern } = profileBlocks(state.info.profiles);
+  draw();
+  mount(null, h("div", { class: "detail-inner" },
+    h("h2", { text: "Deine Dateien" }),
+    h("p", { class: "lede", text: "Füge Deinen Projektantrag oder Deine Dokumentation hinzu. Danach prüfst Du sie in den Schritten unter „Weg zur Prüfung“." }),
+    drop, msg,
+    h("details", { class: "more" }, h("summary", { text: "Text einfügen, zum Beispiel aus Word" }), paste),
+    h("h3", { text: "Hinzugefügte Dateien" }), list,
+    h("h3", { text: "Wo liegen die Daten?" }),
+    h("p", { class: "aside-line", text: "Dateien und Verlauf liegen nur in diesem Browser auf diesem Gerät. Es wird nichts hochgeladen. Der Browser kann den Speicher aber leeren, zum Beispiel nach längerer Pause: Behalte deshalb immer Deine Originaldatei." }),
+    h("p", { class: "aside-line" }, wipe),
+    h("h3", { text: "Berufsprofile" }), berufe, kammern,
+    h("p", { class: "aside-line", text: `Regelstand: abschlussarbeit ${state.info.skill_version || ""}` })));
+}
+
+// ------------------------------------------------------------------ view: setup (project is a folder)
+function profileBlocks(p) {
+  return {
+    berufe: h("table", { class: "sheet-table" },
+      h("thead", {}, h("tr", {}, h("th", { text: "Beruf" }), h("th", { text: "Fachrichtung" }), h("th", { class: "num", text: "Projektrahmen" }), h("th", { text: "Fundstelle" }))),
+      h("tbody", {}, p.berufe.map(b => h("tr", {}, h("td", { text: b.kurz }), h("td", { text: b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "") }),
+        h("td", { class: "num", text: b.max_stunden ? `höchstens ${b.max_stunden} h` : "" }), h("td", { text: b.fundstelle }))))),
+    kammern: h("div", { class: "form" }, p.kammern.map(k => h("p", { class: "aside-line" }, h("strong", { text: `${k.name}: ` }), k.hinweis))),
+  };
+}
+
 function viewSetup() {
   const info = state.info;
   const path = input("path", { value: info.project_dir, spellcheck: "false" });
@@ -906,7 +1017,7 @@ function viewSetup() {
     ev.preventDefault();
     submit.disabled = true;
     try {
-      state.info = await api("/api/project", { path: path.value.trim() });
+      state.info = offered(await backend.setProject(path.value.trim()));
       state.markers.clear();
       setFile("");
       await refreshFiles();
@@ -922,11 +1033,7 @@ function viewSetup() {
     h("div", { class: "env-row", dataset: { found: String(found[key]) } }, icon(found[key] ? "check" : "none"),
       h("span", { class: "env-name", text: name }),
       h("span", { class: "env-what", text: `${found[key] ? "Gefunden." : "Nicht gefunden."} ${what}` }))));
-  const p = info.profiles;
-  const profiles = h("table", { class: "sheet-table" },
-    h("thead", {}, h("tr", {}, h("th", { text: "Beruf" }), h("th", { text: "Fachrichtung" }), h("th", { class: "num", text: "Projektrahmen" }), h("th", { text: "Fundstelle" }))),
-    h("tbody", {}, p.berufe.map(b => h("tr", {}, h("td", { text: b.kurz }), h("td", { text: b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "") }),
-      h("td", { class: "num", text: b.max_stunden ? `höchstens ${b.max_stunden} h` : "" }), h("td", { text: b.fundstelle })))));
+  const { berufe: profiles, kammern } = profileBlocks(info.profiles);
   mount(null, h("div", { class: "detail-inner" },
     h("h2", { text: "Einrichtung" }),
     h("p", { class: "lede", text: "Wo Deine Unterlagen liegen und welche Programme die Oberfläche auf diesem Rechner gefunden hat." }),
@@ -934,7 +1041,7 @@ function viewSetup() {
     h("h3", { text: "Programme" }), env,
     h("p", { class: "aside-line", text: "Markdown-Dateien lassen sich ohne jedes dieser Programme prüfen." }),
     h("h3", { text: "Berufsprofile" }), profiles,
-    h("div", { class: "form" }, p.kammern.map(k => h("p", { class: "aside-line" }, h("strong", { text: `${k.name}: ` }), k.hinweis))),
+    kammern,
     h("h3", { text: "Skill" }),
     h("p", { class: "aside-line", text: `abschlussarbeit ${info.skill_version || ""} · ${info.skill_dir}` })));
 }
@@ -976,7 +1083,7 @@ async function showPreview(path) {
   }
   body.replaceChildren(h("div", { class: "insp-empty", text: "Datei wird geladen …" }));
   try {
-    const f = await api(`/api/file?path=${encodeURIComponent(path)}`);
+    const f = await backend.readFile(path);
     if (state.file !== path) return;
     const kb = f.size < 1024 ? `${f.size} Byte` : `${fmtNum(Math.round(f.size / 102.4) / 10)} KB`;
     if (f.text === null) {
@@ -1021,10 +1128,10 @@ function setFile(path) {
 }
 
 async function refreshFiles() {
-  try { state.files = (await api("/api/files")).files; }
+  try { state.files = await backend.listFiles(); }
   catch (e) { toast(e.message); return; }
   const sel = $("#file");
-  sel.replaceChildren(h("option", { value: "", text: state.files.length ? "Datei wählen …" : "Keine Dokumente im Projektordner" }),
+  sel.replaceChildren(h("option", { value: "", text: state.files.length ? "Datei wählen …" : backend.texts.noFiles }),
     ...state.files.map(f => h("option", { value: f, text: f })));
   if (!state.files.includes(state.file)) state.file = "";
   sel.value = state.file;
@@ -1037,11 +1144,15 @@ function renderChrome() {
   const info = state.info;
   const name = info.project_dir.split(/[\\/]/).filter(Boolean).pop() || info.project_dir;
   $("#project-name").textContent = name;
+  $("#project-label").textContent = backend.texts.project;
+  $("#ai-note").hidden = backend.can.ai;
+  $("#reload-files").hidden = !backend.can.projectFolder;
+  $("#add-file").hidden = backend.can.projectFolder;
   $("#project-button").title = info.project_dir;
   $("#nav-phases").replaceChildren(...info.phases.map((p, i) => h("li", {},
     h("button", { type: "button", class: "side-item", dataset: { view: `phase:${p.key}` }, onclick: () => go(`phase:${p.key}`) },
       h("span", { class: "step", "aria-hidden": "true", text: String(i + 1) }), h("span", { text: p.label })))));
-  $("#nav-material-list").replaceChildren(...MATERIAL.filter(m => m.view !== "setup").map(m => h("li", {},
+  $("#nav-material-list").replaceChildren(...MATERIAL.map(m => h("li", {},
     h("button", { type: "button", class: "side-item", dataset: { view: m.view }, onclick: () => go(m.view) },
       icon(m.icon), h("span", { text: m.label }),
       m.view === "history" ? h("span", { class: "side-count", id: "count-history" }) : null))));
@@ -1057,7 +1168,7 @@ function markNav() {
 
 function go(view) {
   const p = view.startsWith("phase:") ? phase(view.slice(6)) : null;
-  const material = MATERIAL.find(m => m.view === view);
+  const material = [...MATERIAL, setupView()].find(m => m.view === view);
   if (!p && !material) return go(`phase:${state.info.phases[0].key}`);
   state.view = view;
   $("#app").dataset.sidebar = "closed";
@@ -1072,13 +1183,15 @@ function go(view) {
   else if (view === "templates") viewTemplates();
   else if (view === "library") viewLibrary();
   else if (view === "history") viewHistory();
-  else viewSetup();
+  else if (backend.can.projectFolder) viewSetup();
+  else viewFiles();
   return undefined;
 }
 
 function bindChrome() {
   $("#file").addEventListener("change", ev => setFile(ev.target.value));
   $("#reload-files").addEventListener("click", async () => { await refreshFiles(); toast("Dateiliste neu geladen"); });
+  $("#add-file").addEventListener("click", () => go("setup"));
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));
   $("#close-inspector").addEventListener("click", () => setInspector(false));
   $("#project-button").addEventListener("click", () => go("setup"));
@@ -1100,22 +1213,19 @@ function bindChrome() {
 }
 
 (async function init() {
-  if (!TOKEN) {
-    $("#boot").textContent = "Der Zugang fehlt. Öffne die Adresse, die das Startfenster anzeigt (sie endet auf #t=…).";
-    return;
-  }
-  bindChrome();
   try {
-    state.info = await api("/api/state");
+    backend = await loadBackend();
+    state.info = offered(await backend.state());
   } catch (e) {
     $("#boot").textContent = e.message;
     return;
   }
+  bindChrome();
   renderChrome();
   await Promise.all([refreshFiles(), refreshHistory()]);
   const params = new URLSearchParams(location.search);
   const legacy = params.get("mode");
   if (legacy && mode(legacy)) { go("phase:antrag"); openTool(`m:${legacy}`); }
-  else go(params.get("view") || "phase:antrag");
+  else go(params.get("view") || (backend.can.projectFolder || state.files.length ? "phase:antrag" : "setup"));
   if (window.matchMedia("(min-width: 1360px)").matches) setInspector(true);
 })();

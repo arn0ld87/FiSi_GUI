@@ -42,10 +42,22 @@ Umgebungsvariable `FISI_CLAUDE_BIN` setzt den Pfad zu `claude`, falls es nicht i
 - Dateipfade müssen im Projektordner liegen; Skripte laufen ohne Shell mit Argumentliste.
 - Der Projektordner darf nicht im Skill-Ordner liegen (Regel aus `abschlussarbeit/AGENTS.md`).
 
+## Web-Version (ohne KI)
+
+```bash
+python3 gui/build_web.py                # schreibt gui/build/web
+python3 gui/build_web.py --serve 8080   # baut und zeigt sie unter http://127.0.0.1:8080
+```
+
+Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Der erste Bau lädt Pyodide von npm und prüft die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden.
+
 ## Tests
 
 ```bash
 python3 gui/tests/test_gui.py
+python3 gui/tests/test_haertung.py
+node gui/tests/test_md.mjs
+python3 gui/build_web.py && node gui/tests/test_web.mjs   # Web-Version gegen python3
 ```
 
 Die HTTP-Tests nutzen ein Fake-`claude`; es entstehen keine Kosten.

@@ -22,7 +22,7 @@
 | **Fortschritt** | Stand der Aufgaben eines Projekts; enthält keine Fakten aus der Projektakte (geplant) |
 | **Verlauf** | Gespeicherte Läufe und Gespräche (`.fisi-verlauf/verlauf.jsonl`, online IndexedDB) |
 | **BYOK** | Bring Your Own Key: Nutzer trägt eigenen Anthropic-API-Schlüssel ein |
-| **Browser-Kern** | Gemeinsame Logik für Web, Desktop und iOS (geplant) |
+| **Browser-Kern** | Gemeinsame Logik für Web, Desktop und iOS; die Web-Version ohne KI ist umgesetzt |
 | **Pyodide** | CPython als WebAssembly; führt die Prüfskripte im Browser aus |
 | **Tauri** | Framework für Desktop- und Mobil-Apps mit Web-Oberfläche |
 | **Systemwerk** | Designsystem von alex-schneider.dev |

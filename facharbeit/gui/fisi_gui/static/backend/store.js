@@ -1,0 +1,105 @@
+// Project files and run history of the web version, kept in IndexedDB of this browser.
+
+const DB_NAME = "fisi";
+const HISTORY_LIMIT = 200;          // entries kept, as in the local version
+const ENTRY_MAX = 400_000;          // characters per entry; larger results lose their raw output
+
+const done = request => new Promise((resolve, reject) => {
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+});
+const finished = tx => new Promise((resolve, reject) => {
+  tx.oncomplete = () => resolve();
+  tx.onabort = () => reject(tx.error);   // not onerror: tx.error is still null there
+});
+
+let opening;
+function open() {
+  opening ??= new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore("files", { keyPath: "path" });
+      request.result.createObjectStore("history", { autoIncrement: true }).createIndex("id", "id", { unique: true });
+    };
+    request.onsuccess = () => {
+      request.result.onversionchange = () => request.result.close();
+      resolve(request.result);
+    };
+    request.onerror = () => reject(request.error);
+  }).catch(() => {
+    opening = undefined;
+    throw new Error("Der Browser lässt hier kein Speichern zu. Im privaten Fenster geht das oft nicht: Öffne die Seite in einem normalen Fenster.");
+  });
+  return opening;
+}
+
+async function write(names, work) {
+  const tx = (await open()).transaction(names, "readwrite");
+  const end = finished(tx);
+  try {
+    work(tx);
+    await end;
+  } catch (e) {
+    if (e && e.name === "QuotaExceededError") throw new Error("Der Speicher des Browsers ist voll. Lösche nicht mehr benötigte Dateien.");
+    throw e;
+  }
+}
+
+export async function listFiles() {
+  return done((await open()).transaction("files").objectStore("files").getAllKeys());
+}
+
+/** @returns {Promise<{path: string, text: string}|undefined>} */
+export async function getFile(path) {
+  return done((await open()).transaction("files").objectStore("files").get(path));
+}
+
+/** @returns {Promise<boolean>} false if the file exists and must not be replaced */
+export async function putFile(path, text, replace) {
+  try {
+    await write(["files"], tx => { tx.objectStore("files")[replace ? "put" : "add"]({ path, text }); });
+    return true;
+  } catch (e) {
+    if (!replace && e && e.name === "ConstraintError") return false;
+    throw e;
+  }
+}
+
+export const removeFile = path => write(["files"], tx => { tx.objectStore("files").delete(path); });
+
+export const clearAll = () => write(["files", "history"], tx => {
+  tx.objectStore("files").clear();
+  tx.objectStore("history").clear();
+});
+
+const two = n => String(n).padStart(2, "0");
+function localTime(d = new Date()) {
+  return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
+}
+
+/** Adds id and time, stores the entry and drops the oldest ones beyond the limit. */
+export async function addHistory(entry) {
+  let full = { id: crypto.randomUUID(), zeit: localTime(), ...entry };
+  if (JSON.stringify(full).length > ENTRY_MAX) {
+    full = { ...full, result: { ...full.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
+  }
+  await write(["history"], tx => {
+    const store = tx.objectStore("history");
+    store.add(full);
+    store.getAllKeys().onsuccess = ev => {
+      for (const key of ev.target.result.slice(0, -HISTORY_LIMIT)) store.delete(key);
+    };
+  });
+  return full;
+}
+
+export async function historySummaries() {
+  const all = await done((await open()).transaction("history").objectStore("history").getAll());
+  return all.reverse().map(({ id, zeit, art, key, label, datei, exit_code, kurz }) => ({ id, zeit, art, key, label, datei, exit_code, kurz }));
+}
+
+export async function getHistory(id) {
+  return done((await open()).transaction("history").objectStore("history").index("id").get(id));
+}
+
+export const clearHistory = () => write(["history"], tx => { tx.objectStore("history").clear(); });

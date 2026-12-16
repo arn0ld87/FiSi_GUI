@@ -1,0 +1,84 @@
+// The one interface between the UI and everything behind it. The UI asks a backend
+// what it can do (`can`) and how to put it (`texts`), never which backend it is.
+
+/**
+ * @typedef {Object} Capabilities
+ * @property {boolean} ai             runs with Claude (prompt, startRun, runStatus, cancelRun)
+ * @property {boolean} projectFolder  project is a folder on disk (setProject); otherwise files are added to the browser
+ * @property {string[]} actions       local actions runScript accepts
+ */
+
+/**
+ * @typedef {Object} Texts
+ * @property {string} project        label of the place where the files live
+ * @property {string} setup          name of the view that manages this place
+ * @property {string} setupSub
+ * @property {string} noFiles        first option of the file list when it is empty
+ * @property {string} runsWhere      line above every local check
+ * @property {string} templateLede
+ * @property {string} templateHint
+ * @property {string} templateCopy   label of the copy button
+ * @property {string} templateDone   what to do with the copy
+ * @property {string} historyWhere
+ */
+
+/**
+ * @typedef {Object} FilePreview
+ * @property {string} path
+ * @property {number} size
+ * @property {string} suffix
+ * @property {string|null} text       null for formats without a preview
+ * @property {boolean} truncated
+ */
+
+/**
+ * Result of a local action, the same for every backend (see API.md).
+ * @typedef {Object} ScriptResult
+ * @property {string} action
+ * @property {string[]} cmd
+ * @property {Object<string,string>} env
+ * @property {number} exit_code
+ * @property {string} meaning
+ * @property {string} not_checked
+ * @property {string} stdout
+ * @property {string} stderr
+ * @property {Object|null} report
+ * @property {string} [history_id]
+ */
+
+/**
+ * Every method rejects with an Error whose message can be shown to the user.
+ * @typedef {Object} Backend
+ * @property {Capabilities} can
+ * @property {Texts} texts
+ * @property {() => Promise<Object>} state
+ * @property {() => Promise<string[]>} listFiles
+ * @property {(path: string) => Promise<FilePreview>} readFile
+ * @property {() => Promise<Object>} library
+ * @property {(kind: string, name: string) => Promise<{text: string}>} libraryDoc
+ * @property {(name: string, target: string) => Promise<string>} copyTemplate  path of the copy; never overwrites
+ * @property {(action: string, params: Object, onstatus?: (text: string) => void) => Promise<ScriptResult>} runScript
+ * @property {() => Promise<Object[]>} history
+ * @property {(id: string) => Promise<Object>} historyEntry
+ * @property {() => Promise<void>} clearHistory
+ * @property {(path: string) => Promise<Object>} [setProject]                  only with can.projectFolder
+ * @property {(file: File|{name: string, text: string}, replace?: boolean) => Promise<string>} [addFile]  only without
+ * @property {(path: string) => Promise<string>} [fileText]                    only without can.projectFolder
+ * @property {(path: string) => Promise<void>} [removeFile]                    only without can.projectFolder
+ * @property {() => Promise<void>} [clearProject]                              only without can.projectFolder
+ * @property {(request: Object) => Promise<string>} [prompt]                   only with can.ai
+ * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
+ * @property {(id: string, since: number) => Promise<Object>} [runStatus]      only with can.ai
+ * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
+ */
+
+const MODULES = { http: "./http.js", browser: "./browser.js" };
+
+/** @returns {Promise<Backend>} the backend the page was delivered with */
+export async function loadBackend() {
+  const name = document.querySelector('meta[name="fisi-backend"]')?.content;
+  return (await import(MODULES[name] || MODULES.http)).createBackend();
+}
+
+/** Error the UI can react to: the file is already there. */
+export class FileExistsError extends Error {}

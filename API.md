@@ -69,29 +69,29 @@ Exit 0 heißt nie „bestanden". Jedes Ergebnis trägt zusätzlich, was **nicht*
 
 Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`.
 
-## 2. Kern-Schnittstelle (geplant)
+## 2. Kern-Schnittstelle
 
-Ziel: Die UI spricht nicht mehr HTTP, sondern ein `Backend`-Interface. Dafür gibt es zwei Umsetzungen: `HttpBackend` (heutiger Server) und `BrowserBackend` (BYOK, Pyodide). Entwurf:
+Die Oberfläche spricht kein HTTP, sondern ein `Backend`. Maßgeblich sind die JSDoc-Typen in `facharbeit/gui/fisi_gui/static/backend/backend.js`. Welche Umsetzung geladen wird, steht in der ausgelieferten Seite (`<meta name="fisi-backend" content="browser">`, ohne Angabe `http`).
 
-```ts
-interface Backend {
-  state(): Promise<AppState>;
-  listFiles(): Promise<string[]>;
-  readFile(path: string): Promise<FilePreview>;
-  library(): Promise<Library>;
-  libraryDoc(kind: LibraryKind, name: string): Promise<Doc>;
-  prompt(req: ModeRequest): Promise<string>;
-  runScript(action: ScriptAction, params: Record<string, unknown>): Promise<ScriptResult>;
-  copyTemplate(name: string, target: string): Promise<string>;
-  startRun(req: RunRequest): AsyncIterable<RunEvent>;   // ersetzt Job-Polling
-  cancelRun(id: string): Promise<void>;
-  history(): Promise<HistorySummary[]>;
-  historyEntry(id: string): Promise<HistoryEntry>;
-  clearHistory(): Promise<void>;
-}
-```
+| Umsetzung | Datei | Wofür |
+|---|---|---|
+| `http` | `backend/http.js` | lokaler Python-Server, Endpunkte aus Abschnitt 1 |
+| `browser` | `backend/browser.js` | Web-Version ohne Server: Pyodide im Web Worker, Dateien und Verlauf in IndexedDB |
 
-### BYOK im `BrowserBackend`
+Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) und wie es das nennt (`texts`):
+
+| Methode | Vorhanden |
+|---|---|
+| `state`, `listFiles`, `readFile`, `library`, `libraryDoc`, `copyTemplate`, `runScript`, `history`, `historyEntry`, `clearHistory` | immer |
+| `setProject` | nur bei `can.projectFolder` (Projekt ist ein Ordner auf der Platte) |
+| `addFile`, `fileText`, `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
+| `prompt`, `startRun`, `runStatus`, `cancelRun` | nur bei `can.ai` |
+
+- `can.actions` nennt die Aktionen, die `runScript` annimmt. Was fehlt, zeigt die Oberfläche nicht an.
+- `runScript` liefert in beiden Fällen dasselbe Ergebnis wie `/api/script`. Parameter prüfen und Ergebnis zusammenstellen macht überall `fisi_gui/checks.py`, im Browser aufgerufen über `fisi_gui/webrun.py`.
+- Fehler kommen als `Error` mit deutscher Meldung. `FileExistsError` heißt: Die Datei gibt es schon, erst nachfragen.
+
+### BYOK im Browser-Backend (geplant, Stufe 3)
 
 - Endpunkt: `POST https://api.anthropic.com/v1/messages`, Streaming über Server-Sent Events.
 - Header: `x-api-key`, `anthropic-version`, `content-type: application/json`, `anthropic-dangerous-direct-browser-access: true`.
