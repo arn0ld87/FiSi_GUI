@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
 import { REFERENCE, STUFE_LAIE, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
-import { compare, findingsOf, tasksOf } from "../fisi_gui/static/guide/tasks.js";
+import { chapters, compare, findingsOf, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -127,6 +127,32 @@ test("Checklisten ohne Fachkürzel, Wortlaut des Skills bleibt erhalten", () => 
 });
 
 let failed = 0;
+test("a heading line full of spaces is read in linear time (red-team 2026-12)", () => {
+  const text = `# Einleitung\n\ntext\n\n# a${" ".repeat(20000)}x\n`;
+  const t = Date.now();
+  const list = chapters(text);
+  assert.ok(Date.now() - t < 200, "took too long");
+  assert.deepEqual(list.map(c => c.title.trim().slice(0, 1)), ["E", "a"]);
+  assert.deepEqual(chapters("## Titel ##\n\n## A#B\n").map(c => c.title), ["Titel", "A#B"]);
+});
+
+test("rule ids that name Object.prototype members are unknown, not a crash", () => {
+  for (const regel of ["constructor", "toString", "__proto__", "hasOwnProperty.x"]) {
+    assert.equal(typeof ruleText(regel)[1], "string");
+    const tasks = tasksOf([{ regel, abschnitt: "1", gewicht: "hinweis", befund: "x", stelle: "" }]);
+    assert.equal(tasks.length, 1);
+  }
+});
+
+test("imported history must carry string output", () => {
+  const ok = packProject({ files: [], history: [], progress: emptyProgress() });
+  const raw = JSON.parse(ok);
+  raw.verlauf = [{ art: "script", id: "a", zeit: "z", result: { stdout: { x: 1 } } },
+                 { art: "script", id: "b", zeit: "z", result: { stdout: "ok", stderr: "" } }];
+  const out = unpackProject(JSON.stringify(raw), p => p);
+  assert.deepEqual(out.history.map(e => e.id), ["b"]);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); console.log(`ok   ${name}`); }
   catch (e) { failed += 1; console.log(`FAIL ${name}\n     ${e.message}`); }

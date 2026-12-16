@@ -117,7 +117,7 @@ export function createBackend() {
     if (!file) throw new Error(`Datei nicht gefunden: ${path}`);
     return file;
   };
-  const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${kind}/${encodeURIComponent(name)}`)).text() });
+  const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${encodeURIComponent(kind)}/${encodeURIComponent(name)}`)).text() });
 
   return {
     can: { ai: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },

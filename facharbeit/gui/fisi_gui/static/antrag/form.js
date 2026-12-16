@@ -5,7 +5,7 @@ export const PATH = "projektantrag.md";
 export const EMPTY = "[[OFFEN]]";            // an empty field stays visible to the check
 
 const heading = f => (f.ebene === 2 ? `## ${f.nr}. ${f.titel}` : `### ${f.nr} ${f.titel}`);
-const escNr = nr => nr.replace(".", "\\.");
+const escNr = nr => nr.replace(/\./g, "\\.");
 const headRe = f => new RegExp(f.ebene === 2 ? `^## ${escNr(f.nr)}\\.? ` : `^### ${escNr(f.nr)}\\.? `);
 
 /** German or English decimal -> number; "" and nonsense -> null. */

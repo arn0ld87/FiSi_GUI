@@ -45,6 +45,7 @@ export function unpackProject(text, checkPath) {
   });
   if (new Set(files.map(f => f.path)).size !== files.length) throw new Error("Die Projektdatei enthält einen Dateinamen doppelt. Nichts wurde geändert.");
   const history = (Array.isArray(raw.verlauf) ? raw.verlauf : [])
-    .filter(e => isObject(e) && e.art === "script" && typeof e.id === "string" && typeof e.zeit === "string" && isObject(e.result));
+    .filter(e => isObject(e) && e.art === "script" && typeof e.id === "string" && typeof e.zeit === "string" && isObject(e.result)
+      && ["stdout", "stderr"].every(k => e.result[k] === undefined || typeof e.result[k] === "string"));
   return { files, progress: cleanProgress(raw.fortschritt), history: [...new Map(history.map(e => [e.id, e])).values()] };
 }

@@ -15,6 +15,7 @@ import xml.etree.ElementTree as ET
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MAX_UNPACKED = 50 * 1024 * 1024   # a small file must not unpack into gigabytes
+MAX_XML_TOTAL = 120 * 1024 * 1024  # all XML parts that are read, together
 MARKER = "<!-- fisi:umgewandelt DOCX -->"
 
 
@@ -202,6 +203,9 @@ def convert(data: bytes) -> tuple[str, list[str]]:
     except zipfile.BadZipFile as exc:
         raise DocxError("Die Datei ist kein DOCX-Dokument (kein gültiges ZIP-Archiv). Alte .doc-Dateien in Word als .docx speichern.") from exc
     with z:
+        xml = sum(i.file_size for i in z.infolist() if i.filename.startswith("word/") and i.filename.endswith(".xml"))
+        if xml > MAX_XML_TOTAL:
+            raise DocxError(f"Der Text des DOCX-Dokuments ist entpackt größer als {MAX_XML_TOTAL // 1024 // 1024} MB.")
         document = _read(z, "word/document.xml")
         if document is None:
             raise DocxError("Die Datei ist kein DOCX-Dokument (word/document.xml fehlt).")

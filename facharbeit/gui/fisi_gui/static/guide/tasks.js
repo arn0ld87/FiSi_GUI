@@ -34,9 +34,20 @@ const RULES = {
   "umfang": [() => "Umfang anpassen", "Die Länge passt nicht zu den Seitenzahlen, die Du eingetragen hast.",
     "Kürze Wiederholungen oder verschiebe Details in die Anlagen. Ist der Text zu kurz, ergänze Entscheidungen und Ergebnisse."],
 };
+/** ATX heading without regex backtracking: a long line of spaces stays linear (red-team 2026-12). */
+function heading(line) {
+  const m = line.match(/^(#{1,6})[ \t]+(.*)$/);
+  if (!m) return null;
+  let title = m[2].trimEnd();
+  const bare = title.replace(/#+$/, "");
+  if (bare !== title && (bare === "" || /[ \t]$/.test(bare))) title = bare.trimEnd();
+  return title ? { level: m[1].length, title } : null;
+}
 const UNKNOWN = [c => `${n(c, "Befund", "Befunde")} ansehen`, "Das Prüfprogramm hat hier etwas gefunden.", "Lies den Befund und passe die Stelle an, wenn er zutrifft."];
 
-export const ruleText = regel => RULES[regel] || RULES[regel.split(".")[0]] || UNKNOWN;
+// Own keys only: a rule id like "constructor" must not reach Object.prototype.
+const rule = key => (Object.hasOwn(RULES, key) ? RULES[key] : undefined);
+export const ruleText = regel => rule(regel) || rule(String(regel).split(".")[0]) || UNKNOWN;
 export const isKnownRule = regel => ruleText(regel) !== UNKNOWN;
 
 /** Short, stable fingerprint; not for security. */
@@ -63,8 +74,8 @@ export function chapters(text) {
       else if (f[1][0] === fence[0] && f[1].length >= fence.length) fence = "";
       return;
     }
-    const m = !fence && line.match(/^(#{1,6})\s+(.+?)\s*#*\s*$/);
-    if (m) found.push({ level: m[1].length, title: m[2].replace(/[*_`]/g, ""), line: i + 1 });
+    const m = !fence && heading(line);
+    if (m) found.push({ level: m.level, title: m.title.replace(/[*_`]/g, ""), line: i + 1 });
   });
   const level = [1, 2, 3, 4, 5, 6].find(l => found.filter(x => x.level === l).length > 1);
   return found.filter(x => x.level === level);
@@ -128,7 +139,7 @@ const WEIGHT = ["immer", "strict", "hinweis"];
 export function tasksOf(findings) {
   const map = new Map();
   for (const b of findings) {
-    const kind = RULES[b.regel] ? b.regel : b.regel.split(".")[0];
+    const kind = rule(b.regel) ? b.regel : String(b.regel).split(".")[0];
     const id = fingerprint([b.abschnitt, kind, b.gewicht].join("|"));
     if (!map.has(id)) map.set(id, { id, abschnitt: b.abschnitt, kind, gewicht: b.gewicht, befunde: [] });
     map.get(id).befunde.push(b);
