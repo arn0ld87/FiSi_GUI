@@ -239,28 +239,41 @@ def _num(value, name: str) -> str:
     s = str(value).strip()
     if not s:
         raise UserError(f"{name} fehlt.")
+    if re.match(r"-\s*[\d.,]", s):
+        raise UserError(f"{name} darf nicht negativ sein: {s[:32]}")
     if len(s) > 32 or s.startswith("-"):
         raise UserError(f"{name} ist keine Zahl: {s}")
     return s
 
 
 def _float_arg(value, name: str) -> str:
-    """German number for argparse type=float options (amort, strom).
+    """German number as a command line value that float() and zahl() read alike.
 
-    Same convention as num() in wirtschaftlichkeit.py: a comma is the decimal
-    separator, 1.890 is a thousands group. argparse float() would reject 14,02
-    and misread 3.710 as 3.71.
+    Same convention as zahl() in the skill's _markdown.py: a comma is the decimal
+    separator, 1.890 is a thousands group, and a group never starts with 0 (0.325).
     """
     s = _num(value, name).replace("€", "").replace(" ", "").replace(" ", "")
     if "," in s:
         s = s.replace(".", "").replace(",", ".")
-    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", s):
+    elif re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+", s):
         s = s.replace(".", "")
-    try:
-        float(s)
-    except ValueError:
-        raise UserError(f"{name} ist keine Zahl: {value}") from None
+    if not re.fullmatch(r"[0-9]+(\.[0-9]+)?", s):
+        raise UserError(f"{name} ist keine Zahl: {value}")
+    if re.fullmatch(r"[1-9]\d{0,2}\.\d{3}", s):
+        s += "0"  # 14,025 must not reach the script as the thousands group 14.025
     return s
+
+
+def _limit_arg(value, name: str, whole: bool = False) -> str:
+    """Positive German number (hours, pages, years); whole for options that take an int."""
+    s = _float_arg(value, name)
+    if float(s) <= 0:
+        raise UserError(f"{name} muss größer als 0 sein: {value}")
+    if not whole:
+        return s
+    if not float(s).is_integer():
+        raise UserError(f"{name} muss eine ganze Zahl sein: {value}")
+    return str(int(float(s)))
 
 
 def _profile_key(skill_dir: Path, group: str, value) -> str:
@@ -271,11 +284,12 @@ def _profile_key(skill_dir: Path, group: str, value) -> str:
     return key
 
 
-def _page_flags(params: dict) -> list[str]:
+def _page_flags(params: dict, whole: bool = False) -> list[str]:
     out: list[str] = []
-    for key, flag in (("min_pages", "--min-pages"), ("max_pages", "--max-pages")):
+    for key, flag, name in (("min_pages", "--min-pages", "Mindestens Seiten"),
+                            ("max_pages", "--max-pages", "Höchstens Seiten")):
         if _filled(params, key):
-            out += [flag, _num(params[key], flag)]
+            out += [flag, _limit_arg(params[key], name, whole)]
     return out
 
 
@@ -296,7 +310,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
         if _filled(params, "kammer"):
             cmd += ["--kammer", _profile_key(skill_dir, "kammern", params["kammer"])]
         if _filled(params, "max_stunden"):
-            cmd += ["--max-stunden", _num(params["max_stunden"], "--max-stunden")]
+            cmd += ["--max-stunden", _limit_arg(params["max_stunden"], "Stundenrahmen")]
         if params.get("strict"):
             cmd.append("--strict")
         return cmd
@@ -309,7 +323,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
             cmd += ["--quelle", str(resolve_in(project_dir, str(params["quelle"]).strip()))]
         if _filled(params, "max_mb"):
             cmd += ["--max-mb", _float_arg(params["max_mb"], "Dateigröße")]
-        pages = _page_flags(params)
+        pages = _page_flags(params, whole=True)
         if pages and not _filled(params, "quelle"):
             raise UserError("Der Seitenrahmen des Textteils braucht die Markdown-Quelle.")
         cmd += pages
@@ -344,7 +358,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
             alts = [a.strip() for a in str(params.get("alternativen", "")).splitlines() if a.strip()]
             if not alts:
                 raise UserError("Mindestens eine Alternative nötig, z. B. A:einmalig=5000,jaehrlich=1200")
-            cmd += ["tco", "--jahre", _num(params.get("jahre", ""), "Jahre")]
+            cmd += ["tco", "--jahre", _limit_arg(params.get("jahre", ""), "Jahre", whole=True)]
             for a in alts:
                 cmd += ["--alt", a]
         else:
@@ -415,7 +429,8 @@ class History:
 
     def _read(self) -> list[dict]:
         try:
-            lines = self.path.read_text(encoding="utf-8").splitlines()
+            # not splitlines(): U+2028 and U+0085 stay unescaped inside an entry
+            lines = self.path.read_text(encoding="utf-8").split("\n")
         except OSError:
             return []
         out = []
@@ -437,7 +452,7 @@ class History:
             result.update(stdout="", stderr="(Rohausgabe zu groß für den Verlauf)")
             slim["result"] = result
             slim["events"] = [e for e in slim.get("events", []) if e.get("kind") != "tool"][-40:]
-            line = json.dumps(slim, ensure_ascii=False)[:HISTORY_ENTRY_MAX * 2]
+            line = json.dumps(slim, ensure_ascii=False)
             entry = slim
         with self._lock:
             entries = self._read()[-(HISTORY_LIMIT - 1):]

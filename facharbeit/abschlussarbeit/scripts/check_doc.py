@@ -33,7 +33,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import Dokument, LoadError, lade, summenart, zahl  # noqa: E402
+from _markdown import Dokument, LoadError, lade, summenart, zahl, zahl_option  # noqa: E402
 
 # Floskeln und Muster, die Inhalt vortäuschen. (Muster, Hinweis)
 PHRASES = [
@@ -312,18 +312,20 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file")
-    ap.add_argument("--max-pages", type=float, help="Seitenlimit (nur wenn verifiziert/vorgegeben)")
-    ap.add_argument("--min-pages", type=float, help="Mindestumfang (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--max-pages", help="Seitenlimit (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--min-pages", help="Mindestumfang (nur wenn verifiziert/vorgegeben)")
     ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
     ap.add_argument("--strict", action="store_true", help="Exit 1 bei offenen Platzhaltern oder Geheimnissen")
     args = ap.parse_args()
 
     path = Path(args.file)
     try:
+        min_pages = zahl_option(args.min_pages, "--min-pages")
+        max_pages = zahl_option(args.max_pages, "--max-pages")
         dok = lade(path)
     except LoadError as e:
         return nichts_geprueft(str(e), args.json)
-    befunde, kz = pruefe(dok, args.min_pages, args.max_pages)
+    befunde, kz = pruefe(dok, min_pages, max_pages)
     p = kz["perspektive"]
     kopf = [f"# check_doc: {path.name}\n", *(f"WARNUNG: {w}" for w in dok.warnungen),
             f"Umfang: {kz['woerter']} Wörter, ca. {kz['seiten_geschaetzt']} Seiten Fließtext "

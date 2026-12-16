@@ -21,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
+from _markdown import LoadError, zahl_option  # noqa: E402
 
 GRUENDE = {"strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
@@ -139,14 +140,20 @@ def main():
     ap.add_argument("pdf")
     ap.add_argument("--quelle", help="Markdown-Quelle für den Wortbestand und die Kapitelseiten")
     ap.add_argument("--max-mb", type=float, help="Dateigröße, ab der ein Befund gemeldet wird")
-    ap.add_argument("--min-pages", type=int, help="Mindestumfang des Textteils (braucht --quelle)")
-    ap.add_argument("--max-pages", type=int, help="Höchstumfang des Textteils (braucht --quelle)")
+    ap.add_argument("--min-pages", help="Mindestumfang des Textteils (braucht --quelle)")
+    ap.add_argument("--max-pages", help="Höchstumfang des Textteils (braucht --quelle)")
     ap.add_argument("--strict", action="store_true", help="Exit 1 bei Befunden")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
 
     def nichts(grund):
         sys.exit(nichts_geprueft(grund, a.json))
+
+    try:
+        a.min_pages = zahl_option(a.min_pages, "--min-pages", ganz=True)
+        a.max_pages = zahl_option(a.max_pages, "--max-pages", ganz=True)
+    except LoadError as e:
+        nichts(str(e))
 
     pdf = Path(a.pdf)
     if not pdf.is_file():

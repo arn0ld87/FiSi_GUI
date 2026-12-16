@@ -165,6 +165,19 @@ class Bericht(unittest.TestCase):
         self.assertEqual(exit_stand([hinweis, strikt], True), (1, "strict"))
         self.assertEqual(exit_stand([strikt, immer], False), (1, "immer"))
 
+    def test_seitenrahmen_in_deutscher_schreibweise(self):
+        datei = FIX / "gute-doku-formmaengel.md"
+        self.assertEqual(doc(datei, "--min-pages", "15,5")[1]["befunde"], doc(datei, "--min-pages", "15.5")[1]["befunde"])
+        for wert, grund in (("viel", "ist keine lesbare Zahl"), ("0", "muss größer als 0 sein")):
+            code, r = doc(datei, "--max-pages", wert)
+            self.assertEqual(code, 2)
+            self.assertIn(grund, r["fehler"])
+        for wert, grund in (("25,5", "ist keine ganze Zahl"), ("viel", "ist keine lesbare Zahl")):
+            p = subprocess.run([sys.executable, str(ROOT / "scripts/check_pdf.py"), "x.pdf", "--max-pages", wert, "--json"],
+                               capture_output=True, text=True)
+            self.assertEqual(p.returncode, 2)
+            self.assertIn(grund, json.loads(p.stdout or "{}").get("fehler", p.stderr))
+
     def test_nichts_geprueft_ist_bei_allen_gleich(self):
         for skript in ("check_antrag.py", "check_doc.py", "check_pdf.py"):
             p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf", "--json"],
@@ -1618,6 +1631,22 @@ class Profile(unittest.TestCase):
                 code, r = antrag(FIX / "antrag-gut-liste.md", *extra)
                 self.assertEqual(code, 2)
                 self.assertIn("fehler", r)
+
+    def test_stundenrahmen_in_deutscher_schreibweise(self):
+        for text, stunden in (("15,5", 15.5), ("15.5", 15.5), ("1.200", 1200)):
+            with self.subTest(text=text):
+                code, r = antrag(FIX / "antrag-gut-liste.md", "--max-stunden", text)
+                self.assertIn(code, (0, 1), r)
+                self.assertEqual(r["rahmen_stunden"], stunden)
+        code, r = antrag(FIX / "antrag-gut-liste.md", "--max-stunden", "viel")
+        self.assertEqual((code, r["fehler"]), (2, "--max-stunden: „viel“ ist keine lesbare Zahl."))
+
+    def test_json_nennt_den_wortlaut_der_hinweise(self):
+        _, r = antrag(FIX / "schwacher-antrag.md", "--kammer", "allgemein")
+        kennungen = {h for b in r["befunde"] for h in b["hinweise"]}
+        self.assertEqual(kennungen, {"nicht_uebertragbar"})
+        self.assertEqual(set(r["hinweistexte"]), kennungen, "nur verwendete Kennungen")
+        self.assertIn("nicht belegt", r["hinweistexte"]["nicht_uebertragbar"])
 
     def test_skill_und_modi_nennen_profile(self):
         self.assertIn("profiles/profile.json", (ROOT / "SKILL.md").read_text(encoding="utf-8"))

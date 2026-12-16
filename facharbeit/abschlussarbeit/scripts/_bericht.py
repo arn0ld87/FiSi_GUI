@@ -10,6 +10,7 @@ EXIT-CODE-VERTRAG
 JSON (--json): datei, exit_code, exit_grund, profil, quelle, die Kennzahlen des Skripts und
 befunde. Jeder Befund hat regel, kategorie, stufe, gewicht, zeile, stelle, befund, hinweise;
 dazu stufe_katalog (nur nach einer Abwertung) und daten (nur wenn die Regel Werte mitgibt).
+hinweise enthält Kennungen; hinweistexte (nur wenn welche vorkommen) nennt ihren Wortlaut.
 Bei Exit 2 besteht die Ausgabe aus exit_code und fehler.
 """
 from __future__ import annotations
@@ -80,14 +81,16 @@ def melde(befunde: list[Befund], *, datei: str, als_json: bool, strict: bool, gr
     gruende: Wortlaut zu den Schlüsseln aus exit_stand().
     """
     code, stand = exit_stand(befunde, strict)
+    texte = hinweistexte or {}
     if als_json:
+        genutzt = {h: texte[h] for b in befunde for h in b.hinweise if h in texte}
         print(json.dumps({"datei": datei, "exit_code": code, "exit_grund": gruende[stand], "profil": profil,
-                          "quelle": quelle, **(kennzahlen or {}), "befunde": [b.als_dict() for b in befunde]},
+                          "quelle": quelle, **(kennzahlen or {}),
+                          **({"hinweistexte": genutzt} if genutzt else {}), "befunde": [b.als_dict() for b in befunde]},
                          ensure_ascii=False, indent=2))
         return code
     for z in kopf or []:
         print(z)
-    texte = hinweistexte or {}
     if gruppen:
         rest = sorted({b.kategorie for b in befunde} - set(gruppen))
         for kat, titel in [*gruppen.items(), *((k, k) for k in rest)]:

@@ -3,6 +3,9 @@
 ## Unveröffentlicht
 - **`modes/redteam.md`:** Abgleich der Anforderungen aus Antrag oder Auftrag, unvollständige Kostentabellen, Widersprüche zwischen Pauschalaussage und Einzelposition; bei einem früheren Bericht zuerst „Behoben seit der letzten Runde“.
 - **`references/wirtschaftlichkeit.md`, Vorlage:** Position „Ersatz für Verschleiß und Ausfall“; fehlende Kostenarten begründen; Preise einheitlich netto oder brutto.
+- **`check_antrag.py`, `check_doc.py`, `check_pdf.py` – Dezimalkomma auf der Kommandozeile:** `--max-stunden`, `--min-pages` und `--max-pages` lehnten `15,5` mit einer englischen Meldung ab. Sie folgen jetzt derselben Zahlenregel wie der Text (`1.200` ist also 1200). Unlesbare Werte, 0 und negative Werte enden mit Exit-Code 2 und deutscher Meldung, mit `--json` als JSON. `check_pdf.py` verlangt bei Seiten weiterhin ganze Zahlen.
+- **JSON-Bericht – neues Feld `hinweistexte`:** nennt den Wortlaut zu den Kennungen im Feld `hinweise`. Die Kennungen und die Prüfregeln bleiben unverändert.
+- **Tests:** drei neue Regressionstests.
 
 ## 2.0.1 – 2026-12-09
 Anlass: erster vollständiger Probelauf über die Oberfläche (frei erfundenes 802.1X-Projekt). Vier Skriptfehler und eine Lücke im Fachgespräch.

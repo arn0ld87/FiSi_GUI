@@ -28,10 +28,13 @@ class AppState:
         self.token = token
         self.jobs = runner.JobStore()
         self.lock = threading.Lock()
+        self._histories: dict[Path, runner.History] = {}
 
     @property
     def history(self) -> runner.History:
-        return runner.History(self.project_dir)
+        """One object per project folder, because its lock only protects writers that share it."""
+        with self.lock:
+            return self._histories.setdefault(self.project_dir, runner.History(self.project_dir))
 
     def info(self) -> dict:
         return {
@@ -200,14 +203,15 @@ def make_handler(state: AppState):
             params = body.get("params") or {}
             if not isinstance(params, dict):
                 raise runner.UserError("Parameter fehlen.")
+            history = state.history  # bound to the project folder the run started in
             res = runner.run_script(state.skill_dir, state.project_dir, action, params)
             data = res.as_dict()
             label = modes.LOCAL_ACTIONS.get(action, (action, ""))[0]
             if action == "wirtschaftlichkeit":
                 label += f" ({params.get('sub')})"
-            entry = state.history.add({"art": "script", "key": action, "label": label,
-                                       "datei": str(params.get("file") or ""), "exit_code": res.exit_code,
-                                       "kurz": runner.script_summary(res), "params": params, "result": data})
+            entry = history.add({"art": "script", "key": action, "label": label,
+                                 "datei": str(params.get("file") or ""), "exit_code": res.exit_code,
+                                 "kurz": runner.script_summary(res), "params": params, "result": data})
             data["history_id"] = entry["id"]
             return self._json(200, data)
 

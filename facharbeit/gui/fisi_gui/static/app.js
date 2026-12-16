@@ -169,7 +169,7 @@ function actionFields(key) {
   ];
   if (key === "check_antrag") {
     const beruf = select("beruf", p.berufe.map(b => [b.key, `${b.kurz} · ${b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "")}`]), p.standard.beruf);
-    const stunden = input("max_stunden", { inputmode: "numeric" });
+    const stunden = input("max_stunden", { inputmode: "decimal" });
     const sync = () => {
       const b = p.berufe.find(x => x.key === beruf.value);
       stunden.placeholder = b && b.max_stunden ? `${b.max_stunden} (${b.fundstelle})` : "aus dem Berufsprofil";
@@ -276,7 +276,7 @@ function updateFileNotes() {
 // ------------------------------------------------------------------ results of local checks
 function weightKey(b) { return WEIGHT[b.gewicht] ? b.gewicht : "hinweis"; }
 
-function findingRow(b, file) {
+function findingRow(b, file, hints) {
   const w = weightKey(b);
   const canJump = Boolean(b.zeile && file && [".md", ".txt", ".csv", ".html"].includes(suffix(file)));
   const meta = [];
@@ -286,21 +286,21 @@ function findingRow(b, file) {
   const body = [icon(WEIGHT[w].icon),
     h("span", { class: "finding-text" }, b.stufe ? h("span", { class: "tag", title: `Stufe der Vorgabe: ${b.stufe}`, text: STUFE[b.stufe] || b.stufe }) : null, b.befund || ""),
     h("span", { class: "finding-line", text: b.zeile ? `Zeile ${b.zeile}` : "" }),
-    (b.hinweise || []).map(t => h("span", { class: "finding-hint", text: t })),
+    (b.hinweise || []).map(id => h("span", { class: "finding-hint", text: hints[id] || id })),
     h("span", { class: "finding-meta" }, meta)].flat();
   if (!canJump) return h("div", { class: "finding", dataset: { weight: w } }, body);
   return h("button", { type: "button", class: "finding", dataset: { weight: w },
     title: "In der Dateivorschau zeigen", onclick: () => jumpTo(file, b.zeile) }, body);
 }
 
-function findingsBlock(befunde, file) {
+function findingsBlock(befunde, file, hints = {}) {
   const counts = Object.fromEntries(WEIGHT_ORDER.map(w => [w, befunde.filter(b => weightKey(b) === w).length]));
   const sorted = [...befunde].sort((a, b) => WEIGHT_ORDER.indexOf(weightKey(a)) - WEIGHT_ORDER.indexOf(weightKey(b)) || (a.zeile || 1e9) - (b.zeile || 1e9));
   const list = h("div", { class: "findings" });
   const name = `filter-${Math.random().toString(36).slice(2, 8)}`;
   const options = [["alle", `Alle ${befunde.length}`], ...WEIGHT_ORDER.filter(w => counts[w]).map(w => [w, `${WEIGHT[w].label} ${counts[w]}`])];
   const draw = which => {
-    const rows = sorted.filter(b => which === "alle" || weightKey(b) === which).map(b => findingRow(b, file));
+    const rows = sorted.filter(b => which === "alle" || weightKey(b) === which).map(b => findingRow(b, file, hints));
     list.replaceChildren(...rows);
   };
   const filter = h("div", { class: "segmented", role: "radiogroup", "aria-label": "Befunde filtern" }, options.map(([v, t], i) =>
@@ -393,7 +393,7 @@ function renderScriptResult(r, ctx) {
     const facts = factsBlock(report);
     if (facts) out.append(facts);
     for (const w of (report.quelle && report.quelle.warnungen) || []) out.append(notice(w));
-    if (befunde.length) out.append(...findingsBlock(befunde, ctx.file));
+    if (befunde.length) out.append(...findingsBlock(befunde, ctx.file, report.hinweistexte));
     if (r.action === "check_antrag") out.append(...antragTables(report));
   } else if (r.action === "check_doc" || r.action === "check_antrag" || r.action === "check_pdf") {
     const why = (report && report.fehler) || r.stderr.trim() || r.meaning;

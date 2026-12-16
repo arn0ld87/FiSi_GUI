@@ -24,6 +24,7 @@ verlieren oder verändern. Die Seitenzahl eines PDFs bleibt am PDF selbst zu pr�
 from __future__ import annotations
 
 import bisect
+import math
 import re
 import shutil
 import subprocess
@@ -77,6 +78,23 @@ def zahl(text: str) -> float | None:
         return float(s.replace(" ", ""))
     except ValueError:
         return None
+
+
+def zahl_option(text: str | None, name: str, ganz: bool = False) -> float | int | None:
+    """Wert einer Kommandozeilenoption in deutscher Schreibweise, größer als 0; None bleibt None.
+
+    Bewusst nach parse_args(): So folgt auch eine falsche Zahl dem Exit-Code-Vertrag samt --json.
+    """
+    if text is None:
+        return None
+    x = zahl(text)
+    if x is None or not math.isfinite(x):
+        raise LoadError(f"{name}: „{text}“ ist keine lesbare Zahl.")
+    if x <= 0:
+        raise LoadError(f"{name}: „{text}“ muss größer als 0 sein.")
+    if ganz and not x.is_integer():
+        raise LoadError(f"{name}: „{text}“ ist keine ganze Zahl.")
+    return int(x) if ganz else x
 
 
 def summenart(zelle: str) -> str | None:
