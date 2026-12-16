@@ -73,10 +73,12 @@ PHRASES = [
 # „Passwort: <im Passwortmanager>“ ist ein Verweis, „Kennwort: Sommer2026! … <Tresor>“ ein Fund.
 # Der Schlüsselname darf Teil eines Variablennamens sein (MYSQL_ROOT_PASSWORD, API_KEY_PROD) und
 # in Markdown-Auszeichnung stehen (**Passwort:** …), aber kein längeres Wort (Passwortrichtlinie).
+# Nach „:“ oder „=“ steht „[*_`\s]*“ ohne vorgeschaltetes „\s*“: Die Doppelung war mehrdeutig und
+# kostete bei vielen Leerzeichen quadratisch.
 _KEY = r"(?:passwor[td]|kennwort|pwd|secret|api[_-]?key|token|psk)"
 SECRET_PATTERNS = [  # (Muster, Regel, Meldung)
     (r"-----BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY-----", "geheimnis.privater_schluessel", "Privater Schlüssel im Dokument"),
-    (r"(?i)(?<![\w])(?:\w+_)?" + _KEY + r"(?:_\w+)?[*_`]*\s*[:=]\s*[*_`\s]*(?P<wert>\S{4,})",
+    (r"(?i)(?<![\w])(?:\w+_)?" + _KEY + r"(?:_\w+)?[*_`]*\s*[:=][*_`\s]*(?P<wert>\S{4,})",
      "geheimnis.klartext", "Mögliches Passwort/Secret im Klartext"),
     (r"://[^/\s:@]+:(?P<wert>[^@\s/]{4,})@", "geheimnis.url", "Zugangsdaten in einer URL"),
 ]
@@ -84,6 +86,11 @@ SECRET_COLUMN_RE = re.compile(r"(?i)^" + _KEY + r"$")
 KEIN_WERT = {"siehe", "laut", "mindestens", "maximal", "keiner", "keine", "kein", "none", "null", "nicht",
              "wird", "über", "ueber", "per", "via", "vom", "nach", "gemäß", "gemaess", "liegt", "steht",
              "entfällt", "leer", "unbekannt", "geheim", "geschwärzt"}
+
+
+IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+# Nur direkt davor: „Version 1.2.3.4“, „Firmware: 1.2.3.4“, „Build 1.2.3.4“, „v 1.2.3.4“.
+VERSION_DAVOR_RE = re.compile(r"(?i)\b(?:version|firmware|build|v)\.?[:\s]*$")
 
 
 def ist_verweis(wert: str) -> bool:
@@ -108,6 +115,22 @@ UNNUMBERED_OK = {
 
 MIN_WOERTER_ABSATZ = 40  # ab dieser Länge sollte ein Absatz etwas Prüfbares enthalten
 WORDS_PER_PAGE = 330  # grobe Schätzung: 11–12 pt, 1,5-zeilig, mit Überschriften/Tabellen
+
+
+def bild_alts(zeile: str) -> list[str]:
+    """Alt-Texte der Markdown-Bilder „![alt](“ einer Zeile. Mit str.find statt Regex: Viele „![“ ohne
+    „]“ kosteten mit „[^\\]]*“ je Treffer einen Lauf bis zum Zeilenende (quadratisch)."""
+    out, pos = [], 0
+    while (p := zeile.find("![", pos)) >= 0:
+        e = zeile.find("]", p + 2)
+        if e < 0:
+            break                          # kein „]“ mehr: kein weiteres Bild möglich
+        if zeile.startswith("(", e + 1):
+            out.append(zeile[p + 2:e])
+            pos = e + 2
+        else:
+            pos = p + 2
+    return out
 
 
 def check_tables(dok: Dokument) -> list[Befund]:
@@ -182,7 +205,10 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
             if any((wert := m.groupdict().get("wert")) is None or not ist_verweis(wert) for m in re.finditer(pat, l)):
                 geheim.append((n, regel, hint))
                 break
-        for ip in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", l):
+        for mip in IP_RE.finditer(l):
+            ip = mip.group(0)
+            if VERSION_DAVOR_RE.search(l, max(0, mip.start() - 20), mip.start()):
+                continue  # „Version 1.2.3.4“ ist eine Versionsnummer, keine Adresse
             try:
                 addr = ipaddress.ip_address(ip)
             except ValueError:
@@ -202,11 +228,12 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
         add(regel, n, hint, "strict")
 
     # Ergebnisbehauptungen ohne Belegverweis (Heuristik)
-    evidence_ref = re.compile(r"\[\[|Abb\.|Abbildung|Tabelle|Tab\.|Anlage|Anhang|Testprotokoll|\bT\d{2}\b|\(\w[^)]*\d{4}\)")
+    evidence_ref = re.compile(r"\[\[|Abb\.|Abbildung|Tabelle|Tab\.|Anlage|Anhang|Testprotokoll|\bT\d{2}\b|\(\w[^)]{0,300}\d{4}\)")
     for n, l in prose:
         if l.lstrip().startswith(("|", "#", "!")) or evidence_ref.search(l):
             continue
-        if re.search(r"\d+([,.]\d+)?\s*(%|prozent)", l, re.I) and \
+        # „\d\s*%“ genügt: Ob die Zahl Dezimalstellen hat, ändert nichts (und „\d+(…)?“ war bei langen Ziffernfolgen quadratisch).
+        if re.search(r"\d\s*(%|prozent)", l, re.I) and \
                 re.search(r"reduziert|gesenkt|gesteigert|verbessert|stieg|sank|erhöht|verringert|beschleunigt", l, re.I):
             add("beleg.kennzahl", n, "Kennzahl/Verbesserung ohne Verweis auf Messung oder Quelle")
         if re.search(r"[„\"][^“\"]{15,}[“\"]\s*,?\s*(so|sagte|erklärte|laut)\b", l):
@@ -262,7 +289,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     # Abbildungen und Tabellen
     figures: set[int] = set()
     for n, l in prose:
-        for alt in re.findall(r"!\[([^\]]*)\]\(", l):
+        for alt in bild_alts(l):
             m = re.match(r"\s*Abb(?:\.|ildung)\s*(\d+)", alt)
             if m:
                 figures.add(int(m.group(1)))

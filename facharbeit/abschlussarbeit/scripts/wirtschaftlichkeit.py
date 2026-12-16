@@ -61,6 +61,9 @@ def arg_zahl(s: str) -> float:
         raise argparse.ArgumentTypeError(str(e)) from None
 
 
+MAX_PERIODEN = 1000   # darüber nur die Dauer, keine Tabelle
+
+
 def cmd_amort(a):
     netto = a.einsparung - a.laufend
     print(f"Investition: {eur(a.investition)}")
@@ -70,8 +73,14 @@ def cmd_amort(a):
         print("Keine monetäre Amortisation (Netto-Einsparung ≤ 0). Qualitative Gründe darstellen.")
         return
     t = a.investition / netto
+    if not math.isfinite(t):   # z. B. Netto-Einsparung fast 0: sonst Überlauf bei ceil(t) oder eine endlose Tabelle
+        raise Eingabefehler("Die Amortisationsdauer ist nicht endlich (Investition im Verhältnis zur Netto-Einsparung "
+                            "zu groß). Eingaben prüfen.")
     print(f"Amortisationsdauer: {t:.2f} {a.periode}e (Formel: {a.investition} / ({a.einsparung} - {a.laufend}))")
     print(f"→ ab {a.periode} {math.ceil(t)} positiv")
+    if math.ceil(t) > MAX_PERIODEN:
+        print(f"\nHinweis: Die Dauer liegt über {MAX_PERIODEN} {a.periode}e; die Tabelle wird nicht ausgegeben.")
+        return
     print(f"\n| {a.periode} | kumulierte Einsparung | Saldo |\n|---|---|---|")
     for p in range(0, math.ceil(t) + 2):
         print(f"| {p} | {eur(netto * p)} | {eur(netto * p - a.investition)} |")

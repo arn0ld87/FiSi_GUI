@@ -15,13 +15,12 @@ import argparse
 import collections
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import LoadError, zahl_option  # noqa: E402
+from _markdown import LoadError, ersetze_kommentare, lauf_extern, pruefe_groesse, zahl_option  # noqa: E402
 
 GRUENDE = {"strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
@@ -29,10 +28,16 @@ SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefer
 
 A4 = (595.276, 841.89)
 FUSS = re.compile(r"Seite\s+(\d+)\s+von\s+(\d+)")
+MAX_SEITEN = 500   # Obergrenze für die Seitenformat-Prüfung je Seite (pdfinfo -f/-l)
+ALS_JSON = False   # von main() gesetzt, damit ein Abbruch in lauf() im gewählten Format meldet
 
 
 def lauf(*cmd):
-    return subprocess.run(cmd, capture_output=True, text=True, errors="replace")
+    """Poppler-Aufruf mit Zeitgrenze (120 s). Bei Zeitüberschreitung: Meldung und Exit 2."""
+    try:
+        return lauf_extern(list(cmd), cmd[0])
+    except LoadError as e:
+        sys.exit(nichts_geprueft(str(e), ALS_JSON))
 
 
 def tokens(text):
@@ -47,15 +52,112 @@ def einheit_abtrennen(text):
     return re.sub(r"(\d)([a-zA-Z]{1,3})\b(?![-‐‑­]\s*\w)", r"\1 \2", text)
 
 
+def _ohne_mermaid(md):
+    """Mermaid-Blöcke („```mermaid“ bis zur Zeile „```“) durch ein Leerzeichen ersetzen. Zeilenweise
+    statt mit Regex: Ein nicht geschlossener Block kostete dort je Block einen Lauf bis zum Ende."""
+    zeilen, out, i, offen = md.split("\n"), [], 0, True
+    while i < len(zeilen):
+        z = zeilen[i]
+        if offen and z == "```mermaid" and i < len(zeilen) - 1:
+            ende = next((j for j in range(i + 1, len(zeilen))
+                         if zeilen[j].startswith("```") and not zeilen[j][3:].strip()), None)
+            if ende is not None:
+                out.append(" ")
+                i = ende + 1
+                continue
+            offen = False                     # kein Ende mehr: auch spätere Blöcke bleiben offen
+        out.append(z)
+        i += 1
+    return "\n".join(out)
+
+
+def _ohne_zaeune(md):
+    """Geschlossene Codeblöcke (Zaun bis bare Zaunzeile) entfernen; ein nicht geschlossener bleibt."""
+    zeilen, out, i, offen = md.split("\n"), [], 0, True
+    while i < len(zeilen):
+        z = zeilen[i]
+        if offen and z.startswith(("```", "~~~")):
+            ende = next((j for j in range(i + 1, len(zeilen))
+                         if zeilen[j].startswith(("```", "~~~")) and not zeilen[j][3:].strip()), None)
+            if ende is not None:
+                out.append("")
+                i = ende + 1
+                continue
+            offen = False
+        out.append(z)
+        i += 1
+    return "\n".join(out)
+
+
+def _ohne_linkziele(md):
+    """„[text](ziel)“ und „![alt](pfad "titel")“ zu „[text]“ / „![alt]“. Gleiches Ergebnis wie das Regex
+    `(!?\\[[^\\]]*\\])\\([^)\\s]*(\\s+"[^"]*")?\\)` → `\\1`, aber linear: Das Muster suchte bei „[a](“ ohne
+    „)“ für jede Stelle bis zum Textende (quadratisch). Ein Ziel, das scheitert, scheitert für alle
+    Stellen davor mit demselben Ende ebenso (`kein_ende`)."""
+    out, pos, e, kein_ende = [], 0, -1, -1
+    while (e := md.find("](", e + 1)) >= 0:
+        zu = md.rfind("]", 0, e)
+        if md.rfind("[", zu + 1, e) < 0 or e + 2 <= kein_ende:
+            continue                                  # keine öffnende Klammer zum „]“ oder bekanntes Scheitern
+        t = _RE_ZIELENDE.match(md, e + 2).end()       # Ziel: keine „)“, kein Leerraum
+        if md.startswith(")", t):
+            ende = t + 1
+        else:
+            m = _RE_TITEL.match(md, t)
+            ende = m.end() if m else -1
+        if ende < 0:
+            kein_ende = t
+            continue
+        out += [md[pos:e + 1]]
+        pos = ende
+    return "".join(out) + md[pos:]
+
+
+_RE_ZIELENDE = re.compile(r"[^)\s]*")
+_RE_TITEL = re.compile(r'\s+"[^"]*"\)')
+
+
+def _ohne_attribute(md):
+    """Pandoc-Attribute „{#id .klasse}“ durch ein Leerzeichen ersetzen (linear, siehe _ohne_linkziele)."""
+    out, pos, p = [], 0, -1
+    while (p := md.find("{", p + 1)) >= 0:
+        if md[p + 1:p + 2] not in ("#", "."):
+            continue
+        e = md.find("}", p + 2)
+        if e < 0:
+            break                                     # kein „}“ mehr: kein Attribut möglich
+        out += [md[pos:p], " "]
+        p, pos = e, e + 1
+    return "".join(out) + md[pos:]
+
+
+def _titel(zeile):
+    """Titel einer Überschrift der Ebene 1 oder None. Gleich dem Regex `^# (.+?)\\s*(\\{.*\\})?$` je Zeile
+    (kürzester Titel, dahinter nur Leerraum oder ein „{…}“-Attribut), aber ohne dessen Backtracking."""
+    if not zeile.startswith("# ") or len(zeile) < 3:
+        return None
+    rest = zeile[2:]
+    k = max(1, len(rest.rstrip()))                     # Rest nur Leerraum
+    if rest.endswith("}"):
+        j = rest.find("{", 1)
+        if j > 0:
+            i = j
+            while i > 1 and rest[i - 1].isspace():
+                i -= 1
+            k = min(k, i)
+    return rest[:k].strip()
+
+
 def quelle_woerter(md):
     """Wörter der Quelle, die im PDF als Text stehen müssen."""
+    md = md.replace("\r\n", "\n").replace("\r", "\n")                          # CRLF-Quellen
     md = re.sub(r"\A---\n.*?\n---\n", "", md, flags=re.S)                 # Front-Matter steht auf dem Deckblatt
-    md = re.sub(r"<!--.*?-->", " ", md, flags=re.S)                        # Kommentare
-    md = re.sub(r"^```mermaid\n.*?^```\s*$", " ", md, flags=re.S | re.M)   # Diagramme werden Bilder
+    md = ersetze_kommentare(md, lambda _: " ")                             # Kommentare (linear)
+    md = _ohne_mermaid(md)                                                 # Diagramme werden Bilder
     md = re.sub(r"^(```|~~~).*$", " ", md, flags=re.M)                     # Zaunzeilen samt Sprachangabe
-    md = re.sub(r"(!?\[[^\]]*\])\([^)\s]*(\s+\"[^\"]*\")?\)", r"\1", md)   # Linkziele und Bildpfade
-    md = re.sub(r"\{[#.][^}]*\}", " ", md)                                 # Pandoc-Attribute
-    md = re.sub(r"^\s*\|?[\s:|-]+\|[\s:|-]*$", " ", md, flags=re.M)        # Tabellen-Trennzeilen
+    md = _ohne_linkziele(md)                                               # Linkziele und Bildpfade
+    md = _ohne_attribute(md)                                               # Pandoc-Attribute
+    md = re.sub(r"^[ \t\r\f\v:|-]*\|[ \t\r\f\v:|-]*$", " ", md, flags=re.M)   # Tabellen-Trennzeilen
     return collections.Counter(tokens(md))
 
 
@@ -107,7 +209,7 @@ def teile_aus_fusszeilen(seiten):
                 lauf_nr += 1
             continue
         if lauf_nr is None or x != lauf_nr + 1:
-            teile.append({"ab": nr - (x - 1) if not teile and x > 1 else nr, "bis": nr, "summe_laut_fuss": int(m.group(2))})
+            teile.append({"ab": max(nr - (x - 1), 1) if not teile and x > 1 else nr, "bis": nr, "summe_laut_fuss": int(m.group(2))})
         teile[-1]["bis"] = nr
         lauf_nr = x
     for t in teile:
@@ -117,16 +219,20 @@ def teile_aus_fusszeilen(seiten):
 
 def ueberschrift_seiten(md, seiten):
     """Seite, auf der jede Überschrift der Ebene 1 beginnt (erste Fundstelle nach dem Verzeichnis)."""
+    md = md.replace("\r\n", "\n").replace("\r", "\n")
     md = re.sub(r"\A---\n.*?\n---\n", "", md, flags=re.S)
-    md = re.sub(r"^(```|~~~).*?^(```|~~~)\s*$", "", md, flags=re.S | re.M)
-    titel = [m.group(1).strip() for m in re.finditer(r"^# (.+?)\s*(\{.*\})?$", md, flags=re.M)]
+    md = _ohne_zaeune(md)
+    titel = [t for t in map(_titel, md.split("\n")) if t is not None]
     fund, ab = [], 0
+    # Leerraum je Zeile und Leerzeilen entfernen: Das Muster „^\s*…“ lief über lange Leerzeilenfolgen
+    # je Zeilenanfang bis zum Ende (quadratisch); die Treffer ändern sich dadurch nicht.
+    glatt = ["\n".join(z for z in (x.strip() for x in seite.split("\n")) if z) for seite in seiten]
     for t in titel:
         muster = re.compile(r"^\s*" + r"\s+".join(map(re.escape, t.split())) + r"\s*$", re.M)
         for nr in range(ab, len(seiten)):
             if "Inhaltsverzeichnis" in seiten[nr][:400] and nr < len(seiten) - 1 and not fund:
                 continue
-            if muster.search(seiten[nr]):
+            if muster.search(glatt[nr]):
                 fund.append({"titel": t, "seite": nr + 1})
                 ab = nr
                 break
@@ -145,6 +251,8 @@ def main():
     ap.add_argument("--strict", action="store_true", help="Exit 1 bei Befunden")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    global ALS_JSON
+    ALS_JSON = a.json
 
     def nichts(grund):
         sys.exit(nichts_geprueft(grund, a.json))
@@ -161,12 +269,21 @@ def main():
     for werkzeug in ("pdfinfo", "pdftotext", "pdffonts"):
         if not shutil.which(werkzeug):
             nichts(f"{werkzeug} (poppler) fehlt")
-    info = lauf("pdfinfo", str(pdf))
+    # Absoluter Pfad an poppler: Ein Name mit „-“ am Anfang wäre sonst eine Option.
+    pdfarg = str(pdf.resolve())
+    info = lauf("pdfinfo", pdfarg)
     m = re.search(r"^Pages:\s+(\d+)", info.stdout, re.M)
     if info.returncode != 0 or not m:
         nichts(f"{pdf} ist keine lesbare PDF")
+    if len(m.group(1)) > 9:
+        nichts(f"{pdf}: pdfinfo meldet eine nicht plausible Seitenzahl")
     if a.quelle and not Path(a.quelle).is_file():
         nichts(f"Quelle nicht gefunden: {a.quelle}")
+    if a.quelle:
+        try:
+            pruefe_groesse(Path(a.quelle))
+        except LoadError as e:
+            nichts(str(e))
 
     befunde = []
 
@@ -183,7 +300,13 @@ def main():
     ist_a4 = bool(fmt) and abs(fmt[0] - A4[0]) < 1.5 and abs(fmt[1] - A4[1]) < 1.5
     if not ist_a4:
         add("format.nicht_a4", f"Seitenformat ist nicht A4 hoch: {fmt}")
-    alle = lauf("pdfinfo", "-f", "1", "-l", str(seitenzahl), str(pdf)).stdout
+    geprueft = min(seitenzahl, MAX_SEITEN)
+    seiteninfo = lauf("pdfinfo", "-f", "1", "-l", str(geprueft), pdfarg)
+    alle = seiteninfo.stdout
+    if seiteninfo.returncode != 0:
+        hinweis("format.seiten_nicht_pruefbar", "Seitenformat je Seite nicht lesbar (pdfinfo schlug fehl) – Abweichungen nicht geprüft.")
+    elif seitenzahl > MAX_SEITEN:
+        hinweis("format.seiten_gekuerzt", f"Die PDF hat {seitenzahl} Seiten; das Seitenformat wurde nur für die ersten {MAX_SEITEN} Seiten je Seite geprüft.")
     abweichend = [z for z in re.findall(r"^Page\s+\d+ size:\s+([\d.]+ x [\d.]+)", alle, re.M)
                   if abs(float(z.split(" x ")[0]) - A4[0]) > 1.5 or abs(float(z.split(" x ")[1]) - A4[1]) > 1.5]
     if ist_a4 and abweichend:
@@ -192,17 +315,23 @@ def main():
         add("groesse.ueberschritten", f"Datei hat {mb:.2f} MB, Grenze {a.max_mb:g} MB")
 
     schriften = []
-    for z in lauf("pdffonts", str(pdf)).stdout.splitlines()[2:]:
+    fonts = lauf("pdffonts", pdfarg)
+    if fonts.returncode != 0:
+        hinweis("schrift.nicht_pruefbar", "Schriften nicht lesbar (pdffonts schlug fehl) – Einbettung nicht geprüft.")
+    for z in fonts.stdout.splitlines()[2:]:
         m2 = re.match(r"^(.+?)\s+(Type 1C?|Type 3|TrueType|CID \S+(?: \S+)?|OpenType)?\s+\S.*?\s+(yes|no)\s+(yes|no)\s+(yes|no)\s+\d+\s+\d+\s*$", z)
         if m2:
             schriften.append({"name": re.sub(r"^[A-Z]{6}\+", "", m2.group(1).strip()), "eingebettet": m2.group(3) == "yes"})
     fehlend = sorted({s["name"] for s in schriften if not s["eingebettet"]})
     if fehlend:
         add("schrift.nicht_eingebettet", "Nicht eingebettete Schriften: " + ", ".join(fehlend))
-    if not schriften:
+    if not schriften and fonts.returncode == 0:
         hinweis("schrift.keine", "Keine Schriften gefunden – die PDF enthält vermutlich nur Bilder (keine Textebene).")
 
-    text = lauf("pdftotext", "-layout", str(pdf), "-").stdout
+    gelesen = lauf("pdftotext", "-layout", pdfarg, "-")
+    if gelesen.returncode != 0:
+        nichts(f"pdftotext konnte {pdf.name} nicht lesen: {gelesen.stderr.strip()[:300] or 'unbekannter Fehler'}")
+    text = gelesen.stdout
     seiten = text.split("\f")[:seitenzahl]
     teile = teile_aus_fusszeilen(seiten)
     for i, t in enumerate(teile, 1):
@@ -217,7 +346,10 @@ def main():
     if a.quelle:
         md = Path(a.quelle).read_text(encoding="utf-8", errors="replace")
         soll = quelle_woerter(einheit_abtrennen(md))
-        fehlt = fehlende_woerter(soll, [text, lauf("pdftotext", "-raw", str(pdf), "-").stdout])
+        roh = lauf("pdftotext", "-raw", pdfarg, "-")
+        if roh.returncode != 0:
+            nichts(f"pdftotext (-raw) konnte {pdf.name} nicht lesen: {roh.stderr.strip()[:300] or 'unbekannter Fehler'}")
+        fehlt = fehlende_woerter(soll, [text, roh.stdout])
         ergebnis["woerter_quelle"] = sum(soll.values())
         ergebnis["woerter_fehlen"] = dict(sorted(fehlt.items()))
         if fehlt:

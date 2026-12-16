@@ -8,7 +8,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 
 - Adresse: `http://127.0.0.1:<port>`; andere `Host`-Header → `403 Host nicht erlaubt`.
 - Jede Anfrage unter `/api/` braucht `X-Fisi-Token: <token>` (aus `#t=<token>` der Startadresse). Fehlt oder falsch → `403`.
-- Antworten: JSON, UTF-8. Fehler: `{"error": "<Text>"}` mit `400` (Eingabe), `403`, `404`.
+- Antworten: JSON, UTF-8. Fehler: `{"error": "<Text>"}` mit `400` (Eingabe), `403`, `404`, `500` (interner Fehler, nur mit Fehlerart, ohne Pfade).
 - Dateipfade (`path`, `file`) sind relativ zum Projektordner und dürfen ihn nicht verlassen.
 
 ### GET
@@ -34,7 +34,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/template/copy` | `{"name", "target"}` | `{"file": "<Pfad>"}`; vorhandene Dateien werden nie überschrieben |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
 | `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?}` | `{"job": "<id>"}` |
-| `/api/job/<id>/cancel` | `{}` | `{"ok": true}` |
+| `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
 
 ### Aktionen von `/api/script`
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import secrets
+import signal
 import sys
 import threading
 import webbrowser
@@ -52,6 +53,8 @@ class AppState:
 def make_handler(state: AppState):
     class Handler(BaseHTTPRequestHandler):
         server_version = "fisi-gui"
+        sys_version = ""  # no Python version in the Server header
+        timeout = 30      # seconds a connection may sit idle before its thread is freed
 
         def log_message(self, fmt, *args):  # quiet by default
             pass
@@ -65,7 +68,8 @@ def make_handler(state: AppState):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.send_header("Content-Security-Policy",
-                             "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:")
+                             "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; "
+                             "object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(body)
 
@@ -78,10 +82,15 @@ def make_handler(state: AppState):
             return host in {"127.0.0.1", "localhost"}
 
         def _api_ok(self) -> bool:
-            return secrets.compare_digest(self.headers.get("X-Fisi-Token", ""), state.token)
+            # As bytes: compare_digest raises TypeError on text outside ASCII.
+            return secrets.compare_digest(self.headers.get("X-Fisi-Token", "").encode("utf-8", "replace"),
+                                          state.token.encode())
 
         def _body(self) -> dict:
-            length = int(self.headers.get("Content-Length") or 0)
+            declared = (self.headers.get("Content-Length") or "0").strip()
+            if not (declared.isascii() and declared.isdigit()):
+                raise runner.UserError("Content-Length ungültig.")
+            length = int(declared[:20])
             if length > MAX_BODY:
                 raise runner.UserError("Anfrage zu groß.")
             raw = self.rfile.read(length) if length else b"{}"
@@ -90,8 +99,23 @@ def make_handler(state: AppState):
                 raise runner.UserError("JSON-Objekt erwartet.")
             return data
 
+        def _guard(self, handle) -> None:
+            """Last resort: every request gets an answer, and no path or text leaks into it."""
+            try:
+                handle()
+            except (ConnectionError, TimeoutError):
+                self.close_connection = True  # the browser is gone or never sent its data
+            except Exception as exc:  # noqa: BLE001
+                self._json(HTTPStatus.INTERNAL_SERVER_ERROR, {"error": f"Interner Fehler ({type(exc).__name__})."})
+
         # ---- routing
         def do_GET(self):
+            self._guard(self._get)
+
+        def do_POST(self):
+            self._guard(self._post)
+
+        def _get(self):
             if not self._host_ok():
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "Host nicht erlaubt"})
             url = urlparse(self.path)
@@ -130,7 +154,7 @@ def make_handler(state: AppState):
                 return self._json(400, {"error": f"Ungültige Anfrage: {exc}"})
             return self._json(404, {"error": "Unbekannter Endpunkt"})
 
-        def do_POST(self):
+        def _post(self):
             if not self._host_ok():
                 return self._json(HTTPStatus.FORBIDDEN, {"error": "Host nicht erlaubt"})
             if not self._api_ok():
@@ -161,7 +185,7 @@ def make_handler(state: AppState):
                     return self._json(200, {"ok": True})
             except runner.UserError as exc:
                 return self._json(400, {"error": str(exc)})
-            except (json.JSONDecodeError, KeyError, FileNotFoundError) as exc:
+            except (ValueError, KeyError, FileNotFoundError) as exc:
                 return self._json(400, {"error": f"Ungültige Anfrage: {exc}"})
             return self._json(404, {"error": "Unbekannter Endpunkt"})
 
@@ -287,10 +311,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"FISI-Oberfläche läuft: {url}\nSkill: {skill}\nProjekt: {project}\nBeenden mit Strg+C.")
     if not args.no_browser:
         threading.Timer(0.3, webbrowser.open, args=(url,)).start()
+    # A closed terminal or a plain kill must also reach the cleanup below.
+    for name in ("SIGTERM", "SIGHUP"):
+        if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:  # keep nohup working
+            signal.signal(getattr(signal, name), signal.default_int_handler)
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
         pass
     finally:
+        state.jobs.stop_all()
         httpd.server_close()
     return 0

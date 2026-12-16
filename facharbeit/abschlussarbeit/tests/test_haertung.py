@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Härtungstests für die Prüfskripte: Hänger, Abstürze und Grenzen. Aufruf: python3 tests/test_haertung.py
+
+Jeder Test stellt die katastrophale Form nach (lange oder bösartige Eingabe, kaputtes oder hängendes
+Werkzeug) und verlangt eine Antwort in kurzer Zeit oder Exit 2 mit Meldung. Ein Hänger gilt als
+Fehlschlag, nicht als Wartezeit: Jeder Lauf hat eine Zeitgrenze.
+
+Gegen einen anderen Stand der Skripte (z. B. zum Gegenprobieren): HAERTUNG_SCRIPTS=<ordner scripts>.
+poppler und pandoc werden durch kleine Attrappen im PATH ersetzt; die Tests brauchen sie nicht.
+"""
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = Path(os.environ.get("HAERTUNG_SCRIPTS") or ROOT / "scripts").resolve()
+LIMIT = 5  # Sekunden je Lauf; die geprüften Fälle brauchten ohne Fix 9 s bis ewig, mit Fix unter 1 s
+H = "# 1 Test\n\n"
+G = "\nGesamt: 40 Stunden\n"
+
+
+def skript(name, *args, cwd=None, env=None, limit=LIMIT):
+    """Skript starten. Ein Hänger bricht den Test ab (AssertionError), statt ihn zu blockieren."""
+    try:
+        return subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], capture_output=True,
+                              text=True, cwd=cwd, env=env, timeout=limit)
+    except subprocess.TimeoutExpired:
+        raise AssertionError(f"{name} {args[:1]} läuft nach {limit} s noch (Hänger)") from None
+
+
+def py(code, limit=LIMIT):
+    """Python-Code gegen die Skripte ausführen (in eigenem Prozess wegen der Zeitgrenze)."""
+    try:
+        return subprocess.run([sys.executable, "-c", f"import sys; sys.path.insert(0, {str(SCRIPTS)!r})\n" + code],
+                              capture_output=True, text=True, timeout=limit)
+    except subprocess.TimeoutExpired:
+        raise AssertionError(f"Aufruf läuft nach {limit} s noch (Hänger): {code[:80]!r}") from None
+
+
+def mit_text(name, text, *args, suffix=".md"):
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / ("a" + suffix)
+        p.write_text(text, encoding="utf-8")
+        return skript(name, p, *args)
+
+
+def regeln(p):
+    return [b["regel"] for b in json.loads(p.stdout)["befunde"]]
+
+
+class Hang(unittest.TestCase):
+    """Eingaben, bei denen ein Regex quadratisch oder kubisch lief."""
+
+    def alle_skripte(self, text, **kw):
+        for name in ("check_doc.py", "check_antrag.py"):
+            with self.subTest(skript=name):
+                p = mit_text(name, text, "--json")
+                self.assertNotIn("Traceback", p.stderr)
+                self.assertIn(p.returncode, (0, 1), p.stdout[:200])
+
+    def test_platzhalter_ohne_ende_mit_leerraum(self):
+        """[[OFFEN plus Leerraum: kubisch im Muster nach dem Typ."""
+        self.alle_skripte(H + "[[OFFEN" + " " * 4000 + G)
+        self.alle_skripte(H + "[[OFFEN" + "\n" * 4000 + G)
+
+    def test_platzhalter_treffer_bleiben_gleich(self):
+        p = py("from _markdown import aus_text\n"
+               "d = aus_text('[[OFFEN: a]] [[PRÜFEN   b]] [[QUELLE]] [[OFFEN::x]] [[NACHWEIS \\n : c d ]] [[PRUEFEN: e]]')\n"
+               "print([(x.typ, x.text, x.zeile) for x in d.platzhalter])")
+        self.assertEqual(p.stdout.strip(), str([("OFFEN", "a", 1), ("PRÜFEN", "b", 1), ("QUELLE", "", 1),
+                                                ("OFFEN", ":x", 1), ("NACHWEIS", "c d", 1), ("PRÜFEN", "e", 2)]))
+
+    def test_kommentare_ohne_ende(self):
+        self.alle_skripte(H + "<!--" * 40000 + G)
+
+    def test_ohne_kommentare_semantik(self):
+        p = py("from _markdown import aus_text\n"
+               "t = 'a <!-- x\\ny --> b <!-- offen\\nc'\n"
+               "print(repr(aus_text(t).ohne_kommentare().text))\n"
+               "print(repr(aus_text('<!-->x<!---->y').ohne_kommentare().text))")
+        self.assertEqual(p.stdout.splitlines(),
+                         [repr("a \n b <!-- offen\nc"), repr("y")])
+
+    def test_trennzeile_mit_leerraum(self):
+        self.alle_skripte(H + "|" + " " * 40000 + "x\n" + G)
+
+    def test_beleg_muster_auf_langer_zeile(self):
+        """„(a“ ohne „)“ und „![“ ohne „]“: je Treffer ein Lauf bis zum Zeilenende."""
+        for teil in ("(a", "!["):
+            with self.subTest(teil=teil):
+                p = mit_text("check_doc.py", H + teil * 40000 + G, "--json")
+                self.assertEqual(p.returncode, 0, p.stderr[-200:])
+
+    def test_bilder_alt_text(self):
+        p = py("from check_doc import bild_alts\n"
+               "print(bild_alts('![Abb. 1: x](a.png) und ![](b.png) ![kaputt] ![z](c) ![ohne'))")
+        self.assertEqual(p.stdout.strip(), str(["Abb. 1: x", "", "z"]))
+
+    def test_passwort_mit_leerraum(self):
+        self.alle_skripte(H + "passwort:" + " " * 40000 + G)
+        self.alle_skripte(H + "passwort: " + "\t" * 40000 + G)
+
+    def test_ziffernfolge(self):
+        self.alle_skripte(H + "1" * 40000 + G)
+
+    def test_langer_zeitplan_mit_klammern(self):
+        for zeile in ("Analyse – 8 Stunden " + "(" * 40000, "- Analyse 8 Stunden " + "[ " * 20000):
+            with self.subTest(zeile=zeile[:25]):
+                self.alle_skripte(H + "## Zeit\n" + zeile + G)
+
+    def test_klammerzusatz_gleich_dem_regex(self):
+        p = py("import random, re\nfrom check_antrag import _ist_klammerzusatz as f\n"
+               "random.seed(7); al = list('()[] .,-aB1_x:')\n"
+               "bad = [r for r in (''.join(random.choice(al) for _ in range(random.randint(0, 9))) for _ in range(20000))\n"
+               "       if bool(re.fullmatch(r'\\W*[(\\[].*[)\\]]\\W*', r)) != f(r)]\n"
+               "print(bad[:3])")
+        self.assertEqual(p.stdout.strip(), "[]", p.stderr[-200:])
+
+    def test_viele_ueberschriften(self):
+        p = mit_text("check_antrag.py", "# a\n" + "## b\n" * 100000 + G, "--json")
+        self.assertIn(p.returncode, (0, 1))
+
+    def test_leere_abschnitte_unveraendert(self):
+        p = py("from check_antrag import empty_sections as e\n"
+               "print(e(['# T', '## a', 'x', '## b', '### c', 'y', '## d', '---', '## e']))")
+        self.assertEqual(p.stdout.strip(), str([(7, "d"), (9, "e")]))
+
+    def test_pdf_quelle_woerter_lang(self):
+        faelle = {"kommentare": "<!--" * 40000, "zeilenumbrueche": "x" + "\n" * 40000 + "x",
+                  "leerzeichen": " " * 40000 + "x", "mermaid ohne ende": "```mermaid\nx\n" * 20000,
+                  "zaun mit sprache": "```py\n" * 40000, "linkziele ohne ende": "[a](" * 40000,
+                  "attribute ohne ende": "{#" * 80000, "titel mit langem leerraum": "# a" + " " * 40000 + "{" * 40000}
+        for name, md in faelle.items():
+            with self.subTest(fall=name):
+                p = py(f"import check_pdf as c\nc.quelle_woerter({md!r})\nc.ueberschrift_seiten({md!r}, [''])")
+                self.assertEqual(p.returncode, 0, p.stderr[-300:])
+
+    def test_pdf_quelle_woerter_semantik(self):
+        p = py("import check_pdf as c\n"
+               "md = ('---\\nt: x\\n---\\nalpha <!-- weg --> beta <!-- offen gamma\\n```mermaid\\nweg2\\n```\\n"
+               "delta\\n```mermaid\\noffen2\\n| --- | :-: |\\n|  |\\n')\n"
+               "print(sorted(c.quelle_woerter(md)))\n"
+               "print(sorted(c.quelle_woerter(md.replace('\\n', '\\r\\n'))))")
+        erst, zweit = p.stdout.splitlines()
+        self.assertEqual(erst, zweit, "CRLF und LF müssen gleich gelesen werden")
+        for w in ("alpha", "beta", "gamma", "delta", "offen2"):
+            self.assertIn(f"'{w}'", erst)
+        for w in ("weg", "weg2"):
+            self.assertNotIn(f"'{w}'", erst)
+
+    def test_pdf_seite_mit_langen_leerzeilen(self):
+        p = py("import check_pdf as c\n"
+               "print(c.ueberschrift_seiten('# a b', ['\\n' * 40000 + 'x', '\\n \\n' * 20000 + ' a\\n  b  ']))")
+        self.assertEqual(p.stdout.strip(), str([{"titel": "a b", "seite": 2}]), p.stderr[-200:])
+
+    def test_pdf_links_und_attribute_semantik(self):
+        p = py("import check_pdf as c\n"
+               "md = 'Text [link](http://x.de/pfad \"titel\") ![bild](pfad.png) {#id .kl} [offen](ziel ohne ende'\n"
+               "print(sorted(c.quelle_woerter(md)))")
+        erg = p.stdout.strip()
+        for w in ("text", "link", "bild", "offen", "ziel", "ohne", "ende"):
+            self.assertIn(f"'{w}'", erg)
+        for w in ("http", "pfad", "titel", "png", "id", "kl"):
+            self.assertNotIn(f"'{w}'", erg)
+
+    def test_pdf_ueberschriften_ohne_zaeune(self):
+        p = py("import check_pdf as c\n"
+               "md = '# Eins\\n```\\n# Code\\n```\\n# Zwei\\n```py\\n# Offen\\n'\n"
+               "print([k['titel'] for k in c.ueberschrift_seiten(md, ['Eins\\nZwei\\nCode\\nOffen'])])")
+        self.assertEqual(p.stdout.strip(), str(["Eins", "Zwei", "Offen"]))
+
+
+class VersionIP(unittest.TestCase):
+    def test_versionsnummer_ist_keine_oeffentliche_ip(self):
+        text = (H + "Version 1.2.3.4 der Software.\n\nFirmware: 10.1.2.3 aufgespielt.\n\nBuild 8.8.4.4 getestet.\n\n"
+                "Der Server 8.8.8.8 antwortet.\n\nAb v 5.6.7.8 gilt das.\n\nGateway 9.9.9.9 und Version 1.1.1.1.\n")
+        p = mit_text("check_doc.py", text, "--json")
+        zeilen = [b["zeile"] for b in json.loads(p.stdout)["befunde"] if b["regel"] == "geheimnis.oeffentliche_ip"]
+        self.assertEqual(zeilen, [9, 13], p.stdout[-600:])
+
+
+class Wirtschaftlichkeit(unittest.TestCase):
+    def amort(self, *args):
+        return skript("wirtschaftlichkeit.py", "amort", *args, limit=5)
+
+    def test_riesige_dauer_ohne_tabelle(self):
+        p = self.amort("--investition", "999999999999", "--einsparung", "0,01")
+        self.assertEqual(p.returncode, 0, p.stderr[-200:])
+        self.assertIn("Amortisationsdauer", p.stdout)
+        self.assertIn("Tabelle wird nicht ausgegeben", p.stdout)
+        self.assertNotIn("|---|", p.stdout)
+
+    def test_nicht_endliche_dauer_ist_eingabefehler(self):
+        p = self.amort("--investition", "9" * 300, "--einsparung", "0,0" + "0" * 200 + "1")
+        self.assertEqual(p.returncode, 2)
+        self.assertNotIn("Traceback", p.stderr)
+
+    def test_kleine_dauer_mit_tabelle(self):
+        p = self.amort("--investition", "3710", "--einsparung", "385", "--laufend", "14,02")
+        self.assertEqual(p.returncode, 0)
+        self.assertIn("|---|", p.stdout)
+
+
+class ProfilUndGroesse(unittest.TestCase):
+    def test_beschaedigtes_profil_ist_exit_2(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            shutil.copytree(SCRIPTS, d / "scripts", ignore=shutil.ignore_patterns("__pycache__"))
+            (d / "profiles").mkdir()
+            md = d / "a.md"
+            md.write_text(H + G, encoding="utf-8")
+            for inhalt in ('{"standard": {}}', "[]", '{"standard": {"beruf": "fisi", "kammer": "leipzig"}, "berufe": 5}', "{"):
+                with self.subTest(inhalt=inhalt):
+                    (d / "profiles" / "profile.json").write_text(inhalt, encoding="utf-8")
+                    p = subprocess.run([sys.executable, str(d / "scripts/check_antrag.py"), str(md), "--json"],
+                                       capture_output=True, text=True, timeout=LIMIT)
+                    self.assertEqual(p.returncode, 2, p.stdout[:200] + p.stderr[-200:])
+                    self.assertNotIn("Traceback", p.stderr)
+                    self.assertIn("fehler", json.loads(p.stdout))
+
+    def test_zu_grosse_datei_wird_nicht_gelesen(self):
+        with tempfile.TemporaryDirectory() as d:
+            gross = Path(d) / "gross.md"
+            with open(gross, "wb") as f:
+                f.truncate(20 * 1024 * 1024 + 1)   # nur Länge, keine Daten: gelesen würde sie nicht
+            for name in ("check_doc.py", "check_antrag.py"):
+                with self.subTest(skript=name):
+                    p = skript(name, gross, "--json")
+                    self.assertEqual(p.returncode, 2, p.stdout[:200])
+                    self.assertIn("MB", json.loads(p.stdout)["fehler"])
+
+
+class Werkzeuge(unittest.TestCase):
+    """Attrappen für pandoc und poppler im PATH: Ausfall, Hänger, Pfade, Zeichensatz."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.d = Path(self.tmp.name)
+        self.bin = self.d / "bin"
+        self.bin.mkdir()
+        self.log = self.d / "aufrufe.log"
+        self.log.write_text("")
+        self.env = {**os.environ, "PATH": f"{self.bin}{os.pathsep}{os.environ['PATH']}", "FAKE_LOG": str(self.log)}
+        self.tool("pdfinfo", '''
+case "$*" in
+  *-f*) n=$(echo "$*" | sed 's/.*-l \\([0-9]*\\).*/\\1/'); i=1
+        while [ "$i" -le "$n" ]; do echo "Page $i size: 595.276 x 841.89 pts (A4)"; i=$((i+1)); done ;;
+  *) echo "Pages: ${FAKE_PAGES:-3}"; echo "Page size: 595.276 x 841.89 pts (A4)" ;;
+esac''')
+        self.tool("pdffonts", 'echo "name type encoding emb sub uid"; echo "---"; '
+                              'echo "ABCDEF+Arial TrueType WinAnsi yes yes no 5 0"')
+        self.tool("pdftotext", '[ -n "$FAKE_TEXT_FAIL" ] && { echo "boom" >&2; exit 1; }\n'
+                               'printf "Seite 1 von 2\\fSeite 2 von 2\\f"')
+        self.pdf = self.d / "a.pdf"
+        self.pdf.write_bytes(b"%PDF-1.4 attrappe")
+
+    def tool(self, name, body):
+        p = self.bin / name
+        p.write_text(f'#!/bin/sh\necho "{name} $*" >> "$FAKE_LOG"\n{body}\n')
+        p.chmod(p.stat().st_mode | stat.S_IEXEC)
+
+    def aufrufe(self):
+        return self.log.read_text().splitlines()
+
+    def check_pdf(self, *args, env=None, cwd=None):
+        return skript("check_pdf.py", *args, "--json", env={**self.env, **(env or {})}, cwd=cwd)
+
+    # --- check_pdf ---
+
+    def test_pdftotext_fehlschlag_ist_exit_2(self):
+        p = self.check_pdf(self.pdf, env={"FAKE_TEXT_FAIL": "1"})
+        self.assertEqual(p.returncode, 2, p.stdout[:300])
+        self.assertIn("pdftotext", json.loads(p.stdout)["fehler"])
+
+    def test_seitenzahl_ueber_obergrenze_wird_gemeldet(self):
+        p = self.check_pdf(self.pdf, env={"FAKE_PAGES": "100000"})
+        self.assertEqual(p.returncode, 0, p.stdout[:300] + p.stderr[-300:])
+        self.assertIn("format.seiten_gekuerzt", regeln(p))
+        letzte = [z for z in self.aufrufe() if z.startswith("pdfinfo -f")]
+        self.assertEqual(letzte, ["pdfinfo -f 1 -l 500 " + str(self.pdf.resolve())])
+
+    def test_seitenzahl_innerhalb_der_grenze_ohne_hinweis(self):
+        p = self.check_pdf(self.pdf)
+        self.assertEqual(p.returncode, 0)
+        self.assertNotIn("format.seiten_gekuerzt", regeln(p))
+
+    def test_pfad_mit_fuehrendem_strich_wird_nie_zur_option(self):
+        (self.d / "-x.pdf").write_bytes(b"%PDF-1.4 attrappe")
+        (self.d / "-q.md").write_text("alpha beta\n", encoding="utf-8")
+        p = skript("check_pdf.py", "--json", "--quelle", "./-q.md", "--", "-x.pdf", cwd=self.d,
+                   env=self.env)
+        self.assertIn(p.returncode, (0, 1), p.stdout[:300] + p.stderr[-300:])
+        for z in self.aufrufe():
+            for arg in z.split()[1:]:
+                self.assertNotEqual(arg, "-x.pdf", z)
+        self.assertTrue(any(str(self.d.resolve() / "-x.pdf") in z for z in self.aufrufe()), self.aufrufe())
+
+    def test_zu_grosse_quelle(self):
+        gross = self.d / "gross.md"
+        with open(gross, "wb") as f:
+            f.truncate(20 * 1024 * 1024 + 1)
+        p = self.check_pdf(self.pdf, "--quelle", gross)
+        self.assertEqual(p.returncode, 2, p.stdout[:300])
+        self.assertIn("MB", json.loads(p.stdout)["fehler"])
+
+    def test_haengendes_werkzeug_wird_abgebrochen(self):
+        p = py("import sys, check_pdf, _markdown\n"
+               "_markdown.TIMEOUT_S = 1\n"
+               "try:\n"
+               "    check_pdf.lauf('sleep', '30')\n"
+               "except SystemExit as e:\n"
+               "    print('exit', e.code)\n", limit=15)
+        self.assertEqual(p.stdout.strip(), "exit 2", p.stdout + p.stderr[-300:])
+        self.assertIn("abgebrochen", p.stderr)
+
+    def test_fusszeile_beginnt_nie_vor_seite_1(self):
+        p = py("import check_pdf as c\n"
+               "print(c.teile_aus_fusszeilen(['Seite 5 von 6', 'Seite 6 von 6']))")
+        self.assertIn("'ab': 1,", p.stdout)
+
+    # --- _markdown.lade ---
+
+    def test_pandoc_ausgabe_mit_ungueltigem_utf8(self):
+        self.tool("pandoc", "printf '\\377# Titel\\n\\ntext text text\\n'")
+        doc = self.d / "a.docx"
+        doc.write_bytes(b"PK")
+        p = skript("check_doc.py", doc, "--json", env=self.env)
+        self.assertNotIn("Traceback", p.stderr)
+        self.assertIn(p.returncode, (0, 1), p.stdout[:200] + p.stderr[-300:])
+
+    def test_pandoc_pfad_mit_fuehrendem_strich(self):
+        self.tool("pandoc", "printf '# Titel\\n\\ntext text text\\n'")
+        (self.d / "-x.docx").write_bytes(b"PK")
+        p = skript("check_doc.py", "--json", "--", "-x.docx", cwd=self.d, env=self.env)
+        self.assertIn(p.returncode, (0, 1), p.stdout[:200] + p.stderr[-300:])
+        for z in self.aufrufe():
+            self.assertNotIn(" -x.docx", z)
+        self.assertTrue(any(str(self.d.resolve() / "-x.docx") in z for z in self.aufrufe()), self.aufrufe())
+
+    def test_pdftotext_beim_laden_ohne_text_ist_exit_2(self):
+        (self.d / "b.pdf").write_bytes(b"%PDF-1.4 attrappe")
+        p = skript("check_doc.py", self.d / "b.pdf", "--json", env={**self.env, "FAKE_TEXT_FAIL": "1"})
+        self.assertEqual(p.returncode, 2, p.stdout[:200])
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

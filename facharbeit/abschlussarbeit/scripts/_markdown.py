@@ -47,9 +47,55 @@ class LoadError(Exception):
     """Eingabe nicht lesbar oder Konverter fehlt (Exit-Code 2)."""
 
 
+MAX_BYTES = 20 * 1024 * 1024   # größere Eingaben werden nicht gelesen (Exit 2), statt den Speicher zu füllen
+TIMEOUT_S = 120                # Obergrenze je externem Aufruf (pandoc, poppler)
+
+
+def pruefe_groesse(path: Path) -> None:
+    """LoadError, wenn die Datei größer als MAX_BYTES ist; gelesen wird erst danach."""
+    try:
+        groesse = path.stat().st_size
+    except OSError as e:
+        raise LoadError(f"{path.name} nicht lesbar: {e.strerror or e}") from e
+    if groesse > MAX_BYTES:
+        raise LoadError(f"{path.name} ist {groesse / 1024 / 1024:.1f} MB groß; es werden höchstens "
+                        f"{MAX_BYTES // 1024 // 1024} MB gelesen. Datei verkleinern oder aufteilen.")
+
+
+def lauf_extern(cmd: list[str], was: str) -> subprocess.CompletedProcess:
+    """Externes Programm mit Zeitgrenze; UTF-8 mit Ersatzzeichen. LoadError bei Zeitüberschreitung
+    oder wenn es sich nicht starten lässt (Exit-Code 2)."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired as e:
+        raise LoadError(f"{was} brauchte länger als {TIMEOUT_S} s und wurde abgebrochen; nichts geprüft.") from e
+    except OSError as e:
+        raise LoadError(f"{was} ließ sich nicht starten: {e.strerror or e}") from e
+
+
+def ersetze_kommentare(text: str, ersatz) -> str:
+    """Ersetzt jeden geschlossenen HTML-Kommentar durch ersatz(kommentar). Ein nicht geschlossener
+    bleibt stehen. Mit str.find in einem Durchlauf: Ein Regex mit „.*?“ suchte für jedes „<!--“
+    bis zum Dateiende (quadratisch)."""
+    teile, pos = [], 0
+    while (a := text.find("<!--", pos)) >= 0:
+        e = text.find("-->", a + 4)
+        if e < 0:
+            break                      # kein Ende mehr: auch spätere „<!--“ bleiben offen
+        teile += [text[pos:a], ersatz(text[a:e + 3])]
+        pos = e + 3
+    teile.append(text[pos:])
+    return "".join(teile)
+
+
 # Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
-PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]{0,1000})\]\]")
-TRENNZEILE_RE = re.compile(r"\s*\|?[\s:\-|]+\|?\s*")
+# Der Trenner nach dem Typ („\s*:?\s*“) steht nicht im Muster: Neben dem Textteil wäre er mehrdeutig
+# und backtrackt bei „[[OFFEN“ plus vielen Leerzeichen kubisch; er wird in Python abgetrennt.
+PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)([^\]]{0,1000})\]\]")
+TRENNER_RE = re.compile(r"\s*:?\s*")
+# Nur Leerraum, „:“, „-“ und „|“, mindestens ein Zeichen (ohne verschachtelte Wiederholungen: linear).
+TRENNZEILE_RE = re.compile(r"[\s:\-|]+")
 EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
 ZAHL_RE = re.compile(r"(?i)(?:ca\.?|etwa|rund|~|≈)?\s*(-?[\d.,\s]*\d)\s*" + EINHEIT + r"?")
 # Beschriftung einer Summenzeile. „Gesamttest“ ist keine: nur bekannte Zusammensetzungen.
@@ -178,7 +224,8 @@ class Dokument:
 
     @cached_property
     def platzhalter(self) -> list[Platzhalter]:
-        return [Platzhalter(self.zeile_von(m.start()), m.group(1).replace("PRUEFEN", "PRÜFEN"), m.group(2).strip())
+        return [Platzhalter(self.zeile_von(m.start()), m.group(1).replace("PRUEFEN", "PRÜFEN"),
+                            m.group(2)[TRENNER_RE.match(m.group(2)).end():].strip())
                 for m in PLACEHOLDER_RE.finditer(self.text)]
 
     def _mit_text(self, text: str) -> "Dokument":
@@ -186,7 +233,7 @@ class Dokument:
 
     def ohne_kommentare(self) -> "Dokument":
         """HTML-Kommentare sind kein Dokumenttext; Zeilenumbrüche bleiben, damit Zeilennummern stimmen."""
-        return self._mit_text(re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), self.text, flags=re.S))
+        return self._mit_text(ersetze_kommentare(self.text, lambda k: "\n" * k.count("\n")))
 
     def ohne_code(self) -> "Dokument":
         """Codeblöcke geleert, Zeilennummern unverändert."""
@@ -201,6 +248,7 @@ def lade(path: Path) -> Dokument:
     if not path.is_file():
         raise LoadError(f"Datei nicht gefunden: {path}")
     suffix = path.suffix.lower()
+    pruefe_groesse(path)
     if suffix in TEXT_SUFFIXES:
         try:
             text = path.read_text(encoding="utf-8-sig")
@@ -215,8 +263,8 @@ def lade(path: Path) -> Dokument:
     if suffix in PANDOC_SUFFIXES:
         if not shutil.which("pandoc"):
             raise LoadError(f"pandoc fehlt – {suffix} kann nicht gelesen werden (brew install pandoc).")
-        proc = subprocess.run(["pandoc", str(path), "-t", "gfm", "--wrap=none"],
-                              capture_output=True, text=True)
+        # Absoluter Pfad: Ein Name mit „-“ am Anfang wäre sonst eine Option für pandoc.
+        proc = lauf_extern(["pandoc", str(path.resolve()), "-t", "gfm", "--wrap=none"], "pandoc")
         if proc.returncode != 0:
             raise LoadError(f"pandoc konnte {path.name} nicht lesen: {proc.stderr.strip()[:300] or 'unbekannter Fehler'}")
         if not proc.stdout.strip():
@@ -226,7 +274,7 @@ def lade(path: Path) -> Dokument:
     if suffix in PDF_SUFFIXES:
         if not shutil.which("pdftotext"):
             raise LoadError("pdftotext fehlt – PDF kann nicht gelesen werden (brew install poppler).")
-        proc = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True)
+        proc = lauf_extern(["pdftotext", "-layout", str(path.resolve()), "-"], "pdftotext")
         if proc.returncode != 0:
             raise LoadError(f"pdftotext konnte {path.name} nicht lesen: {proc.stderr.strip()[:300] or 'unbekannter Fehler'}")
         if len(proc.stdout.strip()) < 20:
