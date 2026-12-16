@@ -641,6 +641,11 @@ function buildModePane(key) {
       ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." })]
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
          h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." })]),
+    ...(key === "fachgespraech"
+      ? [segmented("rolle", [["vorschlagen", "Vorschlagen lassen"], ["fachlich", "Fachlich-technisch"], ["wirtschaftlich", "Wirtschaftlich"],
+          ["kritisch", "Kritisch nachhakend"], ["gemischt", "Gemischt"]], "vorschlagen", "Prüferrolle"),
+         h("p", { class: "field-hint", text: "Nur Texteingabe. Am Ende gibt es Punkte und eine Note als unverbindliche Übungseinschätzung: keine Prognose, kein Bestehen." })]
+      : []),
     more(field("Modell", model, { hint: "Leer lassen, wenn Du nichts Bestimmtes brauchst." })));
   const payload = () => ({ mode: key, file: state.file, ...collect(form) });
   const chat = conversation({ modeKey: key, getPayload: payload });

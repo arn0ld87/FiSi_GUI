@@ -41,6 +41,18 @@ Rahmendaten (Dauer, Verhältnis zur Präsentation) stehen in `ihk-anforderungen.
 - Die Festplatte im Backup-Ziel fällt aus – was nun?
 - Ein Ransomware-Angriff verschlüsselt das Netzlaufwerk – wie stellen Sie wieder her und wie lange dauert es?
 
+## Prüferrollen
+
+Vor dem Start schlägt der Skill passend zur Dokumentation zwei bis drei Rollen vor, der Prüfling wählt eine oder „gemischt“:
+
+| Rolle | Schwerpunkt |
+|---|---|
+| fachlich-technisch | Technik, Protokolle, Architektur, Tests, Betrieb |
+| wirtschaftlich | Kosten, Stundensatz, Amortisation, Alternativen, Nutzen für den Kunden |
+| kritisch nachhakend | Widersprüche zur Doku, Begründungen, „Warum nicht …?“, Grenzen der Lösung |
+
+Die Rolle ändert Auswahl und Ton der Fragen, nicht die Bewertung. Sie ist nicht die Rolle des Ausschusses in der Präsentation (`ihk-anforderungen.md` §7, „Präsentation: Zielgruppe“).
+
 ## Bewertungsskala je Frage
 
 Bewertet wird der Stand nach eventuellen Nachfragen; die Einzelstufen dürfen in Klammern stehen.
@@ -52,14 +64,20 @@ Bewertet wird der Stand nach eventuellen Nachfragen; die Einzelstufen dürfen in
 | 1 – lückenhaft | Teilweise richtig, wesentliche Lücken, braucht Hilfe |
 | 0 – nicht ausreichend | Falsch, keine Antwort oder Widerspruch zur eigenen Doku |
 
+## Punkte je Antwort (nur für die Übungseinschätzung)
+
+Die Stufe wird für die Einschätzung in Punkte übersetzt, innerhalb der Spanne nach Gesamteindruck: 3 → 92–100, 2 → 67–91, 1 → 30–66, 0 → 0–29. Der Mittelwert über alle Antworten ergibt die Note nach dem 100-Punkte-Schlüssel (`ihk-anforderungen.md` §7). Immer als **unverbindliche Übungseinschätzung** ausweisen.
+
 ## Auswertung (Format)
 
 ```
 # Auswertung Fachgespräch-Simulation
 > Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose.
 
-| # | Frage (kurz) | Stufe | Was gut war | Was fehlte |
-|---|---|---|---|---|
+| # | Frage (kurz) | Stufe | Punkte (0–100) | Was gut war | Was fehlte |
+|---|---|---|---|---|---|
+
+**Unverbindliche Übungseinschätzung:** Gesamt [Mittelwert] von 100 Punkten, das entspräche [Note] nach dem 100-Punkte-Schlüssel (`ihk-anforderungen.md` §7, L-PO § 24). Keine Prognose und keine Aussage über das Bestehen: Das echte Fachgespräch bewertet der Ausschuss zusammen mit der Präsentation, im Merkblatt ohne eigene Punkte (L-111).
 
 ## Wissenslücken
 Je Lücke: Thema – kurze korrekte Erklärung (3–6 Sätze) – Lernempfehlung (Quelle/Übung)

@@ -52,6 +52,12 @@ class Modes(unittest.TestCase):
         self.assertNotIn("$ARGUMENTS", p)
         self.assertFalse(p.startswith("---"))
 
+    def test_fachgespraech_role_goes_into_prompt(self):
+        p = modes.build_prompt(SKILL, "fachgespraech", "doku.md", "", "kritisch")
+        self.assertIn("Prüferrolle: kritisch nachhakend", p)
+        self.assertNotIn("Prüferrolle", modes.build_prompt(SKILL, "fachgespraech", "doku.md", "", "vorschlagen"))
+        self.assertNotIn("Prüferrolle", modes.build_prompt(SKILL, "review", "doku.md", "", "kritisch"))
+
     def test_unknown_mode(self):
         with self.assertRaises(KeyError):
             modes.build_prompt(SKILL, "hack", None, "")

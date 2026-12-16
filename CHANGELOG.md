@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Fachgespräch üben (#5): Prüferrolle in der lokalen und der Desktop-Version wählbar (fachlich-technisch, wirtschaftlich, kritisch nachhakend, gemischt oder vorschlagen lassen). Nur Texteingabe. Am Ende Punkte und Note nach dem 100-Punkte-Schlüssel der IHK zu Leipzig, ausdrücklich als unverbindliche Übungseinschätzung.
+
 - Web-Version: Ansicht „Antrag geführt“ (#9). Der Projektantrag entsteht Feld für Feld in der Gliederung der Skill-Vorlage; je Feld steht, was hinein gehört, woran die Leipziger Prüfer oft beanstanden und ein ausdrücklich fiktives Beispiel. Zeitplanung als Tabelle mit Live-Summe gegen den Stundenrahmen des Berufs aus der Projektakte. Gespeichert wird als `projektantrag.md`, geprüft mit `check_antrag` nach jeder Pause im Tippen, Download als Markdown. Die Felder liest `antrag_data.py` beim Bauen aus Vorlage, Prüfkatalog und Beispiel 4.
 - Fahrplan und Editor: Leere Platzhalter `[[OFFEN]]` landeten alle auf der ersten Fundstelle; jede Fundstelle zählt jetzt einzeln.
 

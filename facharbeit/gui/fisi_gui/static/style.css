@@ -319,7 +319,7 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 .check-text small { font-size: var(--fs-11); color: var(--text-2); }
 
 .segmented {
-  display: inline-flex; padding: 2px; gap: 2px; width: max-content; max-width: 100%;
+  display: inline-flex; flex-wrap: wrap; padding: 2px; gap: 2px; width: max-content; max-width: 100%;
   border-radius: 8px; background: var(--row-hover); border: 1px solid var(--line-soft);
 }
 .segmented label { position: relative; }
