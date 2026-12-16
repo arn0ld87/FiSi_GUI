@@ -2,6 +2,8 @@
 
 Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all operations.
 
+Repo: `arn0ld87/FiSi_GUI`. It is **public**: never put trainee documents, personal data, company or network details into an issue, comment or label.
+
 ## Conventions
 
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
