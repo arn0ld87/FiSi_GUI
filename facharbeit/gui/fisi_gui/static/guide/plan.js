@@ -44,8 +44,42 @@ export function termine(fakten, fristen) {
   ];
 }
 
-const plain = text => text.replace(/\*\*|`/g, "");
-export const checklistText = plain;
+// The checklists are written for the skill, with status codes and source keys. The guide shows
+// them in plain words; the wording of the skill stays the source and is shown on hover.
+export const STUFE_LAIE = {
+  "V": ["Pflicht", "Vorgabe der IHK oder der Prüfungsverordnung"],
+  "V (soll)": ["Soll-Vorgabe", "Vorgabe der IHK; abweichen nur mit gutem Grund"],
+  "V/NV": ["Pflicht", "Pflicht der IHK; die Einzelheiten sind nicht sicher belegt, im IHK-Portal nachsehen"],
+  "P-A": ["Ablehnungsgrund", "Darauf achten die Prüfer; fehlt es, kann der Antrag abgelehnt werden"],
+  "P-H": ["Prüfer achten darauf", "Fehlt es, bekommst Du einen Hinweis der Prüfer"],
+  "P-H/P-A": ["Prüfer achten darauf", "Fehlt es, gibt es einen Hinweis; im schlimmen Fall wird der Antrag abgelehnt"],
+  "P": ["Prüfer achten darauf", "Übliche Praxis der Prüfer"],
+  "E": ["Empfehlung", "Nicht vorgeschrieben, macht die Arbeit aber besser"],
+  "A": ["Andere IHK", "Gilt bei einer anderen IHK, nur zum Vergleich"],
+  "NV": ["Nicht belegt", "Nicht sicher belegt; beim Prüfungsausschuss nachfragen"],
+};
+
+const INLINE = { "P-A": "ein Ablehnungsgrund", "P-H": "ein Hinweis der Prüfer", "E": "Empfehlung:", "V": "Pflicht:", "NV": "nicht sicher belegt" };
+export const REFERENCE = { "ihk-anforderungen": "IHK-Anforderungen", "dokumentarten": "Dokumentationsarten", "qualitaetspruefung": "Qualitätsprüfung" };
+
+/** Skill wording -> wording for learners. Unknown codes stay visible, a test watches for them. */
+export function checklistText(text) {
+  return text
+    .replace(/\*\*/g, "")
+    .replace(/\s*\(nicht im L-CL-Katalog[^)]*\)/g, "")                        // note for maintainers
+    .replace(/\(Pflicht ist V, die Feldliste selbst ist NV – vom Prüfling aus dem Portal holen\)/g,
+      "(welche Felder es gibt, zeigt das IHK-Portal)")
+    .replace(/`check_antrag\.py`/g, "Antragsprüfung hier im Programm")
+    .replace(/`([\w-]+)\.md`(?: (?:§ ?\d+|[A-Z]\.\d+))?/g,
+      (_, name) => `„Nachschlagen“ → ${REFERENCE[name] || name}`)
+    .replace(/\bVO § ?\d+/g, "Prüfungsverordnung")
+    .replace(/\s*\(L-[A-Z0-9]+(?: Nr\. \d+)?\)/g, "")
+    .replace(/, L-[A-Z0-9]+;/g, ";")
+    .replace(/ist \[(P-A|P-H|E|V|NV)\]/g, (_, c) => `ist ${INLINE[c].replace(/:$/, "")}`)
+    .replace(/\[(E|V)\] (\S)/g, (_, c, next) => `${c === "E" ? "empfohlen" : "Pflicht"}: ${next}`)
+    .replace(/\[P-H\] (\S)/g, "Prüfer achten darauf: $1")
+    .replace(/`/g, "");
+}
 
 const visible = (progress, role) => (progress.laeufe[role]?.befunde || []).filter(b => !(b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]));
 export const openTasks = (progress, role) => tasksOf(visible(progress, role));
