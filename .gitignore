@@ -87,3 +87,8 @@ build/
 __MACOSX/
 ~$*
 *.swp
+
+# Desktop app (Tauri)
+node_modules/
+facharbeit/desktop/src-tauri/target/
+facharbeit/desktop/src-tauri/gen/
