@@ -81,6 +81,8 @@
  * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
  * @property {(id: string, since: number) => Promise<Object>} [runStatus]      only with can.ai
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
+ * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string}>} [claudeStatus]
+ *           local version only; login check without a paid request
  */
 
 const MODULES = { http: "./http.js", browser: "./browser.js" };
