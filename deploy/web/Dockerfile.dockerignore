@@ -1,0 +1,10 @@
+# Everything is excluded, then only what the build needs is let in.
+# Locked folders with third-party data (see .gitignore) never enter the build context.
+*
+!facharbeit/gui/build_web.py
+!facharbeit/gui/fisi_gui
+!facharbeit/abschlussarbeit
+!deploy/web/nginx.conf
+**/__pycache__
+**/.*
+facharbeit/abschlussarbeit/tests

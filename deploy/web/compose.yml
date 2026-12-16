@@ -1,0 +1,25 @@
+# Example for a host with Traefik (external network "traefik", certresolver "letsencrypt").
+# Names of network and resolver are assumptions: adjust to the host before use.
+services:
+  fisi-web:
+    build:
+      context: ../..
+      dockerfile: deploy/web/Dockerfile
+    image: fisi-web:latest
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [traefik]
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fisi-web.rule=Host(`fisi.alex-schneider.dev`)
+      - traefik.http.routers.fisi-web.entrypoints=websecure
+      - traefik.http.routers.fisi-web.tls.certresolver=letsencrypt
+      - traefik.http.services.fisi-web.loadbalancer.server.port=8080
+
+networks:
+  traefik:
+    external: true
