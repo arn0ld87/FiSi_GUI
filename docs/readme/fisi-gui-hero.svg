@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="410" viewBox="0 0 1120 410" role="img" aria-labelledby="title desc">
+  <title id="title">FiSi GUI – Projektwerkzeug für die IHK-Abschlussarbeit</title>
+  <desc id="desc">Dunkles Systemwerk-Titelbild. Rechts zeigt eine schematische Prüfansicht offene Stellen, einen Stundenrahmen und den Hinweis: Kein Befund heißt nicht bestanden.</desc>
+  <rect width="1120" height="410" fill="#08090a"/>
+  <path d="M.5.5h1119v409H.5z" fill="none" stroke="#343a40"/>
+  <path d="M0 46.5h1120M0 364.5h1120" stroke="#2a2e32"/>
+  <g font-family="ui-monospace,Consolas,monospace" font-size="16">
+    <rect x="32" y="16" width="14" height="14" fill="none" stroke="#b9dcee"/>
+    <path d="M36 23l2 2 4-4" fill="none" stroke="#b9dcee" stroke-width="1.5"/>
+    <text x="58" y="28" fill="#b9dcee" letter-spacing="2">SYSTEMWERK / FISI</text>
+    <text x="1087" y="28" fill="#a9b0b6" text-anchor="end">IHK-ABSCHLUSSPROJEKT</text>
+  </g>
+  <g font-family="system-ui,Arial,sans-serif">
+    <text x="47" y="139" fill="#b9dcee" font-family="ui-monospace,Consolas,monospace" font-size="14" letter-spacing="3">WERKZEUG FÜR PRÜFLINGE</text>
+    <text x="42" y="228" fill="#eceeef" font-size="91" font-weight="750" letter-spacing="-4">FiSi GUI</text>
+    <text x="48" y="267" fill="#d1d6da" font-size="25">Projektantrag und Doku prüfen.</text>
+    <text x="48" y="303" fill="#d1d6da" font-size="25">Die Arbeit bleibt deine.</text>
+  </g>
+  <g transform="translate(537 86)" font-family="ui-monospace,Consolas,monospace">
+    <rect x=".5" y=".5" width="535" height="238" fill="#121416" stroke="#343a40"/>
+    <path d="M1 39.5h534M1 101.5h534M1 149.5h534M1 197.5h534" stroke="#2a2e32"/>
+    <text x="18" y="25" fill="#b9dcee" font-size="14" letter-spacing="2">PRÜFANSICHT</text>
+    <text x="516" y="25" fill="#a9b0b6" font-size="13" text-anchor="end">SCHEMATISCH</text>
+    <text x="18" y="78" fill="#eceeef" font-size="24">projektantrag.md</text>
+    <text x="18" y="132" fill="#ff9d8f" font-size="15">!</text>
+    <text x="44" y="132" fill="#eceeef" font-size="17">Offene Stellen ansehen</text>
+    <text x="18" y="180" fill="#b9dcee" font-size="15">›</text>
+    <text x="44" y="180" fill="#eceeef" font-size="17">Stundenrahmen prüfen</text>
+    <text x="18" y="224" fill="#a9b0b6" font-size="15">Kein Befund ≠ bestanden.</text>
+  </g>
+  <g font-family="ui-monospace,Consolas,monospace" font-size="15" fill="#a9b0b6">
+    <text x="32" y="392">01 ANTRAG</text>
+    <text x="294" y="392">02 DOKUMENTATION</text>
+    <text x="590" y="392">03 ABGABE</text>
+    <text x="847" y="392">04 FACHGESPRÄCH</text>
+  </g>
+</svg>
