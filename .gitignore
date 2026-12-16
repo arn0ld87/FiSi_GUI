@@ -92,3 +92,30 @@ __MACOSX/
 node_modules/
 facharbeit/desktop/src-tauri/target/
 facharbeit/desktop/src-tauri/gen/
+
+# Local only: kept on disk, not on GitHub (repo holds the app code and what it needs)
+/CLAUDE.md
+/facharbeit/CLAUDE.md
+/facharbeit/abschlussarbeit/CLAUDE.md
+/docs/agents/
+/.impeccable/
+/facharbeit/.impeccable/
+/PROJECT.md
+/ROADMAP.md
+/GLOSSARY.md
+/facharbeit/IMPLEMENTATION-PLAN.md
+/facharbeit/Prompt-*.md
+/facharbeit/Pruefprompt-*.md
+/facharbeit/PRODUCT.md
+/facharbeit/DESIGN.md
+/facharbeit/research/
+# Sample run: only the files the tests read stay in the repo
+/facharbeit/probelauf-8021x/*
+!/facharbeit/probelauf-8021x/projektakte.md
+!/facharbeit/probelauf-8021x/projektantrag.md
+!/facharbeit/probelauf-8021x/projektdokumentation.md
+!/facharbeit/probelauf-8021x/projektdokumentation.pdf
+!/facharbeit/probelauf-8021x/anlagen/
+/facharbeit/probelauf-8021x/anlagen/*
+!/facharbeit/probelauf-8021x/anlagen/nutzwertanalyse.csv
+/facharbeit/README.md
