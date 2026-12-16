@@ -221,6 +221,15 @@ class ClaudeStatus(unittest.TestCase):
         self.assertEqual(ev[0]["kind"], "log")
         self.assertIn("Versuch 2 von 10", ev[0]["text"])
 
+    def test_runs_may_not_change_the_skill(self):
+        # deny beats allow: an injected prompt must not rewrite the scripts that run on every check
+        rule = "/" + str(SKILL.resolve()) + "/**"
+        for perm in ("read", "edit"):
+            cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
+            denied = cmd[cmd.index("--disallowedTools") + 1:cmd.index("--disallowedTools") + 3]
+            self.assertEqual(denied, [f"Edit({rule})", f"Write({rule})"])
+            self.assertTrue(rule.startswith("//"))
+
 
 @unittest.skipUnless((SKILL / "SKILL.md").is_file(), "Submodul abschlussarbeit fehlt")
 class Scripts(unittest.TestCase):
@@ -381,6 +390,21 @@ class HistoryStore(unittest.TestCase):
         self.assertEqual(stored["result"]["report"], report)
         self.assertEqual(stored["result"]["stdout"], "")
 
+    def test_linked_history_folder_is_left_alone(self):
+        # a prepared project folder: .fisi-verlauf points somewhere else on the computer
+        outside = self.base / "anderswo"
+        outside.mkdir()
+        (outside / runner.HISTORY_FILE).write_text('{"id": "fremd", "label": "fremd"}\n', encoding="utf-8")
+        project = self.base / "projekt"
+        project.mkdir()
+        (project / runner.HISTORY_DIR).symlink_to(outside)
+        history = runner.History(project)
+        self.assertEqual(history.summaries(), [])          # nothing read through the link
+        history.add({"label": "neu"})                       # the run itself still works
+        history.clear()
+        self.assertEqual(sorted(p.name for p in outside.iterdir()), [runner.HISTORY_FILE])
+        self.assertIn("fremd", (outside / runner.HISTORY_FILE).read_text(encoding="utf-8"))
+
     def test_unicode_line_separators_do_not_split_an_entry(self):
         history = runner.History(self.base)
         entry = history.add({"label": "a\u2028b\x85c"})
@@ -453,6 +477,27 @@ class Http(unittest.TestCase):
             self.assertEqual(self.req("/api/akte", {"text": 5})[0], 400)
         finally:
             akte.unlink(missing_ok=True)
+
+    def test_writes_do_not_follow_links_out_of_the_project(self):
+        evil = Path(self.tmp.name) / "fremdes-projekt"
+        outside = Path(self.tmp.name) / "anderswo"
+        evil.mkdir()
+        outside.mkdir()
+        victim = outside / "wichtig.txt"
+        victim.write_text("ORIGINAL", encoding="utf-8")
+        (evil / "projektakte.md").symlink_to(victim)
+        (evil / runner.HISTORY_DIR).symlink_to(outside)
+        before = self.state.project_dir
+        self.state.project_dir = evil.resolve()
+        try:
+            self.assertEqual(self.req("/api/akte", {"text": "ÜBERSCHRIEBEN"})[0], 400)
+            self.assertEqual(self.req("/api/progress", {"progress": {"x": 1}})[0], 400)
+            self.assertEqual(self.req("/api/progress")[1], {"progress": None})
+            self.assertEqual(self.req("/api/history/clear", {})[0], 200)
+        finally:
+            self.state.project_dir = before
+        self.assertEqual(victim.read_text(encoding="utf-8"), "ORIGINAL")
+        self.assertEqual([p.name for p in outside.iterdir()], ["wichtig.txt"])
 
     def test_token_required(self):
         self.assertEqual(self.req("/api/state", token="falsch")[0], 403)

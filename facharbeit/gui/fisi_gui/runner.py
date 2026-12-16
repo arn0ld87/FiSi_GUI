@@ -162,12 +162,29 @@ HISTORY_LIMIT = 200       # entries kept
 HISTORY_ENTRY_MAX = 400_000  # bytes per entry; larger results are stored without their raw output
 
 
+def own_file(project_dir: Path, name: str) -> Path:
+    """A file in the app's own folder (.fisi-verlauf) of the project.
+
+    Refused if the folder or the file is a symlink: a prepared project folder could otherwise make the app
+    read, overwrite or delete files elsewhere on the computer.
+    """
+    folder = project_dir / HISTORY_DIR
+    path = folder / name
+    if folder.is_symlink() or path.is_symlink():
+        raise PermissionError(f"{HISTORY_DIR} im Projektordner ist eine Verknüpfung; die App liest und schreibt dort nichts.")
+    return path
+
+
 class History:
     """Runs of one project, stored in the project folder so they survive a restart."""
 
     def __init__(self, project_dir: Path) -> None:
-        self.path = project_dir / HISTORY_DIR / HISTORY_FILE
+        self.project_dir = project_dir
         self._lock = threading.Lock()
+
+    @property
+    def path(self) -> Path:
+        return own_file(self.project_dir, HISTORY_FILE)  # checked on every access: links may appear later
 
     def _read(self) -> list[dict]:
         try:
@@ -187,11 +204,12 @@ class History:
 
     def _write(self, lines: list[str]) -> None:
         """Replace the file in one step: a crash or a parallel reader never sees half of it."""
-        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".verlauf-")  # created with mode 0600
+        path = self.path
+        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".verlauf-")  # created with mode 0600
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as fh:
                 fh.writelines(line + "\n" for line in lines)
-            os.replace(tmp, self.path)
+            os.replace(tmp, path)
         except BaseException:
             Path(tmp).unlink(missing_ok=True)
             raise
@@ -341,6 +359,11 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
             allowed += ["Edit", "Write"]
             cmd += ["--permission-mode", "acceptEdits"]
         cmd += ["--allowedTools", *allowed]
+        # Deny beats allow: no run may change the skill itself. Its scripts run on every check, so a
+        # prompt injected through a project document must not be able to rewrite them.
+        # "//" marks an absolute path in permission rules.
+        skill_rule = "/" + str(skill_dir.resolve()) + "/**"
+        cmd += ["--disallowedTools", f"Edit({skill_rule})", f"Write({skill_rule})"]
     if session_id:
         cmd += ["--resume", session_id]
     if model:
