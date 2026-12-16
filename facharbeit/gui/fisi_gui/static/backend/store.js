@@ -87,7 +87,7 @@ export async function readAll() {
 export const replaceAll = ({ files, history, progress }) => write(ALL, tx => {
   for (const name of ALL) tx.objectStore(name).clear();
   for (const file of files) tx.objectStore("files").add(file);
-  for (const entry of history.slice(-HISTORY_LIMIT)) tx.objectStore("history").add(entry);
+  for (const entry of history.slice(-HISTORY_LIMIT)) tx.objectStore("history").add(capped(entry));
   tx.objectStore("progress").put(progress, "guide");
 });
 
@@ -96,12 +96,15 @@ function localTime(d = new Date()) {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
 }
 
+/** Entries above ENTRY_MAX lose their raw output; also applied to imported projects. */
+function capped(entry) {
+  if (JSON.stringify(entry).length <= ENTRY_MAX) return entry;
+  return { ...entry, result: { ...entry.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
+}
+
 /** Adds id and time, stores the entry and drops the oldest ones beyond the limit. */
 export async function addHistory(entry) {
-  let full = { id: crypto.randomUUID(), zeit: localTime(), ...entry };
-  if (JSON.stringify(full).length > ENTRY_MAX) {
-    full = { ...full, result: { ...full.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
-  }
+  const full = capped({ id: crypto.randomUUID(), zeit: localTime(), ...entry });
   await write(["history"], tx => {
     const store = tx.objectStore("history");
     store.add(full);

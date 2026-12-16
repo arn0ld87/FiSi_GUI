@@ -33,10 +33,25 @@ def _refuse_other_formats(action: str, params: dict) -> None:
         raise checks.UserError("Diese Prüfung liest nur Markdown- und Textdateien (.md, .txt). Oben eine andere Datei wählen.")
 
 
+OUTPUT_MAX = 1_000_000  # characters per stream; a script must not fill the tab's memory
+
+
+class _Capped(io.StringIO):
+    """StringIO that drops everything beyond OUTPUT_MAX and says so once."""
+
+    def write(self, s: str) -> int:
+        room = OUTPUT_MAX - self.tell()
+        if room > 0:
+            super().write(s[:room])
+            if len(s) > room:
+                super().write("\n(Ausgabe gekürzt)\n")
+        return len(s)
+
+
 def _execute(cmd: list[str], cwd: Path) -> tuple[int, str, str]:
     """Run a script file like `python3 script args…` and return exit code, stdout, stderr."""
     script, args = cmd[1], cmd[2:]
-    out, err = io.StringIO(), io.StringIO()
+    out, err = _Capped(), _Capped()
     folder = str(Path(script).parent)
     argv, path, old_cwd = sys.argv, list(sys.path), os.getcwd()
     code = 0
@@ -110,4 +125,6 @@ def convert_json(request: str) -> str:
         text, notes = docx_md.convert(base64.b64decode(data["data"]))
     except docx_md.DocxError as exc:
         return json.dumps({"error": str(exc)}, ensure_ascii=False)
+    except (RecursionError, MemoryError, ValueError, KeyError) as exc:  # crafted or broken files
+        return json.dumps({"error": f"Das DOCX-Dokument lässt sich nicht lesen ({type(exc).__name__})."}, ensure_ascii=False)
     return json.dumps({"text": text, "notes": notes}, ensure_ascii=False)

@@ -125,5 +125,40 @@ class Probelauf(unittest.TestCase):
         self.assertLessEqual(set(count(web)) - set(count(source)), {"tabelle.ohne_beschriftung"})
 
 
+class RedTeam202612(unittest.TestCase):
+    """Guards added after the red-team review of December 2026."""
+
+    def _docx(self, xml: str, extra: dict[str, bytes] | None = None) -> bytes:
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", xml)
+            for name, data in (extra or {}).items():
+                z.writestr(name, data)
+        return b.getvalue()
+
+    def test_deep_nesting_is_an_error_message_not_a_crash(self):
+        import base64
+        from fisi_gui import webrun
+        ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        xml = f"<w:document {ns}><w:body>" + "<w:p>" * 60000 + "</w:p>" * 60000 + "</w:body></w:document>"
+        out = json.loads(webrun.convert_json(json.dumps({"convert": "docx", "data": base64.b64encode(self._docx(xml)).decode()})))
+        self.assertIn("error", out)
+
+    def test_many_large_xml_parts_are_refused_together(self):
+        ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+        blob = b" " * (docx_md.MAX_UNPACKED - 10)
+        extra = {f"word/header{i}.xml": blob for i in range(3)}
+        with self.assertRaises(docx_md.DocxError):
+            docx_md.convert(self._docx(f"<w:document {ns}><w:body/></w:document>", extra))
+
+    def test_script_output_is_capped(self):
+        from fisi_gui import webrun
+        c = webrun._Capped()
+        c.write("x" * (webrun.OUTPUT_MAX + 100))
+        c.write("more")
+        self.assertLess(len(c.getvalue()), webrun.OUTPUT_MAX + 40)
+        self.assertIn("gekürzt", c.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

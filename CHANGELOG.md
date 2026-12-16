@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Red-Team-Nachprüfung der neuen Teile (Web-Version, Desktop, Bereitstellung): Überschriften-Erkennung im Fahrplan und Editor war bei langen Leerzeichen-Zeilen kubisch (3000 Zeichen: 5 s) und ist jetzt linear; Regel-Kennungen wie `constructor` führen nicht mehr zum Absturz; importierte Verläufe werden gekappt und auf Text geprüft; PDF-Text ist begrenzt; DOCX: Gesamtgrenze für entpackte XML-Teile, tief verschachtelte Dateien ergeben eine Meldung statt eines Absturzes; Skriptausgabe in der Web-Version auf 1 MB je Strom begrenzt; Downloads beim Bauen auf 64 MB begrenzt; nginx mit COOP und Permissions-Policy, fehlende Laufzeitdateien ergeben 404; Compose mit Speicher-, Prozess-Grenze und Healthcheck.
+
 - Fachgespräch üben (#5): Prüferrolle in der lokalen und der Desktop-Version wählbar (fachlich-technisch, wirtschaftlich, kritisch nachhakend, gemischt oder vorschlagen lassen). Nur Texteingabe. Am Ende Punkte und Note nach dem 100-Punkte-Schlüssel der IHK zu Leipzig, ausdrücklich als unverbindliche Übungseinschätzung.
 
 - Web-Version: Ansicht „Antrag geführt“ (#9). Der Projektantrag entsteht Feld für Feld in der Gliederung der Skill-Vorlage; je Feld steht, was hinein gehört, woran die Leipziger Prüfer oft beanstanden und ein ausdrücklich fiktives Beispiel. Zeitplanung als Tabelle mit Live-Summe gegen den Stundenrahmen des Berufs aus der Projektakte. Gespeichert wird als `projektantrag.md`, geprüft mit `check_antrag` nach jeder Pause im Tippen, Download als Markdown. Die Felder liest `antrag_data.py` beim Bauen aus Vorlage, Prüfkatalog und Beispiel 4.

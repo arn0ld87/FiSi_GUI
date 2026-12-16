@@ -4,6 +4,7 @@
 
 export const MARKER = "<!-- fisi:umgewandelt PDF -->";
 const MAX_PAGES = 500;
+const MAX_CHARS = 5_000_000;   // same order as FILE_MAX of the web store
 
 /** Lines of one page: a new line where pdf.js says so or where the baseline moves. */
 function pageLines(items) {
@@ -37,17 +38,21 @@ export async function pdfToText(pdfjs, data) {
   const pages = Math.min(doc.numPages, MAX_PAGES);
   if (doc.numPages > MAX_PAGES) notes.push(`Gelesen wurden nur die ersten ${MAX_PAGES} von ${doc.numPages} Seiten.`);
   const out = [];
-  let empty = 0;
+  let empty = 0, chars = 0, read = 0;
   for (let n = 1; n <= pages; n++) {
+    if (chars > MAX_CHARS) { notes.push(`Die PDF enthält sehr viel Text. Gelesen wurden nur die ersten ${read} Seiten.`); break; }
     const page = await doc.getPage(n);
     const content = await page.getTextContent();
     const lines = pageLines(content.items);
     if (!lines.some(l => l.trim())) empty++;
-    out.push(lines.join("\n"));
+    const text = lines.join("\n");
+    out.push(text);
+    chars += text.length;
+    read = n;
     page.cleanup();
   }
   await task.destroy();
-  if (empty === pages) throw new Error("In dieser PDF steht kein lesbarer Text, vermutlich ist sie gescannt. Es wurde nichts umgewandelt.");
+  if (empty === read) throw new Error("In dieser PDF steht kein lesbarer Text, vermutlich ist sie gescannt. Es wurde nichts umgewandelt.");
   if (empty) notes.push(`${empty} Seite(n) ohne lesbaren Text, z. B. gescannte Seiten oder reine Bilder.`);
   return { text: `${MARKER}\n${out.join("\n\f\n")}\n`, notes };
 }

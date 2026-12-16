@@ -76,6 +76,8 @@ HEADERS = {"Content-Security-Policy": CSP + "; frame-ancestors 'none'", "X-Conte
            "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"}
 
 
+DOWNLOAD_MAX = 64 * 1024 * 1024  # Pyodide core and pdf.js are far below this
+
 def python_archive(skill: Path) -> bytes:
     """Check scripts, profiles and the shared modules as one archive, the same bytes for the same input."""
     entries = {f"skill/scripts/{n}": skill / "scripts" / n for n in SCRIPTS}
@@ -104,7 +106,9 @@ def fetch_package(cache: Path, label: str, url: str, sha512: str, files: dict[st
         return target
     print(f"Lade {label} von registry.npmjs.org …", file=sys.stderr)
     with urllib.request.urlopen(url, timeout=120) as res:  # noqa: S310 - constant https address
-        data = res.read()
+        data = res.read(DOWNLOAD_MAX + 1)
+        if len(data) > DOWNLOAD_MAX:
+            raise SystemExit(f"{url}: Download größer als {DOWNLOAD_MAX // 1024 // 1024} MB, abgebrochen.")
     if base64.b64encode(hashlib.sha512(data).digest()).decode() != sha512:
         raise SystemExit(f"Prüfsumme von {label} stimmt nicht. Nichts geschrieben.")
     target.mkdir(parents=True, exist_ok=True)
