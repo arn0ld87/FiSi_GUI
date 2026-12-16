@@ -1,0 +1,17 @@
+{
+  "name": "fisi-codemirror-bundle",
+  "private": true,
+  "description": "Builds static/vendor/codemirror.js: one ES module, no build step for the UI itself (ADR 0002).",
+  "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-markdown": "6.5.3",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/lint": "6.9.8",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3"
+  },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

@@ -628,3 +628,7 @@ button.finding .finding-line { color: var(--accent-text); }
 .calc-bar.is-neg { fill: var(--text-2); }
 .calc-zero { stroke: var(--line); stroke-width: 1; }
 .calc-label { fill: var(--text-2); font-size: 11px; font-family: var(--mono); }
+
+/* ---------------------------------------------------------------- editor (web version) */
+.editor-host { margin-block: var(--s-3); }
+.list-foot { padding: var(--s-3); }
