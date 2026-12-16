@@ -24,7 +24,7 @@ Das Repo ist privat. Es enthält Prüfungsunterlagen Dritter mit personenbezogen
 | `skills/`, `skills-lock.json` | Zusätzliche Wissenschafts-Skills aus `KalarisLabs/research-agent-skills`; `skills-lock.json` hält Quelle und Commit fest. |
 | `.agents/`, `.claude/`, `.roo/`, `.minimax/`, `.hermes/` | Dieselben Skills, installiert für die jeweiligen Agenten. |
 | `.mcp.json`, `.mcp-servers/` | Projektlokale MCP-Server `typst-mcp` und `beautiful-pdf`. |
-| `docs/agents/` | Konfiguration für die Engineering-Skills, siehe unten. |
+| `../docs/agents/` | Konfiguration für die Engineering-Skills (im Repo-Root), siehe unten. |
 
 ## Der Skill `abschlussarbeit`
 
@@ -56,8 +56,8 @@ Für alle Befehle gilt der Grundsatz des Skills: nichts erfinden. Fehlende Messw
 
 ## Arbeiten im Repo
 
-- Issues liegen in GitHub Issues dieses Repos. Die Triage nutzt die Labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` und `wontfix`.
-- Die Regeln dazu stehen in `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` und `docs/agents/domain.md`. `CLAUDE.md` verweist darauf.
+- Issues liegen in GitHub Issues von `arn0ld87/FiSi_GUI` (öffentlich: keine Prüflingsdaten in Issues). Die Triage nutzt die Labels `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` und `wontfix`.
+- Die Regeln dazu stehen im Repo-Root in `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` und `docs/agents/domain.md`. Das `CLAUDE.md` im Root verweist darauf.
 - Ein `GLOSSARY.md` und `docs/adr/` gibt es noch nicht. Sie entstehen, sobald Begriffe oder Architekturentscheidungen festzuhalten sind.
 - Änderungen laufen über Branch und Pull Request, nicht direkt auf `main`.
 - Originaldateien von Prüflingen bleiben unverändert. Überarbeitungen liegen in eigenen Ordnern daneben.
