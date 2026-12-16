@@ -155,6 +155,44 @@ class Scripts(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--investition") + 1], "3710")
         self.assertEqual(cmd[cmd.index("--laufend") + 1], "14.02")
 
+    def test_numbers_follow_the_rule_of_the_scripts(self):
+        """The GUI reads a number like zahl(), and the scripts read the passed value the same way again."""
+        sys.path.insert(0, str(SKILL / "scripts"))
+        from _markdown import zahl
+        cases = {"0.325": 0.325, "0,325": 0.325, "14,02": 14.02, "14,025": 14.025, "1.890": 1890, "1.890,50": 1890.5,
+                 "1 890": 1890, "1.5": 1.5, "12.345.678": 12345678, "0": 0, "3710 €": 3710}
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                passed = runner._float_arg(text, "Preis")
+                self.assertEqual((zahl(text), zahl(passed), float(passed)), (expected, expected, expected))
+        for text in ("abc", "nan", "inf", "1e5", "1_000", "1.2.3", "0.325.000", "1,2,3", "-5"):
+            with self.subTest(text=text), self.assertRaises(runner.UserError):
+                runner._float_arg(text, "Preis")
+
+    def test_electricity_price_below_one_euro(self):
+        r = runner.run_script(SKILL, EXAMPLES, "wirtschaftlichkeit", {"sub": "strom", "watt": "100", "preis": "0.325"})
+        self.assertIn("0.325 €/kWh = 284,70 €", r.stdout, r.stderr)
+
+    def test_hours_and_pages_in_german_notation(self):
+        def value(action, params, flag):
+            cmd = runner.build_script_cmd(SKILL, EXAMPLES, action, params)
+            return cmd[cmd.index(flag) + 1]
+        pdf = {"file": "x.pdf", "quelle": "beispiel-1-backup-pbs.md"}
+        self.assertEqual(value("check_antrag", {"file": "a.md", "max_stunden": "15,5"}, "--max-stunden"), "15.5")
+        self.assertEqual(value("check_doc", {"file": "a.md", "max_pages": "12,5"}, "--max-pages"), "12.5")
+        self.assertEqual(value("check_pdf", {**pdf, "max_pages": "25,0"}, "--max-pages"), "25")
+        self.assertEqual(value("wirtschaftlichkeit", {"sub": "tco", "jahre": "5", "alternativen": "A:einmalig=1"}, "--jahre"), "5")
+        bad = (("check_antrag", {"file": "a.md", "max_stunden": "viel"}, "Stundenrahmen ist keine Zahl: viel"),
+               ("check_antrag", {"file": "a.md", "max_stunden": "-5"}, "Stundenrahmen darf nicht negativ sein: -5"),
+               ("check_doc", {"file": "a.md", "min_pages": "0"}, "Mindestens Seiten muss größer als 0 sein: 0"),
+               ("check_pdf", {**pdf, "max_pages": "25,5"}, "Höchstens Seiten muss eine ganze Zahl sein: 25,5"),
+               ("wirtschaftlichkeit", {"sub": "tco", "jahre": "2,5", "alternativen": "A:einmalig=1"},
+                "Jahre muss eine ganze Zahl sein: 2,5"))
+        for action, params, message in bad:
+            with self.subTest(message=message), self.assertRaises(runner.UserError) as caught:
+                runner.build_script_cmd(SKILL, EXAMPLES, action, params)
+            self.assertEqual(str(caught.exception), message)
+
     def test_number_validation(self):
         with self.assertRaises(runner.UserError):
             runner.build_script_cmd(SKILL, EXAMPLES, "wirtschaftlichkeit",
@@ -203,6 +241,56 @@ class Scripts(unittest.TestCase):
     def test_export_needs_markdown(self):
         with self.assertRaises(runner.UserError):
             runner.build_script_cmd(SKILL, EXAMPLES, "export", {"file": "beispiel1-nwa.csv", "format": "docx"})
+
+
+class HistoryStore(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+
+    def test_parallel_runs_are_all_stored(self):
+        state = server.AppState(SKILL, self.base, "tok")
+        start = threading.Barrier(8)
+
+        def write(n):
+            start.wait()
+            for i in range(5):
+                state.history.add({"label": f"{n}-{i}"})
+        threads = [threading.Thread(target=write, args=(n,)) for n in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual({e["label"] for e in state.history.summaries()}, {f"{n}-{i}" for n in range(8) for i in range(5)})
+
+    def test_history_follows_the_project_folder(self):
+        a, b = self.base / "a", self.base / "b"
+        a.mkdir()
+        b.mkdir()
+        state = server.AppState(SKILL, a, "tok")
+        first = state.history
+        first.add({"label": "in a"})
+        state.project_dir = b
+        self.assertEqual(state.history.summaries(), [])
+        state.history.add({"label": "in b"})
+        state.project_dir = a
+        self.assertIs(state.history, first)  # a run started before the switch still shares the lock
+        self.assertEqual([e["label"] for e in state.history.summaries()], ["in a"])
+
+    def test_large_entry_stays_readable(self):
+        history = runner.History(self.base)
+        report = {"befunde": [{"regel": "x.y", "befund": "ä" * 1000}] * 900}
+        entry = history.add({"label": "groß", "result": {"exit_code": 1, "stdout": "x" * 500_000, "report": report}})
+        stored = history.get(entry["id"])
+        self.assertIsNotNone(stored)
+        self.assertEqual(stored["result"]["report"], report)
+        self.assertEqual(stored["result"]["stdout"], "")
+
+    def test_unicode_line_separators_do_not_split_an_entry(self):
+        history = runner.History(self.base)
+        entry = history.add({"label": "a\u2028b\x85c"})
+        self.assertEqual(history.get(entry["id"])["label"], "a\u2028b\x85c")
 
 
 @unittest.skipUnless((SKILL / "SKILL.md").is_file(), "Submodul abschlussarbeit fehlt")
@@ -273,6 +361,24 @@ class Http(unittest.TestCase):
         self.assertEqual(entry["result"]["exit_code"], 1)
         self.assertTrue((self.project / ".fisi-verlauf" / "verlauf.jsonl").is_file())
         self.assertEqual(self.req("/api/files")[1]["files"], ["doku.md"])  # history stays out of the file list
+
+    def test_result_lands_in_the_project_it_ran_in(self):
+        other = Path(self.tmp.name).resolve() / "anderes"
+        other.mkdir()
+        original, run_script = self.state.project_dir, runner.run_script
+
+        def switch_during_run(*args):
+            result = run_script(*args)
+            self.state.project_dir = other
+            return result
+        runner.run_script = switch_during_run
+        try:
+            _, r = self.req("/api/script", {"action": "check_doc", "params": {"file": "doku.md"}})
+        finally:
+            runner.run_script = run_script
+            self.state.project_dir = original
+        self.assertIn(r["history_id"], [e["id"] for e in self.req("/api/history")[1]["entries"]])
+        self.assertFalse((other / ".fisi-verlauf").exists())
 
     def test_file_preview(self):
         code, f = self.req("/api/file?path=doku.md")

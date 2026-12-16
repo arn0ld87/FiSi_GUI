@@ -59,9 +59,11 @@ Exit 0 heißt nie „bestanden". Jedes Ergebnis trägt zusätzlich, was **nicht*
   "zeile": 42,
   "stelle": "<Auszug>",
   "befund": "<Was ist auffällig>",
-  "hinweise": ["<Wie beheben>"]
+  "hinweise": ["<Kennung>"]
 }
 ```
+
+`hinweise` enthält Kennungen wie `nicht_uebertragbar`. Den Wortlaut für die Anzeige liefert der Bericht neben `befunde` im Feld `hinweistexte` (`{"<Kennung>": "<Text>"}`); es fehlt, wenn kein Befund einen Hinweis trägt.
 
 ### Ereignisse eines Claude-Laufs
 

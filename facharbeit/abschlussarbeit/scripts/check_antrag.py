@@ -48,11 +48,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import Dokument, LoadError, aus_text, lade, summenart, zahl  # noqa: E402
+from _markdown import Dokument, LoadError, aus_text, lade, summenart, zahl, zahl_option  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
 KAT_CALC = {"rechnen", "rahmen"}  # Feststellungen dieser Kategorien zählen auch ohne --strict
-# Hinweise an abgewerteten Befunden: Kennung im Feld "hinweise", Wortlaut nur in der Textausgabe.
+# Hinweise an abgewerteten Befunden: Kennung im Feld "hinweise", Wortlaut in der Textausgabe und in "hinweistexte".
 HINWEISTEXT = {
     "nicht_uebertragbar": "(Leipziger Prüferpraxis für FISI; für dieses Profil nicht belegt, daher Empfehlung.)",
     "pdf_unsicher": "Aus PDF-Text abgeleitet (Tabellen kommen als Fließtext an): am Original prüfen.",
@@ -591,12 +591,12 @@ def main() -> int:
     ap.add_argument("datei")
     ap.add_argument("--beruf", default=None, help="Berufsprofil aus profiles/profile.json (Standard dort)")
     ap.add_argument("--kammer", default=None, help="Kammerprofil aus profiles/profile.json (Standard dort)")
-    ap.add_argument("--max-stunden", type=float, default=None, help="Stundenrahmen; ohne Angabe aus dem Berufsprofil")
+    ap.add_argument("--max-stunden", default=None, help="Stundenrahmen; ohne Angabe aus dem Berufsprofil")
     ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden der Stufen P-A, P-H, V")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
     try:
-        profil = lade_profil(args.beruf, args.kammer, args.max_stunden)
+        profil = lade_profil(args.beruf, args.kammer, zahl_option(args.max_stunden, "--max-stunden"))
         dok = lade(Path(args.datei))
     except LoadError as e:
         return nichts_geprueft(str(e), args.json)
