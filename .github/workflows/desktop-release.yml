@@ -43,6 +43,8 @@ jobs:
         working-directory: facharbeit/desktop
         run: npm ci
       - uses: tauri-apps/tauri-action@action-v1.0.0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # creates the draft release and uploads the installers
         with:
           projectPath: facharbeit/desktop
           tauriScript: npx tauri
