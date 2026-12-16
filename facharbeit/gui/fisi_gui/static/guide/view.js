@@ -1,7 +1,7 @@
 // Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { STUFE_LAIE, anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 
 const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
@@ -49,7 +49,10 @@ export function createGuide(ui) {
   }
 
   // ---------------------------------------------------------------- pieces
-  const tag = stufe => h("span", { class: "tag", title: `Stufe der Vorgabe: ${stufe}`, text: STUFE[stufe] || stufe });
+  const tag = stufe => {
+    const [label, why] = STUFE_LAIE[stufe] || [STUFE[stufe] || stufe, ""];
+    return h("span", { class: "tag", title: why || `Stufe der Vorgabe: ${stufe}`, text: label });
+  };
 
   function stepCard(step, phaseLabel, phaseKey) {
     const btn = h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, phaseKey) });
@@ -87,7 +90,7 @@ export function createGuide(ui) {
           if (ev.target.checked) progress.erledigt[item.id] = true; else delete progress.erledigt[item.id];
           sync(); save();
         } }),
-        h("span", { class: "check-text" }, h("span", {}, tag(item.stufe), " ", checklistText(item.text))))))];
+        h("span", { class: "check-text" }, h("span", { title: `Wortlaut im Skill: ${item.text.replace(/\*\*|`/g, "")}` }, tag(item.stufe), " ", checklistText(item.text))))))];
   }
 
   const findingLine = (b, file) => {
