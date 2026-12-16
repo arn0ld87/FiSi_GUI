@@ -4,15 +4,30 @@ export function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function inline(s) {
-  return esc(s)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
+// Emphasis, markers: runs on already escaped text that contains no code spans and no links.
+function fmt(s) {
+  return s
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
-    .replace(/\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN)(?::([^\]]*))?\]\]/g,
-      (_, kind, rest) => `<mark class="marker">${kind}${rest ? ":" + rest : ""}</mark>`)
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-      '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    .replace(/\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN)(?::([^\]]{0,1000}))?\]\]/g,
+      (_, kind, rest) => `<mark class="marker">${kind}${rest ? ":" + rest : ""}</mark>`);
+}
+
+// Tokens are found on the RAW text: code spans stay literal, link targets are never formatted.
+// Link text allows one level of [..] and is length-bounded (keeps the scan linear); the URL is bounded too.
+const TOKEN = /`([^`\n]+)`|\[((?:[^\[\]\n]|\[[^\[\]\n]{0,200}\]){1,200})\]\((https?:\/\/[^\s)]{1,2000})\)/g;
+
+// Code spans and links are cut out into numbered slots (NUL-delimited) so that emphasis can still span them
+// but never touch their content. NUL is stripped from the input first, so text cannot forge a slot.
+function inline(s, depth = 0) {
+  const slots = [];
+  const put = html => "\u0000" + (slots.push(html) - 1) + "\u0000";
+  const text = String(s).replace(/\u0000/g, "").replace(TOKEN, (_, code, label, href) => {
+    if (code !== undefined) return put(`<code>${esc(code)}</code>`);
+    const url = esc(href);                       // esc() also neutralises quotes, so the attribute cannot be left
+    return put(`<a href="${url}" title="${url}" target="_blank" rel="noopener noreferrer">${depth < 2 ? inline(label, depth + 1) : esc(label)}</a>`);
+  });
+  return fmt(esc(text)).replace(/\u0000(\d+)\u0000/g, (_, i) => slots[Number(i)]);
 }
 
 const BLOCK_START = /^(#{1,4}\s|```|\s*\||\s*([-*]|\d+\.)\s|>)/;

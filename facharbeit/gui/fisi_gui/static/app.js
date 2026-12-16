@@ -10,7 +10,7 @@ const TOKEN = (() => {
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
   info: null, files: [], file: "", view: "", selected: {}, panes: new Map(),
-  job: null, busy: 0, preview: { path: "", loaded: "" }, markers: new Map(),
+  job: null, busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
   library: null, historyEntries: [],
 };
 
@@ -21,13 +21,20 @@ function h(tag, props, ...children) {
     if (v === false || v === null || v === undefined) continue;
     if (k === "class") el.className = v;
     else if (k === "text") el.textContent = v;
-    else if (k === "html") el.innerHTML = v;            // only for renderMarkdown output
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "dataset") Object.assign(el.dataset, v);
     else if (v === true) el.setAttribute(k, "");
     else el.setAttribute(k, v);
   }
   for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c);
+  return el;
+}
+
+// Markdown container: the only place besides the reader that sets innerHTML, always from renderMarkdown.
+function mdEl(text, cls = "md") {
+  const el = document.createElement("div");
+  el.className = cls;
+  el.innerHTML = renderMarkdown(text);
   return el;
 }
 
@@ -402,7 +409,7 @@ function renderScriptResult(r, ctx) {
     out.append(resultHead("ok", r.action === "export" ? "Export geschrieben" : "Gerechnet", r.action === "export" ? r.meaning : ""));
     if (r.stdout.trim()) {
       out.append(r.action === "export" ? h("pre", { class: "code", text: r.stdout.trim() })
-        : h("div", { class: "md", html: renderMarkdown(r.stdout) }));
+        : mdEl(r.stdout));
     }
   } else {
     out.append(resultHead("none", r.action === "export" ? "Nichts exportiert" : "Nichts berechnet", r.meaning),
@@ -492,7 +499,7 @@ function renderEvents(talk, events) {
       if (ev.text) talk.append(h("div", { class: "turn is-user" }, h("p", { class: "turn-who", text: "Du" }), h("div", { class: "turn-body", text: ev.text })));
     } else if (ev.kind === "text") {
       steps = null;
-      talk.append(h("div", { class: "turn" }, h("p", { class: "turn-who", text: "Claude" }), h("div", { class: "md", html: renderMarkdown(ev.text) })));
+      talk.append(h("div", { class: "turn" }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text)));
     } else if (ev.kind === "tool") {
       const s = stepList();
       s.ul.append(h("li", { text: ev.text }));
@@ -948,11 +955,18 @@ function paintMarkers() {
   });
 }
 
-async function loadPreview() {
-  const body = $("#insp-body");
+// Returns the running load, so a second caller waits for the lines instead of finding "Datei wird geladen …".
+function loadPreview() {
   const path = state.file;
-  if (state.preview.loaded === path && body.childElementCount) return;
-  state.preview.loaded = path;
+  if (state.preview.loaded !== path || !$("#insp-body").childElementCount) {
+    state.preview.loaded = path;
+    state.preview.pending = showPreview(path);
+  }
+  return state.preview.pending;
+}
+
+async function showPreview(path) {
+  const body = $("#insp-body");
   $("#insp-name").textContent = path || "Dateivorschau";
   $("#insp-meta").textContent = "";
   if (!path) {
@@ -984,6 +998,9 @@ async function loadPreview() {
 }
 
 async function jumpTo(file, line) {
+  const n = Number(line);
+  if (!Number.isInteger(n) || n < 1) return;      // line comes from a report: never put it into a selector unchecked
+  line = n;
   if (state.file !== file) setFile(file);
   setInspector(true);
   await loadPreview();

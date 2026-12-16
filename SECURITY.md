@@ -13,6 +13,7 @@
 - Dateizugriff nur im Projektordner; Projektordner darf nicht im Skill-Ordner liegen.
 - Skripte laufen ohne Shell mit Argumentliste und Zeitlimit (300 s).
 - Claude Code standardmäßig nur lesend; Schreiben nur nach Auswahl „Dateien ändern".
+- Claude Code darf in einem Lauf nur die vier Prüf- und Rechenskripte und `export.sh` starten. Unterlagen aus fremder Hand können trotzdem Anweisungen enthalten: solche Dateien nur mit „Nur lesen“ prüfen.
 - `FISI_CLAUDE_UNSAFE=1` hebt die Rechteprüfung auf – nur für eigene Rechner, nie im Paket für Endnutzer.
 - Verlauf (`.fisi-verlauf/`) enthält Auszüge der Unterlagen und gehört nicht in öffentliche Repositories.
 

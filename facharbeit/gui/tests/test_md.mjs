@@ -1,0 +1,79 @@
+// Run: node facharbeit/gui/tests/test_md.mjs  (plain Node, no dependencies)
+import assert from "node:assert/strict";
+import { renderMarkdown as md } from "../fisi_gui/static/md.js";
+
+let failed = 0;
+const test = (name, fn) => {
+  try { fn(); console.log("ok  ", name); } catch (e) { failed++; console.log("FAIL", name, "\n    ", e.message.split("\n")[0]); }
+};
+const time = (s) => { const t = performance.now(); md(s); return performance.now() - t; };
+
+test("runtime: pathological inputs stay fast", () => {
+  const n = 200000;
+  const cases = ["[".repeat(n), "[a".repeat(n / 2), "[[".repeat(n / 2), "[[OFFEN:".repeat(n / 8),
+    "[x](http://".repeat(n / 11), "`".repeat(n), "`x".repeat(n / 2), "**".repeat(n / 2), " *a".repeat(n / 3),
+    "| a |\n|---|\n" + "|".repeat(n), "-".repeat(n), "[[a]".repeat(n / 4)];
+  for (const c of cases) { const ms = time(c); assert.ok(ms < 1000, `${c.slice(0, 12)}... took ${Math.round(ms)}ms`); }
+});
+
+test("code spans stay literal", () => {
+  assert.equal(md("`**x** [a](https://e.com) *y*`"), "<p><code>**x** [a](https://e.com) *y*</code></p>");
+  assert.equal(md("`<b>`"), "<p><code>&lt;b&gt;</code></p>");
+});
+
+test("emphasis may span code spans, slots cannot be forged", () => {
+  assert.equal(md("**a `b` c**"), "<p><strong>a <code>b</code> c</strong></p>");
+  assert.equal(md("x \u00000\u0000 `<i>`"), "<p>x 0 <code>&lt;i&gt;</code></p>");
+});
+
+test("escaping", () => {
+  const out = md('<script>alert(1)</script> <img src=x onerror=alert(1)> "q" \'s\'');
+  assert.ok(!/<script|<img/.test(out));
+  assert.ok(out.includes("&lt;script&gt;") && out.includes("&quot;q&quot;"));
+});
+
+test("only http(s) links", () => {
+  assert.ok(!md("[x](javascript:alert(1))").includes("<a "));
+  assert.ok(!md("[x](data:text/html,hi)").includes("<a "));
+  assert.ok(md("[x](https://e.com/a?b=1&c=2)").includes('href="https://e.com/a?b=1&amp;c=2"'));
+});
+
+test("quotes in URLs cannot leave the attribute", () => {
+  const out = md('[x](https://e.com/"onmouseover="alert(1))');
+  const attrs = [...out.match(/<a ([^>]*)>/)[1].matchAll(/([\w-]+)="/g)].map(m => m[1]);
+  assert.deepEqual(attrs, ["href", "title", "target", "rel"], out);
+  assert.ok(out.includes("&quot;"));
+  assert.equal((out.match(/<a /g) || []).length, 1);
+});
+
+test("link title shows the escaped target", () => {
+  const out = md("[Text](https://example.org/p?a=1&b=2)");
+  assert.ok(out.includes('title="https://example.org/p?a=1&amp;b=2"'));
+  assert.ok(out.includes('rel="noopener noreferrer"') && out.includes('target="_blank"'));
+});
+
+test("link targets are not formatted", () => {
+  const out = md("[a](https://e.com/**b**/*c*)");
+  assert.ok(!out.includes("<strong>") && !out.includes("<em>"), out);
+});
+
+test("brackets in link text", () => {
+  assert.ok(md("[siehe [1]](https://e.com)").includes('href="https://e.com"'));
+});
+
+test("normal formatting", () => {
+  assert.equal(md("**fett** und *kursiv*"), "<p><strong>fett</strong> und <em>kursiv</em></p>");
+  assert.equal(md("# T"), "<h2>T</h2>");
+  assert.equal(md("- a\n- b"), "<ul><li>a</li><li>b</li></ul>");
+  assert.equal(md("1. a"), "<ol><li>a</li></ol>");
+  assert.ok(md("- [x] done").includes('type="checkbox" disabled checked'));
+  assert.ok(md("| a | b |\n|---|---|\n| 1 | 2 |").includes("<th>a</th>"));
+  assert.equal(md("---x\n"), "<p>---x</p>");
+  assert.equal(md("> zitat"), "<blockquote>zitat</blockquote>");
+  assert.equal(md("[[OFFEN: Datum]]"), '<p><mark class="marker">OFFEN: Datum</mark></p>');
+  assert.equal(md("```\n<b>\n```"), "<pre><code>&lt;b&gt;</code></pre>");
+  assert.equal(md("<!-- c -->\ntext"), "<p>text</p>");
+});
+
+if (failed) { console.log(`${failed} failed`); process.exit(1); }
+console.log("all passed");

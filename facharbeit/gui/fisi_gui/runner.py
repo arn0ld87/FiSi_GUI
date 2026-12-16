@@ -9,8 +9,10 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import uuid
@@ -19,6 +21,11 @@ from pathlib import Path
 from typing import Callable
 
 SCRIPT_TIMEOUT = 300  # seconds; pandoc/typst can be slow
+JOB_TIMEOUT = 3600    # seconds; a full review takes minutes, not hours
+JOB_EVENTS_MAX = 5000  # events kept per run
+JOBS_KEPT = 20        # finished runs kept in memory; older ones live in the history
+STDERR_MAX = 16_000   # characters of stderr kept per run
+KILL_GRACE = 5        # seconds between asking a process to stop and killing it
 DOC_SUFFIXES = {".md", ".txt", ".docx", ".odt", ".rtf", ".html", ".pdf", ".csv"}
 TEXT_SUFFIXES = {".md", ".txt", ".csv", ".html"}
 MAX_PREVIEW = 1_000_000  # bytes of a file shown in the inspector
@@ -159,11 +166,13 @@ def copy_template(skill_dir: Path, project_dir: Path, name: str, target: str) ->
     if Path(rel).suffix.lower() != src.suffix:
         rel += src.suffix
     dst = resolve_in(project_dir, rel)
-    if dst.exists():
-        raise UserError(f"{rel} gibt es im Projektordner schon. Anderen Namen wählen; nichts wurde überschrieben.")
     if not dst.parent.is_dir():
         raise UserError(f"Ordner fehlt im Projektordner: {Path(rel).parent}")
-    shutil.copyfile(src, dst)
+    try:
+        with dst.open("xb") as fh:  # exclusive: refuses an existing file without a gap between check and write
+            fh.write(src.read_bytes())
+    except FileExistsError:
+        raise UserError(f"{rel} gibt es im Projektordner schon. Anderen Namen wählen; nichts wurde überschrieben.") from None
     return str(dst.relative_to(project_dir))
 
 
@@ -276,6 +285,14 @@ def _limit_arg(value, name: str, whole: bool = False) -> str:
     return str(int(float(s)))
 
 
+def _text_arg(value, name: str) -> str:
+    """Free text for the command line. A leading dash would be read as an option."""
+    s = str(value).strip()
+    if s.startswith("-"):
+        raise UserError(f"{name} darf nicht mit einem Bindestrich beginnen: {s[:40]}")
+    return s
+
+
 def _profile_key(skill_dir: Path, group: str, value) -> str:
     key = str(value).strip()
     known = {p["key"] for p in profiles(skill_dir)[group]}
@@ -339,13 +356,13 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
             if _filled(params, "laufend"):
                 cmd += ["--laufend", _float_arg(params["laufend"], "Laufende Kosten")]
             if _filled(params, "periode"):
-                cmd += ["--periode", str(params["periode"]).strip()[:20]]
+                cmd += ["--periode", _text_arg(params["periode"], "Periode")[:20]]
         elif sub == "nwa":
             cmd += ["nwa", str(resolve_in(project_dir, params.get("file", "")))]
             if _filled(params, "skala"):
-                cmd += ["--skala", str(params["skala"]).strip()[:10]]
+                cmd += ["--skala", _text_arg(params["skala"], "Skala")[:10]]
         elif sub == "kosten":
-            posten = [p.strip() for p in str(params.get("posten", "")).splitlines() if p.strip()]
+            posten = [_text_arg(p, "Posten") for p in str(params.get("posten", "")).splitlines() if p.strip()]
             if not posten:
                 raise UserError("Mindestens ein Posten nötig, z. B. Prüfling:40h*15")
             cmd += ["kosten", "--posten", *posten]
@@ -355,7 +372,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
             if _filled(params, "stunden"):
                 cmd += ["--stunden", _float_arg(params["stunden"], "Stunden")]
         elif sub == "tco":
-            alts = [a.strip() for a in str(params.get("alternativen", "")).splitlines() if a.strip()]
+            alts = [_text_arg(a, "Alternative") for a in str(params.get("alternativen", "")).splitlines() if a.strip()]
             if not alts:
                 raise UserError("Mindestens eine Alternative nötig, z. B. A:einmalig=5000,jaehrlich=1200")
             cmd += ["tco", "--jahre", _limit_arg(params.get("jahre", ""), "Jahre", whole=True)]
@@ -405,7 +422,7 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
     if action in JSON_ACTIONS:
         cmd.append("--json")
     try:
-        proc = subprocess.run(cmd, cwd=project_dir, capture_output=True, text=True,
+        proc = subprocess.run(cmd, cwd=project_dir, capture_output=True, text=True, errors="replace",
                               timeout=SCRIPT_TIMEOUT, env={**os.environ, **extra})
     except subprocess.TimeoutExpired:
         return ScriptResult(action, cmd, 124, "", f"Abbruch nach {SCRIPT_TIMEOUT} s.", extra)
@@ -443,6 +460,17 @@ class History:
                 out.append(entry)
         return out
 
+    def _write(self, lines: list[str]) -> None:
+        """Replace the file in one step: a crash or a parallel reader never sees half of it."""
+        fd, tmp = tempfile.mkstemp(dir=self.path.parent, prefix=".verlauf-")  # created with mode 0600
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                fh.writelines(line + "\n" for line in lines)
+            os.replace(tmp, self.path)
+        except BaseException:
+            Path(tmp).unlink(missing_ok=True)
+            raise
+
     def add(self, entry: dict) -> dict:
         entry = {"id": uuid.uuid4().hex[:12], "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), **entry}
         line = json.dumps(entry, ensure_ascii=False)
@@ -458,10 +486,7 @@ class History:
             entries = self._read()[-(HISTORY_LIMIT - 1):]
             try:
                 self.path.parent.mkdir(exist_ok=True)
-                with self.path.open("w", encoding="utf-8") as fh:
-                    for old in entries:
-                        fh.write(json.dumps(old, ensure_ascii=False) + "\n")
-                    fh.write(line + "\n")
+                self._write([json.dumps(old, ensure_ascii=False) for old in entries] + [line])
             except OSError:
                 pass  # a read-only project folder must not break the run itself
         return entry
@@ -478,9 +503,7 @@ class History:
             else:
                 return False
             try:
-                with self.path.open("w", encoding="utf-8") as fh:
-                    for entry in entries:
-                        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+                self._write([json.dumps(entry, ensure_ascii=False) for entry in entries])
             except OSError:
                 return False
         return True
@@ -518,6 +541,10 @@ def script_summary(result: ScriptResult) -> str:
 # --------------------------------------------------------------------------- Claude Code
 
 PERMISSIONS = ("read", "edit")
+# Scripts a run may start. gen_commands.py and dist.sh change the skill itself and stay out.
+CLAUDE_SCRIPTS = ("check_antrag.py", "check_doc.py", "check_pdf.py", "wirtschaftlichkeit.py")
+_SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,127}")
+_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,127}")
 
 
 def claude_unsafe() -> bool:
@@ -533,9 +560,16 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
                      session_id: str | None, model: str | None) -> list[str]:
     if permission not in PERMISSIONS:
         raise UserError(f"Unbekannte Berechtigung: {permission}")
+    if session_id and not _SESSION_ID.fullmatch(session_id):
+        raise UserError("Ungültige Sitzungskennung.")
+    if model and not _MODEL.fullmatch(model):
+        raise UserError("Ungültiger Modellname.")
+    if prompt.startswith("-"):
+        prompt = " " + prompt  # an answer such as "- Punkt 1" is text, not an option
     scripts = skill_dir / "scripts"
     allowed = ["Read", "Glob", "Grep", "Skill",
-               f"Bash(python3 {scripts}/*)", f"Bash(bash {scripts}/export.sh *)"]
+               *(f"Bash(python3 {scripts}/{name} *)" for name in CLAUDE_SCRIPTS),
+               f"Bash(bash {scripts}/export.sh *)"]
     cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--add-dir", str(skill_dir)]
     if claude_unsafe():
@@ -561,6 +595,13 @@ def parse_stream_line(line: str) -> list[dict]:
         msg = json.loads(line)
     except json.JSONDecodeError:
         return [{"kind": "log", "text": line}]
+    try:
+        return _stream_events(msg)
+    except (AttributeError, TypeError):  # valid JSON in an unexpected shape must not end the run
+        return [{"kind": "log", "text": line[:2000]}]
+
+
+def _stream_events(msg: dict) -> list[dict]:
     t = msg.get("type")
     if t == "system" and msg.get("subtype") == "init":
         return [{"kind": "session", "session_id": msg.get("session_id"), "model": msg.get("model")}]
@@ -601,15 +642,21 @@ class Job:
     session_id: str | None = None
     started: float = field(default_factory=time.time)
     _proc: subprocess.Popen | None = None
+    _stopped: bool = False
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def add(self, ev: dict) -> None:
         with self._lock:
             if ev.get("session_id"):
                 self.session_id = ev["session_id"]
-            self.events.append(ev)
+            # The result and errors always get through; a flood of other events does not.
+            if len(self.events) < JOB_EVENTS_MAX or ev.get("kind") in {"result", "error"}:
+                self.events.append(ev)
+                if len(self.events) == JOB_EVENTS_MAX:
+                    self.events.append({"kind": "log", "text": "Zu viele Meldungen: Weitere werden nicht angezeigt."})
 
     def snapshot(self, since: int) -> dict:
+        since = max(since, 0)
         with self._lock:
             return {"id": self.id, "events": self.events[since:], "next": len(self.events),
                     "done": self.done, "exit_code": self.exit_code, "session_id": self.session_id,
@@ -619,25 +666,39 @@ class Job:
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self) -> None:
+        code, err, timer = 1, _Tail(STDERR_MAX), None
         try:
+            # Its own process group, so that a stop also reaches the tools Claude Code has started.
             self._proc = subprocess.Popen(self.cmd, cwd=self.cwd, stdout=subprocess.PIPE,
-                                          stderr=subprocess.PIPE, stdin=subprocess.DEVNULL,
-                                          text=True, bufsize=1)
+                                          stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, bufsize=1,
+                                          text=True, encoding="utf-8", errors="replace", start_new_session=True)
+            if self._stopped:  # cancelled while the process was starting
+                self._kill()
+            timer = threading.Timer(JOB_TIMEOUT, self.stop, args=(f"Abbruch nach {JOB_TIMEOUT // 60} Minuten.",))
+            timer.daemon = True
+            timer.start()
+            reader = threading.Thread(target=err.read, args=(self._proc.stderr,), daemon=True)
+            reader.start()
+            for line in self._proc.stdout:
+                for ev in parse_stream_line(line):
+                    self.add(ev)
+            code = self._proc.wait()
+            reader.join(timeout=2)
+            if code != 0 and err.text:
+                self.add({"kind": "error", "text": err.text[-4000:]})
         except OSError as exc:
+            code = 127
             self.add({"kind": "error", "text": f"Claude Code ließ sich nicht starten: {exc}"})
-            self._finish(127)
-            return
-        stderr_lines: list[str] = []
-        t = threading.Thread(target=lambda: stderr_lines.extend(self._proc.stderr), daemon=True)
-        t.start()
-        for line in self._proc.stdout:
-            for ev in parse_stream_line(line):
-                self.add(ev)
-        code = self._proc.wait()
-        t.join(timeout=2)
-        if code != 0 and stderr_lines:
-            self.add({"kind": "error", "text": "".join(stderr_lines)[-4000:]})
-        self._finish(code)
+        except Exception as exc:  # noqa: BLE001 - whatever happens, the run has to end for the UI
+            self.add({"kind": "error", "text": f"Interner Fehler beim Lesen der Ausgabe: {type(exc).__name__}"})
+        finally:
+            if timer:
+                timer.cancel()
+            if self._proc and self._proc.poll() is None:
+                self._kill()
+            if self._proc:
+                self._proc.stdout.close()
+            self._finish(code)
 
     def _finish(self, code: int) -> None:
         if self.on_done:
@@ -651,9 +712,49 @@ class Job:
             self.done = True
 
     def cancel(self) -> None:
+        self.stop("Abgebrochen.")
+
+    def stop(self, reason: str) -> None:
+        with self._lock:
+            if self.done or self._stopped:
+                return
+            self._stopped = True
+        self.add({"kind": "log", "text": reason})
         if self._proc and self._proc.poll() is None:
-            self._proc.terminate()
-            self.add({"kind": "log", "text": "Abgebrochen."})
+            self._kill()
+
+    def _signal(self, name: str) -> None:
+        try:
+            if hasattr(os, "killpg"):
+                os.killpg(self._proc.pid, getattr(signal, name))
+            elif name == "SIGTERM":
+                self._proc.terminate()
+            else:
+                self._proc.kill()
+        except OSError:
+            pass  # already gone
+
+    def _kill(self) -> None:
+        """Ask the whole process group to stop, then insist."""
+        self._signal("SIGTERM")
+        try:
+            self._proc.wait(timeout=KILL_GRACE)
+        except subprocess.TimeoutExpired:
+            pass
+        self._signal("SIGKILL")
+
+
+class _Tail:
+    """Keeps the end of a stream without holding all of it."""
+
+    def __init__(self, limit: int) -> None:
+        self.limit = limit
+        self.text = ""
+
+    def read(self, stream) -> None:
+        with stream:
+            while chunk := stream.read(4096):
+                self.text = (self.text + chunk)[-self.limit:]
 
 
 class JobStore:
@@ -665,9 +766,19 @@ class JobStore:
                on_done: Callable[[Job], None] | None = None) -> Job:
         job = Job(id=uuid.uuid4().hex, cmd=cmd, cwd=cwd, meta=meta or {}, on_done=on_done)
         with self._lock:
+            finished = [k for k, j in self._jobs.items() if j.done]
+            for k in finished[:max(len(finished) - JOBS_KEPT + 1, 0)]:
+                del self._jobs[k]
             self._jobs[job.id] = job
         job.start()
         return job
+
+    def stop_all(self) -> None:
+        """Runs have their own process group, so ending the server must end them too."""
+        with self._lock:
+            running = [j for j in self._jobs.values() if not j.done]
+        for job in running:
+            job.stop("Oberfläche beendet.")
 
     def get(self, job_id: str) -> Job | None:
         with self._lock:
