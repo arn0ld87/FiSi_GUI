@@ -1,11 +1,14 @@
 import { FileExistsError, loadBackend } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
+import { createCalc } from "./calc/view.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
 /** Guide of the web version; null where the backend has none. */
 let guide = null;
+/** Calculators; only where the backend writes files and calculates live. */
+let calc = null;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
@@ -98,6 +101,8 @@ const MATERIAL = [
   { view: "library", label: "Nachschlagen", icon: "book", sub: "Lernbeispiele und Referenzen des Skills lesen" },
   { view: "history", label: "Verlauf", icon: "clock", sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
 ];
+const CALC_VIEW = { view: "calc", label: "Rechner", icon: "coins", sub: "Amortisation, Kosten und Nutzwertanalyse mit Reglern" };
+const materialViews = () => (calc ? [CALC_VIEW, ...MATERIAL] : MATERIAL);
 const PLAN_VIEW = { view: "plan", label: "Fahrplan", sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen" };
 const setupView = () => ({ view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub });
 const TOOLS = [
@@ -1197,7 +1202,7 @@ function renderChrome() {
   $("#nav-phases").replaceChildren(...planItem, ...info.phases.map((p, i) => h("li", {},
     h("button", { type: "button", class: "side-item", dataset: { view: `phase:${p.key}` }, onclick: () => go(`phase:${p.key}`) },
       h("span", { class: "step", "aria-hidden": "true", text: String(i + 1) }), h("span", { text: p.label })))));
-  $("#nav-material-list").replaceChildren(...MATERIAL.map(m => h("li", {},
+  $("#nav-material-list").replaceChildren(...materialViews().map(m => h("li", {},
     h("button", { type: "button", class: "side-item", dataset: { view: m.view }, onclick: () => go(m.view) },
       icon(m.icon), h("span", { text: m.label }),
       m.view === "history" ? h("span", { class: "side-count", id: "count-history" }) : null))));
@@ -1213,7 +1218,7 @@ function markNav() {
 
 function go(view) {
   const p = view.startsWith("phase:") ? phase(view.slice(6)) : null;
-  const material = [...MATERIAL, setupView(), ...(guide ? [PLAN_VIEW] : [])].find(m => m.view === view);
+  const material = [...materialViews(), setupView(), ...(guide ? [PLAN_VIEW] : [])].find(m => m.view === view);
   if (!p && !material) return go(`phase:${state.info.phases[0].key}`);
   state.view = view;
   $("#app").dataset.sidebar = "closed";
@@ -1226,6 +1231,7 @@ function go(view) {
   markNav();
   if (p) viewPhase(p);
   else if (view === "plan") guide.viewPlan();
+  else if (view === "calc") calc.viewCalc(state.selected.calc, row, mount);
   else if (view === "templates") viewTemplates();
   else if (view === "library") viewLibrary();
   else if (view === "history") viewHistory();
@@ -1267,6 +1273,7 @@ function bindChrome() {
         openTool, go, rerender: () => go(state.view) });
       await guide.load();
     }
+    if (backend.can.write) calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles });
   } catch (e) {
     $("#boot").textContent = e.message;
     return;

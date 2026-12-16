@@ -35,8 +35,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _markdown import zahl  # noqa: E402
 
 
+def deutsch(x: float, stellen: int) -> str:
+    """Zahl in deutscher Schreibweise: 1.576,8 statt 1,576.8."""
+    return f"{x:,.{stellen}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
 def eur(x: float) -> str:
-    return f"{x:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+    return f"{deutsch(x, 2)} €"
 
 
 class Eingabefehler(Exception):
@@ -176,7 +181,7 @@ def cmd_tco(a):
 
 def cmd_strom(a):
     kwh = a.watt / 1000 * a.stunden
-    print(f"{a.watt:g} W × {a.stunden:g} h = {kwh:,.1f} kWh × {a.preis:g} €/kWh = {eur(kwh * a.preis)} pro Jahr")
+    print(f"{a.watt:g} W × {a.stunden:g} h = {deutsch(kwh, 1)} kWh × {str(a.preis).replace('.', ',')} €/kWh = {eur(kwh * a.preis)} pro Jahr")
 
 
 def main():

@@ -6,6 +6,7 @@
  * @property {boolean} ai             runs with Claude (prompt, startRun, runStatus, cancelRun)
  * @property {boolean} projectFolder  project is a folder on disk (setProject); otherwise files are added to the browser
  * @property {boolean} guide          plan, next step and tasks (guide, progress, exportProject …)
+ * @property {boolean} [write]        writes files and calculates live (saveFile, calculate): calculators and editor
  * @property {string[]} actions       local actions runScript accepts
  */
 
@@ -59,6 +60,8 @@
  * @property {(kind: string, name: string) => Promise<{text: string}>} libraryDoc
  * @property {(name: string, target: string) => Promise<string>} copyTemplate  path of the copy; never overwrites
  * @property {(action: string, params: Object, onstatus?: (text: string) => void) => Promise<ScriptResult>} runScript
+ * @property {(params: Object, csv?: string) => Promise<ScriptResult>} [calculate]  wirtschaftlichkeit without a history entry
+ * @property {(path: string, text: string) => Promise<string>} [saveFile]  creates or replaces a text file; returns its path
  * @property {() => Promise<Object[]>} history
  * @property {(id: string) => Promise<Object>} historyEntry
  * @property {() => Promise<void>} clearHistory
