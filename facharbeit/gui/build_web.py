@@ -69,8 +69,9 @@ WORK_PHASE = {"key": "durchfuehrung", "label": "Durchführung", "modes": [], "ac
               "hint": "Das genehmigte Projekt umsetzen und dabei alles festhalten"}
 
 # 'wasm-unsafe-eval' is what Pyodide needs to start; plain eval stays forbidden.
+# connect-src https: lets the page reach the Claude endpoint the user enters (ADR 0004); scripts stay 'self' only.
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; "
-       "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'")
+       "connect-src 'self' https:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'")
 # The host must send these too: a worker takes its policy from its own response, not from the page.
 HEADERS = {"Content-Security-Policy": CSP + "; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff",
            "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"}
@@ -153,6 +154,7 @@ def build(out: Path, pyodide: Path, pdfjs: Path, skill: Path = SKILL) -> None:
     write_json(out / "skill" / "library.json", library)
     write_json(out / "skill" / "guide.json", guide_data(skill))
     write_json(out / "skill" / "antrag.json", antrag_data(skill))
+    write_json(out / "skill" / "ai.json", modes.api_material(skill))
     for kind, items in library.items():
         (out / "skill" / kind).mkdir()
         for item in items:

@@ -122,6 +122,23 @@ PRUEFERROLLEN = {"vorschlagen": "", "fachlich": "fachlich-technisch", "wirtschaf
                  "kritisch": "kritisch nachhakend", "gemischt": "gemischt"}
 
 
+API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über die Claude-API, nicht in Claude Code.
+- Du hast keinen Dateizugriff und kannst nichts ausführen. Der Skill `abschlussarbeit` steht vollständig unten. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten.
+- Dateien des Nutzers stehen in seiner Nachricht unter „===== Datei: …“. Fehlt eine genannte Datei dort, sag das und rate nicht.
+- Skripte aus `scripts/` kannst Du nicht starten. Verweise stattdessen auf die Prüfungen der App: „Antrag nachrechnen“, „Dokument prüfen“ und „Wirtschaftlichkeit rechnen“.
+- Du kannst keine Dateien schreiben. Gib Text zum Übernehmen als Markdown aus und sag, in welche Datei er gehört."""
+
+
+def api_material(skill_dir: Path) -> dict:
+    """System text and command wrappers for a run through the Messages API (web and iPhone)."""
+    parts = [API_PREAMBLE, f"===== SKILL.md =====\n{(skill_dir / 'SKILL.md').read_text(encoding='utf-8')}"]
+    for sub, pattern in (("modes", "*.md"), ("references", "*.md"), ("profiles", "profile.json")):
+        for path in sorted((skill_dir / sub).glob(pattern)):
+            parts.append(f"===== {sub}/{path.name} =====\n{path.read_text(encoding='utf-8')}")
+    return {"system": "\n\n".join(parts), "commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
+            "rollen": PRUEFERROLLEN}
+
+
 def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "") -> str:
     """Fill $ARGUMENTS of the command wrapper with file, examiner role and request."""
     parts = []

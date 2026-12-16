@@ -99,6 +99,8 @@ function localTime(d = new Date()) {
 /** Entries above ENTRY_MAX lose their raw output; also applied to imported projects. */
 function capped(entry) {
   if (JSON.stringify(entry).length <= ENTRY_MAX) return entry;
+  // A Claude conversation keeps what was said, but can no longer be continued after a reload.
+  if (entry.art === "claude") { const { messages, ...rest } = entry; return rest; }
   return { ...entry, result: { ...entry.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
 }
 
@@ -123,5 +125,11 @@ export async function historySummaries() {
 export async function getHistory(id) {
   return done((await open()).transaction("history").objectStore("history").index("id").get(id));
 }
+
+/** Changes fields of one stored entry, for example a Claude conversation that went on. */
+export const updateHistory = (id, patch) => write(["history"], tx => {
+  const req = tx.objectStore("history").index("id").openCursor(id);
+  req.onsuccess = () => { const c = req.result; if (c) c.update(capped({ ...c.value, ...patch })); };
+});
 
 export const clearHistory = () => write(["history"], tx => { tx.objectStore("history").clear(); });

@@ -1,0 +1,279 @@
+// Claude (or another model) for the web and iPhone version, where there is no Claude Code.
+// Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
+// Endpoint, key and model are entered by the user and kept in this browser only (localStorage);
+// the key goes to that endpoint and nowhere else. See docs/adr/0004-claude-api-own-endpoint.md.
+
+const SETTINGS = "fisi-claude-api";
+export const FORMATS = ["openai", "anthropic"];
+const ANTHROPIC_DEFAULTS = { endpoint: "https://api.anthropic.com", model: "claude-opus-5-5" };
+const MAX_TOKENS = 32000;            // Anthropic only; OpenAI-compatible servers use their own limit
+const FILE_MAX = 400_000;            // characters of one project file put into a request
+const FLUSH_MS = 400;                // how often streamed text is handed to the page
+// Server-side fallback on refusals exists only on the Anthropic API and for these models.
+const FALLBACK_MODELS = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"];
+
+export function getSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SETTINGS) || "null");
+    if (s && s.endpoint && s.key && s.model) return { format: FORMATS.includes(s.format) ? s.format : "anthropic", endpoint: s.endpoint, key: s.key, model: s.model };
+  } catch { /* broken entry counts as none */ }
+  return null;
+}
+
+/** Normalises and stores the settings; throws on an address that is not https or a missing field. */
+export function saveSettings({ format = "openai", endpoint, key, model }) {
+  if (!FORMATS.includes(format)) throw new Error("Unbekannte Schnittstelle.");
+  const clean = normalEndpoint(endpoint, format);
+  if (!String(key || "").trim()) throw new Error("Der API-Key fehlt.");
+  const m = String(model || "").trim() || (format === "anthropic" ? ANTHROPIC_DEFAULTS.model : "");
+  if (!m) throw new Error("Das Modell fehlt. Trag den Namen ein, den Dein Endpunkt erwartet.");
+  localStorage.setItem(SETTINGS, JSON.stringify({ format, endpoint: clean, key: key.trim(), model: m }));
+  return getSettings();
+}
+
+export const clearSettings = () => localStorage.removeItem(SETTINGS);
+
+/**
+ * Anthropic: the base address, without /v1 or /v1/messages.
+ * OpenAI-compatible: the base URL as the OpenAI SDKs take it (usually ending in /v1), without /chat/completions.
+ */
+export function normalEndpoint(raw, format = "openai") {
+  const text = String(raw || "").trim() || (format === "anthropic" ? ANTHROPIC_DEFAULTS.endpoint : "");
+  if (!text) throw new Error("Der Endpunkt fehlt, zum Beispiel https://mein-server.example/v1.");
+  let url;
+  try { url = new URL(text); }
+  catch { throw new Error("Der Endpunkt ist keine gültige Adresse, zum Beispiel https://mein-server.example/v1."); }
+  if (url.protocol !== "https:") throw new Error("Der Endpunkt muss mit https:// beginnen. Unverschlüsselt schickt die App keinen Key.");
+  if (url.search || url.hash || url.username || url.password) throw new Error("Der Endpunkt darf keine Parameter und keine Zugangsdaten enthalten.");
+  let path = url.pathname.replace(/\/+$/, "");
+  path = format === "anthropic" ? path.replace(/\/v1(\/messages)?$/, "") : path.replace(/\/chat\/completions$/, "");
+  return `${url.origin}${path}`;
+}
+
+export const where = s => new URL(s.endpoint).host;
+const isAnthropicHost = s => new URL(s.endpoint).host === "api.anthropic.com";
+
+/** One SSE stream: hands every `data:` payload to `onevent`; stops at [DONE]. */
+async function readSse(res, onevent) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    let cut;
+    while ((cut = buf.indexOf("\n\n")) >= 0) {
+      const raw = buf.slice(0, cut);
+      buf = buf.slice(cut + 2);
+      const data = raw.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trim()).join("\n");
+      if (!data) continue;
+      if (data === "[DONE]") return;
+      let ev;
+      try { ev = JSON.parse(data); } catch { continue; }
+      onevent(ev);
+    }
+  }
+}
+
+const streamError = e => new Error(`Der Endpunkt hat den Lauf abgebrochen: ${e?.message || e?.type || "unbekannter Fehler"}`);
+
+const ANTHROPIC = {
+  label: "Messages-API (/v1/messages)",
+  url: s => `${s.endpoint}/v1/messages`,
+  headers(s) {
+    const h = { "content-type": "application/json", "anthropic-version": "2023-06-01",
+      "x-api-key": s.key, "anthropic-dangerous-direct-browser-access": "true" };
+    if (!isAnthropicHost(s)) h.authorization = `Bearer ${s.key}`;   // routers and proxies often read this one
+    if (isAnthropicHost(s) && FALLBACK_MODELS.includes(s.model)) h["anthropic-beta"] = "server-side-fallback-2026-07-01";
+    return h;
+  },
+  body(s, system, messages) {
+    const body = { model: s.model, max_tokens: MAX_TOKENS, stream: true,
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages };
+    if (isAnthropicHost(s) && FALLBACK_MODELS.includes(s.model)) body.fallbacks = "default";
+    return body;
+  },
+  testBody: s => ({ model: s.model, max_tokens: 64, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
+  // Calls ontext(index, piece, final) and returns the stop reason in the app's words.
+  async read(res, ontext) {
+    let block = -1;
+    let stop = "";
+    await readSse(res, ev => {
+      if (ev.type === "content_block_start" && ev.content_block?.type === "text") { block = ev.index; ontext(block, ev.content_block.text || "", false); }
+      else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") ontext(ev.index, ev.delta.text, false);
+      else if (ev.type === "content_block_stop" && ev.index === block) ontext(block, "", true);
+      else if (ev.type === "message_delta") stop = ev.delta?.stop_reason || stop;
+      else if (ev.type === "error") throw streamError(ev.error);
+    });
+    return stop === "refusal" ? "refusal" : stop === "max_tokens" ? "length" : "end";
+  },
+};
+
+const OPENAI = {
+  label: "Chat-Completions-API (/chat/completions)",
+  url: s => `${s.endpoint}/chat/completions`,
+  headers: s => ({ "content-type": "application/json", authorization: `Bearer ${s.key}` }),
+  body: (s, system, messages) => ({ model: s.model, stream: true, messages: [{ role: "system", content: system }, ...messages] }),
+  testBody: s => ({ model: s.model, max_tokens: 16, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
+  async read(res, ontext) {
+    let stop = "";
+    await readSse(res, ev => {
+      if (ev.error) throw streamError(ev.error);
+      const choice = ev.choices?.[0];
+      if (!choice) return;
+      if (choice.delta?.content) ontext(0, choice.delta.content, false);
+      if (choice.finish_reason) stop = choice.finish_reason;
+    });
+    ontext(0, "", true);
+    return stop === "content_filter" ? "refusal" : stop === "length" ? "length" : "end";
+  },
+};
+
+const PROVIDERS = { anthropic: ANTHROPIC, openai: OPENAI };
+
+async function failure(res, provider) {
+  let detail = "";
+  try { const j = await res.json(); detail = j?.error?.message || j?.message || j?.detail || ""; } catch { /* no JSON */ }
+  if (typeof detail !== "string") detail = JSON.stringify(detail);
+  const hint = res.status === 401 || res.status === 403 ? "Endpunkt oder API-Key stimmen nicht."
+    : res.status === 404 ? `Unter diesem Endpunkt gibt es keine ${provider.label}. Prüfe Adresse und Schnittstelle.`
+    : res.status === 429 ? "Zu viele Anfragen oder kein Guthaben. Später noch einmal versuchen."
+    : res.status >= 500 ? "Der Server des Endpunkts hat einen Fehler gemeldet." : "Die Anfrage wurde abgelehnt.";
+  return new Error(`${hint} (HTTP ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""})`);
+}
+
+const unreachable = s => new Error(`${where(s)} ist nicht erreichbar oder lässt Anfragen aus der App nicht zu (CORS). `
+  + "Prüfe Adresse und Verbindung. Ein eigener Proxy muss Anfragen aus dem Browser erlauben.");
+
+/** One short request, to check endpoint, key and model before the first real run. */
+export async function testSettings(s) {
+  const P = PROVIDERS[s.format];
+  let res;
+  try {
+    res = await fetch(P.url(s), { method: "POST", headers: P.headers(s), body: JSON.stringify(P.testBody(s)) });
+  } catch { throw unreachable(s); }
+  if (!res.ok) throw await failure(res, P);
+  const j = await res.json().catch(() => null);
+  return { model: j?.model || s.model };
+}
+
+/**
+ * Runs in the shape of the local server's /api/claude jobs: startRun, runStatus(id, since), cancelRun.
+ * @param {{ material: () => Promise<Object>, fileText: (path: string) => Promise<string|null>,
+ *           history: { add: Function, update: Function, get: Function } }} deps
+ */
+export function createApiRuns({ material, fileText, history }) {
+  const jobs = new Map();
+  const sessions = new Map();    // session id -> messages of the conversation so far
+
+  const prompt = async req => {
+    const m = await material();
+    const key = String(req.mode || "");
+    if (!m.commands[key]) throw new Error(`Unbekannter Modus: ${key}`);
+    const args = [];
+    if (req.file) args.push(`Datei: ${req.file}`);
+    if (key === "fachgespraech" && m.rollen[req.rolle]) args.push(`Prüferrolle: ${m.rollen[req.rolle]}`);
+    if (String(req.request || "").trim()) args.push(String(req.request).trim());
+    const argText = args.join("\n") || "(kein Anliegen angegeben – frag nach, was fehlt)";
+    const t = m.commands[key];
+    return t.includes("$ARGUMENTS") ? t.replace("$ARGUMENTS", argText) : `${t}\n\nAnliegen/Datei: ${argText}`;
+  };
+
+  const attach = async (name, label) => {
+    const text = await fileText(name);
+    if (text == null) return "";
+    const cut = text.length > FILE_MAX ? `${text.slice(0, FILE_MAX)}\n\n[… gekürzt: Datei länger als ${FILE_MAX} Zeichen]` : text;
+    return `\n\n===== ${label}: ${name} =====\n${cut}`;
+  };
+
+  const startRun = async req => {
+    const saved = getSettings();
+    if (!saved) throw new Error("Claude ist noch nicht eingerichtet. Trag Endpunkt und API-Key unter „Deine Dateien“ ein.");
+    const s = { ...saved, model: String(req.model || "").trim() || saved.model };
+    const m = await material();
+    let messages;
+    let entry = null;
+    const echo = String(req.request || "").trim();
+    if (req.followup) {
+      if (!echo) throw new Error("Die Rückfrage ist leer.");
+      entry = req.history_id ? await history.get(req.history_id) : null;
+      const before = sessions.get(req.session_id) || entry?.messages;
+      if (!before) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
+      messages = [...before, { role: "user", content: echo }];
+    } else {
+      let content = await prompt(req);
+      if (req.file) content += await attach(req.file, "Datei");
+      if (req.file !== "projektakte.md") content += await attach("projektakte.md", "Projektakte (Kontext)");
+      messages = [{ role: "user", content }];
+    }
+
+    const id = crypto.randomUUID();
+    const session = req.followup && req.session_id ? req.session_id : crypto.randomUUID();
+    const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
+      answered: Boolean(req.followup), controller: new AbortController() };
+    jobs.set(id, job);
+    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
+    return id;
+  };
+
+  async function run(job, s, system, messages, info) {
+    const texts = [];
+        let failed = false;
+    let last = 0;
+    const push = (i, final) => job.events.push({ kind: "text", block: `${job.session_id}-${messages.length}-${i}`, text: texts[i], partial: !final });
+    try {
+      const P = PROVIDERS[s.format];
+      let res;
+      try {
+        res = await fetch(P.url(s), { method: "POST", headers: P.headers(s),
+          body: JSON.stringify(P.body(s, system, messages)), signal: job.controller.signal });
+      } catch (e) { if (e.name === "AbortError") throw e; throw unreachable(s); }
+      if (!res.ok) throw await failure(res, P);
+      const stop = await P.read(res, (i, t, final) => {
+        texts[i] = (texts[i] || "") + t;
+        const now = Date.now();
+        if (final || now - last > FLUSH_MS) { last = now; if (texts[i]) push(i, final); }
+      });
+      if (stop === "refusal") { failed = true; job.events.push({ kind: "error", text: "Das Modell hat diese Anfrage abgelehnt. Formuliere sie anders oder starte neu." }); }
+      else if (stop === "length") job.events.push({ kind: "log", text: "Die Antwort wurde an der Längengrenze abgeschnitten. Frag nach dem Rest." });
+    } catch (e) {
+      failed = true;
+      job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: e.message });
+    }
+    const answer = texts.filter(Boolean).join("\n\n");
+    if (answer) { sessions.set(job.session_id, [...messages, { role: "assistant", content: answer }]); job.answered = true; }
+    job.exit_code = failed ? 1 : 0;
+    // Keep only the last state of every text block for the history.
+    const finals = new Map();
+    for (const ev of job.events) if (ev.kind !== "text" || !ev.partial) finals.set(ev.block || finals.size + "x", ev);
+    const events = [{ kind: "user", text: info.echo }, ...[...finals.values()].map(({ partial, ...ev }) => ev)];
+    const kurz = failed ? "Fehler" : "Antwort liegt vor";
+    const convo = answer ? sessions.get(job.session_id) : messages.slice(0, -1);
+    try {
+      if (info.entry) {
+        await history.update(info.entry.id, { events: [...(info.entry.events || []), ...events], exit_code: job.exit_code, kurz,
+          messages: convo, session_id: job.session_id });
+      } else {
+        const stored = await history.add({ art: "claude", key: info.mode, label: "", datei: info.file, exit_code: job.exit_code,
+          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, events });
+        job.history_id = stored?.id || null;
+      }
+    } catch (e) { console.error("history", e); }
+    job.done = true;
+  }
+
+  return {
+    prompt,
+    startRun,
+    runStatus: async (id, since) => {
+      const job = jobs.get(id);
+      if (!job) throw new Error("Lauf nicht gefunden.");
+      const snap = { events: job.events.slice(since), next: job.events.length, done: job.done,
+        session_id: job.answered ? job.session_id : null, history_id: job.history_id };
+      if (job.done) { snap.exit_code = 0; jobs.delete(id); }   // errors are shown as events already
+      return snap;
+    },
+    cancelRun: async id => { jobs.get(id)?.controller.abort(); },
+  };
+}
