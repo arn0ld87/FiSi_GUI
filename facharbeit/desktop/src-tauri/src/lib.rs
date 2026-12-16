@@ -43,12 +43,20 @@ mod local {
             parts.push(p);
         }
         let sep = if cfg!(windows) { ";" } else { ":" };
-        parts.into_iter().filter(|p| !p.is_empty()).collect::<Vec<_>>().join(sep)
+        parts
+            .into_iter()
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>()
+            .join(sep)
     }
 
     fn find(name: &str, path: &str) -> Option<PathBuf> {
         let sep = if cfg!(windows) { ';' } else { ':' };
-        let exts: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
+        let exts: &[&str] = if cfg!(windows) {
+            &[".exe", ".cmd", ".bat"]
+        } else {
+            &[""]
+        };
         for dir in path.split(sep).filter(|d| !d.is_empty()) {
             for ext in exts {
                 let cand = Path::new(dir).join(format!("{name}{ext}"));
@@ -65,7 +73,10 @@ mod local {
         for name in ["python3", "python"] {
             if let Some(bin) = find(name, path) {
                 let ok = Command::new(&bin)
-                    .args(["-c", "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)"])
+                    .args([
+                        "-c",
+                        "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)",
+                    ])
                     .env("PATH", path)
                     .stdin(Stdio::null())
                     .stdout(Stdio::null())
@@ -98,10 +109,14 @@ mod local {
             return;
         }
         let Some(py) = python(&path) else { return };
-        let Ok(res) = app.path().resource_dir() else { return };
+        let Ok(res) = app.path().resource_dir() else {
+            return;
+        };
         let script = res.join("fisi").join("gui").join("fisi-gui.py");
         let skill = res.join("fisi").join("abschlussarbeit");
-        let Some(project) = project_dir(&app) else { return };
+        let Some(project) = project_dir(&app) else {
+            return;
+        };
         if !script.is_file() || !skill.join("SKILL.md").is_file() {
             return;
         }
@@ -161,7 +176,10 @@ mod local {
             // SIGTERM first: the server then stops its running Claude jobs before it exits.
             #[cfg(unix)]
             {
-                let _ = Command::new("kill").arg("-TERM").arg(child.id().to_string()).status();
+                let _ = Command::new("kill")
+                    .arg("-TERM")
+                    .arg(child.id().to_string())
+                    .status();
                 for _ in 0..30 {
                     if matches!(child.try_wait(), Ok(Some(_))) {
                         return;
