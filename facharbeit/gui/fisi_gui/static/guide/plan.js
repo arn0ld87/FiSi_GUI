@@ -60,7 +60,7 @@ export const STUFE_LAIE = {
 };
 
 const INLINE = { "P-A": "ein Ablehnungsgrund", "P-H": "ein Hinweis der Prüfer", "E": "Empfehlung:", "V": "Pflicht:", "NV": "nicht sicher belegt" };
-const REFERENCE = { "ihk-anforderungen": "IHK-Anforderungen", "dokumentarten": "Dokumentarten", "qualitaetspruefung": "Qualitätsprüfung" };
+export const REFERENCE = { "ihk-anforderungen": "IHK-Anforderungen", "dokumentarten": "Dokumentationsarten", "qualitaetspruefung": "Qualitätsprüfung" };
 
 /** Skill wording -> wording for learners. Unknown codes stay visible, a test watches for them. */
 export function checklistText(text) {

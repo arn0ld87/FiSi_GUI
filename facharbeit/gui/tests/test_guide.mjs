@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { STUFE_LAIE, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { compare, findingsOf, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -110,6 +110,11 @@ test("Checklisten ohne Fachkürzel, Wortlaut des Skills bleibt erhalten", () => 
     const out = checklistText(item.text);
     assert.ok(!jargon.test(out), `Fachkürzel übrig: ${out}`);
     assert.ok(out.length > item.text.length * 0.5, `zu viel gestrichen: ${out}`);
+  }
+  const library = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "library.json"), "utf8")).references;
+  for (const [file, label] of Object.entries(REFERENCE)) {
+    const entry = library.find(e => e.name === `${file}.md`);
+    assert.ok(entry && entry.title.startsWith(label), `„Nachschlagen“ zeigt ${file}.md nicht als „${label}“`);
   }
   assert.equal(checklistText("Summe höchstens 40 h (VO § 20) – Überschreitung ist [P-A]; [E] Rahmen sinnvoll ausschöpfen"),
     "Summe höchstens 40 h (Prüfungsverordnung) – Überschreitung ist ein Ablehnungsgrund; empfohlen: Rahmen sinnvoll ausschöpfen");
