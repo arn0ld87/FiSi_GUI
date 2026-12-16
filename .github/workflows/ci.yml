@@ -1,0 +1,118 @@
+# Tests for the whole repository: skill scripts, local GUI, web version (Pyodide) and desktop config.
+# No secrets, no AI calls: the GUI tests use a fake `claude`.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  skill:
+    name: Skill tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13", "3.14"]
+    defaults:
+      run:
+        working-directory: facharbeit/abschlussarbeit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      # Pandoc and Typst in fixed versions, checked by SHA-256, so export tests are not skipped.
+      - name: Install export tools (pandoc, typst, pdftotext)
+        run: .github/install-export-tools.sh
+      - name: Export tools present
+        run: command -v typst pandoc pdftotext pdfinfo
+      - name: Regression and red-team tests
+        run: python3 tests/test_scripts.py
+      - name: Hardening tests (hangs, limits)
+        run: python3 tests/test_haertung.py
+
+  skill-lint:
+    name: Skill lint and structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: facharbeit/abschlussarbeit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Python compiles
+        run: python3 -m compileall -q scripts tests ../gui
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh .github/*.sh .github/bundle/*.sh .github/bundle/start-mac.command
+      - name: JSON is valid
+        run: |
+          for f in profiles/profile.json evals/evals.json evals/trigger.json ../desktop/package.json ../desktop/src-tauri/tauri.conf.json ../desktop/src-tauri/tauri.windows.conf.json; do
+            python3 -m json.tool "$f" > /dev/null || { echo "invalid JSON: $f"; exit 1; }
+          done
+      - name: Generated commands match modes
+        run: python3 scripts/gen_commands.py --check
+
+  gui:
+    name: Local GUI (server, runner, hardening)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Converters for the DOCX comparison
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq pandoc poppler-utils
+      - name: GUI tests (fake claude, no costs)
+        run: python3 facharbeit/gui/tests/test_gui.py
+      - name: Server and runner hardening
+        run: python3 facharbeit/gui/tests/test_haertung.py
+      - name: DOCX converter of the web version
+        run: python3 facharbeit/gui/tests/test_docx.py
+
+  web:
+    name: Web version (Pyodide, pdf.js, guide)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: pdftotext for the PDF comparison
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      # Downloads Pyodide and pdf.js, both checked by SHA-256 inside build_web.py.
+      - name: Build web version
+        run: python3 facharbeit/gui/build_web.py
+      - name: Markdown renderer
+        run: node facharbeit/gui/tests/test_md.mjs
+      - name: Scripts in Pyodide match local Python
+        run: node facharbeit/gui/tests/test_web.mjs
+      - name: Guide logic
+        run: node facharbeit/gui/tests/test_guide.mjs
+      - name: PDF text (pdf.js against pdftotext)
+        run: node facharbeit/gui/tests/test_pdf.mjs
