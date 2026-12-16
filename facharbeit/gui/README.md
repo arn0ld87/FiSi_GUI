@@ -42,14 +42,14 @@ Umgebungsvariable `FISI_CLAUDE_BIN` setzt den Pfad zu `claude`, falls es nicht i
 - Dateipfade müssen im Projektordner liegen; Skripte laufen ohne Shell mit Argumentliste.
 - Der Projektordner darf nicht im Skill-Ordner liegen (Regel aus `abschlussarbeit/AGENTS.md`).
 
-## Web-Version (ohne KI)
+## Web-Version
 
 ```bash
 python3 gui/build_web.py                # schreibt gui/build/web
 python3 gui/build_web.py --serve 8080   # baut und zeigt sie unter http://127.0.0.1:8080
 ```
 
-Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Word (.docx) und PDF werden beim Hinzufügen in Markdown umgewandelt (DOCX in Pyodide, PDF mit pdf.js). Der erste Bau lädt Pyodide und pdf.js von npm und prüft jeweils die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden.
+Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Word (.docx) und PDF werden beim Hinzufügen in Markdown umgewandelt (DOCX in Pyodide, PDF mit pdf.js). Der erste Bau lädt Pyodide und pdf.js von npm und prüft jeweils die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden. Claude läuft hier über einen selbst eingetragenen Endpunkt (OpenAI-kompatibel oder Anthropic-Messages-API) mit eigenem API-Key (unter „Deine Dateien“, siehe ADR 0004).
 
 ## Tests
 
@@ -57,6 +57,7 @@ Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser
 python3 gui/tests/test_gui.py
 python3 gui/tests/test_haertung.py
 node gui/tests/test_md.mjs
+node gui/tests/test_claude_api.mjs
 python3 gui/build_web.py && node gui/tests/test_web.mjs   # Web-Version gegen python3
 node gui/tests/test_pdf.mjs                               # PDF-Text (pdf.js) gegen pdftotext
 python3 gui/tests/test_docx.py                            # DOCX-Umwandlung

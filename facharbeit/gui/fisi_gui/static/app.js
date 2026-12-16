@@ -513,7 +513,10 @@ function renderEvents(talk, events) {
       if (ev.text) talk.append(h("div", { class: "turn is-user" }, h("p", { class: "turn-who", text: "Du" }), h("div", { class: "turn-body", text: ev.text })));
     } else if (ev.kind === "text") {
       steps = null;
-      talk.append(h("div", { class: "turn" }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text)));
+      // A streamed answer arrives as growing snapshots of the same block: replace, do not append.
+      const shown = ev.block && [...talk.querySelectorAll(".turn[data-block]")].find(t => t.dataset.block === ev.block);
+      if (shown) shown.lastChild.replaceWith(mdEl(ev.text));
+      else talk.append(h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text)));
     } else if (ev.kind === "tool") {
       const s = stepList();
       s.ul.append(h("li", { text: ev.text }));
@@ -632,12 +635,14 @@ function buildModePane(key) {
   const hasClaude = Boolean(state.info.claude);
   const request = h("textarea", { class: "textarea", name: "request", rows: "4",
     placeholder: m.without_input ? `Leer lassen: Claude wird ${m.without_input.replace(/^./, c => c.toLowerCase())}` : "" });
-  const model = input("model", { placeholder: "Standard von Claude Code" });
+  const model = input("model", { placeholder: backend.can.aiFiles === false ? "Wie unter „Deine Dateien“ eingestellt" : "Standard von Claude Code" });
   const start = h("button", { type: "submit", class: "btn is-primary", text: m.chat ? "Gespräch starten" : "Starten", disabled: !hasClaude });
   const promptBox = h("pre", { class: "code", hidden: true });
   const form = h("form", { class: "form", novalidate: true },
     field("Dein Anliegen", request, { wide: true, hint: m.input ? `Der Modus erwartet: ${m.input.replace(/[<>\[\]]/g, "")}. Die Datei wählst Du oben in der Leiste.` : "" }),
-    ...(state.info.claude_unsafe
+    ...(backend.can.aiFiles === false
+      ? [h("p", { class: "field-hint", text: "Claude antwortet hier nur und ändert keine Dateien. Vorschläge übernimmst Du selbst, zum Beispiel unter „Schreiben“." })]
+      : state.info.claude_unsafe
       ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." })]
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
          h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." })]),
@@ -777,7 +782,7 @@ function viewPhase(p) {
     }
   }
   if (p.modes.length) list.append(h("h2", { class: "list-heading", text: "Mit Claude" }));
-  if (p.modes.length && !state.info.claude) list.append(h("p", { class: "list-note", text: "Claude Code fehlt. Prompts lassen sich kopieren." }));
+  if (p.modes.length && !state.info.claude) list.append(h("p", { class: "list-note", text: backend.texts.noClaude || "Claude Code fehlt. Prompts lassen sich kopieren." }));
   for (const k of p.modes) {
     const m = mode(k);
     list.append(row({ id: `m:${k}`, title: m.label, sub: m.purpose, iconName: MODE_ICON[k] || "chat", selected: selected === `m:${k}`, onselect: () => openTool(`m:${k}`) }));
@@ -885,7 +890,7 @@ async function showEntry(summary) {
     const chat = conversation({ modeKey: entry.key, permission: entry.permission || "read" });
     chat.load(entry);
     inner.append(chat.talk, chat.cancel, chat.composer);
-    if (entry.session_id && !state.info.claude) inner.append(h("p", { class: "aside-line", text: "Zum Fortsetzen fehlt Claude Code." }));
+    if (entry.session_id && !state.info.claude) inner.append(h("p", { class: "aside-line", text: backend.texts.noClaudeResume || "Zum Fortsetzen fehlt Claude Code." }));
   }
   setDetail(inner);
 }
@@ -1047,11 +1052,62 @@ function viewFiles() {
     h("details", { class: "more" }, h("summary", { text: "Text einfügen, zum Beispiel aus Word" }), paste),
     h("h3", { text: "Hinzugefügte Dateien" }), list,
     ...projectBlock,
+    ...(backend.aiSettings ? claudeSettings() : []),
     h("h3", { text: "Wo liegen die Daten?" }),
     h("p", { class: "aside-line", text: "Dateien und Verlauf liegen nur in diesem Browser auf diesem Gerät. Es wird nichts hochgeladen. Der Browser kann den Speicher aber leeren, zum Beispiel nach längerer Pause: Behalte deshalb immer Deine Originaldatei." }),
     h("p", { class: "aside-line" }, wipe),
     h("h3", { text: "Berufsprofile" }), berufe, kammern,
     h("p", { class: "aside-line", text: `Regelstand: abschlussarbeit ${state.info.skill_version || ""}` })));
+}
+
+// Endpoint, key and model for Claude through the Messages API (web and iPhone). Stored only on this device.
+function claudeSettings() {
+  const saved = backend.aiSettings();
+  const msg = h("div", { "aria-live": "polite" });
+  const format = segmented("format", [["openai", "OpenAI-kompatibel"], ["anthropic", "Anthropic"]], saved?.format || "openai", "Schnittstelle");
+  const endpoint = input("endpoint", { value: saved?.endpoint || "", type: "url", inputmode: "url",
+    placeholder: "https://mein-server.example/v1", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
+  const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
+    placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "sk-ant-…" });
+  const model = input("model", { value: saved?.model || "", placeholder: "z. B. claude-opus-5-5", autocapitalize: "off", spellcheck: "false" });
+  const apply = async () => { state.info = offered(await backend.state()); renderChrome(); };
+  const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
+    key: key.value.trim() || saved?.key || "", model: model.value });
+  const form = h("form", { class: "form", novalidate: true }, format,
+    h("p", { class: "field-hint", text: "OpenAI-kompatibel: Basis-URL wie in den OpenAI-SDKs, meist mit /v1 am Ende; die App hängt /chat/completions an. Anthropic: https://api.anthropic.com oder ein Proxy mit /v1/messages." }),
+    h("div", { class: "fields" },
+      field("Endpunkt", endpoint, { hint: "Nur https. Muss vom Gerät erreichbar sein und Anfragen aus der App erlauben (CORS)." }),
+      field("API-Key", key, { hint: "Bleibt nur auf diesem Gerät und geht nur an den Endpunkt oben." }),
+      field("Modell", model, { hint: "Der Modellname, den Dein Endpunkt erwartet." })),
+    h("div", { class: "actions" },
+      h("button", { type: "submit", class: "btn is-primary", text: "Speichern und testen" }),
+      ...(saved ? [h("button", { type: "button", class: "btn", text: "Zugang löschen", onclick: async () => {
+        backend.clearAiSettings(); await apply(); viewFiles(); toast("Claude-Zugang gelöscht");
+      } })] : [])));
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+    msg.replaceChildren(notice("Teste den Zugang …"));
+    try {
+      const s = backend.saveAiSettings(values());
+      key.value = "";
+      await apply();
+      try {
+        const r = await backend.testAiSettings(s);
+        msg.replaceChildren(notice(`Gespeichert und getestet: ${r.model} antwortet.`, { sub: "Unter „Weg zur Prüfung“ steht an jedem Schritt jetzt „Mit Claude“." }));
+      } catch (e) {
+        msg.replaceChildren(notice(`Gespeichert, aber der Test schlug fehl: ${e.message}`, { error: true }));
+      }
+    } catch (e) {
+      msg.replaceChildren(notice(e.message, { error: true }));
+    } finally { submit.disabled = false; }
+  });
+  return [h("h3", { text: "Claude" }),
+    h("p", { class: "aside-line", text: saved
+      ? `Eingerichtet: ${state.info.claude}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
+      : "Für die Hilfe von Claude brauchst Du einen Endpunkt und einen API-Key. Ohne laufen nur die Prüfungen." }),
+    form, msg];
 }
 
 // ------------------------------------------------------------------ view: setup (project is a folder)

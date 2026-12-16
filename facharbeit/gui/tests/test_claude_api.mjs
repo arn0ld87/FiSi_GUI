@@ -1,0 +1,172 @@
+// Claude through the Messages API (web and iPhone): settings, streaming, follow-ups, errors.
+// Uses a fake fetch, no network and no cost. node gui/tests/test_claude_api.mjs
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+
+const mem = new Map();
+globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
+const api = await import("../fisi_gui/static/backend/claude-api.js");
+
+const here = dirname(fileURLToPath(import.meta.url));
+const material = JSON.parse(execFileSync("python3", ["-c",
+  "import json,sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from fisi_gui import modes; "
+  + "print(json.dumps(modes.api_material(Path(sys.argv[2]))))", join(here, ".."), join(here, "../../abschlussarbeit")], { encoding: "utf-8" }));
+
+const sse = events => new Response(new ReadableStream({ start(c) {
+  for (const ev of events) c.enqueue(new TextEncoder().encode(`event: ${ev.type}\ndata: ${JSON.stringify(ev)}\n\n`));
+  c.close();
+} }), { status: 200, headers: { "content-type": "text/event-stream" } });
+const answer = text => sse([{ type: "message_start", message: {} },
+  { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+  ...text.match(/.{1,5}/gs).map(t => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } })),
+  { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" }]);
+
+function setup(files = {}) {
+  const calls = [];
+  const stored = [];
+  const runs = api.createApiRuns({
+    material: async () => material,
+    fileText: async p => files[p] ?? null,
+    history: { add: async e => { const full = { id: `h${stored.length}`, ...e }; stored.push(full); return full; },
+      update: async (id, patch) => Object.assign(stored.find(e => e.id === id), patch),
+      get: async id => stored.find(e => e.id === id) },
+  });
+  return { runs, calls, stored };
+}
+const until = async (runs, id) => {
+  const all = [];
+  for (let since = 0; ;) {
+    const snap = await runs.runStatus(id, since);
+    all.push(...snap.events);
+    since = snap.next;
+    if (snap.done) return { ...snap, all };
+    await new Promise(r => setTimeout(r, 5));
+  }
+};
+
+test("endpoint is normalised per format and must be https", () => {
+  assert.equal(api.normalEndpoint("https://router.example.ts.net/v1/messages/", "anthropic"), "https://router.example.ts.net");
+  assert.equal(api.normalEndpoint("https://proxy.example/claude/v1", "anthropic"), "https://proxy.example/claude");
+  assert.equal(api.normalEndpoint("", "anthropic"), "https://api.anthropic.com");
+  assert.equal(api.normalEndpoint("https://llm.example/v1/chat/completions"), "https://llm.example/v1");
+  assert.equal(api.normalEndpoint("https://openrouter.ai/api/v1/"), "https://openrouter.ai/api/v1");
+  assert.throws(() => api.normalEndpoint(""), /fehlt/);
+  assert.throws(() => api.normalEndpoint("http://192.168.1.5:3456/v1"), /https/);
+  assert.throws(() => api.saveSettings({ endpoint: "https://llm.example/v1", key: " ", model: "x" }), /Key/);
+  assert.throws(() => api.saveSettings({ endpoint: "https://llm.example/v1", key: "k" }), /Modell/);
+});
+
+test("system material has the whole skill and every command", () => {
+  assert.match(material.system, /===== SKILL\.md =====/);
+  assert.match(material.system, /===== modes\/plan\.md =====/);
+  assert.match(material.system, /===== references\/ihk-anforderungen\.md =====/);
+  assert.ok(material.commands.plan.includes("$ARGUMENTS"));
+});
+
+test("Anthropic: a run streams text, sends file and Projektakte, and can be continued", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://router.example.ts.net", key: "test-key", model: "claude-sonnet-5-5" });
+  const { runs, stored } = setup({ "projektantrag.md": "# Mein Antrag", "projektakte.md": "Beruf: FISI" });
+  const bodies = [];
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "https://router.example.ts.net/v1/messages");
+    assert.equal(init.headers["x-api-key"], "test-key");
+    assert.equal(init.headers.authorization, "Bearer test-key");
+    assert.equal(init.headers["anthropic-dangerous-direct-browser-access"], "true");
+    bodies.push(JSON.parse(init.body));
+    return answer(bodies.length === 1 ? "Erster Schritt: Thema schärfen." : "Gern, hier der Zeitplan.");
+  };
+  const id = await runs.startRun({ mode: "plan", file: "projektantrag.md", request: "Ist das tragfähig?" });
+  const done = await until(runs, id);
+  const body = bodies[0];
+  assert.equal(body.model, "claude-sonnet-5-5");
+  assert.equal(body.stream, true);
+  assert.equal(body.system[0].cache_control.type, "ephemeral");
+  assert.equal(body.fallbacks, undefined, "no Anthropic-only fields to a router");
+  assert.match(body.messages[0].content, /Datei: projektantrag\.md\nIst das tragfähig\?/);
+  assert.match(body.messages[0].content, /===== Datei: projektantrag\.md =====\n# Mein Antrag/);
+  assert.match(body.messages[0].content, /Projektakte \(Kontext\): projektakte\.md =====\nBeruf: FISI/);
+  const texts = done.all.filter(e => e.kind === "text");
+  assert.equal(texts.at(-1).text, "Erster Schritt: Thema schärfen.");
+  assert.ok(texts.every(e => e.block === texts[0].block), "snapshots of one block");
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].art, "claude");
+  assert.deepEqual(stored[0].events.map(e => e.kind), ["user", "text"]);
+
+  const id2 = await runs.startRun({ mode: "plan", request: "Und der Zeitplan?", followup: true,
+    session_id: done.session_id, history_id: done.history_id });
+  await until(runs, id2);
+  assert.deepEqual(bodies[1].messages.map(m => m.role), ["user", "assistant", "user"]);
+  assert.equal(bodies[1].messages[1].content, "Erster Schritt: Thema schärfen.");
+  assert.equal(stored.length, 1, "follow-up extends the same history entry");
+  assert.equal(stored[0].messages.length, 4);
+});
+
+test("Anthropic API gets server-side fallback; 401 is explained", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://api.anthropic.com", key: "k", model: "claude-opus-5-5" });
+  const { runs } = setup();
+  let seen;
+  globalThis.fetch = async (url, init) => {
+    seen = init;
+    return new Response(JSON.stringify({ error: { message: "invalid x-api-key" } }), { status: 401 });
+  };
+  const done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
+  assert.equal(JSON.parse(seen.body).fallbacks, "default");
+  assert.equal(seen.headers["anthropic-beta"], "server-side-fallback-2026-07-01");
+  assert.equal(seen.headers.authorization, undefined);
+  assert.match(done.all.find(e => e.kind === "error").text, /API-Key stimmen nicht.*401/);
+});
+
+test("unreachable endpoint names CORS; without settings no run starts", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://router.example.ts.net", key: "k", model: "m" });
+  const { runs } = setup();
+  globalThis.fetch = async () => { throw new TypeError("Load failed"); };
+  const done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
+  assert.match(done.all.find(e => e.kind === "error").text, /nicht erreichbar.*CORS/);
+  api.clearSettings();
+  await assert.rejects(runs.startRun({ mode: "plan", request: "x" }), /nicht eingerichtet/);
+});
+
+const chunks = text => sse(text.match(/.{1,4}/gs).map(t => ({ choices: [{ index: 0, delta: { content: t } }] })).concat([{ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }]))
+  .body;
+
+test("OpenAI-compatible: chat completions with system message, stream, follow-up", async () => {
+  api.saveSettings({ format: "openai", endpoint: "https://llm.example/v1/", key: "sk-test", model: "gpt-irgendwas" });
+  const { runs, stored } = setup({ "projektantrag.md": "# Antrag" });
+  const bodies = [];
+  globalThis.fetch = async (url, init) => {
+    assert.equal(url, "https://llm.example/v1/chat/completions");
+    assert.equal(init.headers.authorization, "Bearer sk-test");
+    assert.equal(init.headers["x-api-key"], undefined);
+    bodies.push(JSON.parse(init.body));
+    // OpenAI servers end with data: [DONE]
+    const stream = chunks(bodies.length === 1 ? "Erst das Thema." : "Dann der Plan.");
+    const done = new TextEncoder().encode("data: [DONE]\n\n");
+    const reader = stream.getReader();
+    return new Response(new ReadableStream({ async pull(c) { const r = await reader.read(); if (r.done) { c.enqueue(done); c.close(); } else c.enqueue(r.value); } }), { status: 200 });
+  };
+  const done = await until(runs, await runs.startRun({ mode: "plan", file: "projektantrag.md", request: "Hilf mir" }));
+  const b = bodies[0];
+  assert.equal(b.model, "gpt-irgendwas");
+  assert.equal(b.stream, true);
+  assert.equal(b.messages[0].role, "system");
+  assert.match(b.messages[0].content, /===== SKILL\.md =====/);
+  assert.match(b.messages[1].content, /===== Datei: projektantrag\.md =====\n# Antrag/);
+  assert.equal(done.all.filter(e => e.kind === "text").at(-1).text, "Erst das Thema.");
+  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true, session_id: done.session_id, history_id: done.history_id }));
+  assert.deepEqual(bodies[1].messages.map(m => m.role), ["system", "user", "assistant", "user"]);
+  assert.equal(stored[0].messages.length, 4);
+});
+
+test("OpenAI-compatible: 404 names the interface, content_filter is a refusal", async () => {
+  api.saveSettings({ format: "openai", endpoint: "https://llm.example/v1", key: "k", model: "m" });
+  const { runs } = setup();
+  globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "not found" } }), { status: 404 });
+  let done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
+  assert.match(done.all.find(e => e.kind === "error").text, /Chat-Completions.*404/);
+  globalThis.fetch = async () => new Response(sse([{ choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }] }]).body, { status: 200 });
+  done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
+  assert.match(done.all.find(e => e.kind === "error").text, /abgelehnt/);
+});

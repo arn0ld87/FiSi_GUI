@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version und iPhone-App: Claude über einen eigenen Endpunkt mit API-Key, einzutragen unter „Deine Dateien“, wahlweise OpenAI-kompatibel (Chat Completions) oder Anthropic (Messages-API). Endpunkt, Key und Modell bleiben auf dem Gerät. Alle Modi und „Mit Claude“ im Fahrplan laufen damit; Claude antwortet nur und ändert keine Dateien. CSP erlaubt dafür `https:` als Verbindungsziel.
 - Lokale Version und Desktop-App: Fahrplan wie in der Web-Version, Fortschritt in `.fisi-verlauf/fortschritt.json`, Fakten in `projektakte.md` (neue Endpunkte `/api/guide`, `/api/progress`, `/api/akte`). Beim aktuellen Schritt und in jeder Phase führt ein Block „Mit Claude“ direkt in die passenden Modi.
 - Claude-Läufe: Abgelehnte API-Anfragen (z. B. 401) erscheinen als Fehler, stille Wiederholungen der CLI als Statuszeile, statt dass die Oberfläche hängt.
 - Desktop-App: `research/quellen.md` fehlte im Paket, der Fahrplan brach mit „Interner Fehler (FileNotFoundError)“ ab.

@@ -114,6 +114,8 @@ jobs:
         run: node facharbeit/gui/tests/test_web.mjs
       - name: Guide logic
         run: node facharbeit/gui/tests/test_guide.mjs
+      - name: Claude API client (web and iPhone)
+        run: node facharbeit/gui/tests/test_claude_api.mjs
       - name: Calculators
         run: node facharbeit/gui/tests/test_calc.mjs
       - name: Editor

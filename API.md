@@ -105,4 +105,14 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 
 ### KI
 
-Entschieden in #8: KI nur über die installierte Claude CLI des Nutzers (lokale Version und Desktop-App, eigenes Login und Abo). Die Web-Version und die iPhone-App bleiben ohne KI; es gibt keinen API-Schlüssel im Browser.
+Lokale Version und Desktop-App: KI über die installierte Claude CLI des Nutzers (#8, eigenes Login und Abo).
+
+Web-Version und iPhone-App: KI über einen Endpunkt, den der Nutzer unter „Deine Dateien“ einträgt, mit eigenem API-Key, wahlweise OpenAI-kompatibel (Chat Completions) oder Anthropic (Messages-API) ([ADR 0004](docs/adr/0004-claude-api-own-endpoint.md), `static/backend/claude-api.js`):
+
+- Einstellungen `{format, endpoint, key, model}` liegen nur in `localStorage` dieses Geräts (`fisi-claude-api`). Endpunkt nur `https://`, Modell Pflicht (bei Anthropic Standard `claude-opus-5-5`).
+- OpenAI-kompatibel (`format: "openai"`, Standard): Endpunkt ist die Basis-URL wie in den OpenAI-SDKs (meist mit `/v1`), `…/chat/completions` wird gekürzt. Anfrage `POST {endpoint}/chat/completions`, `Authorization: Bearer`, `stream: true`, Systemtext als erste Nachricht mit Rolle `system`, kein `max_tokens`. `finish_reason: "length"` und `"content_filter"` werden gemeldet.
+- Anthropic (`format: "anthropic"`): `…/v1` und `…/v1/messages` werden auf die Basis gekürzt. Anfrage: `POST {endpoint}/v1/messages`, `stream: true`, `max_tokens` 32000, Header `x-api-key`, `anthropic-version: 2023-06-01`, `anthropic-dangerous-direct-browser-access: true`; bei anderen Hosts als `api.anthropic.com` zusätzlich `Authorization: Bearer`. Nur bei `api.anthropic.com` und passenden Modellen `fallbacks: "default"` mit Beta `server-side-fallback-2026-07-01`.
+- System: Hinweis auf fehlenden Dateizugriff, dann `SKILL.md`, alle `modes/`, `references/` und `profiles/profile.json` (`skill/ai.json`, beim Bauen aus `modes.api_material`), mit `cache_control`. Die Nachricht ist der Befehl aus `commands/fisi-<modus>.md` wie bei der CLI, dazu der Text der gewählten Datei und `projektakte.md`.
+- `startRun`, `runStatus`, `cancelRun` haben dieselbe Form wie bei `/api/claude`. Gestreamter Text kommt als `{kind: "text", block, text}`; gleiche `block`-Kennung heißt: den angezeigten Text ersetzen. `can.aiFiles: false`: Claude ändert keine Dateien, die Auswahl „Nur lesen / Dateien ändern“ entfällt.
+- Der Verlauf speichert Ereignisse und das Gespräch (`messages`); Folgefragen hängen am selben Eintrag. Wird ein Eintrag zu groß, fällt `messages` weg und das Gespräch lässt sich nach dem Neuladen nicht mehr fortsetzen.
+- CSP `connect-src 'self' https:` (Seite, Tauri, nginx), damit der eingetragene Endpunkt erreichbar ist. Der Endpunkt muss Anfragen aus dem Browser zulassen (CORS).

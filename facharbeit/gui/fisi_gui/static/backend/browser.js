@@ -1,6 +1,7 @@
 // Backend of the web version: files and history in IndexedDB, checks in Pyodide.
-// Nothing the user enters is ever part of a request.
+// Nothing the user enters is ever part of a request, except a Claude run to the endpoint the user set up.
 import { FileExistsError } from "./backend.js";
+import * as claude from "./claude-api.js";
 import { cleanProgress, packProject, unpackProject } from "../guide/progress.js";
 import * as store from "./store.js";
 
@@ -117,23 +118,48 @@ export function createBackend() {
     if (!file) throw new Error(`Datei nicht gefunden: ${path}`);
     return file;
   };
+  let skillState = null;
+  const appState = async () => (skillState ??= await (await getStatic("state.json")).json());
+  let aiMaterial = null;
+  const runs = claude.createApiRuns({
+    material: async () => (aiMaterial ??= await (await getStatic("ai.json")).json()),
+    fileText: async path => (await store.getFile(path))?.text ?? null,
+    history: {
+      add: async entry => store.addHistory({ ...entry, label: (await appState()).modes.find(m => m.key === entry.key)?.label || "Claude" }),
+      update: store.updateHistory,
+      get: store.getHistory,
+    },
+  });
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${encodeURIComponent(kind)}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: true, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
       setupSub: "Dateien hinzufügen, herunterladen und löschen",
       noFiles: "Noch keine Datei hinzugefügt",
-      runsWhere: "Läuft in Deinem Browser, ohne KI. Deine Datei verlässt dieses Gerät nicht.",
+      runsWhere: "Läuft in Deinem Browser. Deine Datei verlässt dieses Gerät nicht.",
+      noClaude: "Claude ist noch nicht eingerichtet: Endpunkt und API-Key unter „Deine Dateien“. Prompts lassen sich kopieren.",
+      noClaudeResume: "Zum Fortsetzen muss Claude unter „Deine Dateien“ eingerichtet sein.",
       templateLede: "Vorlage zum Ausfüllen. Du arbeitest immer in einer Kopie, die Vorlage selbst bleibt unverändert.",
       templateHint: "Unter diesem Namen erscheint die Kopie bei Deinen Dateien.",
       templateCopy: "Als eigene Datei anlegen",
       templateDone: "Unter „Deine Dateien“ kannst Du sie herunterladen, in einem Texteditor ausfüllen und wieder hinzufügen.",
       historyWhere: "Jede Prüfung wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
     },
-    state: async () => ({ ...(await (await getStatic("state.json")).json()), project_dir: "In diesem Browser", claude: null, tools: {} }),
+    state: async () => {
+      const ai = claude.getSettings();
+      return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
+    },
+    aiSettings: claude.getSettings,
+    saveAiSettings: claude.saveSettings,
+    clearAiSettings: claude.clearSettings,
+    testAiSettings: claude.testSettings,
+    prompt: runs.prompt,
+    startRun: runs.startRun,
+    runStatus: runs.runStatus,
+    cancelRun: runs.cancelRun,
     listFiles: store.listFiles,
     readFile: async path => {
       const { text } = await needFile(path);
