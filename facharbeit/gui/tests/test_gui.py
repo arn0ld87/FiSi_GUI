@@ -133,6 +133,17 @@ class ClaudeCmd(unittest.TestCase):
         ev = runner.parse_stream_line(json.dumps({"type": "system", "subtype": "init", "session_id": "s"}))
         self.assertEqual(ev[0], {"kind": "session", "session_id": "s", "model": None})
 
+    def test_parse_stream_api_errors_are_visible(self):
+        ev = runner.parse_stream_line(json.dumps({"type": "assistant", "is_api_error_message": True,
+                                                  "api_error_status": 401, "api_error_type": "authentication_error",
+                                                  "message": {"content": [{"type": "text", "text": "Invalid API key"}]}}))
+        self.assertEqual(ev[0]["kind"], "error")
+        self.assertIn("401", ev[0]["text"])
+        ev = runner.parse_stream_line(json.dumps({"type": "system", "subtype": "api_retry", "attempt": 2,
+                                                  "max_retries": 10, "error_status": 529}))
+        self.assertEqual(ev[0]["kind"], "log")
+        self.assertIn("Versuch 2 von 10", ev[0]["text"])
+
 
 @unittest.skipUnless((SKILL / "SKILL.md").is_file(), "Submodul abschlussarbeit fehlt")
 class Scripts(unittest.TestCase):
@@ -300,6 +311,15 @@ class HistoryStore(unittest.TestCase):
 
 
 @unittest.skipUnless((SKILL / "SKILL.md").is_file(), "Submodul abschlussarbeit fehlt")
+class DesktopBundle(unittest.TestCase):
+    def test_bundle_carries_what_the_guide_reads(self):
+        conf = json.loads((GUI.parent / "desktop" / "src-tauri" / "tauri.conf.json").read_text(encoding="utf-8"))
+        targets = conf["bundle"]["resources"].values()
+        for need in ("fisi/abschlussarbeit/references/", "fisi/abschlussarbeit/research/quellen.md",
+                     "fisi/abschlussarbeit/templates/"):
+            self.assertTrue(any(t == need or need.startswith(t) for t in targets), need)
+
+
 class Http(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -340,6 +360,22 @@ class Http(unittest.TestCase):
     def test_index_served(self):
         with urllib.request.urlopen(self.base + "/", timeout=5) as resp:
             self.assertIn(b"FISI", resp.read())
+
+    def test_guide_progress_and_akte(self):
+        code, g = self.req("/api/guide")
+        self.assertEqual(code, 200)
+        self.assertIn("checklisten", g)
+        self.assertEqual(self.req("/api/progress")[1], {"progress": None})
+        self.assertEqual(self.req("/api/progress", {"progress": {"gestartet": True}})[0], 200)
+        self.assertEqual(self.req("/api/progress")[1], {"progress": {"gestartet": True}})
+        self.assertEqual(self.req("/api/progress", {"progress": "kaputt"})[0], 400)
+        akte = self.project / "projektakte.md"
+        try:
+            self.assertEqual(self.req("/api/akte", {"text": "# Akte\n"})[1], {"file": "projektakte.md"})
+            self.assertEqual(akte.read_text(encoding="utf-8"), "# Akte\n")
+            self.assertEqual(self.req("/api/akte", {"text": 5})[0], 400)
+        finally:
+            akte.unlink(missing_ok=True)
 
     def test_token_required(self):
         self.assertEqual(self.req("/api/state", token="falsch")[0], 403)

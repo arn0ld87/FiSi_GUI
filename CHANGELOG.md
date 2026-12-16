@@ -4,6 +4,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Lokale Version und Desktop-App: Fahrplan wie in der Web-Version, Fortschritt in `.fisi-verlauf/fortschritt.json`, Fakten in `projektakte.md` (neue Endpunkte `/api/guide`, `/api/progress`, `/api/akte`). Beim aktuellen Schritt und in jeder Phase führt ein Block „Mit Claude“ direkt in die passenden Modi.
+- Claude-Läufe: Abgelehnte API-Anfragen (z. B. 401) erscheinen als Fehler, stille Wiederholungen der CLI als Statuszeile, statt dass die Oberfläche hängt.
+- Desktop-App: `research/quellen.md` fehlte im Paket, der Fahrplan brach mit „Interner Fehler (FileNotFoundError)“ ab.
+
 - Repo verschlankt: Auf GitHub liegen nur noch App-Code, Skill, Tests, CI und die Doku zur App. Arbeitsnotizen, Agenten-Konfiguration (`CLAUDE.md`, `docs/agents/`, `.impeccable/`), `PROJECT.md`, `ROADMAP.md`, `GLOSSARY.md` und vom Probelauf alles außer den Testdaten (Werbevideos, Abbildungen, Prüfergebnisse) sind nur noch lokal; `.gitignore` hält sie draußen.
 
 - Anleitung zum Bauen der iPhone-App mit kostenlosem Apple-Account (`facharbeit/desktop/README.md`, #6).

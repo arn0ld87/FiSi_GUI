@@ -63,6 +63,19 @@ export function createGuide(ui) {
       h("div", { class: "actions" }, btn));
   }
 
+  /** Claude's modes of a phase as buttons; only where the backend can run Claude (local version, desktop app). */
+  function claudeBlock(phaseKey) {
+    if (!backend.can.ai) return [];
+    const phase = state.info.phases.find(p => p.key === phaseKey);
+    const modes = (phase?.modes || []).map(k => state.info.modes.find(m => m.key === k)).filter(Boolean);
+    if (!modes.length) return [];
+    const open = key => { state.selected[phaseKey] = `m:${key}`; ui.go(`phase:${phaseKey}`); };
+    return [h("section", { class: "claude-help", "aria-label": "Mit Claude" },
+      h("p", { class: "next-kicker", text: "Mit Claude" }),
+      h("p", { class: "aside-line", text: "Claude hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du." }),
+      h("div", { class: "actions" }, modes.map(m => h("button", { type: "button", class: "btn", text: m.label, title: m.purpose || "", onclick: () => open(m.key) }))))];
+  }
+
   function datesBlock(ctx) {
     const rows = termine(ctx.fakten, data.fristen).map(t => {
       let where;
@@ -267,7 +280,7 @@ export function createGuide(ui) {
       h("h2", { text: progress.gestartet ? "Deine Angaben" : "Wo stehst Du?" }),
       h("p", { class: "lede", text: "Fünf kurze Fragen. Jede darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md), dort stehen alle Fakten Deines Projekts." }),
       form,
-      h("p", { class: "aside-line", text: "Alles bleibt in diesem Browser auf diesem Gerät." })));
+      h("p", { class: "aside-line", text: backend.can.projectFolder ? "Alles bleibt in Deinem Projektordner auf diesem Gerät." : "Alles bleibt in diesem Browser auf diesem Gerät." })));
     const el = focus && form.elements[focus];
     if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
   }
@@ -281,9 +294,10 @@ export function createGuide(ui) {
     const phases = plan(ctx);
     const current = phases.find(p => !p.erledigt);
     const inner = h("div", { class: "detail-inner" }, h("h2", { text: "Dein Fahrplan" }),
-      h("p", { class: "lede", text: "Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich dieser Browser." }));
+      h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }));
     inner.append(current ? stepCard(current.next, current.label, current.key)
       : notice("Im Fahrplan ist nichts mehr offen.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
+    if (current) inner.append(...claudeBlock(current.key));
     inner.append(...datesBlock(ctx));
     if (current) inner.append(...checklistBlock(current.key));
     inner.append(h("h3", { text: "Alle Phasen" }), h("ol", { class: "phase-list" }, phases.map(p => {
@@ -312,6 +326,7 @@ export function createGuide(ui) {
       const parts = [h("h2", { text: p.label }), h("p", { class: "lede", text: state.info.phases.find(x => x.key === key)?.hint || "" })];
       parts.push(p.next ? stepCard(p.next, "", key)
         : notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
+      parts.push(...claudeBlock(key));
       parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
         icon(s.fertig ? "check" : "none"), h("span", { text: s.titel }),
         s.selbst && s.fertig ? h("button", { type: "button", class: "link", text: "zurücknehmen", onclick: () => { delete progress.schritte[s.ziel.id || s.id]; save(); ui.rerender(); } }) : null))));

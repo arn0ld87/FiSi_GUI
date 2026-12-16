@@ -314,6 +314,16 @@ def _stream_events(msg: dict) -> list[dict]:
     t = msg.get("type")
     if t == "system" and msg.get("subtype") == "init":
         return [{"kind": "session", "session_id": msg.get("session_id"), "model": msg.get("model")}]
+    if t == "system" and msg.get("subtype") == "api_retry":
+        # The CLI retries silently otherwise; without this line the GUI looks frozen.
+        status = msg.get("error_status") or msg.get("error") or "?"
+        return [{"kind": "log", "text": f"Die Claude-API antwortet nicht ({status}), Versuch "
+                                        f"{msg.get('attempt', '?')} von {msg.get('max_retries', '?')} …"}]
+    if t == "assistant" and msg.get("is_api_error_message"):
+        status = msg.get("api_error_status") or "?"
+        kind = msg.get("api_error_type") or msg.get("error") or "Fehler"
+        return [{"kind": "error", "text": f"Die Claude-API hat abgelehnt: {kind} (HTTP {status}). "
+                                          "Prüfe die Anmeldung mit `claude` im Terminal."}]
     if t == "assistant":
         events = []
         for block in msg.get("message", {}).get("content", []):
