@@ -10,6 +10,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Web-Version ohne KI (noch nicht veröffentlicht): Antrag und Dokumentation prüfen, Wirtschaftlichkeit rechnen, Vorlagen und Nachschlagen laufen ganz im Browser. Dateien und Verlauf bleiben dort und lassen sich löschen. Bauen mit `facharbeit/gui/build_web.py`.
 - Führung in der Web-Version: Einstieg „Wo stehst Du?“, Fahrplan mit genau einem nächsten Schritt, neue Phase „Durchführung“, Fristen der IHK zu Leipzig mit Quelle, Checklisten aus `references/checklisten.md`, Befunde gebündelt als Aufgaben mit Vergleich „behoben / noch offen / neu“, Abgleich Antrag gegen Dokumentation zum Selbstabhaken, Projekt als eine Datei herunterladen und laden. Fakten stehen in `projektakte.md`, der Fortschritt getrennt davon.
 
+- Web-Version liest Word (.docx) und PDF: Umwandlung beim Hinzufügen, ganz im Browser. DOCX mit eigenem Umwandler (Standardbibliothek, Pyodide), PDF mit pdf.js 6.5.438 (Download mit Prüfsumme in `build_web.py`). Ein Hinweis nennt, was dabei nicht geprüft wird.
+
 ### Geändert
 - Checklisten im Fahrplan in einfacher Sprache: Stufen heißen „Pflicht“, „Empfehlung“, „Prüfer achten darauf“ oder „Ablehnungsgrund“, Kürzel wie `[P-A]`, `L-FISI`, `VO § 20` und Dateinamen des Skills werden umschrieben. Der Wortlaut des Skills bleibt die Quelle und steht im Tooltip; ein Test meldet neue Kürzel.
 - Die Oberfläche spricht über eine gemeinsame Schnittstelle mit dem lokalen Server oder dem Browser-Kern; die lokale Variante verhält sich wie bisher.

@@ -5,11 +5,39 @@ import { cleanProgress, packProject, unpackProject } from "../guide/progress.js"
 import * as store from "./store.js";
 
 const SUFFIXES = [".md", ".txt", ".csv"];
+const CONVERT = { ".docx": "docx", ".pdf": "pdf" };   // converted on adding, stored as Markdown with a marker
 const FILE_MAX = 5_000_000;         // bytes
+const CONVERT_MAX = 20_000_000;     // bytes of a Word or PDF file; pictures make them big. Same limit as the skill.
 const PROJECT_MAX = 50_000_000;     // bytes of an exported project
 const PREVIEW_MAX = 1_000_000;      // characters
 const RUN_TIMEOUT = 120_000;        // ms for one check, without loading
 const LOAD_ERROR = "Das Prüfprogramm konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es noch einmal.";
+
+const CONVERTED = {
+  ".docx": "Aus Word umgewandelt. Geprüft wird der Text: Überschriften, Absätze, Listen und Tabellen. Seitenzahl, Schrift, Ränder und Layout prüft "
+    + "die Web-Version nicht; Rechenbefunde bitte am Original gegenprüfen.",
+  ".pdf": "Aus PDF umgewandelt. Geprüft wird nur der Text; Tabellen erscheinen als Fließtext, Überschriften sind nicht erkennbar. "
+    + "Seitenformat, Fußzeilen und Layout prüft die Web-Version nicht; Rechenbefunde bitte am Original gegenprüfen.",
+};
+
+let pdfjsModule = null;
+/** pdf.js only when the first PDF comes in; it brings its own worker. */
+async function pdfToMarkdown(data, onstatus) {
+  onstatus?.("PDF wird gelesen …");
+  if (!pdfjsModule) {
+    const base = new URL("../pdfjs/", import.meta.url);
+    pdfjsModule = await import(new URL("pdf.min.mjs", base).href);
+    pdfjsModule.GlobalWorkerOptions.workerSrc = new URL("pdf.worker.min.mjs", base).href;
+  }
+  const { pdfToText } = await import("./pdftext.js");
+  try {
+    return await pdfToText(pdfjsModule, new Uint8Array(data));
+  } catch (err) {
+    if (err?.name === "PasswordException") throw new Error("Die PDF ist mit einem Passwort geschützt. Es wurde nichts umgewandelt.");
+    if (err?.name === "InvalidPDFException") throw new Error("Die Datei ist keine lesbare PDF. Es wurde nichts umgewandelt.");
+    throw err;
+  }
+}
 
 const suffixOf = name => (name.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 
@@ -48,25 +76,26 @@ function createPython() {
   const stop = () => { worker?.terminate(); worker = null; loaded = false; };
 
   const runNow = (request, onstatus) => new Promise((resolve, reject) => {
+    const what = request.convert ? "Umwandlung" : "Prüfung";
     worker ??= new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
     const id = ++lastId;
     let timer;
     const fail = text => { clearTimeout(timer); stop(); reject(new Error(text)); };
-    onstatus?.(loaded ? "Prüfung läuft …" : "Prüfprogramm wird geladen. Beim ersten Mal dauert das etwas …");
+    onstatus?.(loaded ? `${what} läuft …` : "Prüfprogramm wird geladen. Beim ersten Mal dauert das etwas …");
     worker.onerror = ev => { console.error("worker", ev.message); fail(LOAD_ERROR); };
     worker.onmessage = ({ data }) => {
       if (data.id !== id) return;
       if (data.running) {
         loaded = true;
-        onstatus?.("Prüfung läuft …");
-        timer = setTimeout(() => fail("Die Prüfung hat zu lange gedauert und wurde abgebrochen."), RUN_TIMEOUT);
+        onstatus?.(`${what} läuft …`);
+        timer = setTimeout(() => fail(`Die ${what} hat zu lange gedauert und wurde abgebrochen.`), RUN_TIMEOUT);
       } else if (data.failed) {
         console.error("python", data.detail);
-        fail(data.failed === "load" ? LOAD_ERROR : "Die Prüfung ist an einem Programmfehler gescheitert. Es wurde nichts geprüft.");
+        fail(data.failed === "load" ? LOAD_ERROR : `Die ${what} ist an einem Programmfehler gescheitert. Es wurde nichts ${request.convert ? "umgewandelt" : "geprüft"}.`);
       } else {
         clearTimeout(timer);
         if (data.answer.error) reject(new Error(data.answer.error));
-        else resolve(data.answer.entry);
+        else resolve(request.convert ? data.answer : data.answer.entry);
       }
     };
     worker.postMessage({ id, request });
@@ -111,18 +140,28 @@ export function createBackend() {
       return { path, size: new Blob([text]).size, suffix: suffixOf(path), text: text.slice(0, PREVIEW_MAX), truncated: text.length > PREVIEW_MAX };
     },
     fileText: async path => (await needFile(path)).text,
-    addFile: async (file, replace = false) => {
+    addFile: async (file, replace = false, onstatus) => {
       let path = cleanPath(file.name);
-      if (!SUFFIXES.includes(suffixOf(path))) {
-        throw new Error(`„${path}“ kann die Web-Version noch nicht lesen. Möglich sind Markdown- und Textdateien (.md, .txt) und CSV-Tabellen. `
-          + "Bei Word oder PDF: Text dort markieren, kopieren und unten einfügen.");
-      }
+      const suffix = suffixOf(path);
       const size = "text" in file && typeof file.text === "string" ? file.text.length : file.size;
+      if (CONVERT[suffix] && typeof file.text !== "string") {
+        if (size > CONVERT_MAX) throw new Error(`„${path}“ ist zu groß. Möglich sind höchstens ${CONVERT_MAX / 1e6} MB.`);
+        const { text, notes } = CONVERT[suffix] === "pdf"
+          ? await pdfToMarkdown(await file.arrayBuffer(), onstatus)
+          : await python({ convert: CONVERT[suffix], data: await file.arrayBuffer() }, onstatus);
+        path = `${path}.md`;
+        if (!await store.putFile(path, text, replace)) throw new FileExistsError(`„${path}“ gibt es schon.`);
+        return { path, notes: [CONVERTED[suffix], ...notes] };
+      }
+      if (!SUFFIXES.includes(suffix)) {
+        throw new Error(`„${path}“ kann die Web-Version noch nicht lesen. Möglich sind Word-Dateien (.docx), PDF, Markdown- und Textdateien (.md, .txt) und CSV-Tabellen. `
+          + "Bei anderen Formaten: Text dort markieren, kopieren und unten einfügen.");
+      }
       if (size > FILE_MAX) throw new Error(`„${path}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
       const text = typeof file.text === "string" ? file.text : decode(await file.arrayBuffer());
       if (!text.trim()) throw new Error(`„${path}“ ist leer.`);
       if (!await store.putFile(path, text, replace)) throw new FileExistsError(`„${path}“ gibt es schon.`);
-      return path;
+      return { path, notes: [] };
     },
     removeFile: store.removeFile,
     clearProject: store.clearAll,

@@ -76,6 +76,21 @@ test("a run does not change the next one", () => {
   for (const i of [4, 0, 8, 0, 3, 1, 3]) assert.deepEqual(comparable(ask(i)), comparable(local[i]));
 });
 
+const hasPandoc = (() => { try { execFileSync("pandoc", ["--version"], { stdio: "ignore" }); return true; } catch { return false; } })();
+test("a Word file is converted in the browser exactly as by python3, and the check runs on it", { skip: !hasPandoc && "pandoc fehlt" }, () => {
+  const docx = execFileSync("pandoc", ["projektdokumentation.md", "-t", "docx", "-o", "-"], { cwd: PROJECT, maxBuffer: 1e8, stdio: ["ignore", "pipe", "ignore"] });
+  const CONVERT = "import sys, json; sys.path.insert(0, sys.argv[1]); from fisi_gui import docx_md; print(json.dumps(docx_md.convert(sys.stdin.buffer.read())))";
+  const [text, notes] = JSON.parse(execFileSync("python3", ["-c", CONVERT, GUI], { input: docx, encoding: "utf8", maxBuffer: 1e8 }));
+  const answer = run({ convert: "docx", data: new Uint8Array(docx) });
+  assert.equal(answer.error, undefined);
+  assert.equal(answer.text, text);
+  assert.deepEqual(answer.notes, notes);
+  const { entry } = run({ action: "check_doc", params: { file: "doku.docx.md" }, files: { "doku.docx.md": answer.text } });
+  assert.equal(entry.result.report.quelle.format, "DOCX");
+  assert.ok(entry.result.report.befunde.filter(b => b.regel === "platzhalter.offen").length > 100);
+  assert.match(run({ convert: "docx", data: new TextEncoder().encode("kein Word") }).error, /kein DOCX-Dokument/);
+});
+
 test("input problems come back as text, without hints to install programs", () => {
   const bad = [
     ["check_doc", { file: "a.docx" }], ["check_antrag", { file: "a.csv" }], ["wirtschaftlichkeit", { sub: "nwa", file: "a.md" }],

@@ -49,7 +49,7 @@ python3 gui/build_web.py                # schreibt gui/build/web
 python3 gui/build_web.py --serve 8080   # baut und zeigt sie unter http://127.0.0.1:8080
 ```
 
-Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Der erste Bau lädt Pyodide von npm und prüft die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden.
+Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Word (.docx) und PDF werden beim Hinzufügen in Markdown umgewandelt (DOCX in Pyodide, PDF mit pdf.js). Der erste Bau lädt Pyodide und pdf.js von npm und prüft jeweils die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden.
 
 ## Tests
 
@@ -58,6 +58,8 @@ python3 gui/tests/test_gui.py
 python3 gui/tests/test_haertung.py
 node gui/tests/test_md.mjs
 python3 gui/build_web.py && node gui/tests/test_web.mjs   # Web-Version gegen python3
+node gui/tests/test_pdf.mjs                               # PDF-Text (pdf.js) gegen pdftotext
+python3 gui/tests/test_docx.py                            # DOCX-Umwandlung
 node gui/tests/test_guide.mjs                             # Führung: Aufgaben, Projektakte, Export
 ```
 

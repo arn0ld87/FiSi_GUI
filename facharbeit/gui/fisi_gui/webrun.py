@@ -6,6 +6,7 @@ checks.py, exactly as for the local server.
 """
 from __future__ import annotations
 
+import base64
 import contextlib
 import io
 import json
@@ -16,7 +17,7 @@ import sys
 import traceback
 from pathlib import Path
 
-from . import checks
+from . import checks, docx_md
 
 ACTIONS = ("check_antrag", "check_doc", "wirtschaftlichkeit")  # standard library only
 TEXT_SUFFIXES = {".md", ".txt"}
@@ -98,3 +99,15 @@ def run_json(request: str) -> str:
         return json.dumps({"entry": run(**data)}, ensure_ascii=False)
     except checks.UserError as exc:
         return json.dumps({"error": str(exc)}, ensure_ascii=False)
+
+
+def convert_json(request: str) -> str:
+    """DOCX (base64) to Markdown for the web version: {"text", "notes"} or {"error"}."""
+    data = json.loads(request)
+    try:
+        if data.get("convert") != "docx":
+            raise docx_md.DocxError("Diese Umwandlung gibt es nicht.")
+        text, notes = docx_md.convert(base64.b64decode(data["data"]))
+    except docx_md.DocxError as exc:
+        return json.dumps({"error": str(exc)}, ensure_ascii=False)
+    return json.dumps({"text": text, "notes": notes}, ensure_ascii=False)

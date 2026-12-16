@@ -40,7 +40,7 @@ Online, Desktop und iPhone sollen dieselbe Oberfläche nutzen. Deshalb wird die 
 - **Gebaut:** `python3 facharbeit/gui/build_web.py` schreibt die fertige Seite nach `facharbeit/gui/build/web` (nicht im Git). Quelle bleibt der Skill-Ordner. Pyodide wird mit fester Version und Prüfsumme geladen und mit ausgeliefert, zur Laufzeit gibt es keinen fremden Server.
 - **Gleiche Prüfung, ein Code:** `checks.py` (Parameter, Aufruf, Auswertung) benutzen der lokale Server und Pyodide. `tests/test_web.mjs` vergleicht beide Wege am fiktiven Probelauf.
 - **Daten:** Dateien und Verlauf liegen in IndexedDB. Keine Anfrage enthält Inhalte des Prüflings; die Content-Security-Policy erlaubt nur den eigenen Origin.
-- **Umfang:** Antrag und Dokumentation prüfen, Wirtschaftlichkeit rechnen, Vorlagen, Nachschlagen. Eingabe ist Markdown oder Text. KI, PDF, DOCX und Export sind ausgeblendet.
+- **Umfang:** Antrag und Dokumentation prüfen, Wirtschaftlichkeit rechnen, Vorlagen, Nachschlagen. Eingabe ist Markdown, Text, Word (.docx) oder PDF. Word und PDF werden beim Hinzufügen in Markdown umgewandelt und mit `<!-- fisi:umgewandelt DOCX|PDF -->` markiert; die Prüfskripte behandeln das wie nach pandoc bzw. pdftotext. KI, `check_pdf` (Seitenformat) und Export sind ausgeblendet.
 - **Header:** Der Webserver muss die Werte aus `HEADERS` in `build_web.py` senden. Ein Worker bekommt seine Richtlinie aus der eigenen Antwort, das `<meta>` der Seite reicht dafür nicht.
 
 ### Bausteine
@@ -58,7 +58,7 @@ Online, Desktop und iPhone sollen dieselbe Oberfläche nutzen. Deshalb wird die 
 ### Offene technische Fragen
 
 - **CORS-Freigabe durch Organisationen:** Direktzugriff aus dem Browser kann auf Organisationsebene gesperrt sein (gemeldet in `anthropics/anthropic-sdk-typescript#741`). Fehlermeldung in der UI muss das erklären.
-- **Konverter im Web:** DOCX/ODT/PDF ohne pandoc/pdftotext. Optionen: JS-Bibliotheken (z. B. für DOCX→Text, PDF-Text), oder Web auf Markdown/Text beschränken. Entscheidung offen.
+- **Konverter im Web:** entschieden. DOCX: `fisi_gui/docx_md.py`, nur Standardbibliothek, läuft in Pyodide. PDF: pdf.js (Apache 2.0, Build „legacy“), Version und Prüfsumme in `build_web.py`, wird erst beim ersten PDF geladen. Layout, Seitenformat und Fußzeilen prüft die Web-Version nicht.
 - **Export als PDF im Web:** typst als WebAssembly prüfen, sonst Export nur in Desktop-Apps.
 - **Pyodide-Größe:** Ladezeit beim ersten Start; Geladen wird erst beim ersten Skriptlauf, danach greift das normale Browser-Caching. Ein Service Worker ist für später vorgesehen.
 - **iOS:** Dateizugriff über Dokumentenauswahl; App-Store-Regeln zu BYOK und externem Abrechnungsweg prüfen.
