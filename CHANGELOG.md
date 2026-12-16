@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Anleitung zum Bauen der iPhone-App mit kostenlosem Apple-Account (`facharbeit/desktop/README.md`, #6).
+
 - Red-Team-Nachprüfung der neuen Teile (Web-Version, Desktop, Bereitstellung): Überschriften-Erkennung im Fahrplan und Editor war bei langen Leerzeichen-Zeilen kubisch (3000 Zeichen: 5 s) und ist jetzt linear; Regel-Kennungen wie `constructor` führen nicht mehr zum Absturz; importierte Verläufe werden gekappt und auf Text geprüft; PDF-Text ist begrenzt; DOCX: Gesamtgrenze für entpackte XML-Teile, tief verschachtelte Dateien ergeben eine Meldung statt eines Absturzes; Skriptausgabe in der Web-Version auf 1 MB je Strom begrenzt; Downloads beim Bauen auf 64 MB begrenzt; nginx mit COOP und Permissions-Policy, fehlende Laufzeitdateien ergeben 404; Compose mit Speicher-, Prozess-Grenze und Healthcheck.
 
 - Fachgespräch üben (#5): Prüferrolle in der lokalen und der Desktop-Version wählbar (fachlich-technisch, wirtschaftlich, kritisch nachhakend, gemischt oder vorschlagen lassen). Nur Texteingabe. Am Ende Punkte und Note nach dem 100-Punkte-Schlüssel der IHK zu Leipzig, ausdrücklich als unverbindliche Übungseinschätzung.

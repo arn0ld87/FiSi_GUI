@@ -29,3 +29,18 @@ Die Builds sind **unsigniert**. macOS (Gatekeeper) und Windows (SmartScreen) war
 Ist `python3` und die Claude CLI (`claude`) installiert, startet die App beim Öffnen den mitgelieferten lokalen Server (`fisi-gui.py --no-browser --exit-on-eof`) und zeigt die lokale Oberfläche mit allen Claude-Modi. Die KI läuft über den Login und das Abo des Nutzers, die App enthält keinen Schlüssel (#8).
 
 Fehlt eins von beiden, oder ist `FISI_DESKTOP_WEB_ONLY=1` gesetzt, zeigt die App die Web-Version ohne KI. Beim Beenden stoppt die App den Server; stürzt sie ab, beendet sich der Server selbst, weil seine Standardeingabe endet.
+
+## iPhone (kostenloser Apple-Account)
+
+Gleicher Kern wie Web und Desktop, ohne KI (auf iOS gibt es keine Claude CLI). Nur für das eigene Gerät, keine Verteilung (#6).
+
+Voraussetzungen: Xcode mit iOS-Plattform, `rustup` mit Ziel `aarch64-apple-ios` (bei Homebrew-Rust: `brew install rustup`, dann `rustup target add aarch64-apple-ios`), Apple-ID in Xcode → Settings → Accounts.
+
+```bash
+cd facharbeit/desktop
+npm ci
+npx tauri ios init          # erzeugt src-tauri/gen/apple (nicht im Git)
+npx tauri ios build --debug # danach in Xcode: Signing → Personal Team wählen, iPhone per Kabel, Run
+```
+
+Auf dem iPhone einmalig: Einstellungen → Allgemein → VPN & Geräteverwaltung → Entwickler-App → vertrauen. Mit dem kostenlosen Account läuft die Installation nach 7 Tagen ab und muss neu aufgespielt werden. Für den Simulator braucht Xcode zusätzlich die passende Simulator-Laufzeit (mehrere GB).
