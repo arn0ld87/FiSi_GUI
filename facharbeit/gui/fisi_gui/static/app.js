@@ -76,6 +76,27 @@ function notice(text, { error = false, sub = "" } = {}) {
     h("div", {}, h("p", { text }), sub ? h("p", {}, h("small", { text: sub })) : null));
 }
 
+// Login state of Claude Code (local version only). Checked once; "Erneut prüfen" asks again.
+let claudeCheck = null;
+function claudeStatusLine() {
+  if (!backend.claudeStatus || !state.info.claude) return null;
+  const line = h("div", { class: "claude-status", "aria-live": "polite" }, h("p", { class: "aside-line", text: "Claude-Verbindung wird geprüft …" }));
+  const show = s => {
+    if (s.connected) {
+      line.replaceChildren(h("p", { class: "aside-line is-ok" }, icon("check"), ` Mit Deinem Claude verbunden: ${s.via}.`));
+      return;
+    }
+    const again = h("button", { type: "button", class: "btn", text: "Erneut prüfen", onclick: () => {
+      claudeCheck = null;
+      line.replaceWith(claudeStatusLine());
+    } });
+    line.replaceChildren(notice(`Claude ist nicht verbunden. ${s.reason || ""}`, { error: true }), h("div", { class: "actions" }, again));
+  };
+  (claudeCheck ||= backend.claudeStatus().catch(e => ({ connected: false, reason: e.message })))
+    .then(show);
+  return line;
+}
+
 const fmtTime = iso => {
   const d = iso ? new Date(iso) : new Date();
   return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -663,6 +684,8 @@ function buildModePane(key) {
     try { await navigator.clipboard.writeText(await backend.prompt(payload())); toast("Prompt kopiert"); }
     catch (e) { toast(e.message); }
   } });
+  const status = claudeStatusLine();
+  if (status) form.prepend(status);
   form.append(h("div", { class: "actions" }, start, chat.cancel, showPrompt, copyPrompt,
     h("span", { class: "actions-note", dataset: { fileNote: `m:${key}` } })));
   chat.onstate = on => { start.disabled = on || !hasClaude; start.classList.toggle("is-busy", on); };
@@ -1154,7 +1177,7 @@ function viewSetup() {
     h("h2", { text: "Einrichtung" }),
     h("p", { class: "lede", text: "Wo Deine Unterlagen liegen und welche Programme die Oberfläche auf diesem Rechner gefunden hat." }),
     h("h3", { text: "Projektordner" }), form,
-    h("h3", { text: "Programme" }), env,
+    h("h3", { text: "Programme" }), env, claudeStatusLine(),
     h("p", { class: "aside-line", text: "Markdown-Dateien lassen sich ohne jedes dieser Programme prüfen." }),
     h("h3", { text: "Berufsprofile" }), profiles,
     kammern,
@@ -1340,7 +1363,7 @@ function bindChrome() {
     state.info = offered(await backend.state());
     if (backend.can.guide) {
       guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,
-        openTool, go, rerender: () => go(state.view) });
+        openTool, go, claudeStatusLine, rerender: () => go(state.view) });
       await guide.load();
     }
     if (backend.can.write) {

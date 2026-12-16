@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
@@ -24,6 +25,9 @@ EXAMPLES = SKILL / "examples"
 FAKE_CLAUDE = r'''#!/usr/bin/env python3
 import json, sys
 args = sys.argv[1:]
+if args[:2] == ["auth", "status"]:
+    print(json.dumps({"loggedIn": True, "authMethod": "claude.ai", "storedClaudeAiLogin": True, "subscriptionType": "max"}))
+    sys.exit(0)
 sid = args[args.index("--resume") + 1] if "--resume" in args else "sess-1"
 print(json.dumps({"type": "system", "subtype": "init", "session_id": sid, "model": "fake"}))
 print(json.dumps({"type": "assistant", "message": {"content": [
@@ -126,6 +130,79 @@ class ClaudeCmd(unittest.TestCase):
     def test_bad_permission(self):
         with self.assertRaises(runner.UserError):
             runner.build_claude_cmd("claude", "hi", SKILL, "bypassPermissions", None, None)
+
+    def test_runs_read_no_settings_files(self):
+        # an apiKeyHelper in ~/.claude/settings.json stalls runs; hooks in a project's
+        # .claude/settings.json would run code from a foreign folder without a trust prompt
+        for perm in ("read", "edit"):
+            cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
+            self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
+
+
+class ClaudeStatus(unittest.TestCase):
+    def status_with(self, script, env_key=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / "claude"
+            fake.write_text("#!/usr/bin/env python3\nimport sys, json, time\n" + script)
+            fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
+            old = {k: os.environ.get(k) for k in ("FISI_CLAUDE_BIN", "ANTHROPIC_API_KEY")}
+            os.environ["FISI_CLAUDE_BIN"] = str(fake)
+            os.environ.pop("ANTHROPIC_API_KEY", None)
+            if env_key:
+                os.environ["ANTHROPIC_API_KEY"] = env_key
+            try:
+                return runner.claude_status()
+            finally:
+                for k, v in old.items():
+                    if v is None:
+                        os.environ.pop(k, None)
+                    else:
+                        os.environ[k] = v
+
+    def test_stored_login_counts(self):
+        s = self.status_with('print(json.dumps({"loggedIn": True, "authMethod": "claude.ai", '
+                             '"storedClaudeAiLogin": True, "subscriptionType": "max"}))')
+        self.assertTrue(s["connected"])
+        self.assertIn("max", s["via"])
+
+    HELPER_ONLY = ('print(json.dumps({"loggedIn": True, "authMethod": "api_key_helper", '
+                   '"apiKeySource": "apiKeyHelper"}))')
+
+    def test_api_key_helper_alone_does_not_count(self):
+        # loggedIn only through an apiKeyHelper, which the app's runs ignore
+        with unittest.mock.patch.object(runner, "_stored_login_present", return_value=False):
+            s = self.status_with(self.HELPER_ONLY)
+        self.assertFalse(s["connected"])
+        self.assertIn("/login", s["reason"])
+
+    def test_helper_hides_stored_login(self):
+        # the CLI may report only the helper although a claude.ai login is stored
+        with unittest.mock.patch.object(runner, "_stored_login_present", return_value=True):
+            self.assertTrue(self.status_with(self.HELPER_ONLY)["connected"])
+
+    def test_explicit_no_stored_login(self):
+        s = self.status_with('print(json.dumps({"loggedIn": True, "authMethod": "api_key_helper", '
+                             '"storedClaudeAiLogin": False}))')
+        self.assertFalse(s["connected"])
+
+    def test_env_key_counts(self):
+        s = self.status_with('print(json.dumps({"loggedIn": False}))', env_key="sk-test")
+        self.assertTrue(s["connected"])
+
+    def test_garbage_output(self):
+        self.assertFalse(self.status_with('print("kaputt")')["connected"])
+
+    def test_missing_binary(self):
+        old = os.environ.get("FISI_CLAUDE_BIN")
+        os.environ["FISI_CLAUDE_BIN"] = ""
+        try:
+            with unittest.mock.patch.object(runner.shutil, "which", return_value=None):
+                self.assertFalse(runner.claude_status()["connected"])
+        finally:
+            if old is None:
+                os.environ.pop("FISI_CLAUDE_BIN", None)
+            else:
+                os.environ["FISI_CLAUDE_BIN"] = old
 
     def test_parse_stream(self):
         self.assertEqual(runner.parse_stream_line(""), [])
@@ -427,6 +504,12 @@ class Http(unittest.TestCase):
 
     def test_foreign_host_rejected(self):
         self.assertEqual(self.req("/api/state", host="evil.example")[0], 403)
+
+    def test_claude_status_endpoint(self):
+        code, s = self.req("/api/claude/status")
+        self.assertEqual(code, 200)
+        self.assertTrue(s["connected"])
+        self.assertEqual(self.req("/api/claude/status", token="falsch")[0], 403)
 
     def test_state_and_files(self):
         code, info = self.req("/api/state")

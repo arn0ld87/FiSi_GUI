@@ -26,7 +26,7 @@ Die Builds sind **unsigniert**. macOS (Gatekeeper) und Windows (SmartScreen) war
 
 ## KI
 
-Ist `python3` und die Claude CLI (`claude`) installiert, startet die App beim Öffnen den mitgelieferten lokalen Server (`fisi-gui.py --no-browser --exit-on-eof`) und zeigt die lokale Oberfläche mit allen Claude-Modi. Die KI läuft über den Login und das Abo des Nutzers, die App enthält keinen Schlüssel (#8).
+Ist `python3` und die Claude CLI (`claude`) installiert, startet die App beim Öffnen den mitgelieferten lokalen Server (`fisi-gui.py --no-browser --exit-on-eof`) und zeigt die lokale Oberfläche mit allen Claude-Modi. Die KI läuft über den Login und das Abo des Nutzers, die App enthält keinen Schlüssel (#8). Die Läufe lesen die globalen Claude-Einstellungen (`~/.claude/settings.json`) nicht, damit ein `apiKeyHelper`, Hooks oder Plugins dort sie nicht umleiten oder blockieren; angemeldet sein muss man mit `claude` → `/login`. Ob das klappt, zeigt die App unter „Mit Claude“.
 
 Fehlt eins von beiden, oder ist `FISI_DESKTOP_WEB_ONLY=1` gesetzt, zeigt die App die Web-Version ohne KI. Beim Beenden stoppt die App den Server; stürzt sie ab, beendet sich der Server selbst, weil seine Standardeingabe endet.
 

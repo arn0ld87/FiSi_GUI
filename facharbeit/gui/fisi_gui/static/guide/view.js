@@ -73,6 +73,7 @@ export function createGuide(ui) {
     return [h("section", { class: "claude-help", "aria-label": "Mit Claude" },
       h("p", { class: "next-kicker", text: "Mit Claude" }),
       h("p", { class: "aside-line", text: "Claude hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du." }),
+      ui.claudeStatusLine ? ui.claudeStatusLine() : null,
       h("div", { class: "actions" }, modes.map(m => h("button", { type: "button", class: "btn", text: m.label, title: m.purpose || "", onclick: () => open(m.key) }))))];
   }
 
