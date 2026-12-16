@@ -41,7 +41,7 @@ class AppState:
             return self._histories.setdefault(self.project_dir, runner.History(self.project_dir))
 
     def _progress_path(self) -> Path:
-        return self.project_dir / runner.HISTORY_DIR / PROGRESS_FILE
+        return runner.own_file(self.project_dir, PROGRESS_FILE)
 
     def read_progress(self) -> dict | None:
         """Progress of the guide; the frontend cleans it (cleanProgress), so unknown shapes are harmless."""
@@ -54,7 +54,10 @@ class AppState:
     def write_progress(self, progress) -> None:
         if not isinstance(progress, dict):
             raise runner.UserError("Fortschritt fehlt.")
-        path = self._progress_path()
+        try:
+            path = self._progress_path()
+        except PermissionError as exc:
+            raise runner.UserError(str(exc)) from None
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         with self.lock:
@@ -208,7 +211,8 @@ def make_handler(state: AppState):
                     text = body.get("text")
                     if not isinstance(text, str) or len(text) > 200_000:
                         raise runner.UserError("Projektakte fehlt oder ist zu groß.")
-                    (state.project_dir / AKTE).write_text(text, encoding="utf-8")
+                    # resolve_in: a projektakte.md that links out of the project is refused, as on reading
+                    runner.resolve_in(state.project_dir, AKTE).write_text(text, encoding="utf-8")
                     return self._json(200, {"file": AKTE})
                 if path == "/api/history/clear":
                     state.history.clear()
