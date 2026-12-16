@@ -1,5 +1,9 @@
 # Changelog
 
+## Unveröffentlicht
+- **`modes/redteam.md`:** Abgleich der Anforderungen aus Antrag oder Auftrag, unvollständige Kostentabellen, Widersprüche zwischen Pauschalaussage und Einzelposition; bei einem früheren Bericht zuerst „Behoben seit der letzten Runde“.
+- **`references/wirtschaftlichkeit.md`, Vorlage:** Position „Ersatz für Verschleiß und Ausfall“; fehlende Kostenarten begründen; Preise einheitlich netto oder brutto.
+
 ## 2.0.1 – 2026-12-09
 Anlass: erster vollständiger Probelauf über die Oberfläche (frei erfundenes 802.1X-Projekt). Vier Skriptfehler und eine Lücke im Fachgespräch.
 - **`wirtschaftlichkeit.py` – Dezimalkomma auf der Kommandozeile:** `amort` und `strom` lasen ihre Werte mit `float` und lehnten `166,25` ab, obwohl der Hilfetext deutsche Schreibweise zusagt. Alle Zahlenargumente laufen jetzt über dieselbe Regel wie Posten und CSV.

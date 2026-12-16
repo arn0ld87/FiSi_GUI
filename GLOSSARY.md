@@ -15,6 +15,11 @@
 | **Prüfvermerk** | Angaben unter jedem Ergebnis: Datei, Profil, Werkzeug, Zeitpunkt, was nicht geprüft wurde |
 | **Profil** | Einstellungen für Beruf und Kammer (Stundenrahmen, Seitenrahmen) |
 | **Projektordner** | Ordner mit den Unterlagen des Prüflings; liegt nie im Skill-Ordner |
+| **Projektakte** | Datei `projektakte.md` im Projektordner; einzige Quelle für Fakten zum Projekt (Thema, Frist, Betrieb) mit Status BELEGT, ANGABE oder OFFEN |
+| **Phase** | Abschnitt auf dem Weg zur Prüfung: Antrag, Durchführung (geplant), Dokumentation, Prüfen, Abgabe, Fachgespräch |
+| **Fahrplan** | Persönlicher Plan eines Prüflings über alle Phasen mit Terminen und genau einem nächsten Schritt (geplant). Nicht die Roadmap des Programms |
+| **Aufgabe** | Abhakbarer Punkt im Fahrplan, aus einer Checkliste oder aus gebündelten Befunden (geplant) |
+| **Fortschritt** | Stand der Aufgaben eines Projekts; enthält keine Fakten aus der Projektakte (geplant) |
 | **Verlauf** | Gespeicherte Läufe und Gespräche (`.fisi-verlauf/verlauf.jsonl`, online IndexedDB) |
 | **BYOK** | Bring Your Own Key: Nutzer trägt eigenen Anthropic-API-Schlüssel ein |
 | **Browser-Kern** | Gemeinsame Logik für Web, Desktop und iOS (geplant) |

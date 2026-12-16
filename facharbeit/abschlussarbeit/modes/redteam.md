@@ -19,7 +19,12 @@ Suche gezielt nach:
 - fehlender oder unvollständiger KI-Kennzeichnung (Prüfpunkt in `qualitaetspruefung.md`)
 - Werten, die mit den fiktiven Beispielen in `examples/` übereinstimmen
 - Wirtschaftlichkeitsrechnungen mit Rechenfehlern oder unrealistischen Annahmen
+- Kostentabellen, die vollständig wirken und es nicht sind (Strom, Ersatz, Wartung; netto und brutto gemischt)
+- Pauschalaussagen, denen eine Einzelposition widerspricht („sämtliche Hardware ist …“)
+- Anforderungen aus Antrag oder Auftrag, die in der Doku nicht, nur teilweise oder widersprüchlich vorkommen: je Anforderung eine Zeile `Anforderung | Fundstelle | erfüllt / teilweise / fehlt`; liegt kein Antrag vor, das sagen
 
 Ausgabe: Berichtsformat aus `qualitaetspruefung.md`, die Befundtabellen um die Spalte „Prüferfrage“ ergänzt (welche Frage der Befund im Fachgespräch auslösen würde). Zum Schluss: „Die drei Fragen, vor denen Sie sich am meisten fürchten sollten“.
+
+Liegt ein früherer Bericht zum selben Dokument vor: zuerst „Behoben seit der letzten Runde“ mit Fundstelle je Punkt, dann die offenen und die neuen Befunde. Als behoben gilt nur, was im Dokument nachgelesen wurde.
 
 Ist das Dokument ein Projektantrag: Format und Stufen (P-A, P-H, E) aus `antragspruefung-leipzig.md`; keine Schweregrade, keine Rubrik, keine Prozentangabe. Die Spalte „Prüferfrage“ kommt zur Antragstabelle hinzu.

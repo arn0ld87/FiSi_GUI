@@ -54,8 +54,8 @@ Exit 0 heißt nie „bestanden". Jedes Ergebnis trägt zusätzlich, was **nicht*
 {
   "regel": "<ID>",
   "kategorie": "<Bereich>",
-  "stufe": "immer | strict | hinweis",
-  "gewicht": "<Zahl oder Stufe>",
+  "stufe": "V | P-A | P-H | E | leer",
+  "gewicht": "immer | strict | hinweis",
   "zeile": 42,
   "stelle": "<Auszug>",
   "befund": "<Was ist auffällig>",

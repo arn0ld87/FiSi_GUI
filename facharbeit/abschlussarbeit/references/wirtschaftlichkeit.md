@@ -14,7 +14,9 @@ Alle Rechnungen mit `scripts/wirtschaftlichkeit.py` nachprüfen. Annahmen (Stund
 
 ## Laufende Kosten und Einsparungen
 
-- Betriebskosten pro Jahr/Monat: Lizenzen, Wartung, Strom (Leistung kW × Stunden × Preis/kWh), Administrationsaufwand.
+- Betriebskosten pro Jahr/Monat: Lizenzen, Wartung, Strom (Leistung kW × Stunden × Preis/kWh), Administrationsaufwand, Ersatz für Verschleiß und Ausfall (Datenträger, Akkus, Netzteile).
+- Fehlt eine dieser Positionen, steht im Text, warum (nicht relevant, trägt der Kunde, nicht ermittelbar). Eine Tabelle „Laufende Kosten“ ohne Strom oder Ersatz wirkt vollständig und ist es nicht.
+- Alle Preise einheitlich netto oder einheitlich brutto, und es steht dabei, welches von beiden gilt.
 - Einsparung: vorher/nachher je Periode (Zeitersparnis × Stundensatz × Häufigkeit; vermiedene Ausfallkosten nur mit begründeter Schätzung und als solche gekennzeichnet).
 
 ## Amortisation (statisch)

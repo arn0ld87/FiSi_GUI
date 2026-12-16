@@ -23,6 +23,10 @@ Reihenfolge, keine Termine. Eine Phase gilt als fertig, wenn Tests laufen und di
 - [ ] Skill-Inhalte als statische Assets bündeln
 - [ ] Prüfskripte in Pyodide (Web Worker), Ergebnisformat unverändert
 - [ ] Verlauf in IndexedDB
+- [ ] KI-Funktionen im Web ausgeblendet, ein Hinweis „KI-Funktionen folgen“
+- [ ] Beta ohne KI auf eigener Subdomain, vorgesehen `fisi.alex-schneider.dev` ([ADR 0002](docs/adr/0002-web-core-no-build-own-origin.md))
+- [ ] Danach: DOCX und PDF im Browser lesen
+- [ ] Führung für Prüflinge ohne Vorwissen: Fahrplan, nächster Schritt, Befunde als Aufgaben ([Issue #7](https://github.com/arn0ld87/FiSi_GUI/issues/7))
 
 ## Phase 4 – Online mit BYOK
 
@@ -31,7 +35,7 @@ Reihenfolge, keine Termine. Eine Phase gilt als fertig, wenn Tests laufen und di
 - [ ] Datei öffnen per Auswahl oder Drag & Drop, nichts wird hochgeladen
 - [ ] Kostenhinweis je Lauf (Tokens), Abbrechen
 - [ ] CSP und Datenschutzhinweis; Fehlermeldung bei gesperrtem Browser-Zugriff der Organisation
-- [ ] Einbindung unter alex-schneider.dev
+- [ ] KI-Funktionen in der Web-Version freischalten
 
 ## Phase 5 – Desktop-Apps
 
