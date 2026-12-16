@@ -85,6 +85,13 @@ def lade_profil(beruf: str | None = None, kammer: str | None = None, max_stunden
         daten = json.loads(PROFILDATEI.read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
         raise LoadError(f"Profildatei nicht lesbar ({PROFILDATEI}): {e}") from e
+    try:
+        return _profil(daten, beruf, kammer, max_stunden)
+    except (KeyError, TypeError, AttributeError, ValueError) as e:
+        raise LoadError(f"Profildatei beschädigt ({PROFILDATEI}): {type(e).__name__} {e}") from e
+
+
+def _profil(daten: dict, beruf: str | None, kammer: str | None, max_stunden: float | None) -> Profil:
     beruf = (beruf or daten["standard"]["beruf"]).lower()
     kammer = (kammer or daten["standard"]["kammer"]).lower()
     if beruf not in daten["berufe"]:
@@ -134,7 +141,7 @@ def pdf_abwerten(befunde: list[Befund]) -> list[Befund]:
             for f in befunde if f.regel not in NUR_MIT_TABELLENSTRUKTUR]
 
 
-HOURS_RE = re.compile(r"(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b)", re.IGNORECASE)
+HOURS_RE = re.compile(r"(?<!\d)(\d+(?:[.,]\d+)?)\s*(?:h\b|std\b\.?|stunden?\b)", re.IGNORECASE)
 BULLET_RE = re.compile(r"^\s*(?:[-*•–]\s+|\d+\)\s+)")
 # Gesamtzeile: „Gesamt: 40 Stunden“, „Summe“, „Total“, „Insgesamt“, „∑ 40 h“, „Gesamtaufwand …“.
 # „Gesamttest und Abnahme – 4 Stunden“ ist eine Phase, deshalb nur bekannte Zusammensetzungen.
@@ -183,6 +190,31 @@ def fmt(x: float) -> str:
 COMMENT_START_RE = re.compile(r"^\W*(?:→|>|hinweis\b|anmerkung\b|anm\.|notiz\b)", re.IGNORECASE)
 
 
+def _wortzeichen(c: str) -> bool:
+    return c.isalnum() or c == "_"   # wie \w
+
+
+def _ist_klammerzusatz(rest: str) -> bool:
+    """Gleich `re.fullmatch(r"\\W*[(\\[].*[)\\]]\\W*", rest)` für eine Zeile, aber linear: Das Muster
+    probierte bei vielen „(“ jede Aufteilung des führenden \\W* (quadratisch). Öffnende Klammer im
+    führenden Nichtwort-Lauf, schließende im abschließenden, die schließende dahinter."""
+    n = len(rest)
+    if "\n" in rest:
+        return bool(re.fullmatch(r"\W*[(\[].*[)\]]\W*", rest))   # „.“ stoppt am Zeilenende; nie bei Zeilen
+    p = 0
+    while p < n and not _wortzeichen(rest[p]):
+        p += 1
+    q = n
+    while q > 0 and not _wortzeichen(rest[q - 1]):
+        q -= 1
+    auf = next((i for i in range(p) if rest[i] in "(["), None)
+    zu = next((j for j in range(n - 1, max(q, 0) - 1, -1) if rest[j] in ")]"), None)
+    if p == n:
+        q = 0                                  # nur Nichtwortzeichen: ein Lauf für beide
+        zu = next((j for j in range(n - 1, -1, -1) if rest[j] in ")]"), None)
+    return auf is not None and zu is not None and zu > auf
+
+
 def is_prose(text: str, m: re.Match) -> bool:
     """True, wenn eine Zeile mit Stundenangabe Fließtext ist und keine Phase.
 
@@ -199,7 +231,7 @@ def is_prose(text: str, m: re.Match) -> bool:
     if first and first.group(0).islower():
         return True
     rest = text[m.end():]
-    if re.fullmatch(r"\W*[(\[].*[)\]]\W*", rest):
+    if _ist_klammerzusatz(rest):
         return False  # „Analyse – 8 Stunden (Ist-Analyse, Soll-Konzept)“ ist eine Phase mit Zusatz
     return len(re.findall(r"[^\W\d_]+", rest)) >= 2
 
@@ -268,10 +300,19 @@ def empty_sections(lines: list[str]) -> list[tuple[int, str]]:
     Ein Kapitel, das nur aus Unterkapiteln besteht, ist nicht leer.
     """
     heads = [(i, len(m.group(1))) for i, l in enumerate(lines) if (m := re.match(r"^(#{1,4})\s+\S", l))]
+    # Linear statt je Überschrift über alle Zeilen: Ende über einen Stapel, Inhalt über Teilsummen.
+    inhalt = [0]
+    for l in lines:
+        inhalt.append(inhalt[-1] + bool(l.strip() and not LEERZEILE_RE.fullmatch(l)))
+    ende, stapel = {}, []
+    for i, lvl in reversed(heads):
+        while stapel and stapel[-1][1] > lvl:
+            stapel.pop()
+        ende[i] = stapel[-1][0] if stapel else len(lines)
+        stapel.append((i, lvl))
     out = []
-    for n, (i, lvl) in enumerate(heads):
-        end = next((j for j, l2 in heads[n + 1:] if l2 <= lvl), len(lines))
-        if not any(l.strip() and not LEERZEILE_RE.fullmatch(l) for l in lines[i + 1:end]):
+    for i, lvl in heads:
+        if inhalt[ende[i]] - inhalt[i + 1] == 0:
             out.append((i + 1, lines[i].lstrip("# ").strip()))
     return out
 
