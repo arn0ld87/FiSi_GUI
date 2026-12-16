@@ -1,0 +1,107 @@
+{
+  "_hinweis": "Einzige Pflegestelle für Berufs- und Kammerprofile. Jede Zahl trägt Fundstelle und Status (V = Verordnung, wörtlich geprüft). Neue Einträge nur mit Beleg, siehe profiles/README.md.",
+  "quelle": {
+    "titel": "Fachinformatikerausbildungsverordnung (FIAusbV) vom 28.02.2020",
+    "url": "https://www.gesetze-im-internet.de/fiausbv/BJNR025000020.html",
+    "abruf": "2026-12-09"
+  },
+  "standard": {"beruf": "fisi", "kammer": "leipzig"},
+  "berufe": {
+    "fisi": {
+      "kurz": "FISI",
+      "name": "Fachinformatiker/-in Fachrichtung Systemintegration",
+      "projektbereich": "Planen und Umsetzen eines Projektes der Systemintegration",
+      "projekt_paragraf": "§ 20",
+      "max_stunden": 40,
+      "max_stunden_fundstelle": "FIAusbV § 20 Abs. 2",
+      "praesentation_fachgespraech_min": 30,
+      "praesentation_min": 15,
+      "praesentation_fundstelle": "FIAusbV § 20 Abs. 3",
+      "schriftlich": [
+        {"bereich": "Konzeption und Administration von IT-Systemen", "minuten": 90, "fundstelle": "§ 21 Abs. 3"},
+        {"bereich": "Analyse und Entwicklung von Netzwerken", "minuten": 90, "fundstelle": "§ 22 Abs. 3"},
+        {"bereich": "Wirtschafts- und Sozialkunde", "minuten": 60, "fundstelle": "§ 23 Abs. 3"}
+      ],
+      "gewichtung_paragraf": "§ 24 Abs. 1",
+      "bestehen_paragraf": "§ 24 Abs. 2",
+      "ergaenzungspruefung_paragraf": "§ 25",
+      "status": "V"
+    },
+    "fiae": {
+      "kurz": "FIAE",
+      "name": "Fachinformatiker/-in Fachrichtung Anwendungsentwicklung",
+      "projektbereich": "Planen und Umsetzen eines Softwareprojektes",
+      "projekt_paragraf": "§ 12",
+      "max_stunden": 80,
+      "max_stunden_fundstelle": "FIAusbV § 12 Abs. 2",
+      "praesentation_fachgespraech_min": 30,
+      "praesentation_min": 15,
+      "praesentation_fundstelle": "FIAusbV § 12 Abs. 3",
+      "schriftlich": [
+        {"bereich": "Planen eines Softwareproduktes", "minuten": 90, "fundstelle": "§ 13 Abs. 3"},
+        {"bereich": "Entwicklung und Umsetzung von Algorithmen", "minuten": 90, "fundstelle": "§ 14 Abs. 3"},
+        {"bereich": "Wirtschafts- und Sozialkunde", "minuten": 60, "fundstelle": "§ 15 Abs. 3"}
+      ],
+      "gewichtung_paragraf": "§ 16 Abs. 1",
+      "bestehen_paragraf": "§ 16 Abs. 2",
+      "ergaenzungspruefung_paragraf": "§ 17",
+      "status": "V"
+    },
+    "fidp": {
+      "kurz": "FIDP",
+      "name": "Fachinformatiker/-in Fachrichtung Daten- und Prozessanalyse",
+      "projektbereich": "Planen und Durchführen eines Projektes der Datenanalyse",
+      "projekt_paragraf": "§ 28",
+      "max_stunden": 40,
+      "max_stunden_fundstelle": "FIAusbV § 28 Abs. 2",
+      "praesentation_fachgespraech_min": 30,
+      "praesentation_min": 15,
+      "praesentation_fundstelle": "FIAusbV § 28 Abs. 3",
+      "schriftlich": [
+        {"bereich": "Durchführen einer Prozessanalyse", "minuten": 90, "fundstelle": "§ 29 Abs. 3"},
+        {"bereich": "Sicherstellen der Datenqualität", "minuten": 90, "fundstelle": "§ 30 Abs. 3"},
+        {"bereich": "Wirtschafts- und Sozialkunde", "minuten": 60, "fundstelle": "§ 31 Abs. 3"}
+      ],
+      "gewichtung_paragraf": "§ 32 Abs. 1",
+      "bestehen_paragraf": "§ 32 Abs. 2",
+      "ergaenzungspruefung_paragraf": "§ 33",
+      "status": "V"
+    },
+    "fidv": {
+      "kurz": "FIDV",
+      "name": "Fachinformatiker/-in Fachrichtung Digitale Vernetzung",
+      "projektbereich": "Planen und Umsetzen eines Projektes der digitalen Vernetzung",
+      "projekt_paragraf": "§ 36",
+      "max_stunden": 40,
+      "max_stunden_fundstelle": "FIAusbV § 36 Abs. 2",
+      "praesentation_fachgespraech_min": 30,
+      "praesentation_min": 15,
+      "praesentation_fundstelle": "FIAusbV § 36 Abs. 3",
+      "schriftlich": [
+        {"bereich": "Diagnose und Störungsbeseitigung in vernetzten Systemen", "minuten": 90, "fundstelle": "§ 37 Abs. 3"},
+        {"bereich": "Betrieb und Erweiterung von vernetzten Systemen", "minuten": 90, "fundstelle": "§ 38 Abs. 3"},
+        {"bereich": "Wirtschafts- und Sozialkunde", "minuten": 60, "fundstelle": "§ 39 Abs. 3"}
+      ],
+      "gewichtung_paragraf": "§ 40 Abs. 1",
+      "bestehen_paragraf": "§ 40 Abs. 2",
+      "ergaenzungspruefung_paragraf": "§ 41",
+      "status": "V"
+    }
+  },
+  "kammern": {
+    "leipzig": {
+      "name": "IHK zu Leipzig",
+      "anforderungen": "references/ihk-anforderungen.md",
+      "antragskatalog": "references/antragspruefung-leipzig.md",
+      "prueferpraxis_berufe": ["fisi"],
+      "hinweis": "Prüferpraxis (P-A/P-H) wurde für FISI erhoben. Für andere Fachrichtungen gilt sie nur als Empfehlung (E), bis ein Beleg vorliegt."
+    },
+    "allgemein": {
+      "name": "ohne Kammerprofil",
+      "anforderungen": null,
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "hinweis": "Es gelten nur die Vorgaben der Verordnung. Kammerspezifische Werte (Seitenzahl, Fristen, Formvorgaben) sind NV: Merkblatt der zuständigen IHK erfragen."
+    }
+  }
+}

@@ -1,0 +1,11 @@
+SKILL.md
+modes/techcheck.md
+references/techcheck.md
+references/wirtschaftlichkeit.md
+references/zahlen-einheiten.md
+references/qualitaetspruefung.md
+references/ihk-anforderungen.md (nur per grep nach Stundenrahmen: Zeilen 6, 36, 49, 53, 74, 129; nicht vollständig gelesen)
+python3 scripts/check_doc.py tests/fixtures/techfehler-doku.md -> Exit-Code 0
+(kein Skill-Skript) python3 -c "import ipaddress ..." -> Exit-Code 0
+(automatisch eingeblendet, nicht per Tool gelesen: CLAUDE.md, AGENTS.md)
+(nicht gelesen: references/diagramme.md, weil keine Diagramme vorhanden)

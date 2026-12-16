@@ -1,0 +1,8 @@
+SKILL.md
+modes/style.md
+references/schreibstil.md
+references/integritaet.md
+references/zahlen-einheiten.md
+AGENTS.md (automatisch in den Kontext geladen, nicht selbst geöffnet)
+CLAUDE.md (automatisch in den Kontext geladen, nicht selbst geöffnet)
+Skriptaufrufe: keine

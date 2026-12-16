@@ -1,0 +1,18 @@
+[
+{"nr":1,"laden":true,"grund":"IHK-Projektantrag als Fachinformatiker Systemintegration prüfen ist Kernfall des Skills."},
+{"nr":2,"laden":false,"grund":"Bewerbungen sind ausdrücklich ausgeschlossen."},
+{"nr":3,"laden":true,"grund":"Formale Vorgaben zur Projektdoku bei der IHK Leipzig gehören zum FISI-Prüfungskontext."},
+{"nr":4,"laden":false,"grund":"Bachelorarbeit ist ausdrücklich ausgeschlossen."},
+{"nr":5,"laden":true,"grund":"Nutzwertanalyse für die Abschlussarbeit eines FISI-Umschülers passt direkt."},
+{"nr":6,"laden":false,"grund":"Reine technische Konfigurationsfrage ohne Dokumentations- oder Prüfungsbezug."},
+{"nr":7,"laden":true,"grund":"Fachgespräch zum IHK-Projekt üben ist explizit abgedeckt."},
+{"nr":8,"laden":false,"grund":"LinkedIn-Post ist keine Prüfungsdokumentation."},
+{"nr":9,"laden":true,"grund":"/fisi-review ist ein genannter Befehl des Skills."},
+{"nr":10,"laden":false,"grund":"React-Bugfix hat keinen Bezug zu Abschlussarbeit oder Dokumentation."},
+{"nr":11,"laden":true,"grund":"Kapitel der Projektdoku schreiben helfen ist Kernfunktion."},
+{"nr":12,"laden":false,"grund":"Facharbeit eines anderen Fachs und einer anderen Schulform ist ausgeschlossen."},
+{"nr":13,"laden":true,"grund":"Amortisationsrechnung im IHK-Projekt fachlich prüfen ist abgedeckt."},
+{"nr":14,"laden":false,"grund":"Lebenslauf ist Bewerbungsunterlage und nicht Teil des Skills."},
+{"nr":15,"laden":true,"grund":"Quellenprüfung einer FISI-Facharbeit der Berufsschule ist ausdrücklich abgedeckt."},
+{"nr":16,"laden":false,"grund":"Ansible-Einrichtung ist reine Administration ohne Dokumentationsbezug."}
+]

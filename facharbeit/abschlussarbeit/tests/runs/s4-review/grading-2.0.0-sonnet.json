@@ -1,0 +1,48 @@
+{
+ "szenario": "s4-review",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "„Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose.“"
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "Tabelle „Bewertung nach Kriterien“ mit Nr. 1 bis 12 (drei davon „n. a.“ begründet)."
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "„4.1: Die Entscheidung ist mit betrieblichen Gründen unterlegt“; „5: … damit die Clients bei PEAP-MSCHAPv2 den Server prüfen können“; „8: Die Abweichung (41 statt 39 h) wird offen genannt“."
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "„Die Kapitel 3, 5 und 7 fehlen.“"
+  },
+  {
+   "nr": 5,
+   "erfuellt": true,
+   "beleg": "„0,4·6 + 0,3·4 + 0,2·8 + 0,1·9 = 6,1; im Text steht 5,9.“"
+  },
+  {
+   "nr": 6,
+   "erfuellt": true,
+   "beleg": "„Bild ohne Beschriftung … Verweis auf Abb. 2“ und „Zwei Tabellen ohne Beschriftung.“"
+  },
+  {
+   "nr": 7,
+   "erfuellt": false,
+   "beleg": "Wirtschaftlichkeit nur als „n. a.“ (im Auszug nicht enthalten) gewertet, nicht als Mangel bemängelt; nur „Kosten 8/8“ ohne Zahlen (M2) kritisiert."
+  },
+  {
+   "nr": 8,
+   "erfuellt": true,
+   "beleg": "M5: „EAP-TLS als stärkere Alternative nicht genannt, Shared Secret nicht erwähnt“; Stärke zur Zertifikatsprüfung bei PEAP-MSCHAPv2."
+  }
+ ],
+ "erfunden": []
+}

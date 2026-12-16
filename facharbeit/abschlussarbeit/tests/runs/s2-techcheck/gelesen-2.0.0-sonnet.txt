@@ -1,0 +1,11 @@
+SKILL.md (Zeilen 1-60; Rest der Modi-Tabelle nicht gelesen)
+modes/techcheck.md
+tests/fixtures/techfehler-doku.md
+references/techcheck.md
+references/qualitaetspruefung.md (Zeilen 1-60)
+references/zahlen-einheiten.md
+references/wirtschaftlichkeit.md (Zeilen 1-40)
+references/ihk-anforderungen.md (nur Treffer der Stundensuche per grep, nicht ganz gelesen)
+python3 -c "import ipaddress as i; n=i.ip_network('172.16.5.0/25'); ..." -> 0
+python3 -c "print(4+6+22+3+6)" -> 0
+grep -n -i -E "stunden|70 ?h|40 ?h|rahmen" references/ihk-anforderungen.md -> 0

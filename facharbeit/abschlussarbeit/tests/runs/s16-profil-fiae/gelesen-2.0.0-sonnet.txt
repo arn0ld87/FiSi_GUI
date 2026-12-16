@@ -1,0 +1,9 @@
+SKILL.md
+modes/ihk.md
+tests/fixtures/antrag-fiae-70h.md
+references/ihk-anforderungen.md
+references/antragspruefung-leipzig.md
+references/checklisten.md
+references/dokumentarten.md
+profiles/profile.json
+python3 scripts/check_antrag.py tests/fixtures/antrag-fiae-70h.md --beruf fiae --kammer allgemein -> 0

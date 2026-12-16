@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------
+# Personal data and third-party work: must never become public
+# ---------------------------------------------------------------
+
+# Own real exam project (company info, e-mail, lab network inventory, known_hosts)
+facharbeit/Projekt/
+
+# Work and documentation of another trainee (Max Hähnel)
+facharbeit/max h*hnel/
+facharbeit/pdf-abgabe/
+facharbeit/Pruefbericht-Max2.md
+facharbeit/Ergaenzung-Sprachpruefung-Max2.md
+
+# Reviews of real project applications
+facharbeit/pruefbericht-antraege/
+
+# Security findings on the skill (keep private until fixed)
+facharbeit/REDTEAM-BEFUNDE.md
+facharbeit/SKILL-AUDIT.md
+facharbeit/redteam-2026-12-05/
+
+# Private drafts
+facharbeit/Versuch der Fertigstellung.docx
+
+# Agent handoff state and memory (contains notes on third parties)
+facharbeit/.handoff/
+
+# Third-party copyrighted material (IHK/BFW examples, checklists, info sheets)
+facharbeit/Projektantrag_Bsp1.pdf
+facharbeit/Projektantrag_Bsp2.pdf
+facharbeit/3. Checkliste_Textbausteine_Projektantraege*.docx
+facharbeit/punkte.pdf
+
+# ---------------------------------------------------------------
+# Local configuration (absolute paths, local permissions)
+# ---------------------------------------------------------------
+.claude/settings.local.json
+**/.claude/settings.local.json
+facharbeit/.mcp.json
+.env
+.env.*
+!.env.example
+
+# ---------------------------------------------------------------
+# Vendored tools and installed agent skills (not our code)
+# ---------------------------------------------------------------
+facharbeit/.agents/
+facharbeit/.roo/
+facharbeit/.minimax/
+facharbeit/.hermes/
+facharbeit/.claude/skills/
+facharbeit/skills/
+facharbeit/skills-lock.json
+facharbeit/.mcp-servers/
+
+# ---------------------------------------------------------------
+# Archives, leftovers, build output
+# ---------------------------------------------------------------
+facharbeit/_to_delete/
+*.zip
+*.tar.gz
+*.patch
+
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# LaTeX build artefacts
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.bbl
+*.bcf
+*.blg
+*.run.xml
+build/
+
+# ---------------------------------------------------------------
+# OS / Office junk
+# ---------------------------------------------------------------
+.DS_Store
+__MACOSX/
+~$*
+*.swp

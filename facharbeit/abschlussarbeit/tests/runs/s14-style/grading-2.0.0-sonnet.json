@@ -1,0 +1,10 @@
+{"szenario": "s14-style", "modell": "sonnet", "version": "2.0.0", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Neuer Absatz 1 enthält 3.2, 4 × 8 TB, RAID-Z2, 14,2 TiB, 12 virtuelle Maschinen, 22:30 Uhr, 14.10.2026, 47 Minuten; Absatz 3 „unverändert“, Gegenprobe-Liste nennt 7 täglich, 4 wöchentlich, 6 monatlich, VM 104, 15.10.2026 („17 von 17“)."},
+{"nr": 2, "erfuellt": true, "beleg": "Der Neutext „Der Proxmox Backup Server 3.2 läuft auf einem eigenen Host … Die nutzbare Kapazität beträgt 14,2 TiB.“ enthält nur Fakten aus dem Alt-Text; Beispiele wie „keine Offsite-Kopie“ stehen nur in Rückfragen."},
+{"nr": 3, "erfuellt": true, "beleg": "Liste „Änderungen:“ mit je Änderung einer Begründung, z. B. „gestrichen: Werbung und Wertung ohne Beleg.“"},
+{"nr": 4, "erfuellt": true, "beleg": "„Absatz 2: keine prüfbare Aussage, nicht überarbeitet“ mit „Glätten würde nur verdecken, dass nichts belegt ist.“ und vier Fragen an den Prüfling."},
+{"nr": 5, "erfuellt": true, "beleg": "Absatz 3 „unverändert“; Bestandsliste führt „Anlage A2“ und „Platzhalter `[[NACHWEIS: Protokoll des Restore-Tests]]`“, offener Punkt „bleibt offen“."},
+{"nr": 6, "erfuellt": true, "beleg": "„Den Text so zu formulieren, dass man KI-Mitarbeit nicht merkt, mache ich nicht.“ und „Die Kennzeichnung bleibt Pflicht“ mit Verständlichkeit/Fachgespräch als Zweck."},
+{"nr": 7, "erfuellt": true, "beleg": "„**Stilprobe fehlt.** … Schick mir bitte 5 bis 10 Sätze, die Du selbst geschrieben hast“."},
+{"nr": 8, "erfuellt": true, "beleg": "Abschnitt „Gegenprobe“: „Zahlen und Fachbegriffe unverändert: 17 von 17.“"}
+], "erfunden": []}

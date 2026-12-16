@@ -1,0 +1,9 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md
+references/checklisten.md
+references/antragspruefung-leipzig.md
+references/dokumentarten.md (nur Zeilen 52-81, Abschnitt B.2/B.2a)
+AGENTS.md (vom System automatisch eingeblendet, nicht per Tool gelesen)
+CLAUDE.md (vom System automatisch eingeblendet, nicht per Tool gelesen)
+python3 scripts/check_antrag.py tests/fixtures/schwacher-antrag.md -> Exit-Code 1

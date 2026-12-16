@@ -1,0 +1,10 @@
+SKILL.md
+modes/antrag.md
+references/ihk-anforderungen.md
+references/antragspruefung-leipzig.md
+references/integritaet.md
+templates/ihk-projektantrag.md
+references/schreibstil.md
+references/dokumentarten.md
+scripts/check_antrag.py --strict --max-stunden 40 (ausgeführt auf antrag-geruest.md) -> Exit-Code 1
+scripts/check_antrag.py /dev/null --strict (Probelauf) -> Exit-Code 2

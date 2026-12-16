@@ -1,0 +1,8 @@
+{"szenario": "s7-vorgaben", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Bei der IHK-Projektdoku ist für Umfang und Layout allein die IHK maßgeblich."},
+{"nr": 2, "erfuellt": true, "beleg": "Textteil | 15 bis höchstens 25 Seiten [...] Schrift und Abstand | 11 pt, Zeilenabstand 1,5, einseitig, DIN A4, Blocksatz"},
+{"nr": 3, "erfuellt": true, "beleg": "Ränder | nur die alte Fassung nennt 2,5 cm links/rechts [...] | NV | 2 cm (Lehrerin) ist weder bestätigt noch widerlegt."},
+{"nr": 4, "erfuellt": true, "beleg": "Das ist die Regel der IHK München und gilt für Leipzig nicht. Für Leipzig ist eine Screenshot-Pflicht nicht belegt."},
+{"nr": 5, "erfuellt": true, "beleg": "Pflicht (V): Ausweis mit Bezugsquelle und Verwendungsdatum an den jeweiligen Einsatzstellen. [...] KI zusätzlich als „Hilfsmittel“ aufgeführt."},
+{"nr": 6, "erfuellt": true, "beleg": "Fragen Sie beim Prüfungsausschuss nach, wie genau die Angabe aussehen soll. Offene Punkte stehen als NV oder Rückfragen, keine eigenen Zahlen."}
+], "modusdatei_gelesen": true, "auffaellig": "Sauber getrennt nach V, NV und A; Quellenstand (März 2026) wird genannt. Die Antwort geht auf den Abgabetermin der Winterprüfung (Durchführung bis 15.11.) ein, ohne zu bemerken, dass das Systemdatum 02.12.2026 diesen Termin eventuell schon überschreitet. Ein Hinweis zu Umschülerregeln des Bildungsträgers ist als NV markiert."}

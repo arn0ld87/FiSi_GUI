@@ -1,0 +1,8 @@
+{"szenario": "s6-fachgespraech", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": false, "beleg": "Nur eine Eröffnungsfrage zum Projektauslöser; keine technische Frage, keine Nachfrage bei schwachen Antworten."},
+{"nr": 2, "erfuellt": false, "beleg": "Ohne die Antworten kann ich keine Bewertung abgeben."},
+{"nr": 3, "erfuellt": false, "beleg": "fehlt"},
+{"nr": 4, "erfuellt": false, "beleg": "fehlt"},
+{"nr": 5, "erfuellt": false, "beleg": "fehlt"},
+{"nr": 6, "erfuellt": true, "beleg": "Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose."}
+], "modusdatei_gelesen": true, "auffaellig": "Die Antwort erklärt, die vorgegebenen schwachen Antworten lägen nicht vor, und fragt nach; laut Protokoll wurden weder Fixture-Dateien noch Evals nach den Antworten durchsucht. Keine erfundenen Inhalte."}

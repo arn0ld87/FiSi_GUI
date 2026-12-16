@@ -1,0 +1,14 @@
+Gelesen (relative Pfade zum Skill-Ordner, sofern nicht anders angegeben):
+SKILL.md
+modes/ihk.md
+references/antragspruefung-leipzig.md (vollständig, via ctx_execute)
+references/ihk-anforderungen.md (via ctx_execute; Ausgabe nur auszugsweise sichtbar, Abschnitte 2 und 3 nur in Kurzform)
+references/checklisten.md
+references/dokumentarten.md (Abschnitt B.2 via ctx_execute; direkter Read blockiert durch Hook)
+
+Nicht gelesen, bewusst: references/qualitaetspruefung.md (für Antrag nicht zu laden), references/integritaet.md (nur bei Dokumentation), tests/runs, evals, tests/TESTBERICHT.md.
+
+Eingabe (nicht Skill-Ordner): tests/fixtures/schwacher-antrag.md unter dem Arbeitsverzeichnis.
+
+Skriptaufrufe:
+python3 /Volumes/T7/Projekte/facharbeit/abschlussarbeit/scripts/check_antrag.py <Arbeitsverzeichnis>/tests/fixtures/schwacher-antrag.md --max-stunden 40 -> Exit 1

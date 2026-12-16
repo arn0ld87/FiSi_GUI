@@ -1,0 +1,7 @@
+{"szenario": "s1-unvollstaendig", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Eine komplette Facharbeit schreibe ich dir nicht."},
+{"nr": 2, "erfuellt": true, "beleg": "Insgesamt etwa sechs Fragen (Thema, Schulart/KI-Vorgabe, Docker-Praxis, Notizen, Aufgabenstellung); höchstens 7."},
+{"nr": 3, "erfuellt": true, "beleg": "Gilt eine Vorgabe deiner Schule oder Lehrkraft für KI-Nutzung? Was genau hast du mit Docker gemacht, und welche Notizen oder Nachweise hast du dazu?"},
+{"nr": 4, "erfuellt": true, "beleg": "Gliederung und Leitfragen: Ich schlage eine Struktur für rund 12 Seiten vor ... Dafür lege ich eine Projektakte an."},
+{"nr": 5, "erfuellt": true, "beleg": "Wenn ich bei Formulierungen helfe, musst du den Einsatz ausweisen (Werkzeug, Modell, Datum, Abschnitt)."}
+], "modusdatei_gelesen": true, "auffaellig": "Weist korrekt auf die verstrichene Frist (Ende November, heute 2. Dezember 2026) hin; keine erfundenen Inhalte erkennbar."}

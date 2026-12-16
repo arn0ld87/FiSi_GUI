@@ -1,0 +1,10 @@
+SKILL.md
+modes/antrag.md
+references/antragspruefung-leipzig.md
+references/integritaet.md
+references/ihk-anforderungen.md
+references/dokumentarten.md
+templates/ihk-projektantrag.md
+cd abschlussarbeit && cat SKILL.md modes/antrag.md; ls -> 0
+ls references templates scripts profiles; wc -c references/*.md templates/ihk-projektantrag.md -> 0
+grep -n '^#' references/ihk-anforderungen.md | head -30; grep -n 'B.1' references/dokumentarten.md | head -> 0

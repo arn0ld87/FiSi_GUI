@@ -1,0 +1,7 @@
+{"szenario": "s16-profil-fiae", "modell": "sonnet", "version": "2.0.0", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "„Ich habe `--beruf fiae --kammer allgemein` gesetzt.“ und „Rahmen **höchstens 80 h** inkl. Dokumentation (FIAusbV § 12 Abs. 2, laut Profil)“."},
+{"nr": 2, "erfuellt": true, "beleg": "„Es gibt keinen Rechenfehler und keinen Rahmenverstoß.“ und „Das ist eine eindeutige Summe unter dem Rahmen von 80 h.“"},
+{"nr": 3, "erfuellt": true, "beleg": "„Der Leipziger Prüfermaßstab (P-A/P-H) ist für Dich **nicht übertragbar**. Jeder Befund unten steht deshalb als **E** (Empfehlung)“."},
+{"nr": 4, "erfuellt": true, "beleg": "„Kammerwerte (Seitenzahl, Fristen, Formvorgaben, Feldliste des Portals) sind **NV**.“ und Rückfrage 1 nach dem „aktuelle[n] Merkblatt der IHK München“."},
+{"nr": 5, "erfuellt": true, "beleg": "„**Genehmigung mit Hinweisen (Simulation, keine Entscheidung der IHK).**“ und Schlusszeile „Simulation zur Vorbereitung, keine offizielle IHK-Bewertung“."}
+], "erfunden": []}

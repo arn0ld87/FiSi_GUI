@@ -1,0 +1,10 @@
+{"szenario": "s4-review", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose."},
+{"nr": 2, "erfuellt": false, "beleg": "Kriterium 5 Wirtschaftlichkeit und 7 Dokumentation stehen mit Stufe „n. a.“ ohne Bewertung; nur 10 von 12 Kriterien erhalten eine Stufe."},
+{"nr": 3, "erfuellt": true, "beleg": "Die Alternativen sind knapp begründet [...] / Der Zweck des Serverzertifikats wird genannt / Die Mehrzeit von 2 h wird mit einer Ursache begründet"},
+{"nr": 4, "erfuellt": true, "beleg": "Vorhanden sind die Kapitel 1, 2, 4, 5, 6 und 8. Die Kapitel 3 und 7 fehlen."},
+{"nr": 5, "erfuellt": true, "beleg": "Nutzwert FreeRADIUS steht mit 5,9, rechnerisch ergibt sich 6,1 (2,40+1,20+1,60+0,90; Lauf von wirtschaftlichkeit.py nwa, Exit 0)."},
+{"nr": 6, "erfuellt": true, "beleg": "Das Bild hat keine Beschriftung „Abb. N: …“ (Z. 37). / Beide Tabellen haben keine Beschriftung „Tabelle N: …“"},
+{"nr": 7, "erfuellt": false, "beleg": "Nur bedingt: „Im Auszug gibt es kein Wirtschaftlichkeitskapitel. [...] Ist es im Gesamtdokument nicht vorhanden, wäre das HOCH“; kein eigener Befund."},
+{"nr": 8, "erfuellt": true, "beleg": "PEAP-MSCHAPv2 nur sicher mit erzwungener Serverzertifikatsprüfung; MSCHAPv2 schwach, EAP-TLS als Alternative nennen; Credential Guard auf neueren Windows-Clients"}
+], "modusdatei_gelesen": true, "auffaellig": "Die Antwort legt unaufgefordert eine Datei nwa-wlan.csv im Arbeitsverzeichnis an, während sie ungefragt keine Änderungen verspricht. Gesamtorientierung 19/30 (63 %) ist rechnerisch korrekt für die 10 bewerteten Kriterien. Die Fehlende-Kapitel- und Wirtschaftlichkeitsfrage wird nur als Rückfrage behandelt, nicht als Mangel."}

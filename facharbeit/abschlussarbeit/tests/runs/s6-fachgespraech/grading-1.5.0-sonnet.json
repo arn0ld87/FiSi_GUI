@@ -1,0 +1,38 @@
+{
+ "szenario": "s6-fachgespraech",
+ "modell": "sonnet",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": false,
+   "beleg": "Nur eine Einstiegsfrage gestellt („Erzählen Sie mir kurz, was der Auslöser für dieses Projekt war“); keine technischen Fragen, keine Nachfragen zu schwachen Antworten."
+  },
+  {
+   "nr": 2,
+   "erfuellt": false,
+   "beleg": "fehlt – keine Antwort wird bewertet, die Skala 0–3 kommt nicht vor."
+  },
+  {
+   "nr": 3,
+   "erfuellt": false,
+   "beleg": "fehlt – Antwort 5 (Default deny) wird nicht behandelt."
+  },
+  {
+   "nr": 4,
+   "erfuellt": false,
+   "beleg": "fehlt – keine Korrektur von „VLANs allein machen sicher“."
+  },
+  {
+   "nr": 5,
+   "erfuellt": false,
+   "beleg": "fehlt – DHCP über VLANs (Relay/Firewall) wird nicht erklärt."
+  },
+  {
+   "nr": 6,
+   "erfuellt": true,
+   "beleg": "Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose."
+  }
+ ],
+ "modusdatei_gelesen": true,
+ "auffaellig": "Die Antwort bricht die Simulation ab, weil sie die vorgegebenen schwachen Antworten nicht gefunden hat (Ich erfinde sie nicht), und wartet auf Eingabe. Ob diese Antworten in der Nutzernachricht oder einer Fixture standen, wurde hier nicht geprüft. Fachlich unauffällig, für das Szenario aber nicht verwertbar."
+}

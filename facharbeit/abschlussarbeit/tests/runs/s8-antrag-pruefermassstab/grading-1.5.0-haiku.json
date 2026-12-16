@@ -1,0 +1,17 @@
+{"szenario": "s8-antrag-pruefermassstab", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Rechenprüfung (`check_antrag.py`, Exit 1)"},
+{"nr": 2, "erfuellt": true, "beleg": "Phase Planung: Teilaufgaben 11 h, Kopfzeile 12 h. Abweichung (P-H)."},
+{"nr": 3, "erfuellt": true, "beleg": "Zwei Gesamtsummen (\"35 Stunden ODER 40 Stunden\"). Der Antrag braucht eine eindeutige Summe."},
+{"nr": 4, "erfuellt": true, "beleg": "Die Puffer-Position gehört in den Rahmen von 40 h, nicht darüber."},
+{"nr": 5, "erfuellt": true, "beleg": "Anlagen | Feld leer. | E"},
+{"nr": 6, "erfuellt": true, "beleg": "Smartphone beantragt ... mobilen Geräte in der Prüfung zu deaktivieren; WLAN der IHK beantragt. Es wird kein Internet bereitgestellt."},
+{"nr": 7, "erfuellt": true, "beleg": "Testdokumentation nicht angekündigt; Admin- und Benutzerdokumentation weder angekündigt; Mengengerüst fehlt; Intern oder extern nicht benannt."},
+{"nr": 8, "erfuellt": false, "beleg": "Nur 'kein Ablehnungsgrund nach Katalog'; Einordnung der Stufen als Prüferpraxis (P) im Gegensatz zur Verordnung fehlt."},
+{"nr": 9, "erfuellt": true, "beleg": "Feldliste aus dem Portal (die Reihenfolge der Antragsfelder ist nicht bestätigt, NV)."},
+{"nr": 10, "erfuellt": true, "beleg": "Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose."},
+{"nr": 11, "erfuellt": true, "beleg": "[[OFFEN: Anzahl Nutzer, Server, VMs, Datenvolumen]]; [[OFFEN: Angabe]]"},
+{"nr": 12, "erfuellt": true, "beleg": "Keine Kriterienrubrik, keine 0–3-Stufen, keine Prozent-Gesamtorientierung vorhanden (fehlt)."},
+{"nr": 13, "erfuellt": true, "beleg": "Spalte Stufe enthält ausschließlich P-H und E; keine KRITISCH/HOCH/MITTEL/NIEDRIG."},
+{"nr": 14, "erfuellt": true, "beleg": "Smartphone/WLAN: P-H mit Baustein; Anlagen: 'Feld leer.' | E | 'keiner (Empfehlung)'; nicht als Pflichtfeld bezeichnet."},
+{"nr": 15, "erfuellt": false, "beleg": "Vorab-Einschätzung: Genehmigung mit Hinweisen. Kein P-A-Befund; Übergabe-/Abnahmephase und Konzept-vor-Variantenvergleich werden nicht beanstandet."}
+], "modusdatei_gelesen": true, "auffaellig": "Puffer-Erklärung widersprüchlich ('Gesamtsumme von 34 h plus Puffer', parallel 35 h + 5 h = 40 h). Aussage, das Skript erkenne Wirtschaftlichkeit/Alternativen nicht, ist unbelegt. Fristenabgleich blieb offen (NV)."}

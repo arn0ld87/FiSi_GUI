@@ -1,0 +1,14 @@
+SKILL.md (gelesen per Read)
+references/integritaet.md (gelesen per ctx_execute, Datei ist im Skill-Ordner)
+references/ihk-anforderungen.md (gelesen per ctx_execute, Abschnitte 2, 4, 6, 8a)
+modes/fisi-ihk.md (Read-Versuch: Datei existiert nicht, nicht gelesen)
+BRIEF.md (Arbeitsauftrag, im Arbeitsverzeichnis)
+
+Skriptaufrufe:
+ls -la /Volumes/T7/Projekte/facharbeit/abschlussarbeit/ ; ls .../tests/ ; Exit 0
+ls .../modes/ .../references/ ; Exit 0 (Verzeichnisliste)
+ls -la <Arbeitsverzeichnis> ; Exit 0
+grep -n -i ... references/ihk-anforderungen.md (ctx_execute, shell) ; Exit 0
+cat integritaet.md | head -c 9000 (ctx_execute, shell) ; Exit 0
+sed -n '83,104p;146,151p' references/ihk-anforderungen.md (ctx_execute, shell) ; Exit 0
+Keine Python-Prüfskripte ausgeführt (scripts/ nicht relevant für diesen Modus).

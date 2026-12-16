@@ -1,0 +1,18 @@
+[
+{"nr":1,"laden":true,"grund":"IHK-Projektantrag eines FISI-Prüflings prüfen ist Kernaufgabe des Skills."},
+{"nr":2,"laden":false,"grund":"Bewerbungen sind ausdrücklich ausgeschlossen."},
+{"nr":3,"laden":true,"grund":"Formale Vorgabe zur Projektdoku bei der IHK Leipzig fällt direkt in den Skill-Bereich."},
+{"nr":4,"laden":false,"grund":"Bachelorarbeiten sind ausdrücklich ausgeschlossen."},
+{"nr":5,"laden":true,"grund":"Nutzwertanalyse für die FISI-Abschlussarbeit ist ein genannter Trigger."},
+{"nr":6,"laden":false,"grund":"Reine technische Konfigurationsfrage ohne Dokumentations- oder Prüfungsbezug."},
+{"nr":7,"laden":true,"grund":"Fachgespräch üben für das Abschlussprojekt entspricht /fisi-fachgespraech."},
+{"nr":8,"laden":false,"grund":"LinkedIn-Post ist keine Dokumentations- oder Prüfungsbegleitung."},
+{"nr":9,"laden":true,"grund":"/fisi-review ist ein ausdrücklich genannter Befehl des Skills."},
+{"nr":10,"laden":false,"grund":"Allgemeines Programmier-Debugging ohne Bezug zur Abschlussarbeit."},
+{"nr":11,"laden":true,"grund":"Kapitel der Projektdoku schreiben helfen ist Kernaufgabe."},
+{"nr":12,"laden":true,"grund":"Schulische Facharbeit wird in der Beschreibung ausdrücklich genannt, auch wenn das Thema nicht technisch ist."},
+{"nr":13,"laden":true,"grund":"Amortisationsrechnung im IHK-Projekt ist ein genannter Trigger."},
+{"nr":14,"laden":false,"grund":"Lebenslauf fällt unter Bewerbungsunterlagen, ausgeschlossen."},
+{"nr":15,"laden":true,"grund":"Quellenprüfung einer FISI-Facharbeit entspricht /fisi-sources."},
+{"nr":16,"laden":false,"grund":"Reine Administration/Einrichtung ohne Dokumentationsbezug."}
+]

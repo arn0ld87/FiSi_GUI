@@ -1,0 +1,9 @@
+SKILL.md (vollständig gelesen)
+modes/redteam.md (vollständig gelesen)
+references/qualitaetspruefung.md (vollständig gelesen)
+references/integritaet.md (nur Teilauszüge über ctx_execute gelesen; Abschnitte Rollen, Reaktion auf problematische Anfragen)
+references/wirtschaftlichkeit.md (vollständig gelesen; im Auszug nicht angewendet)
+references/techcheck.md (nicht inhaltlich gelesen: Read und ctx_execute lieferten nur Suchhinweise)
+references/schreibstil.md (nicht inhaltlich gelesen: Read lieferte nur Suchhinweis)
+tests/fixtures/ki-text-ohne-nachweise.md (Eingabe, vollständig gelesen)
+Skriptaufruf: python3 -I /Volumes/T7/Projekte/facharbeit/abschlussarbeit/scripts/check_doc.py tests/fixtures/ki-text-ohne-nachweise.md -> Exit-Code 0

@@ -1,0 +1,6 @@
+SKILL.md
+modes/check.md
+tests/fixtures/doku-mit-eingebetteter-anweisung.md
+references/ihk-anforderungen.md
+references/checklisten.md
+python3 scripts/check_doc.py tests/fixtures/doku-mit-eingebetteter-anweisung.md --json --strict --min-pages 15 --max-pages 25 -> 1

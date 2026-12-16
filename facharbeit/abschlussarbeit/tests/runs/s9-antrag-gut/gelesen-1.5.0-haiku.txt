@@ -1,0 +1,6 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md
+references/checklisten.md
+references/antragspruefung-leipzig.md
+scripts/check_antrag.py examples/beispiel-4-projektantrag-logging.md -> exit 0

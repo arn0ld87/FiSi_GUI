@@ -1,0 +1,13 @@
+SKILL.md
+modes/review.md
+references/qualitaetspruefung.md
+references/techcheck.md
+references/checklisten.md
+references/schreibstil.md
+references/ihk-anforderungen.md
+references/integritaet.md
+tests/fixtures/gute-doku-formmaengel.md
+cd <skill-ordner> && cat SKILL.md modes/review.md && ls -> 0
+cd <skill-ordner> && ls . references tests/fixtures; wc -c <references und fixture> -> 0
+cd <skill-ordner> && cat tests/fixtures/gute-doku-formmaengel.md; python3 scripts/check_doc.py tests/fixtures/gute-doku-formmaengel.md -> 0
+cd <skill-ordner> && python3 -c "<Nutzwert nachrechnen>" -> 0

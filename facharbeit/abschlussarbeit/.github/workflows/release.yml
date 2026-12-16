@@ -1,0 +1,66 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and publish skill package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # create the GitHub release; nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: abschlussarbeit
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install export tools (pandoc, typst, pdftotext, zip)
+        run: abschlussarbeit/.github/install-export-tools.sh
+      - name: Tests must pass before a release
+        working-directory: abschlussarbeit
+        run: python3 tests/test_scripts.py
+      - name: Tag matches changelog version
+        working-directory: abschlussarbeit
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(scripts/dist.sh --version)"
+          [ "v$version" = "$TAG" ] || { echo "Tag $TAG does not match CHANGELOG version $version"; exit 1; }
+      - name: Build package
+        working-directory: abschlussarbeit
+        run: scripts/dist.sh "$GITHUB_WORKSPACE/abschlussarbeit-$GITHUB_REF_NAME.zip"
+      # The web interface lives in the public collection repository, not in the skill repository.
+      - name: Fetch web interface
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: arn0ld87/fisi-abschlussarbeit-skill
+          path: sammelrepo
+          sparse-checkout: gui
+          persist-credentials: false
+      # The interface expects the skill next to it (../abschlussarbeit), so its tests run against this version.
+      - name: Web interface tests against this skill version
+        run: |
+          cp -R sammelrepo/gui gui
+          python3 gui/tests/test_gui.py
+      - name: Build bundle (skill + web interface + LIESMICH)
+        working-directory: abschlussarbeit
+        env:
+          GUI_DIR: ${{ github.workspace }}/gui
+        run: .github/bundle/bundle.sh "$GITHUB_WORKSPACE/fisi-abschlussarbeit-$GITHUB_REF_NAME.zip"
+      - name: Publish release
+        working-directory: abschlussarbeit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME"
+          "$GITHUB_WORKSPACE/fisi-abschlussarbeit-$GITHUB_REF_NAME.zip#Komplettpaket: Skill und Oberfläche (für die meisten das Richtige)"
+          "$GITHUB_WORKSPACE/abschlussarbeit-$GITHUB_REF_NAME.zip#Nur der Skill (für Claude.ai oder Claude Code)"
+          --title "$GITHUB_REF_NAME" --generate-notes

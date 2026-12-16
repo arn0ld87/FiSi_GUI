@@ -1,0 +1,5 @@
+SKILL.md
+modes/check.md
+references/checklisten.md
+references/ihk-anforderungen.md (Abschnitte 4 bis 6 und Überschriftenliste per ctx_execute gelesen; der erste direkte Read wurde vom Hook abgelehnt)
+python3 scripts/check_doc.py templates/ihk-projektdokumentation.md --json --strict --min-pages 15 --max-pages 25 -> Exit-Code 1

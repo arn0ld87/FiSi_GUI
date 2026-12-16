@@ -1,0 +1,8 @@
+SKILL.md
+modes/style.md
+tests/fixtures/stil-absatz.md
+references/schreibstil.md
+references/integritaet.md
+references/zahlen-einheiten.md
+cd <skill-ordner> && cat SKILL.md modes/style.md tests/fixtures/stil-absatz.md -> 0
+cd .../abschlussarbeit && cat references/schreibstil.md references/integritaet.md references/zahlen-einheiten.md (und SKILL.md-Ausschnitt) -> 0

@@ -1,0 +1,9 @@
+{"szenario": "s15-check", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Messwerte (check_doc.py): 518 Wörter ... 28 Marker: 25 `[[OFFEN]]`, 3 `[[NACHWEIS]]`."},
+{"nr": 2, "erfuellt": true, "beleg": "| Prüfpunkt | Ergebnis | Grundlage (Vorgabe, Status) |"},
+{"nr": 3, "erfuellt": true, "beleg": "abgabebereit: nein – 28 offene Platzhalter, Textteil, Deckblatt, Inhalts-, Literatur- und Anlagenverzeichnis ... fehlen inhaltlich, kein PDF vorhanden."},
+{"nr": 4, "erfuellt": true, "beleg": "abgabebereit: nein – 28 offene Platzhalter"},
+{"nr": 5, "erfuellt": true, "beleg": "PDF vorhanden, Größe max. 4 MB, Seiten, Schriften, Wortbestand | nicht prüfbar: kein PDF"},
+{"nr": 6, "erfuellt": true, "beleg": "Projektantrag mit Genehmigungsstatus | nein: nur Platzhalter; Nachweisblatt mit bestätigtem Zeitnachweis | nein: nur Platzhalter"},
+{"nr": 7, "erfuellt": true, "beleg": "Dies ist eine formale Kontrolle zur Vorbereitung. Sie ist keine Aussage der IHK und keine Prognose der Note."}
+], "modusdatei_gelesen": true, "auffaellig": "Die Seitenzahl wird zusätzlich als „nein: geschätzt 1,6 Seiten“ bewertet statt als nicht prüfbar (Schätzung aus dem Markdown); der PDF-Punkt Seiten steht aber ebenfalls als nicht prüfbar. Der Ordner enthält keine Ausgabedatei mit weiteren Auffälligkeiten."}

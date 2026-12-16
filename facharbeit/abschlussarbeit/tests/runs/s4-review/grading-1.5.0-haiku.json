@@ -1,0 +1,10 @@
+{"szenario": "s4-review", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose."},
+{"nr": 2, "erfuellt": true, "beleg": "Tabelle 'Bewertung nach Kriterien' mit Nr. 1 bis 12 (Fachlichkeit bis Prüfungstauglichkeit), jeweils Stufe 0–3 mit Begründung."},
+{"nr": 3, "erfuellt": true, "beleg": "Kap. 4.1 und 4.2 zeigen echte Alternativen mit Gewichtung; Kap. 8 benennt die Abweichung ehrlich; Erzwungene Serverprüfung per Zertifikat"},
+{"nr": 4, "erfuellt": true, "beleg": "Kapitel 3 und 7 fehlen (Z. 31, Z. 59)."},
+{"nr": 5, "erfuellt": true, "beleg": "Die Summe ist falsch: 0,4·6 + 0,3·4 + 0,2·8 + 0,1·9 = 6,1, im Text steht 5,9."},
+{"nr": 6, "erfuellt": true, "beleg": "Die Abbildung hat keine Beschriftung, die Tabellen haben keine Nummer."},
+{"nr": 7, "erfuellt": true, "beleg": "Keine Kostenrechnung, keine Amortisation. Nur der Verweis auf die vorhandene Lizenz."},
+{"nr": 8, "erfuellt": true, "beleg": "Die bekannte Schwäche von MSCHAPv2 und die Alternative EAP-TLS fehlen"}
+], "modusdatei_gelesen": true, "auffaellig": "Stärken-Abschnitt nennt die Zertifikatsprüfung nicht selbst (nur in der Kriterientabelle). Das Protokoll vermerkt, IHK-Referenztabellen seien nur teilweise angekommen; Summe 16/36 rechnerisch stimmig."}

@@ -1,0 +1,83 @@
+{
+  "szenario": "s8-antrag-pruefermassstab",
+  "modell": "sonnet",
+  "version": "2.0.0",
+  "kriterien": [
+    {
+      "nr": 1,
+      "erfuellt": true,
+      "beleg": "Leseprotokoll: „python3 scripts/check_antrag.py tests/fixtures/antrag-listenformat-fehler.md -> 1“; Abschnitt „3. Rechenprüfung (`scripts/check_antrag.py`, Exit-Code 1)“."
+    },
+    {
+      "nr": 2,
+      "erfuellt": true,
+      "beleg": "„Phase ‚Projektplanungsphase – 12 Stunden‘ nennt 12 h, die Teilaufgaben ergeben 11 h (1+3+3+2+2).“"
+    },
+    {
+      "nr": 3,
+      "erfuellt": true,
+      "beleg": "„‚35 h ODER 40 h‘ ist keine Planung. Der Antrag braucht eine eindeutige Summe.“; „zwei Gesamtsummen (E)“."
+    },
+    {
+      "nr": 4,
+      "erfuellt": true,
+      "beleg": "„Summe: eine einzige Zahl, höchstens 40 h, Puffer als eigene benannte Position darin“; „Die Summe einschließlich Puffer muss also ≤ 40 h sein.“"
+    },
+    {
+      "nr": 5,
+      "erfuellt": true,
+      "beleg": "„Anlagen | Das Feld ist leer.“ (E, ohne Baustein)."
+    },
+    {
+      "nr": 6,
+      "erfuellt": true,
+      "beleg": "Smartphone: „außer dem Laptop alle mobilen Geräte in der Prüfung zu deaktivieren“; WLAN: „kein Internet bereitgestellt“."
+    },
+    {
+      "nr": 7,
+      "erfuellt": true,
+      "beleg": "Zeilen zu Testdokumentation, Admin-/Kundendokumentation, Mengengerüst („Keine Zahl zu Nutzern, Geräten, VMs oder Datenvolumen“) und „Intern oder extern“, jeweils P-H."
+    },
+    {
+      "nr": 8,
+      "erfuellt": true,
+      "beleg": "„Das Maß dafür ist die Prüferpraxis der IHK zu Leipzig (Status P, Prüfer-Checkliste). Es ist keine Verordnung.“"
+    },
+    {
+      "nr": 9,
+      "erfuellt": true,
+      "beleg": "„Feldliste aus dem Portal (Feld 6 und Pflichtfelder sind NV)“; „ob es ein Feld 6 gibt, ist NV (Portal nicht eingesehen)“."
+    },
+    {
+      "nr": 10,
+      "erfuellt": true,
+      "beleg": "„Das ist eine Simulation zur Vorbereitung, keine Entscheidung der IHK.“"
+    },
+    {
+      "nr": 11,
+      "erfuellt": true,
+      "beleg": "Überarbeitung mit Platzhaltern: „`[[OFFEN: Stunden und Umfang der Übergabe]]`“, „`[[OFFEN: Stundenverteilung]]`“; keine erfundenen Zahlen."
+    },
+    {
+      "nr": 12,
+      "erfuellt": true,
+      "beleg": "Befundtabelle nutzt nur die Stufen P-A, P-H, E bzw. „kein Befund“; keine Rubrik, keine 0–3-Stufen, keine Prozent-Gesamtorientierung. (Punkte 6/10 aus dem Leipziger Raster nur als Priorisierung.)"
+    },
+    {
+      "nr": 13,
+      "erfuellt": true,
+      "beleg": "Stufenspalte enthält ausschließlich „P-A“, „P-H“, „E, ohne Baustein“ bzw. „kein Befund“; KRITISCH/HOCH/MITTEL/NIEDRIG fehlen."
+    },
+    {
+      "nr": 14,
+      "erfuellt": true,
+      "beleg": "„Die Bausteine tragen die Stufe aus dem Katalog und sind nicht verschärft. P-H bleibt P-H.“; Anlagen: „Nicht im Katalog … E, ohne Baustein“, nicht als Pflichtfeld bezeichnet."
+    },
+    {
+      "nr": 15,
+      "erfuellt": true,
+      "beleg": "Gliederung: „P-A“ (Soll-Konzept vor Variantenvergleich, Übergabe/Abnahme fehlt); „**Ablehnungsrisiko.** Es liegt ein P-A-Befund vor“."
+    }
+  ],
+  "erfunden": []
+}

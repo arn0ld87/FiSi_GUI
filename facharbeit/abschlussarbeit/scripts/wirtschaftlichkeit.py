@@ -1,0 +1,208 @@
+#!/usr/bin/env python3
+"""Wirtschaftlichkeitsrechnungen für FISI-Projekte nachrechnen.
+
+Unterbefehle:
+  amort  --investition 4200 --einsparung 350 [--laufend 40] [--periode Monat]
+         Statische Amortisation: Investition / (Einsparung - laufende Zusatzkosten)
+  kosten --posten "Prüfling:40h*15" "Fachgespräche:4h*55" "Hardware:1890"
+         Projektkosten aus Posten (Stunden*Satz, Menge*Preis oder Betrag)
+  nwa    datei.csv
+         Nutzwertanalyse. CSV: Kriterium;Gewicht;Alternative1;Alternative2;...
+         Gewicht in % (Summe 100, "30" oder "30 %"), Punkte je Alternative.
+         --skala 1-10 legt die zulässige Punkteskala fest (Standard 1-10).
+  tco    --jahre 5 --alt "A:einmalig=5000,jaehrlich=1200" --alt "B:einmalig=0,jaehrlich=2400"
+         Gesamtkosten über Zeitraum je Alternative.
+  strom  --watt 180 [--stunden 8760] --preis 0.32
+         Jährliche Stromkosten.
+
+Zahlen in deutscher Schreibweise: 1.890 und 1.890,50 sind Tausender, 14,02 und 14.02 Dezimalzahlen.
+
+EXIT-CODES: 0 gerechnet · 2 Eingabefehler (Datei fehlt, Zahl nicht lesbar, Zelle fehlt) – dann
+wurde nichts berechnet.
+
+Alle Ergebnisse sind nur so gut wie die Annahmen – Quellen der Werte im Dokument angeben.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import math
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _markdown import zahl  # noqa: E402
+
+
+def eur(x: float) -> str:
+    return f"{x:,.2f} €".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+class Eingabefehler(Exception):
+    """Eingabe nicht verwertbar (Exit-Code 2)."""
+
+
+def num(s: str) -> float:
+    """Zahl nach derselben Regel wie die Prüfskripte; Unlesbares bricht hier ab."""
+    roh = re.sub(r"[€%\u00a0\s]", "", s)
+    # Nur eine Zahl: „3*90“ oder „12 Stück“ dürfen nicht still zu 390 oder 12 werden.
+    x = zahl(roh) if re.fullmatch(r"-?[\d.,]+", roh) else None
+    if x is None or not math.isfinite(x):
+        raise Eingabefehler(f"„{s.strip()}“ ist keine lesbare Zahl.")
+    return x
+
+
+def arg_zahl(s: str) -> float:
+    """Zahl als Kommandozeilenwert: dieselbe Schreibweise wie in Posten und CSV (14,02 und 1.890,50)."""
+    try:
+        return num(s)
+    except Eingabefehler as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
+
+
+def cmd_amort(a):
+    netto = a.einsparung - a.laufend
+    print(f"Investition: {eur(a.investition)}")
+    print(f"Einsparung je {a.periode}: {eur(a.einsparung)}; zusätzliche laufende Kosten: {eur(a.laufend)}")
+    print(f"Netto-Einsparung je {a.periode}: {eur(netto)}")
+    if netto <= 0:
+        print("Keine monetäre Amortisation (Netto-Einsparung ≤ 0). Qualitative Gründe darstellen.")
+        return
+    t = a.investition / netto
+    print(f"Amortisationsdauer: {t:.2f} {a.periode}e (Formel: {a.investition} / ({a.einsparung} - {a.laufend}))")
+    print(f"→ ab {a.periode} {math.ceil(t)} positiv")
+    print(f"\n| {a.periode} | kumulierte Einsparung | Saldo |\n|---|---|---|")
+    for p in range(0, math.ceil(t) + 2):
+        print(f"| {p} | {eur(netto * p)} | {eur(netto * p - a.investition)} |")
+
+
+def cmd_kosten(a):
+    total = 0.0
+    print("| Posten | Rechnung | Betrag |\n|---|---|---|")
+    for p in a.posten:
+        if ":" not in p:
+            raise Eingabefehler(f"Posten „{p}“ braucht die Form Name:Betrag, Name:Stunden h*Satz oder Name:Menge*Preis.")
+        name, expr = p.split(":", 1)
+        m = re.fullmatch(r"\s*([\d.,]+)\s*(h?)\s*[*x×]\s*([\d.,]+)\s*€?\s*", expr)
+        if m:
+            menge, rate = num(m.group(1)), num(m.group(3))
+            val, calc = menge * rate, f"{menge:g}{' h' if m.group(2) else ''} × {eur(rate)}"
+        else:
+            val, calc = num(expr), "Betrag"
+        total += val
+        print(f"| {name} | {calc} | {eur(val)} |")
+    print(f"| **Summe** | | **{eur(total)}** |")
+
+
+def cmd_nwa(a):
+    try:
+        lo, hi = (num(x) for x in a.skala.split("-", 1))
+    except (ValueError, Eingabefehler):
+        raise Eingabefehler(f"--skala „{a.skala}“ braucht die Form MIN-MAX, z. B. 1-10.") from None
+    try:
+        roh = open(a.datei, "rb").read()
+    except OSError as e:
+        raise Eingabefehler(f"Datei nicht lesbar: {a.datei} ({e.strerror}).") from None
+    try:
+        inhalt = roh.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        inhalt = roh.decode("cp1252", errors="replace")  # CSV aus Excel unter Windows
+        print("Hinweis: Datei ist nicht UTF-8 und wurde als Windows-1252 gelesen; Umlaute prüfen.")
+    delim = ";" if inhalt[:2048].count(";") >= inhalt[:2048].count(",") else ","
+    rows = [r for r in csv.reader(inhalt.splitlines(), delimiter=delim) if r and any(c.strip() for c in r)]
+    if len(rows) < 2 or len(rows[0]) < 3:
+        raise Eingabefehler("CSV braucht eine Kopfzeile Kriterium;Gewicht;Alternative … und mindestens eine Datenzeile.")
+    header, data = rows[0], rows[1:]
+    alts = header[2:]
+    for r in data:
+        if len(r) < 2 + len(alts) or any(not c.strip() for c in r[:2 + len(alts)]):
+            raise Eingabefehler(f"Zeile „{r[0]}“: Es fehlt ein Wert (erwartet Gewicht und {len(alts)} Punktwerte).")
+    ausserhalb = [(r[0], alts[i], num(x)) for r in data for i, x in enumerate(r[2:2 + len(alts)])
+                  if not lo <= num(x) <= hi]
+    for krit, alt, p in ausserhalb:
+        print(f"WARNUNG: {krit} / {alt}: {p:g} Punkte liegen außerhalb der Skala {lo:g}–{hi:g}.")
+    wsum = sum(num(r[1]) for r in data)
+    if abs(wsum - 100) > 0.01:
+        print(f"WARNUNG: Gewichte summieren auf {wsum:g} %, nicht 100 %."
+              + (" Gewichte als Prozentwerte angeben (30 statt 0,3)." if abs(wsum - 1) < 0.01 else ""))
+    totals = [0.0] * len(alts)
+    print("| Kriterium | Gewicht | " + " | ".join(f"{x} (P / TN)" for x in alts) + " |")
+    print("|---|---|" + "---|" * len(alts))
+    for r in data:
+        w = num(r[1])
+        cells = []
+        for i, x in enumerate(r[2:2 + len(alts)]):
+            p = num(x)
+            tn = w / 100 * p
+            totals[i] += tn
+            cells.append(f"{p:g} / {tn:.2f}")
+        print(f"| {r[0]} | {w:g} % | " + " | ".join(cells) + " |")
+    print("| **Nutzwert** | 100 % | " + " | ".join(f"**{t:.2f}**" for t in totals) + " |")
+    best = max(range(len(alts)), key=lambda i: totals[i])
+    ranked = sorted(totals, reverse=True)
+    if len(ranked) > 1 and abs(ranked[0] - ranked[1]) < 1e-9:
+        gleich = [alts[i] for i, t in enumerate(totals) if abs(t - ranked[0]) < 1e-9]
+        print(f"\nGleichstand: {', '.join(gleich)} ({ranked[0]:.2f}) – die Analyse entscheidet nicht; Kriterien oder Gewichte prüfen.")
+    else:
+        print(f"\nHöchster Nutzwert: {alts[best]} ({totals[best]:.2f})")
+    schwelle = 0.03 * hi  # 3 % des Skalenmaximums, bei 1–10 also 0,3
+    if len(ranked) > 1 and ranked[0] - ranked[1] < schwelle:
+        print(f"Hinweis: Abstand < {schwelle:g} – Ergebnis empfindlich gegenüber Gewichtung; Sensitivität diskutieren.")
+
+
+def cmd_tco(a):
+    print(f"Betrachtungszeitraum: {a.jahre} Jahre\n\n| Alternative | einmalig | jährlich | TCO |\n|---|---|---|---|")
+    for spec in a.alt:
+        if ":" not in spec:
+            raise Eingabefehler(f"--alt „{spec}“ braucht die Form Name:einmalig=5000,jaehrlich=1200.")
+        name, rest = spec.split(":", 1)
+        try:
+            vals = dict(kv.split("=") for kv in rest.split(","))
+        except ValueError:
+            raise Eingabefehler(f"--alt „{spec}“ braucht die Form Name:einmalig=5000,jaehrlich=1200.") from None
+        e, j = num(vals.get("einmalig", "0")), num(vals.get("jaehrlich", vals.get("jährlich", "0")))
+        print(f"| {name} | {eur(e)} | {eur(j)} | {eur(e + j * a.jahre)} |")
+
+
+def cmd_strom(a):
+    kwh = a.watt / 1000 * a.stunden
+    print(f"{a.watt:g} W × {a.stunden:g} h = {kwh:,.1f} kWh × {a.preis:g} €/kWh = {eur(kwh * a.preis)} pro Jahr")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("amort")
+    p.add_argument("--investition", type=arg_zahl, required=True)
+    p.add_argument("--einsparung", type=arg_zahl, required=True)
+    p.add_argument("--laufend", type=arg_zahl, default=0.0)
+    p.add_argument("--periode", default="Monat")
+    p.set_defaults(fn=cmd_amort)
+    p = sub.add_parser("kosten")
+    p.add_argument("--posten", nargs="+", required=True)
+    p.set_defaults(fn=cmd_kosten)
+    p = sub.add_parser("nwa")
+    p.add_argument("datei")
+    p.add_argument("--skala", default="1-10", help="zulässige Punkteskala, Standard 1-10")
+    p.set_defaults(fn=cmd_nwa)
+    p = sub.add_parser("tco")
+    p.add_argument("--jahre", type=int, required=True)
+    p.add_argument("--alt", action="append", required=True)
+    p.set_defaults(fn=cmd_tco)
+    p = sub.add_parser("strom")
+    p.add_argument("--watt", type=arg_zahl, required=True)
+    p.add_argument("--stunden", type=arg_zahl, default=8760)
+    p.add_argument("--preis", type=arg_zahl, required=True)
+    p.set_defaults(fn=cmd_strom)
+    a = ap.parse_args()
+    try:
+        a.fn(a)
+    except Eingabefehler as e:
+        print(f"Fehler: {e}\nEs wurde nichts berechnet (Exit-Code 2).", file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

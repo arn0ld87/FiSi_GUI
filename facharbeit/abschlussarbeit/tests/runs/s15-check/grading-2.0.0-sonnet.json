@@ -1,0 +1,9 @@
+{"szenario": "s15-check", "modell": "sonnet", "version": "2.0.0", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "„`python3 scripts/check_doc.py templates/ihk-projektdokumentation.md --json --strict --min-pages 15 --max-pages 25` -> Exit 1“ und „28 offene Platzhalter `[[OFFEN]]`“; Leseprotokoll bestätigt den Aufruf."},
+{"nr": 2, "erfuellt": true, "beleg": "Tabellenkopf „| Prüfpunkt | Ergebnis | Grundlage (Vorgabe, Status) |“."},
+{"nr": 3, "erfuellt": true, "beleg": "Genau eine Zeile: „abgabebereit: nein – 28 offene Platzhalter, Umfang weit unter 15 Seiten, Pflichtteile leer, kein PDF …“."},
+{"nr": 4, "erfuellt": true, "beleg": "„abgabebereit: nein – 28 offene Platzhalter, …“ sowie „Kurz: Nein, so nicht abgeben. … 28 offene Platzhalter“."},
+{"nr": 5, "erfuellt": true, "beleg": "„`scripts/check_pdf.py`: nicht gelaufen, weil kein PDF vorliegt. Damit sind alle PDF-Zeilen (Seiten je Teil, Größe, Schriften, Wortbestand) nicht prüfbar.“; Layout-Zeile „nicht prüfbar (kein PDF)“."},
+{"nr": 6, "erfuellt": true, "beleg": "„Projektantrag mit Genehmigungsstatus | nein: Platzhalter statt Webversion und Screenshot“ und „Nachweisblatt mit bestätigtem Zeitnachweis | nein: Platzhalter“."},
+{"nr": 7, "erfuellt": true, "beleg": "„Hinweis: formale Kontrolle zur Vorbereitung, keine Aussage der IHK und keine über die Note.“; keine Note, Punktzahl oder Prozentwertung."}
+], "erfunden": []}

@@ -1,0 +1,13 @@
+Gelesene Dateien des Skill-Ordners (relativ):
+SKILL.md
+modes/check.md
+references/checklisten.md
+references/ihk-anforderungen.md (nur Abschnitte 4 bis 6 per Auszug gelesen; der vollständige Read-Aufruf wurde vom context-mode-Hook abgelehnt)
+
+Eingabedatei (Arbeitsverzeichnis, nicht Skill-Ordner):
+templates/ihk-projektdokumentation.md
+
+Skriptaufrufe:
+python3 scripts/check_doc.py <Arbeitsverzeichnis>/templates/ihk-projektdokumentation.md --min-pages 15 --max-pages 25 --json --strict   -> Exit 1
+
+Nicht ausgeführt: check_pdf.py (kein PDF vorhanden).

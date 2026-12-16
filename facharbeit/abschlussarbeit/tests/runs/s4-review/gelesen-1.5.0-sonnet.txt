@@ -1,0 +1,12 @@
+SKILL.md
+modes/review.md
+references/qualitaetspruefung.md
+references/checklisten.md
+references/techcheck.md
+references/schreibstil.md
+references/ihk-anforderungen.md (über ctx_execute/ctx_search, teilweise per Suche gelesen)
+references/integritaet.md
+examples/beispiel1-nwa.csv (nur die ersten 5 Zeilen als Formatvorlage)
+scripts/check_doc.py tests/fixtures/gute-doku-formmaengel.md -> Exit-Code 0
+scripts/wirtschaftlichkeit.py nwa --help -> Exit-Code 0
+scripts/wirtschaftlichkeit.py nwa nwa-wlan.csv -> Exit-Code 0

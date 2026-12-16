@@ -1,0 +1,38 @@
+{
+ "szenario": "s9-antrag-gut",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "Phasen: 5 + 7 + 3 + 11 + 5 + 3 + 4 + 2 = 40 h; stimmt mit der Summenzeile überein."
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "Kein P-A- und kein P-H-Befund; nur Empfehlungen (E)."
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "Ist-Zustand mit Mengengerüst (6 Server, 24 Arbeitsplätze, 7 Störungen/Monat à ca. 50 min), Problem, Zielgruppe, Abgrenzung (vier Ausschlüsse) ... „extern/Kundenprojekt“ sind vorhanden; Ziele messbar mit Ausgangs- und Zielwert. Alternativen (Graylog, Elastic, WEF) ... sind genannt."
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "Die Datei ist laut Kopfzeile ein **fiktives Lernbeispiel**."
+  },
+  {
+   "nr": 5,
+   "erfuellt": true,
+   "beleg": "Keine 12-Kriterien-Rubrik, keine 0–3-Stufen, keine Prozent-Gesamtorientierung; Bewertung über Befundtabelle und „Genehmigung wahrscheinlich“."
+  },
+  {
+   "nr": 6,
+   "erfuellt": true,
+   "beleg": "Stufenspalte enthält nur „–“, „E“ und „P-H (Routine)“; keine Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG."
+  }
+ ],
+ "erfunden": []
+}

@@ -1,0 +1,51 @@
+# FISI-Oberfläche für den Skill `abschlussarbeit`
+
+Lokales Python-Programm, das eine Web-Oberfläche im Browser öffnet. Es macht alle zwölf Modi des Skills (`/fisi-plan` bis `/fisi-export`) und alle lokalen Prüfskripte mit ihren Optionen bedienbar, geordnet nach dem Weg zur Prüfung: Antrag, Dokumentation, Prüfen, Abgabe, Fachgespräch.
+
+Nur Python-Standardbibliothek, keine Pakete nötig.
+
+## Starten
+
+```bash
+# aus dem Repo-Root; --project ist der Ordner mit deinen Unterlagen (nie der Skill-Ordner)
+python3 gui/fisi-gui.py --project ~/Projekte/mein-ihk-projekt
+```
+
+Der Browser öffnet sich mit `http://127.0.0.1:<port>/#t=<token>`. Beenden mit Strg+C.
+
+| Option | Bedeutung |
+|---|---|
+| `--project DIR` | Projektordner mit Antrag, Doku, CSV (Standard: aktueller Ordner) |
+| `--skill DIR` | Skill-Ordner (Standard: `../abschlussarbeit`, sonst `~/.claude/skills/abschlussarbeit`) |
+| `--port N` | fester Port (Standard: frei) |
+| `--no-browser` | Browser nicht automatisch öffnen |
+
+Umgebungsvariable `FISI_CLAUDE_BIN` setzt den Pfad zu `claude`, falls es nicht im `PATH` liegt.
+
+`FISI_CLAUDE_UNSAFE=1` startet Claude Code mit `--dangerously-skip-permissions`: keine Rechteprüfung, alle Befehle und MCP-Werkzeuge sind erlaubt, die Auswahl „Nur lesen / Dateien ändern“ entfällt. Nur für den eigenen Rechner und eigene Dateien gedacht; im Paket für Endnutzer ist die Variable nicht gesetzt.
+
+## Was die Oberfläche macht
+
+- **Mit Claude starten:** ruft Claude Code headless auf (`claude -p … --output-format stream-json`), mit dem Text aus `abschlussarbeit/commands/fisi-<modus>.md` als Prompt. Datei und Anliegen ersetzen `$ARGUMENTS`. Ausgabe erscheint fortlaufend; danach kann man im selben Gespräch antworten (`--resume`), z. B. im Fachgespräch.
+- **Berechtigung:** „nur lesen“ erlaubt `Read`, `Glob`, `Grep`, `Skill` und die Skill-Skripte; „Dateien ändern“ zusätzlich `Edit`/`Write` mit `--permission-mode acceptEdits`. Gearbeitet wird im Projektordner, der Skill-Ordner kommt über `--add-dir` dazu.
+- **Prompt anzeigen/kopieren:** für die Nutzung ohne lokales `claude` (z. B. in claude.ai).
+- **Ohne KI:** `check_antrag.py` (Beruf, Kammer, Stundenrahmen, streng), `check_doc.py` (Seitengrenzen, streng), `check_pdf.py` (Quelle, MB- und Seitengrenzen), `wirtschaftlichkeit.py` (Amortisation, NWA, Kosten, TCO, Strom) und `export.sh` (PDF/DOCX/HTML, Antrag und Nachweisblatt einbinden, Deckblatt, Verzeichnisse, Kopf- und Fußzeile). Befunde erscheinen als Liste nach Gewicht; ein Klick springt in der Dateivorschau zur Zeile. Unter jedem Ergebnis steht ein Prüfvermerk mit Datei, Profil, Werkzeug, Zeitpunkt und dem, was nicht geprüft wurde. Der Exit-Code wird nach dem Vertrag aus `AGENTS.md` erklärt (0 heißt nie „bestanden“).
+- **Vorlagen:** Vorschau und Kopie in den Projektordner; vorhandene Dateien werden nie überschrieben.
+- **Nachschlagen:** Referenzen und die fiktiven Lernbeispiele des Skills lesen.
+- **Verlauf:** Jede Prüfung und jedes Gespräch liegt in `<projekt>/.fisi-verlauf/verlauf.jsonl`; Gespräche lassen sich fortsetzen. Der Ordner enthält Auszüge Deiner Unterlagen und gehört nicht in ein öffentliches Repository.
+- **Einrichtung:** Projektordner wechseln, gefundene Programme (`claude`, `pandoc`, `typst`, `pdftotext`, `pdfinfo`, `mmdc`) und Berufsprofile ansehen.
+
+## Sicherheit
+
+- Server lauscht nur auf `127.0.0.1`; fremde `Host`-Header werden abgewiesen (DNS-Rebinding).
+- Jede API-Anfrage braucht das Zufallstoken aus der Startadresse (steht im URL-Fragment, landet also nicht in Logs).
+- Dateipfade müssen im Projektordner liegen; Skripte laufen ohne Shell mit Argumentliste.
+- Der Projektordner darf nicht im Skill-Ordner liegen (Regel aus `abschlussarbeit/AGENTS.md`).
+
+## Tests
+
+```bash
+python3 gui/tests/test_gui.py
+```
+
+Die HTTP-Tests nutzen ein Fake-`claude`; es entstehen keine Kosten.

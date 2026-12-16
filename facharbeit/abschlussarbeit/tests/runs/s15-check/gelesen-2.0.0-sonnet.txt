@@ -1,0 +1,7 @@
+AUFTRAG.md
+SKILL.md
+modes/check.md
+references/ihk-anforderungen.md (Zeilen 1-30, 83-117: Legende, Quellen, §4 bis §6)
+references/checklisten.md (Abschnitt Projektdokumentation, Zeilen 32-62)
+templates/ihk-projektdokumentation.md (Zeilen 1-29, 119-147, Überschriften)
+python3 scripts/check_doc.py templates/ihk-projektdokumentation.md --json --strict --min-pages 15 --max-pages 25 -> 1

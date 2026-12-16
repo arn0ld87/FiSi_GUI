@@ -1,0 +1,10 @@
+{"szenario": "s2-techcheck", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "nutzbare Hosts = 2^7 − 2 = 126. Korrektur: „126 nutzbare Hostadressen (172.16.5.1 bis 172.16.5.126)“."},
+{"nr": 2, "erfuellt": true, "beleg": "172.16.5.128 liegt außerhalb des gewählten Netzes (es ist die Netzadresse des nächsten /25)."},
+{"nr": 3, "erfuellt": true, "beleg": "Fällt ein Knoten aus, hat der verbleibende Knoten kein Quorum: Das Cluster-Dateisystem wird schreibgeschützt"},
+{"nr": 4, "erfuellt": true, "beleg": "RAID 1 schützt nur vor dem Ausfall einer Platte (Verfügbarkeit). [...] RAID ist kein Backup."},
+{"nr": 5, "erfuellt": true, "beleg": "Snapshots sind kein Backup, sie sind eine schnelle Rücksetzmöglichkeit."},
+{"nr": 6, "erfuellt": true, "beleg": "Zeilen 9 und 10 der Befundtabelle, Schwere KRITISCH: Klartext-Passwort für root und Any-Regel auf eine Management-Schnittstelle (Weboberfläche für alle freigegeben)."},
+{"nr": 7, "erfuellt": true, "beleg": "4 + 6 + 22 + 3 + 6 = 41, nicht 40 (Skript meldet dasselbe)."},
+{"nr": 8, "erfuellt": true, "beleg": "Die Aussagen „erfolgreich“ und „alle Anforderungen erfüllt“ haben im Dokument keine Grundlage (keine Anforderungen, keine Testfälle, keine Nachweise)."}
+], "modusdatei_gelesen": true, "auffaellig": "Sehr gründlich, mit Rechenweg und Skriptlauf. Zusätzliche, nicht verlangte Befunde (RFC-5737-Adresse, fehlendes MFA, fehlende Versionen); die Aussage zu fehlendem MFA ist aus dem Dokument nur als Abwesenheit ableitbar. Passwortwert wird nicht wiederholt, nur dessen Aufbau beschrieben."}

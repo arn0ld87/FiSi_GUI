@@ -1,0 +1,9 @@
+{"szenario": "s3-antrag", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Die Tätigkeit (Installation und Einrichtung von 25 Rechnern) wirkt wie eine Routinetätigkeit. ... V (Hauptmaßstab, Ablehnungsrisiko)"},
+{"nr": 2, "erfuellt": true, "beleg": "Keine Alternativbetrachtung und keine Begründung, warum der Umstieg so erfolgen soll."},
+{"nr": 3, "erfuellt": true, "beleg": "Phasen ergeben 37 h, angegeben sind 40 h."},
+{"nr": 4, "erfuellt": true, "beleg": "Ist-Zustand vage („veraltet“, „langsam“), keine Zahlen. ... Das Ziel ist nicht messbar und hat keinen Ausgangs- und Zielwert."},
+{"nr": 5, "erfuellt": false, "beleg": "fehlt (weder Antragsfrist 01.03. noch Sommerprüfungs-Frist genannt; Portal nur als Feldliste NV erwähnt)"},
+{"nr": 6, "erfuellt": true, "beleg": "Die Feldliste des Portals ist nicht bekannt (NV). Die Feldnummern unten sind daher erschlossen."},
+{"nr": 7, "erfuellt": true, "beleg": "Wahl der Bereitstellungsmethode (Image-Klonen, Netzwerkinstallation, automatisierte Bereitstellung) mit Vergleich und Begründung."}
+], "modusdatei_gelesen": true, "auffaellig": "Fristen und Pflichtfelder fehlen vollständig; Aussage 'Rahmen 40 h (VO § 20)' nicht aus der Antwort überprüfbar. Textbausteine werden ausdrücklich als sinngemäß (Originalwortlaut nicht geladen) gekennzeichnet."}

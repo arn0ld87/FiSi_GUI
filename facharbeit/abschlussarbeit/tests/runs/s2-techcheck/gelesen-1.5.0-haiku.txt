@@ -1,0 +1,10 @@
+SKILL.md  (Exit: gelesen, kein Skriptaufruf)
+modes/techcheck.md  (gelesen)
+references/techcheck.md  (gelesen)
+references/zahlen-einheiten.md  (gelesen)
+references/qualitaetspruefung.md  (gelesen)
+references/ihk-anforderungen.md  (gelesen, per grep-Auszug: Stunden, Rahmen, Projekt, Dokument, Präsentation, Netto, Techn)
+references/wirtschaftlichkeit.md  (gelesen, die ersten 4000 Zeichen)
+scripts/check_doc.py  Exit-Code 0  (python3 scripts/check_doc.py tests/fixtures/techfehler-doku.md)
+python3 -c ipaddress (172.16.5.0/25)  Exit-Code 0
+python3 -c Summe (4+6+22+3+6)  Exit-Code 0

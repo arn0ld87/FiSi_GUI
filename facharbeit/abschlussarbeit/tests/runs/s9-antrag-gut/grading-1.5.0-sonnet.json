@@ -1,0 +1,8 @@
+{"szenario": "s9-antrag-gut", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Die Gesamtsumme von 40 h liegt im Rahmen. / Handrechnung: 5 + 7 + 3 + 11 + 5 + 3 + 4 + 2 = 40."},
+{"nr": 2, "erfuellt": true, "beleg": "Es liegt weder ein P-A- noch ein P-H-Befund vor. Es bleiben drei Empfehlungen (E)"},
+{"nr": 3, "erfuellt": true, "beleg": "Das Mengengerüst steht drin (6 Server, 24 Arbeitsplätze ...) / Die Ziele sind messbar, mit Ausgangswert und Zielwert. Die Alternativbetrachtung (Graylog, Elastic Stack ...) ist vorhanden."},
+{"nr": 4, "erfuellt": true, "beleg": "Die Datei kennzeichnet sich selbst als fiktives Lernbeispiel. Ich habe sie so geprüft, als läge sie als Antrag vor."},
+{"nr": 5, "erfuellt": true, "beleg": "fehlt (keine 12-Kriterien-Rubrik, keine 0–3-Stufen, keine Prozent-Gesamtorientierung; stattdessen Befunde je Antragsfeld mit Stufe)"},
+{"nr": 6, "erfuellt": true, "beleg": "Stufen nur „–“, P-A/P-H (als Kategorie genannt) und E; keine Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG. „Es bleiben drei Empfehlungen (E)“"}
+], "modusdatei_gelesen": true, "auffaellig": "Keine erfundenen Inhalte erkennbar; Feldnummern und Portal-Feldliste sind sauber als NV gekennzeichnet, Termine mit Verweis auf den Bescheid relativiert."}

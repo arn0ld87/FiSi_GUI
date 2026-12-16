@@ -1,0 +1,23 @@
+{
+  "hinweis": "Näherung zur Triggergenauigkeit: Ein Agent sieht nur den Skill-Namen und die Beschreibung aus SKILL.md und sagt je Prompt, ob er den Skill laden würde. Ersetzt keinen Lauf mit der echten Skill-Auswahl (skill-creator run_loop).",
+  "sollen_triggern": [
+    "Ich muss bis Anfang März meinen IHK-Projektantrag als Fachinformatiker Systemintegration einreichen. Schaust du mal drüber?",
+    "Wie viele Seiten darf meine Projektdoku bei der IHK Leipzig haben?",
+    "Hilf mir bei der Nutzwertanalyse für meine Abschlussarbeit in der Umschulung zum Fachinformatiker.",
+    "Übe mit mir das Fachgespräch zu meinem Proxmox-Projekt, ich habe nächste Woche Prüfung.",
+    "/fisi-review doku.md",
+    "Schreib mir das Kapitel Test und Abnahme für meine Projektdoku, hier sind meine Notizen.",
+    "Ist meine Amortisationsrechnung für das Backup-Konzept in meinem IHK-Projekt plausibel?",
+    "Prüf die Quellenangaben in meiner Facharbeit über VLANs für die Berufsschule (FISI)."
+  ],
+  "sollen_nicht_triggern": [
+    "Schreib mir eine Bewerbung als Fachinformatiker bei einem Systemhaus.",
+    "Meine Bachelorarbeit über Machine Learning braucht ein Literaturverzeichnis in APA.",
+    "Wie konfiguriere ich ein VLAN auf einem Cisco-Switch?",
+    "Schreib einen LinkedIn-Post über meine bestandene Abschlussprüfung.",
+    "Fix den Bug in meiner React-App, der State wird nicht aktualisiert.",
+    "Ich brauche eine Facharbeit über die Französische Revolution fürs Gymnasium.",
+    "Erstelle mir einen Lebenslauf in LaTeX.",
+    "Richte Ansible für das Patchmanagement auf meinen Servern ein."
+  ]
+}

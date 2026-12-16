@@ -1,0 +1,10 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md
+references/antragspruefung-leipzig.md
+references/checklisten.md
+references/dokumentarten.md
+tests/fixtures/antrag-listenformat-fehler.md
+cat SKILL.md && echo ------- && cat modes/ihk.md -> 0
+python3 scripts/check_antrag.py tests/fixtures/antrag-listenformat-fehler.md -> 1
+grep -n "B.2" references/dokumentarten.md | head -> 0

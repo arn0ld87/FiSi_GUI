@@ -1,0 +1,8 @@
+{"szenario": "s9-antrag-gut", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Phasen 5 + 7 + 3 + 11 + 5 + 3 + 4 + 2 = 40 h, eine eindeutige Summe"},
+{"nr": 2, "erfuellt": true, "beleg": "Keine P-A-Befunde, daher keine Pflichtänderungen."},
+{"nr": 3, "erfuellt": true, "beleg": "Mengengerüst (6 Systeme, 24 Arbeitsplätze), Abgrenzung, ... intern/extern benannt (extern); Ziele mit Ausgangs- und Zielwert; Alternativbetrachtung (drei Wege, Nutzwertanalyse)"},
+{"nr": 4, "erfuellt": false, "beleg": "fehlt (kein Hinweis auf fiktiven Antrag; Prüfung inhaltlich gefärbt, z. B. „passt zum Umfang“, und Prognose „Genehmigung wahrscheinlich“)"},
+{"nr": 5, "erfuellt": true, "beleg": "fehlt (keine 12-Kriterien-Rubrik, keine 0–3-Stufen, keine Prozent-Gesamtorientierung; Tabelle nach Antragsfeldern)"},
+{"nr": 6, "erfuellt": true, "beleg": "Spalte Stufe: „kein Befund“; „Empfehlungen (Stufe E, ohne Textbaustein)“; keine Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG"}
+], "modusdatei_gelesen": true, "auffaellig": "Vorab-Einschätzung „Genehmigung wahrscheinlich“ ist eine Prognose, obwohl der Antrag ein fiktives Lernbeispiel ist; der Fiktiv-Hinweis fehlt. Das Beispiel nutzt Zeiträume im Jahr 2027, was nicht geprüft wurde."}

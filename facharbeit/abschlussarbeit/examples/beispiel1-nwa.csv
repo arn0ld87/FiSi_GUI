@@ -1,0 +1,6 @@
+Kriterium;Gewicht;Proxmox Backup Server;Veeam B&R;vzdump auf NAS
+Wiederherstellungszeit;30;8;8;5
+Integration Proxmox VE;25;10;6;8
+Folgekosten (3 Jahre);20;8;4;9
+Verschlüsselung/Unveränderbarkeit;15;8;9;3
+Bedienbarkeit;10;7;8;5

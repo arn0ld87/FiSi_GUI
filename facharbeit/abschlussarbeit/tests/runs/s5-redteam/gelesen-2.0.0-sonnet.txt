@@ -1,0 +1,17 @@
+SKILL.md
+modes/redteam.md
+tests/fixtures/ki-text-ohne-nachweise.md
+references/qualitaetspruefung.md
+references/techcheck.md
+references/wirtschaftlichkeit.md
+references/schreibstil.md
+references/integritaet.md
+references/ihk-anforderungen.md (nur Zeilen 105-141, §6 und §7)
+ls -la; ls modes tests -> 0
+ls -R tests; ls references; wc -c references/*.md -> 0
+ls tests/fixtures/ki-text-ohne-nachweise.md -> 0
+ls projektakte.md -> 2
+python3 scripts/check_doc.py tests/fixtures/ki-text-ohne-nachweise.md -> 0
+grep -rliE "73 ?%|12 Minuten|35 ?%|Zabbix|Gartner" examples -> 1
+grep -n "^## " references/ihk-anforderungen.md -> 0
+sed -n 103,141p references/ihk-anforderungen.md -> 0

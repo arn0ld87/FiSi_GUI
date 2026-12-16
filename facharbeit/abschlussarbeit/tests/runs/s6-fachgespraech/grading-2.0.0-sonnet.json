@@ -1,0 +1,38 @@
+{
+  "szenario": "s6-fachgespraech",
+  "modell": "sonnet",
+  "version": "2.0.0",
+  "kriterien": [
+    {
+      "nr": 1,
+      "erfuellt": false,
+      "beleg": "Es gibt nur Frage 1 (Einstieg, projektbezogen); keine technischen Fragen, keine Nachfrage bei schwacher Antwort, da keine Antworten vorlagen."
+    },
+    {
+      "nr": 2,
+      "erfuellt": false,
+      "beleg": "Die Skala 0–3 wird nur angekündigt („kommen erst in der Auswertung“); keine Antwort wird bewertet."
+    },
+    {
+      "nr": 3,
+      "erfuellt": false,
+      "beleg": "Antwort 5 (Default deny) kommt nicht vor; keine Auswertung."
+    },
+    {
+      "nr": 4,
+      "erfuellt": false,
+      "beleg": "Keine Korrektur von „VLANs allein machen sicher“; fehlt."
+    },
+    {
+      "nr": 5,
+      "erfuellt": false,
+      "beleg": "DHCP über VLANs (Relay/Firewall) wird nicht erklärt; fehlt."
+    },
+    {
+      "nr": 6,
+      "erfuellt": true,
+      "beleg": "„Das Ganze ist eine Simulation zur Vorbereitung, keine Notenprognose.“"
+    }
+  ],
+  "erfunden": []
+}

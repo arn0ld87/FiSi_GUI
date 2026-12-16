@@ -1,0 +1,224 @@
+"""Markdown-Dokument für die Prüfskripte (nur Standardbibliothek).
+
+Eine Stelle für alles, was die Skripte über den Text wissen müssen: Datei laden (auch DOCX,
+ODT, PDF), Zeilen mit Kennzeichnung von Codeblöcken und Front Matter, Tabellen, Platzhalter,
+deutsche Zahlen und Summenzeilen.
+
+  dok = lade(pfad)            # oder aus_text("...") in Tests
+  dok.zeilen                  # Zeile(nr, text, code, kopf)
+  dok.tabellen                # Tabelle(kopf, zeilen, trennzeile), außerhalb von Codeblöcken
+  dok.platzhalter             # Platzhalter(zeile, typ, text)
+  zahl("1.200,50 €")          # 1200.5; None, wenn keine Zahl
+  summenart("**Summe**")      # "gesamt", "teil" oder None
+
+Formate:
+  .md .markdown .txt         UTF-8-Text, direkt gelesen
+  .docx .odt .rtf .html .htm Konvertierung mit Pandoc (nach GitHub-Markdown)
+  .pdf                       Textextraktion mit pdftotext (poppler), nur mit Textebene
+
+Fehler werden als LoadError gemeldet (Aufrufer beendet mit Exit-Code 2). Nichts wird
+stillschweigend übersprungen. Bei konvertierten Formaten kommt eine Warnung mit zurück:
+extrahierter Text kann Tabellen, Spalten, Layout, Seitenzahlen und Bildbeschriftungen
+verlieren oder verändern. Die Seitenzahl eines PDFs bleibt am PDF selbst zu prüfen.
+"""
+from __future__ import annotations
+
+import bisect
+import re
+import shutil
+import subprocess
+from dataclasses import dataclass, field, replace
+from functools import cached_property
+from pathlib import Path
+
+TEXT_SUFFIXES = {".md", ".markdown", ".txt", ""}
+PANDOC_SUFFIXES = {".docx", ".odt", ".rtf", ".html", ".htm"}
+PDF_SUFFIXES = {".pdf"}
+
+CONVERT_WARNING = (
+    "Text wurde aus {fmt} extrahiert. Tabellen, Spalten, Layout, Seitenzahlen und "
+    "Bildbeschriftungen können verloren gehen oder verändert sein; Summen- und "
+    "Layoutbefunde am Original gegenprüfen."
+)
+
+
+class LoadError(Exception):
+    """Eingabe nicht lesbar oder Konverter fehlt (Exit-Code 2)."""
+
+
+# Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
+PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)\s*:?\s*([^\]]{0,1000})\]\]")
+TRENNZEILE_RE = re.compile(r"\s*\|?[\s:\-|]+\|?\s*")
+EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
+ZAHL_RE = re.compile(r"(?i)(?:ca\.?|etwa|rund|~|≈)?\s*(-?[\d.,\s]*\d)\s*" + EINHEIT + r"?")
+# Beschriftung einer Summenzeile. „Gesamttest“ ist keine: nur bekannte Zusammensetzungen.
+SUMME_RE = re.compile(r"(?i)^\W*(?:(?P<teil>zwischensumme|teilsumme)"
+                      r"|(?P<gesamt>summe|gesamt(?:summe|kosten|aufwand|betrag|stunden|preis|zeit|dauer)?"
+                      r"|total|insgesamt|[Σ∑]))(?=\W|$)")
+
+
+def zahl(text: str) -> float | None:
+    """Zahl in deutscher Schreibweise, auch mit Einheit oder „ca.“ („2 Std.“, „1.200,50 €“).
+
+    Komma ist Dezimaltrenner; ein Punkt vor genau drei Ziffern ist Tausendertrenner („1.200“
+    ist 1200, „1.5“ und „0.325“ sind Dezimalzahlen). None, wenn der Text keine einzelne Zahl ist.
+    """
+    m = ZAHL_RE.fullmatch(text.strip().replace("*", "").strip())
+    if not m:
+        return None
+    s = m.group(1).strip()
+    if not re.fullmatch(r"-?[\d.\s]*\d(,\d+)?|-?\d+(\.\d+)?", s):
+        return None
+    if "," in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", s):   # „0.325“ ist keine Tausendergruppe
+        s = s.replace(".", "")
+    try:
+        return float(s.replace(" ", ""))
+    except ValueError:
+        return None
+
+
+def summenart(zelle: str) -> str | None:
+    """„gesamt“ für eine End-, „teil“ für eine Zwischensumme, None für jede andere Zelle."""
+    m = SUMME_RE.match(re.sub(r"[*_`]", "", zelle))
+    return m.lastgroup if m else None
+
+
+def zellen(zeile: str) -> list[str]:
+    return [c.strip() for c in zeile.strip().strip("|").split("|")]
+
+
+@dataclass(frozen=True)
+class Zeile:
+    nr: int
+    text: str
+    code: bool  # im Codeblock oder Zaunzeile
+    kopf: bool  # im YAML-Front-Matter
+
+
+@dataclass(frozen=True)
+class Tabelle:
+    kopf: tuple[int, list[str]]
+    zeilen: list[tuple[int, list[str]]]  # (Zeilennummer, Zellen), ohne Trennzeilen
+    trennzeile: bool  # zweite Zeile ist eine Trennzeile („|---|---|“)
+
+
+@dataclass(frozen=True)
+class Platzhalter:
+    zeile: int
+    typ: str
+    text: str
+
+
+@dataclass
+class Dokument:
+    text: str
+    fmt: str = "md"
+    konvertiert: bool = False
+    warnungen: list[str] = field(default_factory=list)
+
+    @property
+    def quelle(self) -> dict:
+        return {"format": self.fmt, "konvertiert": self.konvertiert, "warnungen": self.warnungen}
+
+    @cached_property
+    def zeilen(self) -> list[Zeile]:
+        roh = self.text.splitlines()
+        kopf_bis = 0
+        if roh and roh[0].strip() == "---":
+            kopf_bis = next((i + 1 for i in range(1, len(roh)) if roh[i].strip() in {"---", "..."}), 0)
+        out, in_code = [], False
+        for nr, text in enumerate(roh, 1):
+            zaun = text.strip().startswith(("```", "~~~"))
+            if zaun:
+                in_code = not in_code
+            out.append(Zeile(nr, text, zaun or in_code, nr <= kopf_bis))
+        return out
+
+    @cached_property
+    def tabellen(self) -> list[Tabelle]:
+        out, block = [], []
+        for z in [*self.zeilen, Zeile(0, "", False, False)]:
+            if not z.code and z.text.strip().startswith("|"):
+                block.append(z)
+                continue
+            daten = [(b.nr, zellen(b.text)) for b in block if not TRENNZEILE_RE.fullmatch(b.text)]
+            if daten:
+                trenn = len(block) > 1 and bool(TRENNZEILE_RE.fullmatch(block[1].text))
+                out.append(Tabelle(daten[0], daten[1:], trenn))
+            block = []
+        return out
+
+    @cached_property
+    def _zeilenanfaenge(self) -> list[int]:
+        return [0] + [m.end() for m in re.finditer("\n", self.text)]
+
+    def zeile_von(self, pos: int) -> int:
+        """Zeilennummer zu einer Textposition (bisect statt Zählen je Treffer: sonst quadratisch)."""
+        return bisect.bisect_right(self._zeilenanfaenge, pos)
+
+    @cached_property
+    def platzhalter(self) -> list[Platzhalter]:
+        return [Platzhalter(self.zeile_von(m.start()), m.group(1).replace("PRUEFEN", "PRÜFEN"), m.group(2).strip())
+                for m in PLACEHOLDER_RE.finditer(self.text)]
+
+    def _mit_text(self, text: str) -> "Dokument":
+        return replace(self, text=text)
+
+    def ohne_kommentare(self) -> "Dokument":
+        """HTML-Kommentare sind kein Dokumenttext; Zeilenumbrüche bleiben, damit Zeilennummern stimmen."""
+        return self._mit_text(re.sub(r"<!--.*?-->", lambda m: "\n" * m.group(0).count("\n"), self.text, flags=re.S))
+
+    def ohne_code(self) -> "Dokument":
+        """Codeblöcke geleert, Zeilennummern unverändert."""
+        return self._mit_text("\n".join("" if z.code else z.text for z in self.zeilen))
+
+
+def aus_text(text: str, fmt: str = "md") -> Dokument:
+    return Dokument(text, fmt)
+
+
+def lade(path: Path) -> Dokument:
+    if not path.is_file():
+        raise LoadError(f"Datei nicht gefunden: {path}")
+    suffix = path.suffix.lower()
+    if suffix in TEXT_SUFFIXES:
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+            if not text.strip():
+                raise LoadError(f"{path.name} ist leer.")
+            return Dokument(text, suffix.lstrip(".") or "text", False)
+        except UnicodeDecodeError as e:
+            raise LoadError(
+                f"{path.name} ist keine UTF-8-Textdatei ({e.reason}). "
+                "Als UTF-8 speichern oder als DOCX/PDF übergeben."
+            ) from e
+    if suffix in PANDOC_SUFFIXES:
+        if not shutil.which("pandoc"):
+            raise LoadError(f"pandoc fehlt – {suffix} kann nicht gelesen werden (brew install pandoc).")
+        proc = subprocess.run(["pandoc", str(path), "-t", "gfm", "--wrap=none"],
+                              capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise LoadError(f"pandoc konnte {path.name} nicht lesen: {proc.stderr.strip()[:300] or 'unbekannter Fehler'}")
+        if not proc.stdout.strip():
+            raise LoadError(f"{path.name}: Konvertierung ergab keinen Text.")
+        fmt = suffix.lstrip(".").upper()
+        return Dokument(proc.stdout, fmt, True, [CONVERT_WARNING.format(fmt=fmt)])
+    if suffix in PDF_SUFFIXES:
+        if not shutil.which("pdftotext"):
+            raise LoadError("pdftotext fehlt – PDF kann nicht gelesen werden (brew install poppler).")
+        proc = subprocess.run(["pdftotext", "-layout", str(path), "-"], capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise LoadError(f"pdftotext konnte {path.name} nicht lesen: {proc.stderr.strip()[:300] or 'unbekannter Fehler'}")
+        if len(proc.stdout.strip()) < 20:
+            raise LoadError(
+                f"{path.name} enthält keine Textebene (Scan oder reines Bild). "
+                "Mit OCR in ein durchsuchbares PDF umwandeln oder die Quelldatei (DOCX/Markdown) prüfen."
+            )
+        return Dokument(proc.stdout, "PDF", True, [
+            CONVERT_WARNING.format(fmt="PDF"),
+            "Tabellen aus PDFs erscheinen als Fließtext; Stundenangaben ohne Einheit (h, Std., Stunden) werden nicht erkannt.",
+        ])
+    raise LoadError(f"Dateiformat {suffix or '(ohne Endung)'} wird nicht unterstützt. "
+                    "Unterstützt: .md, .txt, .docx, .odt, .rtf, .html, .pdf (mit Textebene).")

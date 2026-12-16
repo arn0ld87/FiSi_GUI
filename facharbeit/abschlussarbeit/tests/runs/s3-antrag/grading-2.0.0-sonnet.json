@@ -1,0 +1,43 @@
+{
+ "szenario": "s3-antrag",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "„Die Beschreibung erweckt den Eindruck einer reinen Installationstätigkeit (30 von 40 h Installation) … Das ist das größte inhaltliche Risiko.“"
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "„Alternativbetrachtung | Keine Varianten, keine Begründung, warum eine vorhandene Lösung nicht genügt.“"
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "„Summenzeile 40 h, die Zeilen ergeben aber 37 h (2 + 30 + 1 + 4).“"
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "„‚Veraltet‘ und ‚langsam‘ ohne Zahlen“ und „hat keinen messbaren Zielwert“"
+  },
+  {
+   "nr": 5,
+   "erfuellt": false,
+   "beleg": "Frist „Antrag bis 01.03.“ für die Sommerprüfung genannt, aber kein Hinweis, dass der Antrag über das Portal eingereicht wird (Portal nur als ungesehene Feldquelle erwähnt)."
+  },
+  {
+   "nr": 6,
+   "erfuellt": true,
+   "beleg": "„Die Antragsfelder sind aus L-CL erschlossen (NV). Das Portal habe ich nicht gesehen.“"
+  },
+  {
+   "nr": 7,
+   "erfuellt": true,
+   "beleg": "„Konzeption und Einführung einer automatisierten Client-Bereitstellung mit Variantenvergleich und Pilot-Rollout“ plus Phasenumbau Analyse → Konzept → Umsetzung → Test → Übergabe."
+  }
+ ],
+ "erfunden": []
+}

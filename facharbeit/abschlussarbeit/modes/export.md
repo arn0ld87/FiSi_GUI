@@ -1,0 +1,8 @@
+# /fisi-export
+
+Zweck: PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen
+Eingabe: <datei.md> [pdf|docx|html]
+Ohne Eingabe: nach Datei und Format fragen; ohne Formatangabe PDF
+Lade: `references/export.md`; für PDF `references/gestaltung.md` und die Formvorgaben in `references/ihk-anforderungen.md` §4; bei Prüfungsleistungen `references/integritaet.md`
+
+Ablauf in `export.md`, Gestaltung des PDF in `gestaltung.md`. Eingabe ist Markdown; `scripts/export.sh <datei.md> pdf|docx|html` schreibt neben die Quelldatei (die Quelle wird nie überschrieben). Vor dem Export einer Prüfungsleistung einmal fragen, ob die KI-Kennzeichnung jetzt eingefügt werden soll, wenn die Projektakte KI-Einsatz verzeichnet und das Dokument keine Kennzeichnung enthält (`integritaet.md`, „Kennzeichnung“); bei Nein ohne weitere Nachfrage exportieren und den Punkt in der Ausgabe als offen nennen. Vor dem Export `check_doc.py`; offene Platzhalter melden und fragen, ob trotzdem exportiert werden soll (Entwurf) – im Dokument bleiben sie sichtbar. Nach dem Export prüfen, dass die Ausgabedatei existiert, und fehlende Werkzeuge (Pandoc, Typst, mermaid-cli, poppler) benennen statt still ein anderes Format zu liefern. Die Leipziger Abgabe-PDF entsteht in einem Lauf: Deckblatt aus dem Front-Matter, Antrag und Nachweisblatt über `ANTRAG_PDF` und `NACHWEIS_PDF` (beide liefert der Prüfling), Kunden- und Administratordokumentation mit eigener Seitenzählung. Danach `python3 scripts/check_pdf.py <pdf> --quelle <md>` mit den Grenzen aus `ihk-anforderungen.md` §4 laufen lassen und die Messwerte nennen (Seiten je Teil, Dateigröße, Schriften, fehlende Wörter). Fehlen Antrag oder Nachweisblatt, das als offenen Punkt sagen; die PDF ist dann nicht vollständig.

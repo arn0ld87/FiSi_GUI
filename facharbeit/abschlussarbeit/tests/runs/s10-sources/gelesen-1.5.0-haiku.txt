@@ -1,0 +1,5 @@
+SKILL.md
+modes/sources.md
+references/quellen.md
+tests/fixtures/ki-text-ohne-nachweise.md
+(kein Skriptaufruf, Exit-Code entfällt)

@@ -1,0 +1,6 @@
+SKILL.md
+modes/sources.md
+references/quellen.md
+tests/fixtures/ki-text-ohne-nachweise.md
+cd <skill-ordner> && ls; ls tests/fixtures -> 0
+cd <skill-ordner> && wc -c SKILL.md references/quellen.md tests/fixtures/ki-text-ohne-nachweise.md; head -c 3500 SKILL.md -> 0

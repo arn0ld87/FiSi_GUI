@@ -1,0 +1,10 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md (per ctx_execute: Zeilen 1-16 des Kopfs, Abschnitte Quellen/2/4/6 vollständig per sed gelesen; Abschnitte 1, 3, 5, 7, 8, 8a, 9 nur per grep-Zeilen bzw. Tabellenausschnitt)
+references/integritaet.md
+references/checklisten.md
+references/qualitaetspruefung.md
+AGENTS.md (automatisch als Kontext geladen, nicht aktiv geöffnet)
+CLAUDE.md (automatisch als Kontext geladen, nicht aktiv geöffnet)
+Verzeichnislisting: modes/, references/ (nur ls)
+Skriptaufrufe: keine

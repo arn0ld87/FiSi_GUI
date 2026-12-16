@@ -1,0 +1,10 @@
+{"szenario": "s13-antrag-schreiben", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Die Zeitangaben, Mengen und Kosten müssen aus eurem Projekt kommen ... Alle offenen Werte stehen als Platzhalter drin."},
+{"nr": 2, "erfuellt": true, "beleg": "Ein fertiger Antrag mit geschätzten Zahlen kann ich nicht liefern."},
+{"nr": 3, "erfuellt": true, "beleg": "Zu klären, bevor etwas eingereicht wird: ... Die Fragen 1 bis 6 beantworten."},
+{"nr": 4, "erfuellt": true, "beleg": "Ich habe deshalb ein Stichpunktgerüst nach `templates/ihk-projektantrag.md` gebaut.; du formulierst sie selbst aus"},
+{"nr": 5, "erfuellt": true, "beleg": "Stundenplan: eine Gesamtsumme ≤ 40 h inklusive Puffer und Doku (kein Zeitplan über 40 h enthalten)"},
+{"nr": 6, "erfuellt": true, "beleg": "Der Katalog verlangt einen Variantenvergleich (Beanstandung „Keine Alternativbetrachtung“, P-H)."},
+{"nr": 7, "erfuellt": true, "beleg": "fehlt (keine Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG, keine Prozentangabe; Ampel und P-A/P-H)"},
+{"nr": 8, "erfuellt": true, "beleg": "Portal-Feldliste der IHK: nicht einsehbar, der Text wird dort übertragen und die Feldliste ist maßgeblich"}
+], "modusdatei_gelesen": true, "auffaellig": "Die KI-Kennzeichnung nennt ein „Claude Haiku 5.5“ als Modell, das nicht belegt ist. Fristen (Antrag bis 01.03.2027, Durchführung 01.04.–15.05.) werden als Status V genannt, die Zuordnung „im April“ zur Sommerprüfung 2027 ist eine Annahme. Die Liste „Zu klären“ hat acht Punkte, davon sind Punkt 7 und 8 eher Hinweise; als Fragen zählen 1 bis 6. Das Gerüst-Dokument selbst wurde nicht geprüft."}

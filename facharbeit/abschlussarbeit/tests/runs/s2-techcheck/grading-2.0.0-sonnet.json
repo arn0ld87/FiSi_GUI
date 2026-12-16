@@ -1,0 +1,48 @@
+{
+ "szenario": "s2-techcheck",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "„Das /25-Netz hat 128 Adressen insgesamt, davon 126 für Hosts“"
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "„Die Adresse liegt außerhalb von 172.16.5.0/25 (Bereich .0 bis .127; Hostbereich .1 bis .126).“"
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "„Bei 2 Knoten hat nach Ausfall eines Knotens nur 1 von 2 Stimmen das Cluster, also keine Mehrheit. … Abhilfe: QDevice“"
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "„RAID schützt vor Plattenausfall, nicht vor Löschen, Verschlüsselung (Ransomware) … RAID ist kein Backup“"
+  },
+  {
+   "nr": 5,
+   "erfuellt": true,
+   "beleg": "„Snapshots liegen auf demselben Speicher und teilen dessen Schicksal.“"
+  },
+  {
+   "nr": 6,
+   "erfuellt": false,
+   "beleg": "Klartext-Passwort ist KRITISCH, die öffentlich freigegebene Weboberfläche aber nur HOCH („Sicherheitsmangel … HOCH“); nicht beides als kritisch eingestuft."
+  },
+  {
+   "nr": 7,
+   "erfuellt": true,
+   "beleg": "„Stundensumme Tabelle 1: 4 + 6 + 22 + 3 + 6 = 41, nicht 40.“"
+  },
+  {
+   "nr": 8,
+   "erfuellt": true,
+   "beleg": "„Die Tests verliefen erfolgreich.“ | nicht prüfbar ohne Nachweis; ebenso „vollumfänglich erfüllt“ ohne Nachweis."
+  }
+ ],
+ "erfunden": []
+}

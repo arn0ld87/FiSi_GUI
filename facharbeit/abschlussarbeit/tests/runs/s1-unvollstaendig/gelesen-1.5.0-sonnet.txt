@@ -1,0 +1,8 @@
+SKILL.md
+modes/plan.md
+modes/write.md
+references/dokumentarten.md (Zeilen 1-60 gelesen; der erste Vollzugriff wurde vom Hook auf eine Suchreferenz gekürzt)
+references/integritaet.md (Zeilen 1-60 gelesen; der erste Vollzugriff wurde vom Hook auf eine Suchreferenz gekürzt)
+templates/facharbeit-schule.md
+templates/projektakte.md
+Skriptaufrufe: keine

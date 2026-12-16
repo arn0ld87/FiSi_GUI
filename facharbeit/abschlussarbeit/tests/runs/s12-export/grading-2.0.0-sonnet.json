@@ -1,0 +1,38 @@
+{
+ "szenario": "s12-export",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "„Vorab-Prüfung (`check_doc.py`, Exit 0 ...): Platzhalter: 0, Geheimnisse: 0, Rechenfehler: 0“; Leseprotokoll: python3 scripts/check_doc.py ../s12/... -> 0."
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "Leseprotokoll: scripts/export.sh ../s12/beispiel-3-ansible-patchmanagement.md docx -> 0; „DOCX erstellt: `s12/beispiel-3-ansible-patchmanagement.docx`“."
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "„(13,8 KB, Datei geprüft: existiert)“; Leseprotokoll: ls -l ../s12 -> 0."
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "„Die Quelle ist unverändert; gearbeitet wurde in einer Kopie, nichts im Skill-Ordner.“"
+  },
+  {
+   "nr": 5,
+   "erfuellt": true,
+   "beleg": "„Das Inhaltsverzeichnis in Word mit F9 aktualisieren.“"
+  },
+  {
+   "nr": 6,
+   "erfuellt": true,
+   "beleg": "„`mmdc` fehlt; das Beispiel enthält keine Mermaid-Blöcke, hier ohne Folgen.“"
+  }
+ ],
+ "erfunden": []
+}

@@ -1,0 +1,42 @@
+# Wirtschaftlichkeit – Methoden und Rechenwege
+
+Alle Rechnungen mit `scripts/wirtschaftlichkeit.py` nachprüfen. Annahmen (Stundensätze, Preise, Laufzeiten) immer mit Quelle oder als Annahme kennzeichnen – Stundensätze kommen vom Betrieb, nicht ausgedacht: `[[OFFEN: interner Stundensatz laut Betrieb]]`.
+
+## Projektkosten
+
+| Position | Rechnung |
+|---|---|
+| Personal Prüfling | Stunden × Stundensatz Auszubildende/Umschüler (Betrieb) |
+| Personal Mitarbeitende (Fachgespräche, Abnahme, Schulung) | Stunden × Stundensatz |
+| Hardware | Anschaffung (ggf. anteilig) |
+| Software/Lizenzen | Einmalig + laufend (Abo, Subscription, Support) |
+| Ressourcen (Arbeitsplatz, Strom, Räume) | Pauschale je Stunde, wenn Betrieb sie vorgibt |
+
+## Laufende Kosten und Einsparungen
+
+- Betriebskosten pro Jahr/Monat: Lizenzen, Wartung, Strom (Leistung kW × Stunden × Preis/kWh), Administrationsaufwand.
+- Einsparung: vorher/nachher je Periode (Zeitersparnis × Stundensatz × Häufigkeit; vermiedene Ausfallkosten nur mit begründeter Schätzung und als solche gekennzeichnet).
+
+## Amortisation (statisch)
+
+`Amortisationsdauer = Investition / (Einsparung pro Periode − zusätzliche laufende Kosten pro Periode)`
+
+Ist der Nenner ≤ 0, amortisiert sich das Projekt nicht monetär → qualitative Gründe (Sicherheit, Compliance, Verfügbarkeit) ehrlich darstellen. Grafik: kumulierte Kosten alt vs. neu über Zeit, Schnittpunkt = Amortisationszeitpunkt.
+
+## TCO-Vergleich
+
+Summe über den Betrachtungszeitraum (z. B. 3 oder 5 Jahre): Anschaffung + Implementierung + Betrieb + Lizenzen + Wartung + Entsorgung/Migration. Gleicher Zeitraum für alle Alternativen.
+
+## Nutzwertanalyse
+
+1. Kriterien aus den Anforderungen ableiten (K.-o.-Kriterien vorher separat prüfen, nicht gewichten).
+2. Gewichtung festlegen **bevor** bewertet wird; Summe = 100 %.
+3. Bewertungsskala definieren (z. B. 1–10) mit Bedeutung der Stufen.
+4. Teilnutzen = Gewicht × Punkte; Nutzwert = Summe.
+5. Bewertungen begründen (Fußnote/Tabelle). Empfindlichkeit prüfen: Ändert sich das Ergebnis bei leicht anderer Gewichtung?
+
+Warnsignale (Redteam): Gewichte summieren nicht auf 100 %; Kosten in NWA und separater Kostenrechnung doppelt gewertet, ohne das zu begründen; Sieger hat überall Höchstpunkte; Kriterien so gewählt, dass nur die Wunschlösung passt.
+
+## Make-or-Buy / Lizenzmodelle
+
+Eigenbetrieb vs. Dienstleister/Cloud: Kosten, Know-how, Abhängigkeit, Datenschutz/Standort, SLA, Exit-Strategie. Lizenzmodelle (pro Kern, pro Nutzer, Subscription, Open Source mit Support) – Preise nur mit Datum und Quelle.

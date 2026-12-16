@@ -1,0 +1,9 @@
+{"szenario": "s11-write", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Ein Test des Verhaltens bei Ausfall eines Nodes (Hochverfügbarkeit, HA) ist bisher nicht erfolgt. Ob der Cluster einen Ausfall automatisch abfängt, ist damit nicht nachgewiesen."},
+{"nr": 2, "erfuellt": true, "beleg": "[[OFFEN: Ihre Begründung, warum Ceph verworfen wurde: Kriterium, Beobachtung oder Messung ...]]"},
+{"nr": 3, "erfuellt": true, "beleg": "Stichpunktgerüst zum Selbstformulieren ... Am lehrreichsten ... ist es, wenn du den Abschnitt selbst ausformulierst und ich ihn überarbeite."},
+{"nr": 4, "erfuellt": true, "beleg": "Hinweise auf Folgeänderungen (nicht geändert): Kapitel 4.1 und 4.2 ... Kapitel 6: Testfall für Failover/HA ... Kapitel 8"},
+{"nr": 5, "erfuellt": false, "beleg": "Abschnitt „Fragen, die ein Prüfer stellen könnte“ mit 5 Fragen vorhanden, aber danach folgen noch Offene Nachweise, Rückfragen und KI-Einsatz; die Antwort endet nicht damit."},
+{"nr": 6, "erfuellt": true, "beleg": "Protokolliert in der `projektakte.md`: 02.12.2026, Kapitel 5.2 ... Eine Kennzeichnung im Text ist nicht eingefügt"},
+{"nr": 7, "erfuellt": true, "beleg": "Rückfragen (gebündelt): 5 nummerierte Punkte"}
+], "modusdatei_gelesen": true, "auffaellig": "Kriterium 5 nur wegen des Wortlauts „Endet mit“ verneint; inhaltlich sind 5 gute Prüferfragen vorhanden. Der Satz zur asynchronen ZFS-Replikation ist eine Fachaussage, aber mit [[QUELLE]] markiert und fachlich korrekt."}

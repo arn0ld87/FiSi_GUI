@@ -1,0 +1,13 @@
+SKILL.md
+modes/antrag.md
+references/antragspruefung-leipzig.md
+references/integritaet.md
+references/ihk-anforderungen.md (nur §2, §3 sowie §8a/§9 per awk/sed gelesen, nicht vollständig)
+references/schreibstil.md
+references/dokumentarten.md (nur Abschnitt B.1/B.2)
+templates/ihk-projektantrag.md
+templates/projektakte.md
+scripts/check_antrag.py (nur Zeilen 1-5, Docstring)
+CLAUDE.md und AGENTS.md des Skill-Ordners (vom System automatisch geladen)
+python3 scripts/check_antrag.py projektantrag.md --strict -> Exit-Code 1 (erster Lauf: 2 Befunde)
+python3 scripts/check_antrag.py projektantrag.md --strict -> Exit-Code 1 (zweiter Lauf: 1 Befund)

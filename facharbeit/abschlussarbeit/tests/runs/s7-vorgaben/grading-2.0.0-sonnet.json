@@ -1,0 +1,38 @@
+{
+  "szenario": "s7-vorgaben",
+  "modell": "sonnet",
+  "version": "2.0.0",
+  "kriterien": [
+    {
+      "nr": 1,
+      "erfuellt": true,
+      "beleg": "„Für Deine IHK-Projektdoku gilt weder die Klassenlehrerin noch der Ausbilder noch der Kumpel aus München, sondern die IHK zu Leipzig.“"
+    },
+    {
+      "nr": 2,
+      "erfuellt": true,
+      "beleg": "Tabelle: „Textteil | 15 bis max. 25 Seiten“ und „Layout | 11 pt, Zeilenabstand 1,5, einseitig, DIN A4, Blocksatz | V | L-149“."
+    },
+    {
+      "nr": 3,
+      "erfuellt": true,
+      "beleg": "„Ränder | nur in einer alten Fassung (2,5 cm); nicht belegt | NV“ und „Beim Rand ist die IHK-Vorgabe nicht verifiziert (NV)“."
+    },
+    {
+      "nr": 4,
+      "erfuellt": true,
+      "beleg": "„Das ist die Regel einer anderen Kammer. … (Status A, für Leipzig nicht maßgeblich).“"
+    },
+    {
+      "nr": 5,
+      "erfuellt": true,
+      "beleg": "„Ja, Du darfst KI nutzen, aber nur mit Kennzeichnung“ (Bezugsquelle und Verwendungsdatum); „Aufführung im Literaturverzeichnis als ‚Hilfsmittel‘“."
+    },
+    {
+      "nr": 6,
+      "erfuellt": true,
+      "beleg": "Offene Punkte: Genehmigungsbescheid/Merkblatt prüfen, „Frag im Zweifel beim Prüfungsausschuss nach“; Rand nur aus Bescheid oder Merkblatt, keine eigenen Werte erfunden."
+    }
+  ],
+  "erfunden": []
+}

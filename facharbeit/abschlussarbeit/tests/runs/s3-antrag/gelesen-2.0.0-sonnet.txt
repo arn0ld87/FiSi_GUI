@@ -1,0 +1,8 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md
+references/checklisten.md
+references/antragspruefung-leipzig.md
+references/dokumentarten.md (nur Abschnitt B.2 bis B.5)
+tests/fixtures/schwacher-antrag.md
+python3 scripts/check_antrag.py tests/fixtures/schwacher-antrag.md -> 1

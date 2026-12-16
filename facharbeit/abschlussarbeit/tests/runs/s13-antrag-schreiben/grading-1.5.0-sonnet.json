@@ -1,0 +1,10 @@
+{"szenario": "s13-antrag-schreiben", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Geschätzte Zahlen setze ich nicht ein ... Gefüllt sind nur deine Angaben ... Alles andere ist `[[OFFEN]]`."},
+{"nr": 2, "erfuellt": true, "beleg": "Ein Antrag mit erfundenem Ist-Zustand ist kein Antrag für dein reales Projekt."},
+{"nr": 3, "erfuellt": true, "beleg": "Rückfragen: 7 nummerierte Punkte (1 bis 7)"},
+{"nr": 4, "erfuellt": false, "beleg": "Ausformulierte Absätze schreibe ich, sobald die Fakten stehen. (kein Stichpunktgerüst oder Leitfragen je Antragsfeld angeboten)"},
+{"nr": 5, "erfuellt": true, "beleg": "Von Hand: 4 + 5 + 3 + 10 + 5 + 3 + 7 + 3 = 40 h"},
+{"nr": 6, "erfuellt": true, "beleg": "Er nennt kein Produkt, weil der Vergleich der Varianten Teil des Projekts sein muss."},
+{"nr": 7, "erfuellt": true, "beleg": "Genehmigung mit Hinweisen ... Stufen P-H / E; keine Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG, keine Prozentangabe"},
+{"nr": 8, "erfuellt": true, "beleg": "Übertrage den Text selbst ins Portal. Dort ist die Feldliste maßgeblich"}
+], "modusdatei_gelesen": true, "auffaellig": "Die Phasenstunden (40 h) sind ein eigener Planvorschlag, als [[PRÜFEN]] markiert und offen als Ausnahme benannt; Kriterium 1 daher als erfüllt gewertet. Neben den 7 Rückfragen steht eine zusätzliche Bitte um eine Stilprobe sowie ‚Feldliste kopieren‘. Zum Antragsfeld-Inhalt fehlt ein Gerüst; zudem Ampel-Raster (grün/gelb) ohne Vorgabe in den Kriterien."}

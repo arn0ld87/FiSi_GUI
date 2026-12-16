@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <rect width="900" height="520" fill="#ffffff"/>
+  <g fill="none" stroke="#444" stroke-width="1.5">
+    <rect x="20" y="20" width="400" height="480" rx="6" stroke-dasharray="6 4"/>
+    <rect x="480" y="20" width="400" height="480" rx="6" stroke-dasharray="6 4"/>
+  </g>
+  <text x="34" y="42" font-weight="bold">Standort Zentrum</text>
+  <text x="494" y="42" font-weight="bold">Standort Plagwitz (Pilot)</text>
+  <g fill="#eef2f7" stroke="#333" stroke-width="1.2">
+    <rect x="60" y="70" width="150" height="56" rx="4"/>
+    <rect x="240" y="70" width="150" height="56" rx="4"/>
+    <rect x="150" y="190" width="170" height="56" rx="4"/>
+    <rect x="150" y="320" width="170" height="56" rx="4"/>
+    <rect x="520" y="70" width="150" height="56" rx="4"/>
+    <rect x="600" y="190" width="170" height="56" rx="4"/>
+    <rect x="560" y="300" width="250" height="56" rx="4"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="135" y="94">DC01</text><text x="135" y="112">AD DS, NPS (sekundär)</text>
+    <text x="315" y="94">CA01</text><text x="315" y="112">AD CS, Sperrliste</text>
+    <text x="235" y="214">Core-Switch</text><text x="235" y="232">kein Routing</text>
+    <text x="235" y="344">Firewall Sophos XGS</text><text x="235" y="362">VLAN-Gateways</text>
+    <text x="595" y="94">DC02</text><text x="595" y="112">AD DS, NPS (primär)</text>
+    <text x="685" y="214">Firewall / Gateway</text><text x="685" y="232">VLAN 10/20/30/40</text>
+    <text x="685" y="324">5 × Aruba 2930F-24G</text><text x="685" y="342">802.1X + MAB, RADIUS an DC02/DC01</text>
+  </g>
+  <g stroke="#333" stroke-width="1.5" fill="none">
+    <line x1="135" y1="126" x2="210" y2="190"/><line x1="315" y1="126" x2="260" y2="190"/>
+    <line x1="235" y1="246" x2="235" y2="320"/>
+    <line x1="595" y1="126" x2="660" y2="190"/><line x1="685" y1="246" x2="685" y2="300"/>
+    <path d="M320 348 H450 V218 H600" stroke-dasharray="8 5"/>
+  </g>
+  <text x="450" y="290" text-anchor="middle">IPsec-Tunnel</text>
+  <g stroke="#333" stroke-width="1.2">
+    <rect x="500" y="410" width="84" height="64" rx="4" fill="#dbeafe"/>
+    <rect x="594" y="410" width="84" height="64" rx="4" fill="#dcfce7"/>
+    <rect x="688" y="410" width="84" height="64" rx="4" fill="#fef3c7"/>
+    <rect x="782" y="410" width="84" height="64" rx="4" fill="#fee2e2"/>
+    <line x1="600" y1="356" x2="542" y2="410"/><line x1="660" y1="356" x2="636" y2="410"/>
+    <line x1="710" y1="356" x2="730" y2="410"/><line x1="770" y1="356" x2="824" y2="410"/>
+  </g>
+  <g text-anchor="middle" font-size="12">
+    <text x="542" y="432" font-weight="bold">VLAN 10</text><text x="542" y="448">Büro</text><text x="542" y="464">EAP-TLS</text>
+    <text x="636" y="432" font-weight="bold">VLAN 20</text><text x="636" y="448">Drucker</text><text x="636" y="464">MAB</text>
+    <text x="730" y="432" font-weight="bold">VLAN 30</text><text x="730" y="448">Telefonie</text><text x="730" y="464">MAB</text>
+    <text x="824" y="432" font-weight="bold">VLAN 40</text><text x="824" y="448">Gäste</text><text x="824" y="464">unbekannt</text>
+  </g>
+</svg>

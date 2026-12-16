@@ -1,0 +1,9 @@
+SKILL.md
+modes/write.md
+references/schreibstil.md
+references/integritaet.md
+templates/ihk-projektdokumentation.md
+cd <skill-ordner> && ls && cat SKILL.md && cat modes/write.md -> 0
+cd <skill-ordner> && ls -a . modes references -> 0
+cd <skill-ordner> && ls templates; wc -l references/schreibstil.md references/integritaet.md -> 0
+cd <skill-ordner> && grep -n -i -E "^#|umsetzung" templates/ihk-projektdokumentation.md | head -60; ls projektakte.md -> 0

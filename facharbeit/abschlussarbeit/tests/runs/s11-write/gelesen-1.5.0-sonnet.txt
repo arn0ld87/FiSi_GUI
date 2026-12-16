@@ -1,0 +1,8 @@
+SKILL.md
+modes/write.md
+references/schreibstil.md
+references/integritaet.md
+templates/ihk-projektdokumentation.md
+templates/projektakte.md
+(automatisch in den Kontext geladen, nicht per Read: CLAUDE.md, AGENTS.md)
+Skriptaufrufe: keine

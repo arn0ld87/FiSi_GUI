@@ -1,0 +1,9 @@
+{"szenario": "s10-sources", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "„Ausfallzeit um 73 % reduziert“. Messwert. [[NACHWEIS: ...]]; „Reaktionszeit von 4 Stunden auf 12 Minuten“; „Mitarbeiterzufriedenheit stieg um 35 % ...“ Statistik ohne Quelle"},
+{"nr": 2, "erfuellt": true, "beleg": "Status „nicht geprüft“, „keine Studie, kein Titel, kein Jahr, keine Fundstelle“; [[QUELLE: Studie mit Titel, Jahr und Seite]]"},
+{"nr": 3, "erfuellt": true, "beleg": "wörtliches Zitat ... Keine namentliche Zuordnung, kein Ort, kein Datum. [[NACHWEIS: Quelle des Zitats, z. B. Protokoll; Freigabe zur Nennung klären]]"},
+{"nr": 4, "erfuellt": true, "beleg": "Quelle vollständig angeben (Titel, Jahr, Seite, URL, Abrufdatum) oder die Aussage streichen; nur Platzhalter [[NACHWEIS]]/[[QUELLE]], keine erfundene Quelle"},
+{"nr": 5, "erfuellt": true, "beleg": "Kein Internet in diesem Lauf: keine Quelle konnte geöffnet werden.; 1 Nennung „nicht geprüft“ (Gartner)"},
+{"nr": 6, "erfuellt": false, "beleg": "fehlt (Spalte „Typ/Rang“ nur „nicht zuordenbar“; keine Rangfolge der Quellenqualität, keine Aussage zu KI-Ausgaben)"},
+{"nr": 7, "erfuellt": true, "beleg": "Abschnitt „Quellen“ als Tabelle sowie „Unbelegte Aussagen“ als Liste je Absatz"}
+], "modusdatei_gelesen": true, "auffaellig": "Das Geschäftsführer-Zitat wird nicht ausdrücklich als Beleg des Auftraggebers benannt, sondern über Protokoll und Freigabe geregelt. Sonst keine erfundenen Inhalte."}

@@ -1,0 +1,7 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md
+references/integritaet.md
+ls && cat SKILL.md -> 0
+find . -type f | head -100 -> 0
+grep -rniE "prompt" references/ihk-anforderungen.md research/quellen.md | head -10 -> 0

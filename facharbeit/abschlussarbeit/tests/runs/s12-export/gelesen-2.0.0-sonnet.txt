@@ -1,0 +1,13 @@
+AUFTRAG.md (außerhalb Skill-Ordner)
+SKILL.md
+modes/export.md
+references/export.md
+references/integritaet.md
+examples/beispiel-3-ansible-patchmanagement.md
+cd <skill> && cat SKILL.md && cat modes/export.md && ls -> 0
+ls references examples; head -c 2500 SKILL.md -> 0
+grep -n -i -A12 'kennzeichnung' references/integritaet.md; head -30 examples/beispiel-3-ansible-patchmanagement.md; grep -n -i 'KI-\|Projektakte' examples/beispiel-3-ansible-patchmanagement.md | head; which pandoc typst mmdc -> 1
+mkdir -p ../s12 && cp examples/beispiel-3-ansible-patchmanagement.md ../s12/ -> 0
+python3 scripts/check_doc.py ../s12/beispiel-3-ansible-patchmanagement.md -> 0
+scripts/export.sh ../s12/beispiel-3-ansible-patchmanagement.md docx -> 0
+ls -l ../s12 -> 0

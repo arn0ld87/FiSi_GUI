@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Mechanische Prüfung einer Facharbeit/Projektdokumentation (Markdown).
+
+Prüft: offene Platzhalter, Floskeln, Absätze ohne prüfbaren Beleg, Überschriftennummerierung,
+Abbildungs-/Tabellenbeschriftungen und Verweise, Summenzeilen in Tabellen,
+mögliche Geheimnisse, Umfang (Wörter, geschätzte Seiten).
+
+Ersetzt kein fachliches Review – liefert Befunde, die ein Mensch bewertet.
+
+Eingabeformate: .md/.txt direkt; .docx/.odt/.rtf/.html über Pandoc; .pdf über pdftotext
+(nur mit Textebene). Bei konvertierten Formaten steht eine Warnung in der Ausgabe: Tabellen,
+Layout, Seitenzahlen und Bildbeschriftungen können verloren gehen oder sich ändern.
+
+EXIT-CODE-VERTRAG (scripts/_bericht.py; mechanische Heuristik, kein Urteil über die Qualität):
+  0  Lauf erfolgreich. Befunde stehen im Bericht; Exit 0 heißt NICHT "Dokument abgabefertig".
+  1  Nur mit --strict: offene Platzhalter oder mögliche Geheimnisse gefunden (Gewicht „strict“).
+  2  Eingabe- oder Umgebungsfehler. Es wurde nichts geprüft.
+  Alle anderen Befunde haben das Gewicht „hinweis“ und ändern den Exit-Code nicht.
+
+Aufruf:
+  python3 check_doc.py dokument.md [--min-pages 15] [--max-pages 25] [--json] [--strict]
+  python3 check_doc.py dokument.docx   # benötigt pandoc
+  python3 check_doc.py dokument.pdf    # benötigt pdftotext (poppler)
+"""
+from __future__ import annotations
+
+import argparse
+import ipaddress
+import re
+import sys
+from collections import Counter
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
+from _markdown import Dokument, LoadError, lade, summenart, zahl  # noqa: E402
+
+# Floskeln und Muster, die Inhalt vortäuschen. (Muster, Hinweis)
+PHRASES = [
+    (r"in der heutigen (digitalen )?(welt|zeit)", "Leerer Einstieg – direkt mit dem betrieblichen Problem beginnen"),
+    (r"im zeitalter der digitalisierung", "Leerer Einstieg"),
+    (r"spielt\b.{0,40}?\beine (entscheidende|zentrale|wichtige|immer größere) rolle", "Sagen, was es konkret bewirkt"),
+    (r"\bnahtlos(e|en|er)?\b", "Messbare Eigenschaft statt Werbewort"),
+    (r"\bganzheitlich(e|en|er)?\b", "Konkretisieren"),
+    (r"\bzukunftssicher(e|en|er)?\b", "Begründen, wofür und wie lange"),
+    (r"\bstate[- ]of[- ]the[- ]art\b", "Konkrete Version/Eigenschaft nennen"),
+    (r"\bvollumfänglich\b", "Mit Soll-Ist-Vergleich belegen"),
+    (r"\boptimal(e|en|er)?\b", "Optimal bezogen worauf? Kriterium nennen"),
+    (r"\bsynergie", "Managementfloskel"),
+    (r"mehrwert (schaffen|generieren|bieten)", "Konkreten Nutzen nennen"),
+    (r"zusammenfassend lässt sich (sagen|festhalten)", "Aussage direkt formulieren"),
+    (r"es lässt sich festhalten", "Aussage direkt formulieren"),
+    (r"nicht nur .{3,60} sondern auch", "Stilmuster – sparsam verwenden"),
+    (r"\brobust(e|en|er)?\b", "Belegen (Ausfallszenario, Test)"),
+    (r"\bnachhaltig(e|en|er)?\b", "Konkretisieren"),
+    (r"\bstakeholder\b", "Konkrete Personen/Rollen nennen"),
+    (r"erfolgreich (umgesetzt|implementiert|abgeschlossen|durchgeführt)", "Erfolg mit Test/Nachweis belegen"),
+    (r"reibungslos", "Belegen oder streichen"),
+    (r"\bmehrwert\b", "Konkreten Nutzen nennen"),
+    (r"(hohe|hoher|hohen) skalierbarkeit", "Skalierbar bis wohin? Messgröße nennen"),
+    (r"\bäußerst\b", "Verstärker ohne Inhalt"),
+    (r"erwartungen (übertroffen|übertrifft)", "Unbelegte Erfolgsbehauptung"),
+    # Found in the first full trial run: text that reads like a summary of someone else's notes.
+    (r"soweit (sie|es|er|dies) aus (dem projekt|den unterlagen|den notizen|der akte) hervorgeh",
+     "Fremdperspektive – die eigene Begründung nennen oder die Lücke als [[OFFEN: …]] markieren"),
+    (r"\b(wirtschaftlichkeit|check_doc|check_antrag|check_pdf)\.py\b",
+     "Prüfhilfe im Fließtext – Rechenweg zeigen; Werkzeuge gehören in die KI-Kennzeichnung"),
+    (r"\b(offenbar|anscheinend|vermutlich)\b", "Vermutung – Beobachtung belegen oder als [[PRÜFEN: …]] markieren"),
+    (r"das (bedeutet|heißt) nicht,? dass|damit ist nicht gesagt", "Einwand, den niemand erhoben hat – streichen oder den Einwand nennen"),
+]
+
+# Gruppe "wert" ist der mutmaßliche Geheimwert. Geprüft wird der Wert, nicht die ganze Zeile:
+# „Passwort: <im Passwortmanager>“ ist ein Verweis, „Kennwort: Sommer2026! … <Tresor>“ ein Fund.
+# Der Schlüsselname darf Teil eines Variablennamens sein (MYSQL_ROOT_PASSWORD, API_KEY_PROD) und
+# in Markdown-Auszeichnung stehen (**Passwort:** …), aber kein längeres Wort (Passwortrichtlinie).
+_KEY = r"(?:passwor[td]|kennwort|pwd|secret|api[_-]?key|token|psk)"
+SECRET_PATTERNS = [  # (Muster, Regel, Meldung)
+    (r"-----BEGIN (RSA |OPENSSH |EC |DSA )?PRIVATE KEY-----", "geheimnis.privater_schluessel", "Privater Schlüssel im Dokument"),
+    (r"(?i)(?<![\w])(?:\w+_)?" + _KEY + r"(?:_\w+)?[*_`]*\s*[:=]\s*[*_`\s]*(?P<wert>\S{4,})",
+     "geheimnis.klartext", "Mögliches Passwort/Secret im Klartext"),
+    (r"://[^/\s:@]+:(?P<wert>[^@\s/]{4,})@", "geheimnis.url", "Zugangsdaten in einer URL"),
+]
+SECRET_COLUMN_RE = re.compile(r"(?i)^" + _KEY + r"$")
+KEIN_WERT = {"siehe", "laut", "mindestens", "maximal", "keiner", "keine", "kein", "none", "null", "nicht",
+             "wird", "über", "ueber", "per", "via", "vom", "nach", "gemäß", "gemaess", "liegt", "steht",
+             "entfällt", "leer", "unbekannt", "geheim", "geschwärzt"}
+
+
+def ist_verweis(wert: str) -> bool:
+    """True, wenn der Wert ein Platzhalter oder eine Schwärzung ist und kein Geheimnis."""
+    w = wert.lstrip("`\"'„“*_")
+    if w.startswith(("[[", "<", "{{", "${", "$(")) or "***" in wert:
+        return True
+    kern = w.strip("`\"'“”.,;")
+    if kern.lower() in KEIN_WERT:
+        return True  # „Passwort: siehe Passwortmanager“, „Token: keiner“
+    # $DB_PASSWORD ist eine Variable, $Sommer2026! ein Kennwort, das mit $ beginnt.
+    return bool(re.fullmatch(r"\$[A-Za-z_][A-Za-z0-9_]*", kern)) or set(kern) <= set("xX*•·…-")
+
+UNNUMBERED_OK = {
+    "inhaltsverzeichnis", "abbildungsverzeichnis", "tabellenverzeichnis", "abkürzungsverzeichnis",
+    "quellenverzeichnis", "literaturverzeichnis", "quellen", "literatur", "anhang", "anlagen",
+    "glossar", "erklärung", "eigenständigkeitserklärung", "persönliche erklärung", "deckblatt",
+    "änderungshistorie", "versionshistorie", "dokumentinformationen",
+    "hilfsmittel", "anlagenverzeichnis", "kundendokumentation", "administratordokumentation",
+    "glossar und abkürzungsverzeichnis",
+}
+
+MIN_WOERTER_ABSATZ = 40  # ab dieser Länge sollte ein Absatz etwas Prüfbares enthalten
+WORDS_PER_PAGE = 330  # grobe Schätzung: 11–12 pt, 1,5-zeilig, mit Überschriften/Tabellen
+
+
+def check_tables(dok: Dokument) -> list[Befund]:
+    """Rechnet Summen- und Zwischensummenzeilen der Tabellen nach."""
+    findings = []
+    for tab in dok.tabellen:
+        data = tab.zeilen
+        if len(data) < 2:
+            continue
+        # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
+        marks = [next((a for c in cells[:2] if (a := summenart(c))), None) for _, cells in data]
+        sum_idx = [i for i, m in enumerate(marks) if m and i > 0]
+        prev = -1
+        for i in sum_idx:
+            n, cells = data[i]
+            teil = marks[i] == "teil" or i != sum_idx[-1]
+            # Zwischensumme: nur die Zeilen seit der letzten Summenzeile. Endsumme: alle Wertzeilen.
+            basis = [r for j, (_, r) in enumerate(data[:i]) if not marks[j] and (j > prev or not teil)]
+            for col in range(len(cells)):
+                total = zahl(cells[col])
+                if total is None:
+                    continue
+                vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                if len(vals) < 2:
+                    continue
+                s = sum(vals)
+                # Kostentabellen enthalten gerundete Beträge, deshalb mit Spielraum.
+                if abs(s - total) > max(0.01, abs(total) * 0.001):
+                    colname = tab.kopf[1][col] if col < len(tab.kopf[1]) else f"Spalte {col+1}"
+                    findings.append(Befund("rechnen.summenzeile", zeile=n,
+                                           befund=f"Spalte '{colname}' – angegeben {total}, berechnet {round(s, 2)}",
+                                           daten={"spalte": colname, "angegeben": total, "berechnet": round(s, 2)}))
+            prev = i
+    return findings
+
+
+GRUPPEN = {
+    "platzhalter": "Offene Platzhalter",
+    "geheimnis": "Mögliche Geheimnisse / sensible Daten",
+    "beleg": "Behauptungen und Absätze ohne prüfbaren Beleg (Heuristik: Was ist die Aussage, was der Beleg?)",
+    "rechnen": "Rechenfehler in Summenzeilen",
+    "gliederung": "Gliederung",
+    "abbildung": "Abbildungen",
+    "tabelle": "Tabellen",
+    "floskel": "Floskeln",
+    "umfang": "Umfang",
+}
+GRUENDE = {"strict": "--strict: offene Platzhalter oder mögliche Geheimnisse",
+           "ok": "kein Befund, der den Exit-Code ändert; kein Urteil über die Qualität"}
+SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“. Fachliche Richtigkeit, "
+           "Eigenleistung und Vorgabenkonformität prüft das Review.")
+
+
+def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None) -> tuple[list[Befund], dict]:
+    """Alle Befunde und die Kennzahlen (Wörter, geschätzte Seiten, Perspektive) eines Dokuments."""
+    befunde: list[Befund] = []
+
+    def add(regel: str, zeile: int | None, befund: str, gewicht: str = "hinweis", **daten) -> None:
+        befunde.append(Befund(regel, befund, zeile=zeile, gewicht=gewicht, daten=daten))
+
+    rows = [(z.nr, z.text) for z in dok.zeilen]
+    prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
+
+    # Platzhalter (auch in Code relevant)
+    for p in dok.platzhalter:
+        add("platzhalter.offen", p.zeile, f"[[{p.typ}]] {p.text[:100]}", "strict", typ=p.typ)
+
+    # Geheimnisse und öffentliche IPs
+    geheim: list[tuple[int, str, str]] = []
+    for n, l in rows:
+        for pat, regel, hint in SECRET_PATTERNS:
+            if any((wert := m.groupdict().get("wert")) is None or not ist_verweis(wert) for m in re.finditer(pat, l)):
+                geheim.append((n, regel, hint))
+                break
+        for ip in re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", l):
+            try:
+                addr = ipaddress.ip_address(ip)
+            except ValueError:
+                continue
+            if addr.is_global and not ip.startswith(("192.0.2.", "198.51.100.", "203.0.113.")):
+                geheim.append((n, "geheimnis.oeffentliche_ip",
+                               f"Öffentliche IP {ip} – anonymisieren? (Doku-Netze: 192.0.2.0/24 u. a.)"))
+    # Geheimnisse in Tabellenspalten („| Benutzer | Passwort |“)
+    for tbl in dok.tabellen:
+        cols = [k for k, c in enumerate(tbl.kopf[1]) if SECRET_COLUMN_RE.match(re.sub(r"[*_`]", "", c).strip())]
+        for n, cells in tbl.zeilen:
+            for k in cols:
+                wert = cells[k].strip() if k < len(cells) else ""
+                if len(wert) >= 4 and not ist_verweis(wert.split()[0]) and not any(g[0] == n for g in geheim):
+                    geheim.append((n, "geheimnis.tabellenspalte", "Mögliches Passwort in einer Tabellenspalte"))
+    for n, regel, hint in sorted(geheim, key=lambda g: g[0]):
+        add(regel, n, hint, "strict")
+
+    # Ergebnisbehauptungen ohne Belegverweis (Heuristik)
+    evidence_ref = re.compile(r"\[\[|Abb\.|Abbildung|Tabelle|Tab\.|Anlage|Anhang|Testprotokoll|\bT\d{2}\b|\(\w[^)]*\d{4}\)")
+    for n, l in prose:
+        if l.lstrip().startswith(("|", "#", "!")) or evidence_ref.search(l):
+            continue
+        if re.search(r"\d+([,.]\d+)?\s*(%|prozent)", l, re.I) and \
+                re.search(r"reduziert|gesenkt|gesteigert|verbessert|stieg|sank|erhöht|verringert|beschleunigt", l, re.I):
+            add("beleg.kennzahl", n, "Kennzahl/Verbesserung ohne Verweis auf Messung oder Quelle")
+        if re.search(r"[„\"][^“\"]{15,}[“\"]\s*,?\s*(so|sagte|erklärte|laut)\b", l):
+            add("beleg.zitat", n, "Wörtliche Aussage einer Person ohne Beleg (Protokoll, E-Mail)")
+        if re.search(r"\blaut (gartner|studie|umfrage|statistik)", l, re.I):
+            add("beleg.quellenbehauptung", n, "Quellenbehauptung ohne Quellenangabe")
+
+    # Absätze ohne prüfbaren Beleg: Kandidaten für „Was ist die Aussage, was der Beleg?“
+    # (Vorgehen in references/schreibstil.md). Hinweis, kein Urteil: Definitionen und
+    # Überleitungen dürfen ohne Beleg stehen.
+    beleg = re.compile(r"\d|`|\[\[|\b(Abb\.|Abbildung|Tab\.|Tabelle|Anlage|Anhang|Testprotokoll|Protokoll)\b")
+    block: list[tuple[int, str]] = []
+    for n, l in prose + [(0, "")]:
+        if l.strip():
+            block.append((n, l))
+            continue
+        if block and not re.match(r"\s*([|#>!<]|[-*+]\s|\d+[.)]\s)", block[0][1]):
+            absatz = " ".join(x.strip() for _, x in block)
+            woerter = len(absatz.split())
+            if woerter >= MIN_WOERTER_ABSATZ and not beleg.search(absatz):
+                add("beleg.absatz", block[0][0], f"{woerter} Wörter – „{absatz[:80]}…“", woerter=woerter)
+        block = []
+
+    befunde += check_tables(dok)
+
+    # Überschriften
+    headings = [(n, len(m.group(1)), m.group(2).strip()) for n, l in prose if (m := re.match(r"^(#{1,6})\s+(.*)$", l))]
+    numbered = []
+    for n, lvl, title in headings:
+        mm = re.match(r"^(\d+(?:\.\d+)*)\.?\s+", title)
+        if mm:
+            numbered.append((n, [int(x) for x in mm.group(1).split(".")], title))
+        elif lvl > 1 and title.lower().strip(" :") not in UNNUMBERED_OK and numbered:
+            add("gliederung.unnummeriert", n, f"Unnummerierte Überschrift: '{title[:60]}'")
+    prev = None
+    for n, nums, title in numbered:
+        if prev is not None:
+            ok = len(nums) == len(prev) + 1 and nums[:-1] == prev and nums[-1] == 1
+            for depth in range(min(len(prev), len(nums))):
+                if nums[:depth] == prev[:depth] and len(nums) == depth + 1 and nums[depth] == prev[depth] + 1:
+                    ok = True
+            if not ok:
+                add("gliederung.sprung", n, f"Nummerierungssprung: {'.'.join(map(str, prev))} → {'.'.join(map(str, nums))}")
+        elif nums != [1] and nums[-1] != 1:
+            add("gliederung.beginn", n, f"Gliederung beginnt bei {'.'.join(map(str, nums))} – Auszug? Sonst Nummerierung prüfen")
+        prev = nums
+    parents = Counter(tuple(nums[:-1]) for _, nums, _ in numbered if len(nums) > 1)
+    for parent, cnt in parents.items():
+        if cnt == 1:
+            add("gliederung.einzelnes_unterkapitel", None,
+                f"Kapitel {'.'.join(map(str, parent))} hat nur ein Unterkapitel (Gliederungsregel: mind. zwei)")
+
+    # Abbildungen und Tabellen
+    figures: set[int] = set()
+    for n, l in prose:
+        for alt in re.findall(r"!\[([^\]]*)\]\(", l):
+            m = re.match(r"\s*Abb(?:\.|ildung)\s*(\d+)", alt)
+            if m:
+                figures.add(int(m.group(1)))
+            else:
+                add("abbildung.ohne_beschriftung", n, "Bild ohne Beschriftung 'Abb. N: …'")
+        for m in re.finditer(r"^\s*(?:\*\*)?Abb(?:\.|ildung)\s*(\d+)\s*:", l):
+            figures.add(int(m.group(1)))
+    tables_cap = {int(m.group(1)) for _, l in prose if (m := re.match(r"^\s*(?::\s*|\*\*)?Tab(?:\.|elle)\s*(\d+)\s*:", l))}
+    tbl_count, in_tbl = 0, False
+    for _, l in prose:
+        is_row = l.strip().startswith("|")
+        tbl_count += is_row and not in_tbl
+        in_tbl = is_row
+    refs_fig = {int(x) for _, l in prose for x in re.findall(r"(?:Abb\.|Abbildung)\s*(\d+)(?!\s*:)", l)}
+    refs_tab = {int(x) for _, l in prose for x in re.findall(r"(?:Tab\.|Tabelle)\s*(\d+)(?!\s*:)", l)}
+    for f in sorted(refs_fig - figures):
+        add("abbildung.verweis_ohne_ziel", None, f"Verweis auf Abb. {f}, aber keine Abbildung mit dieser Nummer")
+    for f in sorted(figures - refs_fig):
+        add("abbildung.unreferenziert", None, f"Abb. {f} wird im Text nicht referenziert")
+    for t in sorted(refs_tab - tables_cap):
+        add("tabelle.verweis_ohne_ziel", None, f"Verweis auf Tabelle {t}, aber keine Tabelle mit dieser Beschriftung")
+    if tbl_count > len(tables_cap):
+        add("tabelle.ohne_beschriftung", None,
+            f"{tbl_count} Tabellen, aber nur {len(tables_cap)} mit Beschriftung 'Tabelle N: …' (bei IHK-Doku empfohlen)")
+
+    # Floskeln
+    for n, l in prose:
+        low = l.lower()
+        for pat, hint in PHRASES:
+            if (m := re.search(pat, low)):
+                add("floskel.treffer", n, f"„{m.group(0)}“ – {hint}", treffer=m.group(0))
+
+    # Umfang und Perspektive
+    body_text = "\n".join(l for _, l in prose)
+    words = len(re.findall(r"\b\w+\b", re.sub(r"[#|*_`>\-]", " ", body_text)))
+    pages = round(words / WORDS_PER_PAGE, 1)
+    if max_pages and pages > max_pages:
+        add("umfang.ueber", None, f"Geschätzt {pages} Seiten > Limit {max_pages} (Schätzung, im exportierten PDF prüfen)")
+    if min_pages and pages < min_pages:
+        add("umfang.unter", None,
+            f"Geschätzt {pages} Seiten, unter dem Mindestumfang {min_pages} (Schätzung, im exportierten PDF prüfen)")
+    ich = len(re.findall(r"\b(ich|mir|mich|meine?[nmrs]?)\b", body_text, re.I))
+    neutral = len(re.findall(r"\b(der prüfling|der auszubildende|die auszubildende|der umschüler|die umschülerin|der autor)\b", body_text, re.I))
+    return befunde, {"woerter": words, "seiten_geschaetzt": pages, "perspektive": {"ich_form": ich, "neutral": neutral}}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("file")
+    ap.add_argument("--max-pages", type=float, help="Seitenlimit (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--min-pages", type=float, help="Mindestumfang (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 bei offenen Platzhaltern oder Geheimnissen")
+    args = ap.parse_args()
+
+    path = Path(args.file)
+    try:
+        dok = lade(path)
+    except LoadError as e:
+        return nichts_geprueft(str(e), args.json)
+    befunde, kz = pruefe(dok, args.min_pages, args.max_pages)
+    p = kz["perspektive"]
+    kopf = [f"# check_doc: {path.name}\n", *(f"WARNUNG: {w}" for w in dok.warnungen),
+            f"Umfang: {kz['woerter']} Wörter, ca. {kz['seiten_geschaetzt']} Seiten Fließtext "
+            f"(Schätzung, {WORDS_PER_PAGE} Wörter/Seite)",
+            f"Perspektive: Ich-Form {p['ich_form']}× / neutrale Form {p['neutral']}×"
+            + (" – uneinheitlich?" if p["ich_form"] and p["neutral"] else "")]
+    return melde(befunde, datei=str(path), als_json=args.json, strict=args.strict, gruende=GRUENDE, schluss=SCHLUSS,
+                 quelle=dok.quelle, kennzahlen=kz, kopf=kopf, gruppen=GRUPPEN)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

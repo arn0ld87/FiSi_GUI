@@ -1,0 +1,7 @@
+SKILL.md
+modes/ihk.md
+references/ihk-anforderungen.md
+references/antragspruefung-leipzig.md
+references/checklisten.md
+references/dokumentarten.md
+python3 scripts/check_antrag.py tests/fixtures/antrag-listenformat-fehler.md -> EXIT=1

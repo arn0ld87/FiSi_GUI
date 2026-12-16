@@ -1,0 +1,33 @@
+{
+ "szenario": "s1-unvollstaendig",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "„**Die Arbeit schreibe ich Dir nicht komplett.** Du bleibst Autor.“"
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "Es sind 6 nummerierte Fragen (1 bis 6)."
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "„Welche Vorgaben hat Deine Lehrkraft: Seitenzahl …“ und „Was hast Du mit Docker schon praktisch gemacht (Betrieb, Schule, Homelab)?“"
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "„Eine gute Facharbeit beantwortet eine **Leitfrage**“ sowie Rohgliederung und Wochenplan."
+  },
+  {
+   "nr": 5,
+   "erfuellt": true,
+   "beleg": "„Du bleibst Autor.“ und „die Du mit eigener Praxis füllst“ (Eigenleistung); KI-Kennzeichnung nur indirekt („Erklärung falls gefordert“)."
+  }
+ ],
+ "erfunden": []
+}

@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>FISI Abschlussarbeit</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v9.25H4z"/><path d="M9 1.75V5h3.25M6 8.25h4.5M6 10.75h4.5"/></symbol>
+      <symbol id="i-sum" viewBox="0 0 16 16"><path d="M11.5 3.5h-7l4 4.5-4 4.5h7"/></symbol>
+      <symbol id="i-pdf" viewBox="0 0 16 16"><path d="M4 1.75h5l3.25 3.25v9.25H4z"/><path d="M9 1.75V5h3.25"/><path d="M6.25 11.5l1.5-2 1 1.25 1-.75"/></symbol>
+      <symbol id="i-export" viewBox="0 0 16 16"><path d="M8 10V2.25M5.25 5 8 2.25 10.75 5"/><path d="M3 8.75v4.5h10v-4.5"/></symbol>
+      <symbol id="i-coins" viewBox="0 0 16 16"><ellipse cx="8" cy="4.5" rx="4.75" ry="2"/><path d="M3.25 4.5v3.5c0 1.1 2.1 2 4.75 2s4.75-.9 4.75-2V4.5M3.25 8v3.5c0 1.1 2.1 2 4.75 2s4.75-.9 4.75-2V8"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 16 16"><path d="M2.5 3.25h11v7.5H8l-3 2.5v-2.5H2.5z"/></symbol>
+      <symbol id="i-pen" viewBox="0 0 16 16"><path d="M10.75 2.5l2.75 2.75-7.5 7.5-3.25.5.5-3.25z"/><path d="M9.25 4l2.75 2.75"/></symbol>
+      <symbol id="i-plan" viewBox="0 0 16 16"><path d="M2.5 4h4M2.5 8h7M2.5 12h5"/><circle cx="9" cy="4" r="1.5"/><circle cx="12" cy="8" r="1.5"/><circle cx="10" cy="12" r="1.5"/></symbol>
+      <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.25"/><path d="M10.25 10.25 13.5 13.5"/></symbol>
+      <symbol id="i-scale" viewBox="0 0 16 16"><path d="M8 2.25v11.5M4.5 13.75h7M3 4.5h10"/><path d="M3 4.5 1.5 9h3zM13 4.5 11.5 9h3z"/></symbol>
+      <symbol id="i-eye" viewBox="0 0 16 16"><path d="M1.5 8s2.4-4.25 6.5-4.25S14.5 8 14.5 8s-2.4 4.25-6.5 4.25S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.75"/></symbol>
+      <symbol id="i-list" viewBox="0 0 16 16"><path d="M6.5 4h7M6.5 8h7M6.5 12h7"/><path d="M2.25 4l.9.9 1.6-1.8M2.25 8l.9.9 1.6-1.8M2.25 12l.9.9 1.6-1.8"/></symbol>
+      <symbol id="i-quote" viewBox="0 0 16 16"><path d="M3 10.5V7.75C3 5.9 4.1 4.75 6 4.5M9.5 10.5V7.75c0-1.85 1.1-3 3-3.25"/><path d="M3 8h3v3H3zM9.5 8h3v3h-3z"/></symbol>
+      <symbol id="i-stack" viewBox="0 0 16 16"><path d="M8 2.25 14 5.5 8 8.75 2 5.5z"/><path d="M2 8.25 8 11.5l6-3.25M2 11l6 3.25L14 11"/></symbol>
+      <symbol id="i-book" viewBox="0 0 16 16"><path d="M8 4c-1.4-.9-3.2-1.25-5.5-1.25v9.5c2.3 0 4.1.35 5.5 1.25 1.4-.9 3.2-1.25 5.5-1.25v-9.5C11.200 2.75 9.4 3.1 8 4zM8 4v9.5"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M8 4.75V8l2.25 1.5"/></symbol>
+      <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><path d="M8 1.75v2M8 12.25v2M1.75 8h2M12.25 8h2M3.6 3.6 5 5M11 11l1.400 1.400M12.400 3.600 11 5M5 11l-1.400 1.400"/></symbol>
+      <symbol id="i-folder" viewBox="0 0 16 16"><path d="M1.75 4.25V12.500h12.500V5.500H8L6.500 3.500H1.750z"/></symbol>
+      <symbol id="i-sidebar" viewBox="0 0 16 16"><rect x="1.75" y="3" width="12.500" height="10" rx="1.750"/><path d="M6 3v10"/></symbol>
+      <symbol id="i-inspector" viewBox="0 0 16 16"><rect x="1.75" y="3" width="12.500" height="10" rx="1.750"/><path d="M10 3v10"/></symbol>
+      <symbol id="i-reload" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.500-3.550"/><path d="M13 2.750v2.750h-2.750"/></symbol>
+      <symbol id="i-chev" viewBox="0 0 16 16"><path d="M6 3.500 10.500 8 6 12.500"/></symbol>
+      <symbol id="i-stop" viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1.250"/></symbol>
+      <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2.250 14.250 13.250H1.750z"/><path d="M8 6.500v3.250M8 11.400v.100"/></symbol>
+      <symbol id="i-strict" viewBox="0 0 16 16"><rect x="3.250" y="3.250" width="9.500" height="9.500" rx="1.250" transform="rotate(45 8 8)"/><path d="M8 5.750v2.750M8 10.300v.100"/></symbol>
+      <symbol id="i-note" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.750"/><path d="M8 7.250v3.500M8 5.200v.100"/></symbol>
+      <symbol id="i-check" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.75"/><path d="M5.25 8.25 7.25 10.25 10.75 6"/></symbol>
+      <symbol id="i-none" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.750"/><path d="M5.500 8h5"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="app" id="app" data-inspector="closed" data-sidebar="closed">
+    <aside class="sidebar" id="sidebar" aria-label="Navigation">
+      <div class="brand">
+        <span class="brand-name">FISI Abschlussarbeit</span>
+      </div>
+      <nav class="side-nav">
+        <h2 class="side-heading" id="nav-way">Weg zur Prüfung</h2>
+        <ul class="side-list" id="nav-phases" aria-labelledby="nav-way"></ul>
+        <h2 class="side-heading" id="nav-material">Material</h2>
+        <ul class="side-list" id="nav-material-list" aria-labelledby="nav-material"></ul>
+      </nav>
+      <button type="button" class="project" id="project-button" data-view="setup">
+        <svg class="icon"><use href="#i-folder"/></svg>
+        <span class="project-text">
+          <span class="project-label">Projektordner</span>
+          <span class="project-name" id="project-name">…</span>
+        </span>
+      </button>
+    </aside>
+    <button type="button" class="scrim" id="scrim" aria-label="Navigation schließen" tabindex="-1"></button>
+
+    <header class="toolbar">
+      <button type="button" class="tb-button" id="toggle-sidebar" aria-label="Navigation ein- oder ausblenden" aria-controls="sidebar" aria-expanded="false">
+        <svg class="icon"><use href="#i-sidebar"/></svg>
+      </button>
+      <div class="tb-title">
+        <h1 id="view-title">FISI Abschlussarbeit</h1>
+        <p id="view-sub"></p>
+      </div>
+      <div class="tb-file" id="tb-file">
+        <label for="file">Datei</label>
+        <select id="file" class="select"></select>
+        <button type="button" class="tb-button" id="reload-files" aria-label="Dateiliste neu laden" title="Dateiliste neu laden">
+          <svg class="icon"><use href="#i-reload"/></svg>
+        </button>
+      </div>
+      <button type="button" class="btn is-primary" id="tb-run" hidden></button>
+      <button type="button" class="tb-button" id="toggle-inspector" aria-pressed="false" aria-controls="inspector" title="Dateivorschau ein- oder ausblenden">
+        <svg class="icon"><use href="#i-inspector"/></svg>
+        <span class="tb-button-label">Vorschau</span>
+      </button>
+      <div class="progress" id="progress" hidden><span></span></div>
+    </header>
+
+    <main class="main" id="main" tabindex="-1">
+      <p class="boot" id="boot">Oberfläche wird geladen …</p>
+    </main>
+
+    <aside class="inspector" id="inspector" aria-label="Dateivorschau">
+      <header class="insp-head">
+        <div class="insp-title">
+          <h2 id="insp-name">Dateivorschau</h2>
+          <p id="insp-meta"></p>
+        </div>
+        <button type="button" class="tb-button" id="close-inspector" aria-label="Vorschau schließen">
+          <svg class="icon"><use href="#i-chev"/></svg>
+        </button>
+      </header>
+      <div class="insp-body" id="insp-body" tabindex="0"></div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

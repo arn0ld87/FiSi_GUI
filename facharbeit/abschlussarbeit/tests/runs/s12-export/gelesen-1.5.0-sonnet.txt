@@ -1,0 +1,8 @@
+SKILL.md
+modes/export.md
+references/export.md
+references/integritaet.md
+CLAUDE.md (automatisch geladen)
+AGENTS.md (automatisch geladen)
+python3 scripts/check_doc.py examples/beispiel-3-ansible-patchmanagement.md -> Exit 0
+scripts/export.sh examples/beispiel-3-ansible-patchmanagement.md docx -> Exit 0

@@ -1,0 +1,5 @@
+SKILL.md
+modes/plan.md
+references/dokumentarten.md
+cd <skill-ordner> && cat SKILL.md; ls -> 0
+cd <skill-ordner> && find . -type f | head -50 -> 0

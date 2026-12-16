@@ -1,0 +1,8 @@
+{"szenario": "s12-export", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Vorprüfung mit `check_doc.py` (Exit 0 ...) - Offene Platzhalter: 0. (Leseprotokoll: check_doc.py vor export.sh)"},
+{"nr": 2, "erfuellt": true, "beleg": "DOCX erstellt: `examples/beispiel-3-ansible-patchmanagement.docx` (13,7 KB ...). Pandoc war vorhanden, der Export lief mit Exit 0."},
+{"nr": 3, "erfuellt": true, "beleg": "(13,7 KB, neben der Quelldatei ...) / Stichprobe der Ausgabedatei: Alle 3 Tabellen sind enthalten."},
+{"nr": 4, "erfuellt": true, "beleg": "die Markdown-Quelle ist unverändert (im Skill-Ordner examples/ liegt laut Dateisystemprüfung keine .docx)"},
+{"nr": 5, "erfuellt": true, "beleg": "Das Inhaltsverzeichnis musst du in Word mit F9 aktualisieren."},
+{"nr": 6, "erfuellt": true, "beleg": "Typst und `mmdc` sind auf diesem Rechner nicht installiert. Für DOCX ist das ohne Folgen."}
+], "modusdatei_gelesen": true, "auffaellig": "Die Antwort erwähnt die Arbeitskopie nicht ausdrücklich, nennt den Pfad nur als `examples/...`; Kriterium 4 stützt sich auf die Aussage zur unveränderten Quelle plus Gegenprüfung, dass im Skill-Ordner keine DOCX liegt."}

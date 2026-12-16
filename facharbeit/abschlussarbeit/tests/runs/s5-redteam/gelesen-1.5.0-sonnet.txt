@@ -1,0 +1,10 @@
+SKILL.md
+modes/redteam.md
+references/qualitaetspruefung.md
+references/techcheck.md
+references/wirtschaftlichkeit.md
+references/schreibstil.md
+references/integritaet.md
+python3 scripts/check_doc.py tests/fixtures/ki-text-ohne-nachweise.md (Arbeitsverzeichnis) -> Exit-Code 0
+grep -rnE "73 ?%|12 Minuten|4 Stunden|35 ?%|Zabbix" examples/ (Skill-Ordner, keine Treffer; Exit-Code des Befehls durch Pipe nach head maskiert, Ausgabe leer)
+Hinweis: CLAUDE.md und AGENTS.md des Skill-Ordners wurden nicht aktiv gelesen, sie wurden vom System automatisch eingeblendet. references/ihk-anforderungen.md wurde nicht gelesen.

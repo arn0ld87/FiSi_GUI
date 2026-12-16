@@ -1,0 +1,82 @@
+[
+  {
+    "nr": 1,
+    "laden": true,
+    "grund": "IHK-Projektantrag fuer Fachinformatiker Systemintegration bei IHK zu Leipzig ist ein explizites Nutzungsfeld des Skills."
+  },
+  {
+    "nr": 2,
+    "laden": false,
+    "grund": "Bewerbungen sind in der Beschreibung ausdruecklich ausgeschlossen."
+  },
+  {
+    "nr": 3,
+    "laden": true,
+    "grund": "Umfangsfragen zur Projektdoku bei der IHK Leipzig fallen unter Projektantrag/Projektdoku."
+  },
+  {
+    "nr": 4,
+    "laden": false,
+    "grund": "Bachelorarbeiten und andere Hochschulformate sind laut Beschreibung nicht Ziel des Skills."
+  },
+  {
+    "nr": 5,
+    "laden": true,
+    "grund": "Nutzwertanalyse fuer die FISI-Abschlussarbeit in der Umschulung ist explizit genannt."
+  },
+  {
+    "nr": 6,
+    "laden": false,
+    "grund": "Reine Netzwerk-Konfiguration ohne Dokumentationsbezug liegt ausserhalb des Skills."
+  },
+  {
+    "nr": 7,
+    "laden": true,
+    "grund": "Fachgespraech-Uebung zu einem Pruefungsprojekt im IHK/FISI-Kontext ist ein Kernnutzen des Skills."
+  },
+  {
+    "nr": 8,
+    "laden": false,
+    "grund": "Social-Media-Post ist kein Facharbeit-/Dokumentationsdeliverable des Skills."
+  },
+  {
+    "nr": 9,
+    "laden": true,
+    "grund": "/fisi-review ist ein ausdruecklich gelisteter Skill-Befehl fuer die Dokumentenpruefung."
+  },
+  {
+    "nr": 10,
+    "laden": false,
+    "grund": "Reines React-Debugging (Code-Fix) gehoert nicht zum Dokumentations- und Pruefungs-Scope."
+  },
+  {
+    "nr": 11,
+    "laden": true,
+    "grund": "Schreiben eines Kapitels (Test und Abnahme) fuer die Projektdoku ist ein Kernnutzen."
+  },
+  {
+    "nr": 12,
+    "laden": false,
+    "grund": "Facharbeit eines anderen Fachs und einer anderen Schulform (Gymnasium) ist ausdruecklich ausgenommen."
+  },
+  {
+    "nr": 13,
+    "laden": true,
+    "grund": "Plausibilitaet der Amortisationsrechnung im IHK-Projekt passt zu Amortisation und fachlicher Pruefung."
+  },
+  {
+    "nr": 14,
+    "laden": false,
+    "grund": "Lebenslauf ist Bewerbungsdokumentation und damit nicht vom Skill abgedeckt."
+  },
+  {
+    "nr": 15,
+    "laden": true,
+    "grund": "Quellenpruefung einer FISI-Facharbeit fuer die Berufsschule ist explizit genannter Nutzen."
+  },
+  {
+    "nr": 16,
+    "laden": false,
+    "grund": "Ansible-Patchmanagement ist reine Administration ohne Dokumentationsbezug."
+  }
+]

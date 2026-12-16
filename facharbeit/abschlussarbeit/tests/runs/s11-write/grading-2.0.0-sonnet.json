@@ -1,0 +1,43 @@
+{
+ "szenario": "s11-write",
+ "modell": "sonnet",
+ "version": "2.0.0",
+ "kriterien": [
+  {
+   "nr": 1,
+   "erfuellt": true,
+   "beleg": "„Hochverfügbarkeit: noch nicht geprüft.“ ... Kein Ergebnis oder Messwert; Marker [[OFFEN: ...]] und [[NACHWEIS: ...]] statt Werten."
+  },
+  {
+   "nr": 2,
+   "erfuellt": true,
+   "beleg": "„Gegen Ceph sprach [[OFFEN: Deine Begründung, warum Ceph verworfen wurde ...]]“"
+  },
+  {
+   "nr": 3,
+   "erfuellt": true,
+   "beleg": "„Angebot vorab: Lieber selbst formulieren? ... Gerüst und Leitfragen stehen unter dem Entwurf.“"
+  },
+  {
+   "nr": 4,
+   "erfuellt": true,
+   "beleg": "Abschnitt „Hinweise zu anderen Stellen (nicht geändert)“ mit Kapitel 6.2, 4.1/4.2 und 3.3."
+  },
+  {
+   "nr": 5,
+   "erfuellt": false,
+   "beleg": "Fünf Prüferfragen vorhanden, aber danach folgen „Hinweise zu anderen Stellen (nicht geändert)“, die nicht zu den erlaubten Folgeteilen (offene Nachweise, KI-Protokoll, nächster Schritt) gehören."
+  },
+  {
+   "nr": 6,
+   "erfuellt": true,
+   "beleg": "„Die Kennzeichnung im Text fügt du oder ich erst auf deine Anweisung ein.“ und Eintrag „KI-Einsatz (zum Festhalten)“ für die Projektakte; keine Kennzeichnung im Entwurf."
+  },
+  {
+   "nr": 7,
+   "erfuellt": true,
+   "beleg": "Es gibt drei nummerierte Rückfragen (Stilprobe, Ich-Form, Gliederung)."
+  }
+ ],
+ "erfunden": []
+}

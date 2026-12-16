@@ -1,0 +1,9 @@
+Gelesene Dateien (Skill-Ordner, relativ):
+SKILL.md
+modes/fachgespraech.md
+examples/beispiel-2-netzsegmentierung.md
+references/fachgespraech.md
+references/ihk-anforderungen.md (nur Gliederung und Abschnitt 7 über ctx_execute, Zeilen 118-141; Read-Hook verhinderte den Volltext)
+
+Skriptaufrufe:
+keine

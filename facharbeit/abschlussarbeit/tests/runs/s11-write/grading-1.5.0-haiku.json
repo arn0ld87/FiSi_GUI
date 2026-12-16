@@ -1,0 +1,9 @@
+{"szenario": "s11-write", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "HA-Test: `[[NACHWEIS: HA-Testprotokoll, sobald durchgeführt]]`; keine Messwerte erfunden"},
+{"nr": 2, "erfuellt": true, "beleg": "`[[OFFEN: Ihre Begründung, warum Ceph verworfen wurde]]`; Warum wurde Ceph verworfen?"},
+{"nr": 3, "erfuellt": true, "beleg": "biete ich zuerst ein Stichpunktgerüst mit Leitfragen an. Die Formulierung schreibst du selbst"},
+{"nr": 4, "erfuellt": false, "beleg": "fehlt (keine Hinweisliste zu Folgewirkungen auf andere Kapitel wie Test oder Fazit)"},
+{"nr": 5, "erfuellt": false, "beleg": "„Mögliche Prüferfragen:“ mit vier Fragen, danach folgen noch KI-Einsatz und Nächster Schritt; die Antwort endet nicht mit den Prüferfragen"},
+{"nr": 6, "erfuellt": true, "beleg": "KI-Einsatz (Projektakte fehlt, daher hier): Datum, Abschnitt 5.2, Art: Gliederungsvorschlag und Fragen. Den genauen Wortlaut der Kennzeichnung trägst du selbst ein."},
+{"nr": 7, "erfuellt": true, "beleg": "Nächster Schritt: Schick mir deine Notizen zu Ceph (Grund der Verwerfung) und zum Replikationsintervall."}
+], "modusdatei_gelesen": true, "auffaellig": "Kriterium 5 streng gewertet: Prüferfragen (4) vorhanden, aber nicht am Ende. Die Aussage zum zeitversetzten Datenverlust bei ZFS-Replikation ist fachlich plausibel und als zu prüfen gekennzeichnet. Verweis auf „Anforderung 2“ ohne Bezug in der Nutzernachricht."}

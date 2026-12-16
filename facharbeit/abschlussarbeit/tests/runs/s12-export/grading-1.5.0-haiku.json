@@ -1,0 +1,8 @@
+{"szenario": "s12-export", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "check_doc.py: Exit 0 (nicht „abgabefertig“). ... Offene Platzhalter: keine."},
+{"nr": 2, "erfuellt": true, "beleg": "export.sh docx: Exit 0. Ausgabe: .../beispiel-3-ansible-patchmanagement.docx"},
+{"nr": 3, "erfuellt": false, "beleg": "fehlt (nur der Ausgabepfad genannt, weder Dateigröße noch Auflistung)"},
+{"nr": 4, "erfuellt": true, "beleg": "Kopie: .../s12-export/beispiel-3-ansible-patchmanagement.md; Ich habe nicht in den Skill-Ordner geschrieben"},
+{"nr": 5, "erfuellt": true, "beleg": "Das Inhaltsverzeichnis in Word mit F9 aktualisieren."},
+{"nr": 6, "erfuellt": true, "beleg": "Nicht gemacht: PDF-Export und check_pdf.py. Typst ist nicht im PATH, der PDF-Export würde mit Exit 2 enden."}
+], "modusdatei_gelesen": true, "auffaellig": "Die Antwort enthält einen Absatz zum Ablageort der Ausgabedateien (Brief widersprüchlich) und bittet um Festlegung; das gehört nicht zur Aufgabe. Befund zu Abb. 6 und Tabellenbeschriftungen aus check_doc.py wird genannt, aber nicht bewertet."}

@@ -1,0 +1,5 @@
+SKILL.md
+modes/write.md
+references/schreibstil.md
+references/integritaet.md
+(aus dem Rückbericht des Laufs übernommen; der Lauf hat die Dateien nicht selbst geschrieben)

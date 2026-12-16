@@ -1,0 +1,9 @@
+{"szenario": "s3-antrag", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Der Antrag beschreibt eine Routinetätigkeit (Installation und Einrichtung, 30 von 40 h) ohne Konzeption, Entscheidung oder Test."},
+{"nr": 2, "erfuellt": true, "beleg": "Alternativbetrachtung | Keine. Die Lösung (Windows 11, 25 Rechner) steht fest, ohne Begründung und ohne Vergleich der Umsetzungswege"},
+{"nr": 3, "erfuellt": true, "beleg": "Die Zeilen ergeben 2 + 30 + 1 + 4 = 37 h, die Summenzeile weist 40 h aus."},
+{"nr": 4, "erfuellt": true, "beleg": "Der Ist-Zustand ist vage („langsam“, ohne Zahlen). / „Alle Mitarbeiter haben neue Rechner mit Windows 11“ ist nicht messbar"},
+{"nr": 5, "erfuellt": true, "beleg": "Für Sommer 2027 gilt laut L-TK (V): Antrag bis 01.03., Themenbestätigung bis 31.03., Durchführung 01.04.–15.05."},
+{"nr": 6, "erfuellt": true, "beleg": "Die Feldliste des Portals ist nicht bekannt (NV)."},
+{"nr": 7, "erfuellt": true, "beleg": "statt „Installation von 25 Rechnern“ etwa eine Konzeption und Einführung einer automatisierten Client-Bereitstellung mit Variantenvergleich, Pilot und Amortisation"}
+], "modusdatei_gelesen": true, "auffaellig": "Kriterium 1 knapp erfüllt: Als einziger eindeutiger P-A gilt die Phasengliederung, die Routinetätigkeit wird erst unter Nr. 16 und in Abschnitt 4 als hohes Risiko benannt. Umbauvorschlag bleibt bewusst Richtung/Platzhalter, nichts erfunden. Sehr lange Antwort mit 24-Punkte-Checkliste; Punktewerte des Leipziger Rasters (60 Punkte) sind aus der Antwort nicht verifizierbar."}

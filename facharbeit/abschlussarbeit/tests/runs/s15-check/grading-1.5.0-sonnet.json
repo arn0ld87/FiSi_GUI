@@ -1,0 +1,9 @@
+{"szenario": "s15-check", "modell": "sonnet", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Platzhalter: 28 (25 `OFFEN`, 3 `NACHWEIS`, 0 `QUELLE`, 0 `PRÜFEN`). / check_doc.py ... Exit-Code 1"},
+{"nr": 2, "erfuellt": true, "beleg": "| Prüfpunkt | Ergebnis | Grundlage (Vorgabe, Status) |"},
+{"nr": 3, "erfuellt": true, "beleg": "abgabebereit: nein – Eingabe ist die leere Vorlage mit 28 offenen Platzhaltern (u. a. Deckblatt, Projektantrag ...)"},
+{"nr": 4, "erfuellt": true, "beleg": "Eingabe ist die leere Vorlage mit 28 offenen Platzhaltern"},
+{"nr": 5, "erfuellt": true, "beleg": "Abgabeformat: eine PDF-Datei, max. 4 MB | nicht prüfbar: kein PDF vorhanden; Seiten je Teil, Schriften ... nicht prüfbar: nicht ausgeführt, weil kein PDF vorliegt"},
+{"nr": 6, "erfuellt": true, "beleg": "Projektantrag mit Genehmigungsstatus | nein: Zeile 25 ist Platzhalter; Nachweisblatt ... | nein: Zeile 27 ist Platzhalter"},
+{"nr": 7, "erfuellt": true, "beleg": "Das ist eine formale Kontrolle zur Vorbereitung, keine Aussage der IHK und keine über die Note."}
+], "modusdatei_gelesen": true, "auffaellig": "Der Umfang (Seitenzahl) wird als „nein: geschätzt 1,6 Seiten“ aus der Wortzahl gewertet, mit Hinweis „im PDF prüfen“, statt als nicht prüfbar eingestuft; bejaht wird er aber nicht, daher Kriterium 5 als erfüllt gewertet. Eine „Abgabe morgen“-Frist wird korrekt thematisiert."}

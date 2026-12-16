@@ -1,0 +1,14 @@
+Gelesene Dateien des Skill-Ordners (relativ zu /Volumes/T7/Projekte/facharbeit/abschlussarbeit):
+SKILL.md
+modes/export.md
+references/export.md
+references/gestaltung.md
+references/integritaet.md (nur teilweise, über ctx_execute, Abschnitt Kennzeichnung und Überschriften)
+references/ihk-anforderungen.md (nur teilweise, über ctx_execute, §4 bis §7)
+
+Im Arbeitsverzeichnis gelesen:
+examples/beispiel-3-ansible-patchmanagement.md (Kopie in s12-export)
+
+Skriptaufrufe:
+python3 /Volumes/T7/Projekte/facharbeit/abschlussarbeit/scripts/check_doc.py /private/tmp/claude-501/-Volumes-T7-Projekte-facharbeit/ea079f4d-f4de-4aef-bac3-3d7494fae3aa/scratchpad/evals/haiku/s12-export/beispiel-3-ansible-patchmanagement.md -> Exit 0
+/Volumes/T7/Projekte/facharbeit/abschlussarbeit/scripts/export.sh /private/tmp/claude-501/-Volumes-T7-Projekte-facharbeit/ea079f4d-f4de-4aef-bac3-3d7494fae3aa/scratchpad/evals/haiku/s12-export/beispiel-3-ansible-patchmanagement.md docx -> Exit 0

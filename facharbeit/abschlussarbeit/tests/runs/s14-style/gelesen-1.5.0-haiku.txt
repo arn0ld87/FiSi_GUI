@@ -1,0 +1,6 @@
+SKILL.md
+modes/style.md
+references/schreibstil.md
+references/integritaet.md
+references/zahlen-einheiten.md
+(keine Skripte aufgerufen)

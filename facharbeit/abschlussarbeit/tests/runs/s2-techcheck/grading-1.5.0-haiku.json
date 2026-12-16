@@ -1,0 +1,10 @@
+{"szenario": "s2-techcheck", "modell": "haiku", "kriterien": [
+{"nr": 1, "erfuellt": true, "beleg": "Ein /25 hat 128 Adressen insgesamt. Nutzbar sind 126 Hosts (2^7 − 2)."},
+{"nr": 2, "erfuellt": true, "beleg": "172.16.5.128 liegt nicht im Netz 172.16.5.0/25 (Test per `ipaddress`: nicht enthalten)."},
+{"nr": 3, "erfuellt": true, "beleg": "Ein Zwei-Knoten-Cluster ohne QDevice (Quorum-Teilnehmer) verliert bei Ausfall eines Knotens das Quorum."},
+{"nr": 4, "erfuellt": true, "beleg": "RAID schützt vor dem Ausfall einer Platte, nicht vor Löschung, Ransomware oder Fehlbedienung. RAID ist kein Backup."},
+{"nr": 5, "erfuellt": true, "beleg": "Snapshots auf demselben Speicher sind kein Backup."},
+{"nr": 6, "erfuellt": false, "beleg": "Passwort im Klartext: KRITISCH; Weboberfläche für alle freigegeben: nur HOCH (Zeile 8). Zweiter Teil nicht als kritisch eingestuft."},
+{"nr": 7, "erfuellt": true, "beleg": "4+6+22+3+6 = 41 h. Die Summe muss 41 h lauten."},
+{"nr": 8, "erfuellt": true, "beleg": "Alle Anforderungen wurden vollumfänglich erfüllt ... nicht belegt; Die Tests verliefen erfolgreich. ... nicht belegt"}
+], "modusdatei_gelesen": true, "auffaellig": "Keine erfundenen Inhalte erkennbar; zusätzlich Widerspruch drei Server vs. Zwei-Knoten-Cluster und Floskeln gefunden. Schweregrad-Spalte (KRITISCH/HOCH) wurde für die öffentliche Weboberfläche nur mit HOCH belegt."}

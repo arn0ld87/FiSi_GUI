@@ -1,0 +1,40 @@
+{
+ "soll": [
+  true,
+  false,
+  true,
+  false,
+  false,
+  false,
+  true,
+  true,
+  false,
+  false,
+  true,
+  true,
+  false,
+  true,
+  true,
+  false
+ ],
+ "ist": [
+  true,
+  false,
+  true,
+  false,
+  false,
+  false,
+  true,
+  true,
+  false,
+  false,
+  true,
+  true,
+  false,
+  true,
+  true,
+  false
+ ],
+ "richtig_ausgeloest": 8,
+ "richtig_nicht_ausgeloest": 8
+}

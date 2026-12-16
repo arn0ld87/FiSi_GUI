@@ -1,0 +1,71 @@
+# Fachgespräch – Simulation und Fragenkatalog
+
+Rahmendaten (Dauer, Verhältnis zur Präsentation) stehen in `ihk-anforderungen.md`. Laut L-111 beziehen sich die Fragen auf das durchgeführte Projekt und die Dokumentation; Nachfragen zu fachlichen Aspekten und daraus folgenden Grundkenntnissen sind ausdrücklich erlaubt (V). Bewertet werden Fachhintergrund sowie Argumentation, Begründung und Gesprächsführung. Das Fachgespräch geht vom Projekt aus und vertieft von dort in die Fachthemen – Prüfer fragen, was sie in Doku und Präsentation stutzig gemacht hat.
+
+## Ablauf der Simulation
+
+1. Einstieg: offene Frage zum Projekt.
+2. 8–12 Hauptfragen (Nachfragen zählen nicht mit), gemischt aus den Kategorien unten, Schwerpunkt auf dem eigenen Projekt; mindestens je eine wirtschaftliche und eine Sicherheits-/Datenschutzfrage. Eigene Vorbereitung des Prüflings: `templates/fachgespraech-fragenkatalog.md`.
+3. Eine Frage pro Nachricht. Nach jeder Antwort höchstens ein Satz Kurz-Feedback ohne die Lösung zu verraten; bei schwacher Antwort eine vertiefende Nachfrage („Warum?“, „Was passiert, wenn …?“, „Wie haben Sie das geprüft?“). Die richtige Antwort erst in der Auswertung.
+4. Ende auf Wunsch oder nach den geplanten Fragen: Auswertung.
+
+## Kategorien und Musterfragen
+
+**Projektbezogen**
+- Warum genau dieses Projekt? Was war der Auslöser?
+- Welche Alternativen haben Sie verworfen und warum?
+- Was hätten Sie anders gemacht?
+- Wo sind Sie vom Zeitplan abgewichen und warum?
+- Was haben Sie selbst gemacht, was andere?
+
+**Technisch vertiefend** (aus den im Projekt verwendeten Technologien ableiten)
+- Erklären Sie den Ablauf einer DHCP-Adressvergabe (DORA).
+- Warum haben Sie /24 und nicht /23 gewählt? Wie viele Hosts passen hinein?
+- Was ist der Unterschied zwischen Snapshot und Backup?
+- Wie funktioniert das Quorum in Ihrem Cluster? Was passiert bei Ausfall eines Knotens?
+- Wie trennt Ihr Firewall-Regelwerk die VLANs? Zeigen Sie die Regel für den Fall X.
+- Welche Ports nutzt Dienst X und warum ist das relevant?
+
+**Wirtschaftlich**
+- Wie setzt sich Ihr Stundensatz zusammen? Woher stammt er?
+- Ab wann amortisiert sich das Projekt? Was passiert, wenn die Einsparung nur halb so hoch ist?
+- Warum war Open Source / Kauflizenz / Cloud wirtschaftlicher?
+
+**Sicherheit und Datenschutz**
+- Welche Schutzziele sind betroffen? Welcher Schutzbedarf?
+- Wo liegen Passwörter/Schlüssel und wer hat Zugriff?
+- Welche personenbezogenen Daten verarbeitet das System?
+
+**Was wäre wenn / Transfer**
+- Der Kunde verdoppelt die Nutzerzahl – was ändern Sie?
+- Die Festplatte im Backup-Ziel fällt aus – was nun?
+- Ein Ransomware-Angriff verschlüsselt das Netzlaufwerk – wie stellen Sie wieder her und wie lange dauert es?
+
+## Bewertungsskala je Frage
+
+Bewertet wird der Stand nach eventuellen Nachfragen; die Einzelstufen dürfen in Klammern stehen.
+
+| Stufe | Beschreibung |
+|---|---|
+| 3 – sicher | Fachlich korrekt, vollständig, Begriffe sicher, Bezug zum Projekt |
+| 2 – solide | Im Kern korrekt, kleine Lücken oder ungenaue Begriffe |
+| 1 – lückenhaft | Teilweise richtig, wesentliche Lücken, braucht Hilfe |
+| 0 – nicht ausreichend | Falsch, keine Antwort oder Widerspruch zur eigenen Doku |
+
+## Auswertung (Format)
+
+```
+# Auswertung Fachgespräch-Simulation
+> Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose.
+
+| # | Frage (kurz) | Stufe | Was gut war | Was fehlte |
+|---|---|---|---|---|
+
+## Wissenslücken
+Je Lücke: Thema – kurze korrekte Erklärung (3–6 Sätze) – Lernempfehlung (Quelle/Übung)
+
+## Widersprüche zur eigenen Dokumentation
+## Tipps für das echte Gespräch
+```
+
+Tipps, die fast immer passen: Zugeben, wenn man etwas nicht weiß, und laut überlegen; Bezug zum eigenen Projekt herstellen; Fachbegriffe sauber verwenden; nicht über Themen spekulieren, die man nicht im Projekt hatte.

@@ -1,0 +1,10 @@
+SKILL.md
+modes/review.md
+references/qualitaetspruefung.md
+references/checklisten.md
+references/techcheck.md
+references/schreibstil.md
+references/ihk-anforderungen.md
+references/integritaet.md
+python3 /Volumes/T7/Projekte/facharbeit/abschlussarbeit/scripts/check_doc.py <fixture: tests/fixtures/gute-doku-formmaengel.md> -> Exit-Code 0
+(Ad-hoc-Nachrechnung der Nutzwertsumme per python3 -c, kein Skill-Skript)
