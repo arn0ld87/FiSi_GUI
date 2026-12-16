@@ -132,13 +132,14 @@ class Hang(unittest.TestCase):
         self.assertEqual(p.stdout.strip(), str([(7, "d"), (9, "e")]))
 
     def test_pdf_quelle_woerter_lang(self):
-        faelle = {"kommentare": "<!--" * 40000, "zeilenumbrueche": "x" + "\n" * 40000 + "x",
-                  "leerzeichen": " " * 40000 + "x", "mermaid ohne ende": "```mermaid\nx\n" * 20000,
-                  "zaun mit sprache": "```py\n" * 40000, "linkziele ohne ende": "[a](" * 40000,
-                  "attribute ohne ende": "{#" * 80000, "titel mit langem leerraum": "# a" + " " * 40000 + "{" * 40000}
-        for name, md in faelle.items():
+        # Built inside the child process: a 160 KB argv string exceeds Linux's per-argument limit.
+        faelle = {"kommentare": '"<!--" * 40000', "zeilenumbrueche": '"x" + "\\n" * 40000 + "x"',
+                  "leerzeichen": '" " * 40000 + "x"', "mermaid ohne ende": '"```mermaid\\nx\\n" * 20000',
+                  "zaun mit sprache": '"```py\\n" * 40000', "linkziele ohne ende": '"[a](" * 40000',
+                  "attribute ohne ende": '"{#" * 80000', "titel mit langem leerraum": '"# a" + " " * 40000 + "{" * 40000'}
+        for name, ausdruck in faelle.items():
             with self.subTest(fall=name):
-                p = py(f"import check_pdf as c\nc.quelle_woerter({md!r})\nc.ueberschrift_seiten({md!r}, [''])")
+                p = py(f"import check_pdf as c\nmd = {ausdruck}\nc.quelle_woerter(md)\nc.ueberschrift_seiten(md, [''])")
                 self.assertEqual(p.returncode, 0, p.stderr[-300:])
 
     def test_pdf_quelle_woerter_semantik(self):
