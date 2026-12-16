@@ -61,11 +61,11 @@ Heute arbeitet Claude Code selbst mit Werkzeugen (Read, Grep, Edit). Im Web-Kern
 - **Datenschutz:** Unterlagen enthalten Betriebsdaten. Sie verlassen das Gerät nur Richtung Anthropic und nur bei einem KI-Lauf. Das muss vor dem ersten Lauf klar dastehen; Datenschutzerklärung der Website ergänzen.
 - **App Store:** *Annahme, zu prüfen:* Apps, in die Nutzer einen eigenen API-Schlüssel eintragen, sind zulässig, solange kein digitaler Inhalt am In-App-Kauf vorbei verkauft wird. Vor dem iOS-Schritt die App Review Guidelines lesen.
 - **Pyodide-Größe:** Der erste Start lädt mehrere MB. Lösung: erst laden, wenn eine Prüfung gebraucht wird, und im Service Worker zwischenspeichern.
-- **Zwei Ausführungswege:** Lokaler Python-Server und Web-Kern parallel zu pflegen kostet Zeit. Vorschlag: Der Web-Kern ersetzt den Server, sobald er dieselben Prüfungen kann. Die Python-Tests des Skills bleiben die Referenz.
+- **Zwei Ausführungswege:** Lokaler Python-Server und Web-Kern parallel zu pflegen kostet Zeit. Entscheidung ([ADR 0002](../../../docs/adr/0002-web-core-no-build-own-origin.md)): Beide bleiben hinter einem gemeinsamen `Backend`-Interface, bis der Web-Kern auch KI, PDF und DOCX kann. Die Python-Tests des Skills bleiben die Referenz.
 
 ## 5. Reihenfolge
 
-1. **Web-Kern ohne KI:** Oberfläche statisch ausliefern, Prüfskripte in Pyodide, Projektzustand in IndexedDB, Markdown-Upload. Lauffähig auf alex-schneider.dev unter `/fisi/werkzeug/`.
+1. **Web-Kern ohne KI:** Oberfläche statisch ausliefern, Prüfskripte in Pyodide, Projektzustand in IndexedDB, Markdown-Upload. Als Beta auf eigener Subdomain, vorgesehen `fisi.alex-schneider.dev`.
 2. **Führung:** Einstiegsfragen, Fahrplan mit nächstem Schritt, Befunde als Aufgaben.
 3. **BYOK:** Schlüsselverwaltung, Messages API mit Werkzeugsatz, Modi aus `commands/`, Kostenschätzung.
 4. **Schreiben im Programm:** geführter Antrag, Doku-Editor mit Live-Prüfung, Rechner mit Diagramm.

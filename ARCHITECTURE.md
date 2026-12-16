@@ -21,10 +21,10 @@ Schnittstelle: [API.md](API.md).
 
 ## Ziel: ein Kern, drei Hüllen
 
-Online, Desktop und iPhone sollen dieselbe Oberfläche nutzen. Deshalb wird die Logik aus dem Python-Server in einen **Browser-Kern** verlagert (Entscheidung: [ADR 0001](docs/adr/0001-byok-browser-first.md)).
+Online, Desktop und iPhone sollen dieselbe Oberfläche nutzen. Deshalb wird die Logik aus dem Python-Server in einen **Browser-Kern** verlagert (Entscheidung: [ADR 0001](docs/adr/0001-byok-browser-first.md), [ADR 0002](docs/adr/0002-web-core-no-build-own-origin.md)).
 
 ```
-                ┌──────────────────────── Browser-Kern (TypeScript) ──────────────────────┐
+                ┌─────────────────────── Browser-Kern (ES-Module, JSDoc) ──────────────────┐
                 │ UI (heutiges static/, Systemwerk-Design)                                 │
                 │ Backend-Interface (siehe API.md, Abschnitt „Kern-Schnittstelle")         │
                 │  ├─ LLM: Anthropic Messages API, direkt aus dem Browser, BYOK            │
@@ -32,7 +32,7 @@ Online, Desktop und iPhone sollen dieselbe Oberfläche nutzen. Deshalb wird die 
                 │  ├─ Dateien: File System Access API / Upload in Pyodide-FS (nur lokal)   │
                 │  └─ Verlauf: IndexedDB                                                   │
                 └──────────────────────────────────────────────────────────────────────────┘
-        Web (alex-schneider.dev)      Desktop (Tauri 2: macOS, Windows, Linux)      iPhone (Tauri 2 iOS)
+        Web (eigene Subdomain)        Desktop (Tauri 2: macOS, Windows, Linux)      iPhone (Tauri 2 iOS)
 ```
 
 ### Bausteine
