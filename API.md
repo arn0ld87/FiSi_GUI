@@ -33,7 +33,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/script` | `{"action", "params"}` | Skriptergebnis inkl. `history_id` |
 | `/api/template/copy` | `{"name", "target"}` | `{"file": "<Pfad>"}`; vorhandene Dateien werden nie überschrieben |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
-| `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?}` | `{"job": "<id>"}` |
+| `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "rolle"?}` | `{"job": "<id>"}` |
 | `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
 
 ### Aktionen von `/api/script`
@@ -67,7 +67,7 @@ Exit 0 heißt nie „bestanden". Jedes Ergebnis trägt zusätzlich, was **nicht*
 
 ### Ereignisse eines Claude-Laufs
 
-Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`.
+Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`. `rolle` gilt nur für `mode: fachgespraech`: `vorschlagen` (Standard), `fachlich`, `wirtschaftlich`, `kritisch`, `gemischt`; andere Werte ergeben 400.
 
 ## 2. Kern-Schnittstelle
 

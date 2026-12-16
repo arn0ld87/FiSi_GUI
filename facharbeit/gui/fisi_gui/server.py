@@ -220,7 +220,10 @@ def make_handler(state: AppState):
             key = str(body.get("mode"))
             if key not in modes.MODE_BY_KEY:
                 raise runner.UserError(f"Unbekannter Modus: {key}")
-            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")))
+            rolle = str(body.get("rolle") or "")
+            if rolle and rolle not in modes.PRUEFERROLLEN:
+                raise runner.UserError("Unbekannte Prüferrolle.")
+            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")), rolle)
 
         def _script(self, body: dict):
             action = str(body.get("action"))

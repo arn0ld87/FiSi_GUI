@@ -116,11 +116,19 @@ def command_template(skill_dir: Path, key: str) -> str:
     return _FRONTMATTER.sub("", text, count=1).strip()
 
 
-def build_prompt(skill_dir: Path, key: str, file: str | None, request: str) -> str:
-    """Fill $ARGUMENTS of the command wrapper with file and request."""
+# Examiner roles of /fisi-fachgespraech (references/fachgespraech.md, "Prüferrollen").
+# "vorschlagen" leaves the choice to the mode, which then proposes roles that fit the documentation.
+PRUEFERROLLEN = {"vorschlagen": "", "fachlich": "fachlich-technisch", "wirtschaftlich": "wirtschaftlich",
+                 "kritisch": "kritisch nachhakend", "gemischt": "gemischt"}
+
+
+def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "") -> str:
+    """Fill $ARGUMENTS of the command wrapper with file, examiner role and request."""
     parts = []
     if file:
         parts.append(f"Datei: {file}")
+    if key == "fachgespraech" and PRUEFERROLLEN.get(rolle):
+        parts.append(f"Prüferrolle: {PRUEFERROLLEN[rolle]}")
     if request.strip():
         parts.append(request.strip())
     arguments = "\n".join(parts) or "(kein Anliegen angegeben – frag nach, was fehlt)"

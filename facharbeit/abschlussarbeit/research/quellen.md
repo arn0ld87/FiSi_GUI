@@ -5,6 +5,7 @@ Wartungsmaterial: wird für die Pflege der Referenz gebraucht, nicht in Prüflä
 | Kürzel | Quelle | URL | Stand |
 |---|---|---|---|
 | VO | FIAusbV vom 28.02.2020, §§ 19–25 | https://www.gesetze-im-internet.de/fiausbv/BJNR025000020.html | § 20 abgerufen 02.12.2026, übrige §§ 23.10.2026 |
+| L-PO | IHK Leipzig, Prüfungsordnung Abschluss- und Umschulungsprüfungen (EA) ab 2026, § 24 Bewertungsschlüssel | https://www.leipzig.ihk.de/pruefungsordnung-abschluss-und-umschulungspruefungen-ea-ab-2026/ | abgerufen 16.12.2026 |
 | L-111 | IHK Leipzig, Merkblatt AP FISI 2020 (MB 04-111) | https://www.leipzig.ihk.de/mb-04-111/ | ohne Datum, abgerufen 02.12.2026; Browser-Ausdruck vom Nutzer: `research/L-111-merkblatt-ausdruck.pdf` (Primärquelle für die Punkteverteilung) |
 | L-149 | IHK Leipzig, Abgabe der Projektdokumentation / Handreichung betriebliche Projektarbeit (MB 04-149) | https://www.leipzig.ihk.de/mb-04-149-abgabe-der-projektdokumentation/ | Stand 07.08.2026, abgerufen 02.12.2026 |
 | L-TK | IHK Leipzig, Terminkette IT-Berufe (MB 04-21) | https://www.leipzig.ihk.de/mb-04-21-terminkette-it-berufe/ | ohne Jahreszahlen, abgerufen 02.12.2026 |
