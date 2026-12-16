@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Write the static web version: UI, check scripts, skill content and Pyodide.
+
+    python3 build_web.py                 write to build/web
+    python3 build_web.py --serve 8080    write, then serve it on 127.0.0.1 for a look
+
+The skill folder stays the only source. The output is never checked in; everything
+in it is public, so only named parts of the skill are copied.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import io
+import json
+import shutil
+import sys
+import tarfile
+import urllib.request
+import zipfile
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+GUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(GUI))
+
+from fisi_gui import checks, modes, runner, webrun  # noqa: E402
+
+STATIC = GUI / "fisi_gui" / "static"
+SKILL = GUI.parent / "abschlussarbeit"
+BUILD = GUI / "build"
+
+PYODIDE_VERSION = "314.0.8"
+PYODIDE_URL = f"https://registry.npmjs.org/pyodide/-/pyodide-{PYODIDE_VERSION}.tgz"
+PYODIDE_SHA512 = "74Wq1kXOC+CCEzAfxuRAO701nAcCMLjf8NrwvWpu8S41dVMXwXmLQ05dYB+F4e46AdnGo0oq7YHSVUpHsoarLQ=="
+PYODIDE_FILES = ("pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json")
+PYODIDE_NOTICE = f"""Pyodide {PYODIDE_VERSION}, unverändert aus dem npm-Paket „pyodide“.
+Lizenz: Mozilla Public License 2.0, https://www.mozilla.org/MPL/2.0/
+Quelltext: https://github.com/pyodide/pyodide/tree/{PYODIDE_VERSION}
+Enthält CPython (PSF License), https://docs.python.org/3/license.html
+"""
+
+SCRIPTS = ("_bericht.py", "_markdown.py", *(f"{a}.py" for a in webrun.ACTIONS))
+MODULES = ("__init__.py", "checks.py", "modes.py", "webrun.py")
+
+# Without AI, export and PDF a phase offers less than its usual hint promises.
+PHASE_HINTS = {"antrag": "Den Projektantrag vor dem Einreichen nachrechnen",
+               "doku": "Umfang, Gliederung und Zahlen der Dokumentation prüfen",
+               "pruefen": "Die fertige Dokumentation noch einmal ganz durchsehen",
+               "abgabe": "Vor dem Abgeben nach offenen Platzhaltern suchen"}
+
+# 'wasm-unsafe-eval' is what Pyodide needs to start; plain eval stays forbidden.
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; "
+       "connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'")
+# The host must send these too: a worker takes its policy from its own response, not from the page.
+HEADERS = {"Content-Security-Policy": CSP + "; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff",
+           "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"}
+
+
+def python_archive(skill: Path) -> bytes:
+    """Check scripts, profiles and the shared modules as one archive, the same bytes for the same input."""
+    entries = {f"skill/scripts/{n}": skill / "scripts" / n for n in SCRIPTS}
+    entries["skill/profiles/profile.json"] = skill / "profiles" / "profile.json"
+    entries |= {f"fisi_gui/{n}": GUI / "fisi_gui" / n for n in MODULES}
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for name, path in sorted(entries.items()):
+            zf.writestr(zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0)), path.read_bytes(), zipfile.ZIP_DEFLATED)
+    return buf.getvalue()
+
+
+def app_state(skill: Path) -> dict:
+    """What /api/state tells about the skill, without any path of this computer."""
+    state = {"skill_version": checks.skill_version(skill), "profiles": checks.profiles(skill), **modes.catalogue(skill)}
+    for phase in state["phases"]:
+        phase["hint"] = PHASE_HINTS.get(phase["key"], phase["hint"])
+    return state
+
+
+def fetch_pyodide(cache: Path) -> Path:
+    """The pinned Pyodide package, downloaded once and checked against its checksum."""
+    target = cache / f"pyodide-{PYODIDE_VERSION}"
+    if all((target / n).is_file() for n in PYODIDE_FILES):
+        return target
+    print(f"Lade Pyodide {PYODIDE_VERSION} von registry.npmjs.org …", file=sys.stderr)
+    with urllib.request.urlopen(PYODIDE_URL, timeout=120) as res:  # noqa: S310 - constant https address
+        data = res.read()
+    if base64.b64encode(hashlib.sha512(data).digest()).decode() != PYODIDE_SHA512:
+        raise SystemExit("Prüfsumme von Pyodide stimmt nicht. Nichts geschrieben.")
+    target.mkdir(parents=True, exist_ok=True)
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        for name in PYODIDE_FILES:  # read by name, so no path from the archive is ever used
+            (target / name).write_bytes(tar.extractfile(f"package/{name}").read())
+    return target
+
+
+def web_index(html: str) -> str:
+    """The local page with the browser backend switched on and the policy built in."""
+    marker = '<meta name="fisi-backend" content="http">'
+    if html.count(marker) != 1:
+        raise SystemExit("index.html: Markierung fisi-backend fehlt.")
+    return html.replace(marker, f'<meta http-equiv="Content-Security-Policy" content="{CSP}">\n'
+                                '  <meta name="fisi-backend" content="browser">')
+
+
+def build(out: Path, pyodide: Path, skill: Path = SKILL) -> None:
+    if out.exists():
+        if not (out / "skill" / "state.json").is_file() and any(out.iterdir()):
+            raise SystemExit(f"{out} ist kein früherer Web-Build. Nichts gelöscht.")
+        shutil.rmtree(out)
+    shutil.copytree(STATIC, out, ignore=shutil.ignore_patterns(".*"))
+    (out / "index.html").write_text(web_index((STATIC / "index.html").read_text(encoding="utf-8")), encoding="utf-8")
+
+    def write_json(path: Path, data) -> None:
+        path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    (out / "skill").mkdir()
+    library = runner.list_library(skill)
+    write_json(out / "skill" / "state.json", app_state(skill))
+    write_json(out / "skill" / "library.json", library)
+    for kind, items in library.items():
+        (out / "skill" / kind).mkdir()
+        for item in items:
+            shutil.copyfile(skill / kind / item["name"], out / "skill" / kind / item["name"])
+    (out / "skill" / "python.zip").write_bytes(python_archive(skill))
+
+    (out / "pyodide").mkdir()
+    for name in PYODIDE_FILES:
+        shutil.copyfile(pyodide / name, out / "pyodide" / name)
+    (out / "pyodide" / "LIZENZ.txt").write_text(PYODIDE_NOTICE, encoding="utf-8")
+
+
+class Preview(SimpleHTTPRequestHandler):
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
+                      ".wasm": "application/wasm", ".md": "text/plain; charset=utf-8",
+                      ".csv": "text/plain; charset=utf-8"}
+
+    def end_headers(self) -> None:
+        for name, value in HEADERS.items():
+            self.send_header(name, value)
+        super().end_headers()
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Web-Version der FISI-Oberfläche als statische Dateien schreiben")
+    ap.add_argument("--out", type=Path, default=BUILD / "web", help="Zielordner (Standard: build/web)")
+    ap.add_argument("--pyodide", type=Path, help=f"Ordner mit Pyodide {PYODIDE_VERSION} statt Download")
+    ap.add_argument("--serve", type=int, metavar="PORT", help="danach auf 127.0.0.1 ausliefern")
+    args = ap.parse_args(argv)
+    build(args.out, args.pyodide or fetch_pyodide(BUILD / "cache"))
+    size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file()) / 1e6
+    print(f"Geschrieben: {args.out} ({size:.1f} MB)")
+    if args.serve is not None:
+        httpd = ThreadingHTTPServer(("127.0.0.1", args.serve), partial(Preview, directory=str(args.out)))
+        print(f"Vorschau: http://127.0.0.1:{httpd.server_port}/ (Strg+C beendet)", flush=True)
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            pass
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

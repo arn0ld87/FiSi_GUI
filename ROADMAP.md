@@ -19,11 +19,11 @@ Reihenfolge, keine Termine. Eine Phase gilt als fertig, wenn Tests laufen und di
 
 ## Phase 3 – Browser-Kern
 
-- [ ] `Backend`-Interface in der UI, `HttpBackend` für die lokale Variante ([API.md](API.md))
-- [ ] Skill-Inhalte als statische Assets bündeln
-- [ ] Prüfskripte in Pyodide (Web Worker), Ergebnisformat unverändert
-- [ ] Verlauf in IndexedDB
-- [ ] KI-Funktionen im Web ausgeblendet, ein Hinweis „KI-Funktionen folgen“
+- [x] `Backend`-Interface in der UI, `HttpBackend` für die lokale Variante ([API.md](API.md))
+- [x] Skill-Inhalte als statische Assets bündeln
+- [x] Prüfskripte in Pyodide (Web Worker), Ergebnisformat unverändert
+- [x] Verlauf in IndexedDB
+- [x] KI-Funktionen im Web ausgeblendet, ein Hinweis „KI-Funktionen folgen“
 - [ ] Beta ohne KI auf eigener Subdomain, vorgesehen `fisi.alex-schneider.dev` ([ADR 0002](docs/adr/0002-web-core-no-build-own-origin.md))
 - [ ] Danach: DOCX und PDF im Browser lesen
 - [ ] Führung für Prüflinge ohne Vorwissen: Fahrplan, nächster Schritt, Befunde als Aufgaben ([Issue #7](https://github.com/arn0ld87/FiSi_GUI/issues/7))

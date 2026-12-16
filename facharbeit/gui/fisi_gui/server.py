@@ -230,12 +230,7 @@ def make_handler(state: AppState):
             history = state.history  # bound to the project folder the run started in
             res = runner.run_script(state.skill_dir, state.project_dir, action, params)
             data = res.as_dict()
-            label = modes.LOCAL_ACTIONS.get(action, (action, ""))[0]
-            if action == "wirtschaftlichkeit":
-                label += f" ({params.get('sub')})"
-            entry = history.add({"art": "script", "key": action, "label": label,
-                                 "datei": str(params.get("file") or ""), "exit_code": res.exit_code,
-                                 "kurz": runner.script_summary(res), "params": params, "result": data})
+            entry = history.add(runner.history_entry(res, params))
             data["history_id"] = entry["id"]
             return self._json(200, data)
 

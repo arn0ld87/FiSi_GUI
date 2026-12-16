@@ -7,8 +7,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ### Hinzugefügt
 - Projektdokumentation: README, PROJECT, ARCHITECTURE, API, DESIGN, ROADMAP, SECURITY, CONTRIBUTING, GLOSSARY, ADR 0001.
 - ADR 0002: Web-Kern ohne Build-Schritt, auf eigener Subdomain, neben dem lokalen Server.
+- Web-Version ohne KI (noch nicht veröffentlicht): Antrag und Dokumentation prüfen, Wirtschaftlichkeit rechnen, Vorlagen und Nachschlagen laufen ganz im Browser. Dateien und Verlauf bleiben dort und lassen sich löschen. Bauen mit `facharbeit/gui/build_web.py`.
 
 ### Geändert
+- Die Oberfläche spricht über eine gemeinsame Schnittstelle mit dem lokalen Server oder dem Browser-Kern; die lokale Variante verhält sich wie bisher.
 - Design wird auf „Systemwerk" von alex-schneider.dev umgestellt (in Arbeit).
 
 ### Sicherheit

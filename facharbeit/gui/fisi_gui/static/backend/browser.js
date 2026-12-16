@@ -1,0 +1,151 @@
+// Backend of the web version: files and history in IndexedDB, checks in Pyodide.
+// Nothing the user enters is ever part of a request.
+import { FileExistsError } from "./backend.js";
+import * as store from "./store.js";
+
+const SUFFIXES = [".md", ".txt", ".csv"];
+const FILE_MAX = 5_000_000;         // bytes
+const PREVIEW_MAX = 1_000_000;      // characters
+const RUN_TIMEOUT = 120_000;        // ms for one check, without loading
+const LOAD_ERROR = "Das Prüfprogramm konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es noch einmal.";
+
+const suffixOf = name => (name.match(/\.[^./]+$/) || [""])[0].toLowerCase();
+
+/** Relative path without tricks: no empty, hidden or parent segments. */
+function cleanPath(raw) {
+  // eslint-disable-next-line no-control-regex
+  const parts = String(raw || "").normalize("NFC").replace(/[\u0000-\u001f\u007f]/g, "").split(/[\\/]+/).map(p => p.trim()).filter(Boolean);
+  if (!parts.length) throw new Error("Der Dateiname fehlt.");
+  if (parts.some(p => p.startsWith("."))) throw new Error("Datei- und Ordnernamen dürfen nicht mit einem Punkt beginnen.");
+  const path = parts.join("/");
+  if (path.length > 200) throw new Error("Der Dateiname ist zu lang.");
+  return path;
+}
+
+/** UTF-8, or the old Windows encoding some editors still write. */
+function decode(buffer) {
+  try { return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(buffer); }
+  catch { return new TextDecoder("windows-1252").decode(buffer); }
+}
+
+async function getStatic(path) {
+  let res;
+  try { res = await fetch(new URL(`../skill/${path}`, import.meta.url)); }
+  catch { throw new Error("Der Inhalt konnte nicht geladen werden. Prüfe die Internetverbindung."); }
+  if (!res.ok) throw new Error(`Der Inhalt konnte nicht geladen werden (HTTP ${res.status}).`);
+  return res;
+}
+
+/** One worker, one check at a time. A hanging check is ended together with its worker. */
+function createPython() {
+  let worker = null;
+  let queue = Promise.resolve();
+  let lastId = 0;
+  let loaded = false;
+
+  const stop = () => { worker?.terminate(); worker = null; loaded = false; };
+
+  const runNow = (request, onstatus) => new Promise((resolve, reject) => {
+    worker ??= new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+    const id = ++lastId;
+    let timer;
+    const fail = text => { clearTimeout(timer); stop(); reject(new Error(text)); };
+    onstatus?.(loaded ? "Prüfung läuft …" : "Prüfprogramm wird geladen. Beim ersten Mal dauert das etwas …");
+    worker.onerror = ev => { console.error("worker", ev.message); fail(LOAD_ERROR); };
+    worker.onmessage = ({ data }) => {
+      if (data.id !== id) return;
+      if (data.running) {
+        loaded = true;
+        onstatus?.("Prüfung läuft …");
+        timer = setTimeout(() => fail("Die Prüfung hat zu lange gedauert und wurde abgebrochen."), RUN_TIMEOUT);
+      } else if (data.failed) {
+        console.error("python", data.detail);
+        fail(data.failed === "load" ? LOAD_ERROR : "Die Prüfung ist an einem Programmfehler gescheitert. Es wurde nichts geprüft.");
+      } else {
+        clearTimeout(timer);
+        if (data.answer.error) reject(new Error(data.answer.error));
+        else resolve(data.answer.entry);
+      }
+    };
+    worker.postMessage({ id, request });
+  });
+
+  return (request, onstatus) => {
+    const run = queue.then(() => runNow(request, onstatus));
+    queue = run.catch(() => {});
+    return run;
+  };
+}
+
+/** @returns {import("./backend.js").Backend} */
+export function createBackend() {
+  const python = createPython();
+
+  const needFile = async path => {
+    const file = await store.getFile(path);
+    if (!file) throw new Error(`Datei nicht gefunden: ${path}`);
+    return file;
+  };
+  const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${kind}/${encodeURIComponent(name)}`)).text() });
+
+  return {
+    can: { ai: false, projectFolder: false, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    texts: {
+      project: "Deine Dateien",
+      setup: "Deine Dateien",
+      setupSub: "Dateien hinzufügen, herunterladen und löschen",
+      noFiles: "Noch keine Datei hinzugefügt",
+      runsWhere: "Läuft in Deinem Browser, ohne KI. Deine Datei verlässt dieses Gerät nicht.",
+      templateLede: "Vorlage zum Ausfüllen. Du arbeitest immer in einer Kopie, die Vorlage selbst bleibt unverändert.",
+      templateHint: "Unter diesem Namen erscheint die Kopie bei Deinen Dateien.",
+      templateCopy: "Als eigene Datei anlegen",
+      templateDone: "Unter „Deine Dateien“ kannst Du sie herunterladen, in einem Texteditor ausfüllen und wieder hinzufügen.",
+      historyWhere: "Jede Prüfung wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
+    },
+    state: async () => ({ ...(await (await getStatic("state.json")).json()), project_dir: "In diesem Browser", claude: null, tools: {} }),
+    listFiles: store.listFiles,
+    readFile: async path => {
+      const { text } = await needFile(path);
+      return { path, size: new Blob([text]).size, suffix: suffixOf(path), text: text.slice(0, PREVIEW_MAX), truncated: text.length > PREVIEW_MAX };
+    },
+    fileText: async path => (await needFile(path)).text,
+    addFile: async (file, replace = false) => {
+      let path = cleanPath(file.name);
+      if (!SUFFIXES.includes(suffixOf(path))) {
+        throw new Error(`„${path}“ kann die Web-Version noch nicht lesen. Möglich sind Markdown- und Textdateien (.md, .txt) und CSV-Tabellen. `
+          + "Bei Word oder PDF: Text dort markieren, kopieren und unten einfügen.");
+      }
+      const size = "text" in file && typeof file.text === "string" ? file.text.length : file.size;
+      if (size > FILE_MAX) throw new Error(`„${path}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
+      const text = typeof file.text === "string" ? file.text : decode(await file.arrayBuffer());
+      if (!text.trim()) throw new Error(`„${path}“ ist leer.`);
+      if (!await store.putFile(path, text, replace)) throw new FileExistsError(`„${path}“ gibt es schon.`);
+      return path;
+    },
+    removeFile: store.removeFile,
+    clearProject: store.clearAll,
+    library: async () => (await getStatic("library.json")).json(),
+    libraryDoc,
+    copyTemplate: async (name, target) => {
+      let path = cleanPath(target || name);
+      if (suffixOf(path) !== suffixOf(name)) path += suffixOf(name);
+      const { text } = await libraryDoc("templates", name);
+      if (!await store.putFile(path, text, false)) throw new Error(`„${path}“ gibt es schon. Wähle einen anderen Namen; nichts wurde überschrieben.`);
+      return path;
+    },
+    runScript: async (action, params, onstatus) => {
+      const files = params.file ? { [params.file]: (await needFile(params.file)).text } : {};
+      const entry = await python({ action, params, files }, onstatus);
+      // A full or blocked store must not take the result away from the user.
+      const stored = await store.addHistory(entry).catch(e => { console.error("history", e); return null; });
+      return { ...entry.result, history_id: stored?.id };
+    },
+    history: store.historySummaries,
+    historyEntry: async id => {
+      const entry = await store.getHistory(id);
+      if (!entry) throw new Error("Eintrag nicht gefunden.");
+      return entry;
+    },
+    clearHistory: store.clearHistory,
+  };
+}

@@ -1,0 +1,61 @@
+// Backend of the local version: the Python server on 127.0.0.1.
+
+// Token comes in the URL fragment (never sent to the server in requests or logs).
+function readToken() {
+  const m = location.hash.match(/t=([\w-]+)/);
+  if (m) { sessionStorage.setItem("fisi-token", m[1]); history.replaceState(null, "", location.pathname + location.search); }
+  return sessionStorage.getItem("fisi-token") || "";
+}
+
+/** @returns {import("./backend.js").Backend} */
+export function createBackend() {
+  const token = readToken();
+
+  async function api(path, body) {
+    if (!token) throw new Error("Der Zugang fehlt. Öffne die Adresse, die das Startfenster anzeigt (sie endet auf #t=…).");
+    const opts = { headers: { "X-Fisi-Token": token } };
+    if (body !== undefined) {
+      opts.method = "POST";
+      opts.headers["Content-Type"] = "application/json";
+      opts.body = JSON.stringify(body);
+    }
+    let res;
+    try { res = await fetch(path, opts); }
+    catch { throw new Error("Der lokale Server antwortet nicht. Läuft das Startfenster noch?"); }
+    const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+  const q = encodeURIComponent;
+
+  return {
+    can: { ai: true, projectFolder: true, actions: ["check_antrag", "check_doc", "check_pdf", "wirtschaftlichkeit", "export"] },
+    texts: {
+      project: "Projektordner",
+      setup: "Einrichtung",
+      setupSub: "Projektordner, gefundene Werkzeuge und Profile",
+      noFiles: "Keine Dokumente im Projektordner",
+      runsWhere: "Läuft auf Deinem Rechner, ohne KI und ohne Netz.",
+      templateLede: "Vorlage aus dem Skill. Du arbeitest immer in einer Kopie in Deinem Projektordner; das Original bleibt unverändert.",
+      templateHint: "Unterordner sind möglich, wenn es sie schon gibt: anlagen/testprotokoll.md",
+      templateCopy: "In den Projektordner kopieren",
+      templateDone: "Sie ist oben als Datei gewählt. Die Platzhalter füllst Du in Deinem Editor oder mit „Abschnitt schreiben“.",
+      historyWhere: "Jede Prüfung und jedes Gespräch mit Claude wird im Projektordner abgelegt (Ordner .fisi-verlauf) und steht nach einem Neustart wieder hier.",
+    },
+    state: () => api("/api/state"),
+    listFiles: async () => (await api("/api/files")).files,
+    readFile: path => api(`/api/file?path=${q(path)}`),
+    library: () => api("/api/library"),
+    libraryDoc: (kind, name) => api(`/api/library/doc?kind=${q(kind)}&name=${q(name)}`),
+    copyTemplate: async (name, target) => (await api("/api/template/copy", { name, target })).file,
+    runScript: (action, params) => api("/api/script", { action, params }),
+    history: async () => (await api("/api/history")).entries,
+    historyEntry: id => api(`/api/history/${q(id)}`),
+    clearHistory: async () => { await api("/api/history/clear", {}); },
+    setProject: path => api("/api/project", { path }),
+    prompt: async request => (await api("/api/prompt", request)).prompt,
+    startRun: async request => (await api("/api/claude", request)).job,
+    runStatus: (id, since) => api(`/api/job/${q(id)}?since=${since}`),
+    cancelRun: async id => { await api(`/api/job/${q(id)}/cancel`, {}); },
+  };
+}
