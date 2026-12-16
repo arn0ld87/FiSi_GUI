@@ -14,8 +14,6 @@ Grafische Oberfläche für den Claude-Skill `abschlussarbeit`. Sie begleitet Pr�
 | Apps für macOS, Windows, Linux | geplant |
 | iPhone-App | geplant |
 
-Details: [ROADMAP.md](ROADMAP.md).
-
 ## Schnellstart (lokal)
 
 Voraussetzung: Python 3.11 oder neuer. Für die KI-Modi zusätzlich Claude Code (`claude`) im `PATH`; für Export und Konvertierung je nach Aufgabe `pandoc`, `typst`, `pdftotext`.
@@ -36,17 +34,15 @@ python3 facharbeit/gui/tests/test_gui.py
 
 | Datei | Inhalt |
 |---|---|
-| [PROJECT.md](PROJECT.md) | Zweck, Zielgruppe, Funktionsumfang, Grenzen |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Aufbau heute und Zielarchitektur (Web, Desktop, iOS) |
 | [API.md](API.md) | HTTP-API des lokalen Servers und geplante Kern-Schnittstelle |
 | [DESIGN.md](DESIGN.md) | Designsystem, angelehnt an alex-schneider.dev |
-| [ROADMAP.md](ROADMAP.md) | Phasen bis Web, Desktop und iPhone |
 | [SECURITY.md](SECURITY.md) | Sicherheitsmodell, BYOK, Datenschutz, Meldewege |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Arbeitsweise, Branches, Commits, Tests |
-| [GLOSSARY.md](GLOSSARY.md) | Begriffe aus Prüfung und Werkzeug |
 | [CHANGELOG.md](CHANGELOG.md) | Änderungen |
 | [docs/adr/](docs/adr/) | Architekturentscheidungen |
-| `facharbeit/README.md` | Arbeitsverzeichnis rund um den Skill |
+| `facharbeit/desktop/README.md` | Desktop-App (Tauri): Bauen und Starten |
+| `facharbeit/abschlussarbeit/README.md` | Der Skill, den die Oberfläche bedient |
 | `facharbeit/gui/README.md` | Bedienung und Optionen der lokalen Oberfläche |
 
 ## Lizenz

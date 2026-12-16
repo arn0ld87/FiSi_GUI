@@ -6,7 +6,7 @@ source: arn0ld87/alexle135.de, src/styles/systemwerk.css und src/styles/v2-theme
 
 # Design
 
-Die Oberfläche übernimmt das Designsystem **Systemwerk** von alex-schneider.dev, damit Tool und Homepage wie ein Produkt wirken. Quelle der Werte ist `src/styles/systemwerk.css` im Repo der Homepage; bei Abweichung gewinnt die Homepage. Das ältere „Kammerblau"-Design steht in `facharbeit/DESIGN.md` und wird abgelöst.
+Die Oberfläche übernimmt das Designsystem **Systemwerk** von alex-schneider.dev, damit Tool und Homepage wie ein Produkt wirken. Quelle der Werte ist `src/styles/systemwerk.css` im Repo der Homepage; bei Abweichung gewinnt die Homepage.
 
 ## Haltung
 
