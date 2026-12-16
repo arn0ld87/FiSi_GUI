@@ -1,4 +1,5 @@
 // Backend of the local version: the Python server on 127.0.0.1.
+import { cleanProgress } from "../guide/progress.js";
 
 // Token comes in the URL fragment (never sent to the server in requests or logs).
 function readToken() {
@@ -29,7 +30,7 @@ export function createBackend() {
   const q = encodeURIComponent;
 
   return {
-    can: { ai: true, projectFolder: true, actions: ["check_antrag", "check_doc", "check_pdf", "wirtschaftlichkeit", "export"] },
+    can: { ai: true, projectFolder: true, guide: true, actions: ["check_antrag", "check_doc", "check_pdf", "wirtschaftlichkeit", "export"] },
     texts: {
       project: "Projektordner",
       setup: "Einrichtung",
@@ -57,5 +58,11 @@ export function createBackend() {
     startRun: async request => (await api("/api/claude", request)).job,
     runStatus: (id, since) => api(`/api/job/${q(id)}?since=${since}`),
     cancelRun: async id => { await api(`/api/job/${q(id)}/cancel`, {}); },
+    // Guide: progress lives in the project folder (.fisi-verlauf/fortschritt.json); the guide writes only projektakte.md.
+    guide: () => api("/api/guide"),
+    progress: async () => cleanProgress((await api("/api/progress")).progress),
+    saveProgress: async progress => { await api("/api/progress", { progress }); },
+    fileText: async path => (await api(`/api/file?path=${q(path)}`)).text || "",
+    addFile: async file => ({ path: (await api("/api/akte", { text: file.text })).file, notes: [] }),
   };
 }

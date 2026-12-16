@@ -14,12 +14,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from . import modes, runner
+from .guide_data import guide_data
 
 STATIC = Path(__file__).resolve().parent / "static"
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
                  ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 MAX_BODY = 1_000_000
+AKTE = "projektakte.md"           # the only file the guide writes (static/guide/akte.js)
+PROGRESS_FILE = "fortschritt.json"
 
 
 class AppState:
@@ -36,6 +39,27 @@ class AppState:
         """One object per project folder, because its lock only protects writers that share it."""
         with self.lock:
             return self._histories.setdefault(self.project_dir, runner.History(self.project_dir))
+
+    def _progress_path(self) -> Path:
+        return self.project_dir / runner.HISTORY_DIR / PROGRESS_FILE
+
+    def read_progress(self) -> dict | None:
+        """Progress of the guide; the frontend cleans it (cleanProgress), so unknown shapes are harmless."""
+        try:
+            data = json.loads(self._progress_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        return data if isinstance(data, dict) else None
+
+    def write_progress(self, progress) -> None:
+        if not isinstance(progress, dict):
+            raise runner.UserError("Fortschritt fehlt.")
+        path = self._progress_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        with self.lock:
+            tmp.write_text(json.dumps(progress, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(path)
 
     def info(self) -> dict:
         return {
@@ -136,6 +160,10 @@ def make_handler(state: AppState):
                 if url.path == "/api/library/doc":
                     return self._json(200, runner.read_library(state.skill_dir, query.get("kind", ""),
                                                                query.get("name", "")))
+                if url.path == "/api/guide":
+                    return self._json(200, guide_data(state.skill_dir))
+                if url.path == "/api/progress":
+                    return self._json(200, {"progress": state.read_progress()})
                 if url.path == "/api/history":
                     return self._json(200, {"entries": state.history.summaries()})
                 if url.path.startswith("/api/history/"):
@@ -172,6 +200,16 @@ def make_handler(state: AppState):
                     rel = runner.copy_template(state.skill_dir, state.project_dir,
                                                str(body.get("name", "")), str(body.get("target", "")))
                     return self._json(200, {"file": rel})
+                if path == "/api/progress":
+                    state.write_progress(body.get("progress"))
+                    return self._json(200, {"ok": True})
+                if path == "/api/akte":
+                    # The guide writes exactly one file: the project record. Nothing else is writable.
+                    text = body.get("text")
+                    if not isinstance(text, str) or len(text) > 200_000:
+                        raise runner.UserError("Projektakte fehlt oder ist zu groß.")
+                    (state.project_dir / AKTE).write_text(text, encoding="utf-8")
+                    return self._json(200, {"file": AKTE})
                 if path == "/api/history/clear":
                     state.history.clear()
                     return self._json(200, {"ok": True})

@@ -578,6 +578,8 @@ button.finding .finding-line { color: var(--accent-text); }
 .next-title { margin-top: var(--s-2); font-size: var(--fs-22); font-weight: 650; font-stretch: var(--stretch-title); line-height: 1.25; }
 .next-why { margin-top: var(--s-2); color: var(--text-2); max-width: 68ch; }
 .next-step .actions { margin-top: var(--s-4); }
+.claude-help { margin-top: var(--s-4); padding: var(--s-4) var(--s-5); border: 1px solid var(--line, currentColor); }
+.claude-help .actions { margin-top: var(--s-3); flex-wrap: wrap; }
 .dates td.is-open { color: var(--text-2); font-style: italic; }
 .dates td:first-child { white-space: nowrap; }
 .list-count { margin-left: var(--s-2); font-family: var(--mono); font-size: var(--fs-12); font-weight: 400; color: var(--text-2); }
