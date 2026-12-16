@@ -26,4 +26,6 @@ Die Builds sind **unsigniert**. macOS (Gatekeeper) und Windows (SmartScreen) war
 
 ## KI
 
-Die App enthält keine KI. Geplant (#8): Aufruf der installierten Claude CLI mit dem Login des Nutzers. Ohne eigenes Claude-Konto bleiben alle Prüfungen nutzbar.
+Ist `python3` und die Claude CLI (`claude`) installiert, startet die App beim Öffnen den mitgelieferten lokalen Server (`fisi-gui.py --no-browser --exit-on-eof`) und zeigt die lokale Oberfläche mit allen Claude-Modi. Die KI läuft über den Login und das Abo des Nutzers, die App enthält keinen Schlüssel (#8).
+
+Fehlt eins von beiden, oder ist `FISI_DESKTOP_WEB_ONLY=1` gesetzt, zeigt die App die Web-Version ohne KI. Beim Beenden stoppt die App den Server; stürzt sie ab, beendet sich der Server selbst, weil seine Standardeingabe endet.

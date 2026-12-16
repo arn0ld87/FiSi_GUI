@@ -41,6 +41,22 @@
     ],
     "category": "Education",
     "shortDescription": "Begleiter für die IHK-Abschlussarbeit (FISI)",
-    "copyright": "Alexander Schneider"
+    "copyright": "Alexander Schneider",
+    "resources": {
+      "../../gui/fisi-gui.py": "fisi/gui/fisi-gui.py",
+      "../../gui/fisi_gui/*.py": "fisi/gui/fisi_gui/",
+      "../../gui/fisi_gui/static/": "fisi/gui/fisi_gui/static/",
+      "../../abschlussarbeit/assets/": "fisi/abschlussarbeit/assets/",
+      "../../abschlussarbeit/commands/": "fisi/abschlussarbeit/commands/",
+      "../../abschlussarbeit/examples/": "fisi/abschlussarbeit/examples/",
+      "../../abschlussarbeit/modes/": "fisi/abschlussarbeit/modes/",
+      "../../abschlussarbeit/profiles/": "fisi/abschlussarbeit/profiles/",
+      "../../abschlussarbeit/references/": "fisi/abschlussarbeit/references/",
+      "../../abschlussarbeit/scripts/": "fisi/abschlussarbeit/scripts/",
+      "../../abschlussarbeit/templates/": "fisi/abschlussarbeit/templates/",
+      "../../abschlussarbeit/SKILL.md": "fisi/abschlussarbeit/SKILL.md",
+      "../../abschlussarbeit/LICENSE": "fisi/abschlussarbeit/LICENSE",
+      "../../abschlussarbeit/CHANGELOG.md": "fisi/abschlussarbeit/CHANGELOG.md"
+    }
   }
 }

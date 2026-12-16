@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Desktop-App: KI über die installierte Claude CLI des Nutzers (#8). Fehlt `python3` oder `claude`, bleibt die Web-Version ohne KI. Neuer Server-Schalter `--exit-on-eof`.
+
 ### Hinzugefügt
 - Desktop-App mit Tauri 2 (`facharbeit/desktop/`): packt die Web-Version für macOS, Windows und Linux, ohne KI. Workflow `desktop-release.yml` baut auf Tag `desktop-v*` unsignierte Installer in einen Release-Entwurf.
 - Projektdokumentation: README, PROJECT, ARCHITECTURE, API, DESIGN, ROADMAP, SECURITY, CONTRIBUTING, GLOSSARY, ADR 0001.

@@ -289,6 +289,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--skill", default=None, help="Pfad zum Skill-Ordner (Standard: ../abschlussarbeit oder ~/.claude/skills/abschlussarbeit)")
     ap.add_argument("--port", type=int, default=0, help="Port (Standard: frei wählen)")
     ap.add_argument("--no-browser", action="store_true", help="Browser nicht automatisch öffnen")
+    ap.add_argument("--exit-on-eof", action="store_true",
+                    help="beenden, sobald stdin endet (für die Desktop-App: stirbt die App, endet der Server mit)")
     args = ap.parse_args(argv)
 
     skill = Path(args.skill).expanduser().resolve() if args.skill else default_skill_dir()
@@ -310,6 +312,15 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("SIGTERM", "SIGHUP"):
         if hasattr(signal, name) and signal.getsignal(getattr(signal, name)) != signal.SIG_IGN:  # keep nohup working
             signal.signal(getattr(signal, name), signal.default_int_handler)
+    if args.exit_on_eof:
+        def watch_stdin() -> None:
+            try:
+                while sys.stdin.buffer.read(4096):
+                    pass
+            except OSError:
+                pass
+            httpd.shutdown()  # serve_forever returns; the cleanup below stops running jobs
+        threading.Thread(target=watch_stdin, daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
