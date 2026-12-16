@@ -27,6 +27,7 @@ GUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(GUI))
 
 from fisi_gui import checks, modes, runner, webrun  # noqa: E402
+from fisi_gui.guide_data import guide_data  # noqa: E402
 
 STATIC = GUI / "fisi_gui" / "static"
 SKILL = GUI.parent / "abschlussarbeit"
@@ -49,7 +50,11 @@ MODULES = ("__init__.py", "checks.py", "modes.py", "webrun.py")
 PHASE_HINTS = {"antrag": "Den Projektantrag vor dem Einreichen nachrechnen",
                "doku": "Umfang, Gliederung und Zahlen der Dokumentation prüfen",
                "pruefen": "Die fertige Dokumentation noch einmal ganz durchsehen",
-               "abgabe": "Vor dem Abgeben nach offenen Platzhaltern suchen"}
+               "abgabe": "Formales durchgehen und nach offenen Platzhaltern suchen",
+               "fachgespraech": "Präsentation vorbereiten und Fragen sammeln"}
+# Only the guided version knows the project work itself; it has no tool of its own.
+WORK_PHASE = {"key": "durchfuehrung", "label": "Durchführung", "modes": [], "actions": [],
+              "hint": "Das genehmigte Projekt umsetzen und dabei alles festhalten"}
 
 # 'wasm-unsafe-eval' is what Pyodide needs to start; plain eval stays forbidden.
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; "
@@ -76,6 +81,7 @@ def app_state(skill: Path) -> dict:
     state = {"skill_version": checks.skill_version(skill), "profiles": checks.profiles(skill), **modes.catalogue(skill)}
     for phase in state["phases"]:
         phase["hint"] = PHASE_HINTS.get(phase["key"], phase["hint"])
+    state["phases"].insert(1, WORK_PHASE)
     return state
 
 
@@ -120,6 +126,7 @@ def build(out: Path, pyodide: Path, skill: Path = SKILL) -> None:
     library = runner.list_library(skill)
     write_json(out / "skill" / "state.json", app_state(skill))
     write_json(out / "skill" / "library.json", library)
+    write_json(out / "skill" / "guide.json", guide_data(skill))
     for kind, items in library.items():
         (out / "skill" / kind).mkdir()
         for item in items:

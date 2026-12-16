@@ -1,10 +1,12 @@
 // Backend of the web version: files and history in IndexedDB, checks in Pyodide.
 // Nothing the user enters is ever part of a request.
 import { FileExistsError } from "./backend.js";
+import { cleanProgress, packProject, unpackProject } from "../guide/progress.js";
 import * as store from "./store.js";
 
 const SUFFIXES = [".md", ".txt", ".csv"];
 const FILE_MAX = 5_000_000;         // bytes
+const PROJECT_MAX = 50_000_000;     // bytes of an exported project
 const PREVIEW_MAX = 1_000_000;      // characters
 const RUN_TIMEOUT = 120_000;        // ms for one check, without loading
 const LOAD_ERROR = "Das Prüfprogramm konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es noch einmal.";
@@ -89,7 +91,7 @@ export function createBackend() {
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${kind}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: false, projectFolder: false, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: false, projectFolder: false, guide: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
@@ -147,5 +149,24 @@ export function createBackend() {
       return entry;
     },
     clearHistory: store.clearHistory,
+    guide: async () => (await getStatic("guide.json")).json(),
+    progress: async () => cleanProgress(await store.getProgress()),
+    saveProgress: store.putProgress,
+    exportProject: async () => {
+      const all = await store.readAll();
+      return packProject({ ...all, progress: cleanProgress(all.progress) });
+    },
+    importProject: async (file, replace = false) => {
+      if (file.size > PROJECT_MAX) throw new Error("Die Projektdatei ist zu groß. Nichts wurde geändert.");
+      const project = unpackProject(decode(await file.arrayBuffer()), raw => {
+        const path = cleanPath(raw);
+        if (!SUFFIXES.includes(suffixOf(path))) throw new Error(`Die Projektdatei enthält „${path}“. Dieses Format ist nicht erlaubt. Nichts wurde geändert.`);
+        return path;
+      });
+      const now = await store.readAll();
+      const used = now.files.length || now.history.length || cleanProgress(now.progress).gestartet;
+      if (used && !replace) throw new FileExistsError("Hier liegt schon ein Projekt. Der Import würde es ganz ersetzen.");
+      await store.replaceAll(project);
+    },
   };
 }

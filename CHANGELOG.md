@@ -8,6 +8,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Projektdokumentation: README, PROJECT, ARCHITECTURE, API, DESIGN, ROADMAP, SECURITY, CONTRIBUTING, GLOSSARY, ADR 0001.
 - ADR 0002: Web-Kern ohne Build-Schritt, auf eigener Subdomain, neben dem lokalen Server.
 - Web-Version ohne KI (noch nicht veröffentlicht): Antrag und Dokumentation prüfen, Wirtschaftlichkeit rechnen, Vorlagen und Nachschlagen laufen ganz im Browser. Dateien und Verlauf bleiben dort und lassen sich löschen. Bauen mit `facharbeit/gui/build_web.py`.
+- Führung in der Web-Version: Einstieg „Wo stehst Du?“, Fahrplan mit genau einem nächsten Schritt, neue Phase „Durchführung“, Fristen der IHK zu Leipzig mit Quelle, Checklisten aus `references/checklisten.md`, Befunde gebündelt als Aufgaben mit Vergleich „behoben / noch offen / neu“, Abgleich Antrag gegen Dokumentation zum Selbstabhaken, Projekt als eine Datei herunterladen und laden. Fakten stehen in `projektakte.md`, der Fortschritt getrennt davon.
 
 ### Geändert
 - Die Oberfläche spricht über eine gemeinsame Schnittstelle mit dem lokalen Server oder dem Browser-Kern; die lokale Variante verhält sich wie bisher.

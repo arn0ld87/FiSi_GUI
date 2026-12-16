@@ -1,0 +1,362 @@
+// Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
+// Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
+import { AKTE, readAkte, writeFeld } from "./akte.js";
+import { anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
+
+const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
+const ROLE_LABEL = { antrag: "Projektantrag", doku: "Projektdokumentation" };
+const ROLE_OF_PHASE = { antrag: "antrag", doku: "doku", pruefen: "doku", abgabe: "doku" };
+const CHECK_OF_ROLE = { antrag: "a:check_antrag", doku: "a:check_doc" };
+const TEXT_SUFFIX = /\.(md|txt)$/i;
+
+/**
+ * @param {Object} ui helpers and state of app.js
+ */
+export function createGuide(ui) {
+  const { h, icon, notice, field, input, backend, state, STUFE } = ui;
+  let data = null;
+  let progress = null;
+  let paneReady = Promise.resolve();   // the step pane fills itself after mounting
+
+  const load = async () => {
+    if (!data) data = await backend.guide();
+    if (!progress) progress = await backend.progress();
+  };
+  const save = () => backend.saveProgress(progress).catch(e => ui.toast(e.message));
+  const reset = () => { progress = null; };
+  const text = async path => (path && state.files.includes(path) ? backend.fileText(path).catch(() => "") : "");
+
+  async function context() {
+    await load();
+    const akte = await text(AKTE);
+    const geaendert = {};
+    for (const role of ["antrag", "doku"]) {
+      const lauf = progress.laeufe[role];
+      geaendert[role] = Boolean(lauf) && fingerprint(await text(lauf.datei)) !== lauf.hash;
+    }
+    return { akte, fakten: readAkte(akte), progress, guide: data, files: state.files, geaendert, phases: state.info.phases };
+  }
+
+  async function writeFacts(values) {
+    let akte = await text(AKTE);
+    if (!akte) akte = (await backend.libraryDoc("templates", "projektakte.md")).text;
+    const before = akte;
+    for (const [key, value] of Object.entries(values)) akte = writeFeld(akte, key, value);
+    if (akte === before && state.files.includes(AKTE)) return;
+    await backend.addFile({ name: AKTE, text: akte }, true);
+    await ui.refreshFiles();
+  }
+
+  // ---------------------------------------------------------------- pieces
+  const tag = stufe => h("span", { class: "tag", title: `Stufe der Vorgabe: ${stufe}`, text: STUFE[stufe] || stufe });
+
+  function stepCard(step, phaseLabel, phaseKey) {
+    const btn = h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, phaseKey) });
+    return h("section", { class: "next-step", "aria-label": "Nächster Schritt" },
+      h("p", { class: "next-kicker", text: phaseLabel ? `Nächster Schritt · ${phaseLabel}` : "Nächster Schritt" }),
+      h("p", { class: "next-title", text: step.titel }),
+      step.warum ? h("p", { class: "next-why", text: step.warum }) : null,
+      h("div", { class: "actions" }, btn));
+  }
+
+  function datesBlock(ctx) {
+    const rows = termine(ctx.fakten, data.fristen).map(t => {
+      let where;
+      if (t.herkunft === "eigen") where = h("span", { text: "Deine Angabe" });
+      else if (t.herkunft === "quelle") where = h("span", {}, "Vorschlag laut ", h("a", { href: t.quelle.url, target: "_blank", rel: "noopener noreferrer", text: t.quelle.name }), ` (${t.quelle.stand})`);
+      else where = h("span", { text: t.hinweis || "Trag den Tag ein, sobald Du ihn kennst." });
+      return h("tr", {}, h("td", { text: t.label }), h("td", { class: t.wert ? "" : "is-open", text: t.wert || "offen" }), h("td", {}, where));
+    });
+    return [h("h3", { text: "Termine" }),
+      h("table", { class: "sheet-table dates" }, h("tbody", {}, rows)),
+      h("p", { class: "aside-line" }, "Das Programm schätzt keine Frist. Was „offen“ ist, trägst Du ein. ",
+        h("button", { type: "button", class: "link", text: "Angaben ändern", onclick: () => viewIntake() }))];
+  }
+
+  function checklistBlock(phaseKey) {
+    const items = data.checklisten[phaseKey];
+    if (!items) return [];
+    const count = h("span", { class: "list-count" });
+    const sync = () => { count.textContent = `${items.filter(i => progress.erledigt[i.id]).length} von ${items.length} abgehakt`; };
+    sync();
+    return [h("h3", { id: `checkliste-${phaseKey}` }, "Checkliste ", count),
+      h("p", { class: "aside-line", text: "Diese Punkte hakst Du selbst ab. Das Prüfprogramm kann sie nicht sehen." }),
+      h("div", { class: "checklist" }, items.map(item => h("label", { class: "check" },
+        h("input", { type: "checkbox", checked: Boolean(progress.erledigt[item.id]), onchange: ev => {
+          if (ev.target.checked) progress.erledigt[item.id] = true; else delete progress.erledigt[item.id];
+          sync(); save();
+        } }),
+        h("span", { class: "check-text" }, h("span", {}, tag(item.stufe), " ", checklistText(item.text))))))];
+  }
+
+  const findingLine = (b, file) => {
+    const label = `${b.zeile ? `Zeile ${b.zeile}: ` : ""}${b.befund}`;
+    return h("li", {}, b.zeile && file
+      ? h("button", { type: "button", class: "link", text: label, title: "In der Dateivorschau zeigen", onclick: () => ui.jumpTo(file, b.zeile) })
+      : h("span", { text: label }));
+  };
+
+  function compareBlock(before, now, file) {
+    const diff = compare(before, now);
+    const part = (title, list, open) => h("details", { class: "more", open: open && list.length > 0 && list.length <= 20 },
+      h("summary", { text: `${title}: ${list.length}` }), list.length ? h("ul", { class: "found-list" }, list.slice(0, 200).map(b => findingLine(b, file))) : null);
+    return h("div", { class: "compare", "aria-label": "Vergleich mit der letzten Prüfung" },
+      h("h3", { text: "Seit der letzten Prüfung" }),
+      part("Behoben", diff.behoben, true), part("Noch offen", diff.offen, false), part("Neu", diff.neu, true));
+  }
+
+  function tasksBlock(role, ctx, filter = () => true) {
+    const lauf = progress.laeufe[role];
+    const out = [h("h3", { text: "Aufgaben aus der letzten Prüfung" })];
+    if (!lauf || lauf.datei !== progress.rollen[role]) {
+      out.push(h("p", { class: "aside-line", text: "Noch keine Prüfung dieser Datei. Danach stehen die gefundenen Aufgaben hier." }));
+      return out;
+    }
+    if (ctx.geaendert[role]) out.push(notice("Deine Datei hat sich seit der letzten Prüfung geändert.", { sub: "Prüf sie erneut, dann siehst Du, was behoben ist." }));
+    const tasks = openTasks(progress, role).filter(filter);
+    const hidden = lauf.befunde.filter(b => b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]).length;
+    out.push(h("p", { class: "aside-line", text: `Prüfung vom ${ui.fmtTime(lauf.zeit)}, ${lauf.datei}. Eine Aufgabe ist erledigt, wenn die nächste Prüfung sie nicht mehr findet. Abhaken von Hand geht nicht.` }));
+    if (!tasks.length) out.push(h("p", { class: "aside-line", text: "Die letzte Prüfung hat hier nichts mehr gefunden. Das ist kein Urteil über die Abgabe." }));
+    out.push(h("div", { class: "tasks" }, tasks.map(t => h("details", { class: "task", id: `task-${t.id}`, dataset: { weight: t.gewicht } },
+      h("summary", {}, h("span", { class: "task-title", text: `${t.abschnitt}: ${t.titel}` }), t.hilfsweise ? h("span", { class: "tag", text: "Hinweis" }) : null),
+      h("div", { class: "task-body" },
+        h("p", { text: t.grund }),
+        h("p", {}, h("strong", { text: "So gehst Du vor: " }), t.handgriff),
+        h("p", { class: "aside-line", text: "Fundstellen" }),
+        h("ul", { class: "found-list" }, t.befunde.map(b => findingLine(b, lauf.datei))),
+        t.hilfsweise ? h("p", {}, h("button", { type: "button", class: "link", text: "Diese Hinweise ausblenden", onclick: () => {
+          for (const b of t.befunde) progress.ausgeblendet[findingKey(b)] = true;
+          save(); ui.rerender();
+        } })) : null)))));
+    if (hidden) out.push(h("p", { class: "aside-line" }, `${hidden} ausgeblendete Hinweise. `,
+      h("button", { type: "button", class: "link", text: "Wieder zeigen", onclick: () => {
+        for (const b of lauf.befunde) delete progress.ausgeblendet[findingKey(b)];
+        save(); ui.rerender();
+      } })));
+    if (lauf.vorher) out.push(compareBlock(lauf.vorher, lauf.befunde, lauf.datei));
+    return out;
+  }
+
+  function roleChooser(role) {
+    const files = state.files.filter(f => TEXT_SUFFIX.test(f) && f !== AKTE);
+    const sel = h("select", { class: "select" }, h("option", { value: "", text: files.length ? "Datei wählen …" : "Noch keine Datei" }),
+      files.map(f => h("option", { value: f, text: f })));
+    sel.value = files.includes(progress.rollen[role]) ? progress.rollen[role] : "";
+    const msg = h("div");
+    const take = h("button", { type: "button", class: "btn is-primary", text: "Übernehmen", onclick: () => {
+      if (!sel.value) { msg.replaceChildren(notice("Wähle zuerst eine Datei.", { error: true })); return; }
+      progress.rollen[role] = sel.value;
+      save(); ui.rerender();
+    } });
+    return h("section", { class: "form role-chooser", id: `rolle-${role}` },
+      h("h3", { text: `Welche Datei ist Dein ${ROLE_LABEL[role]}?` }),
+      field("Datei", sel, { hint: "Noch keine? Leg eine Kopie der Vorlage an oder füg Deine eigene Datei hinzu." }),
+      h("div", { class: "actions" }, take,
+        h("button", { type: "button", class: "btn", text: "Vorlage anlegen", onclick: () => { state.selected.templates = TEMPLATE[role]; ui.go("templates"); } }),
+        h("button", { type: "button", class: "btn", text: "Eigene Datei hinzufügen", onclick: () => ui.go("setup") })), msg);
+  }
+
+  async function abgleichBlock() {
+    const box = h("div", { class: "abgleich", id: "abgleich" });
+    const draw = () => {
+      const rows = progress.abgleich.map(a => {
+        const name = `ab-${a.id}`;
+        return h("div", { class: "abgleich-row" }, h("p", {}, a.text, " ",
+          h("button", { type: "button", class: "link", text: "Entfernen", "aria-label": `Entfernen: ${a.text}`, onclick: () => {
+            progress.abgleich = progress.abgleich.filter(x => x.id !== a.id); save(); draw();
+          } })),
+          h("div", { class: "segmented", role: "radiogroup", "aria-label": `Stand: ${a.text}` },
+            [["erfuellt", "erfüllt"], ["teilweise", "teilweise"], ["fehlt", "fehlt"]].map(([v, t]) =>
+              h("label", {}, h("input", { type: "radio", name, value: v, checked: a.stand === v, onchange: () => { a.stand = v; save(); } }), h("span", { text: t })))));
+      });
+      const own = input("anforderung", { placeholder: "Eigene Anforderung ergänzen" });
+      const add = h("form", { class: "actions", onsubmit: ev => {
+        ev.preventDefault();
+        const t = own.value.trim();
+        if (!t) return;
+        const id = fingerprint(t);
+        if (!progress.abgleich.some(a => a.id === id)) progress.abgleich.push({ id, text: t, stand: "" });
+        save(); draw();
+      } }, own, h("button", { type: "submit", class: "btn", text: "Hinzufügen" }));
+      const fetchBtn = h("button", { type: "button", class: "btn", text: "Anforderungen aus dem Antrag holen", onclick: async () => {
+        const antrag = await text(progress.rollen.antrag);
+        if (!antrag) { box.append(notice("Leg zuerst im Schritt „Antrag“ fest, welche Datei Dein Antrag ist.", { error: true })); return; }
+        const found = anforderungenAus(antrag);
+        if (!found.length) { box.append(notice("Im Antrag steht unter Überschriften wie Ziel, Anforderungen oder Ergebnis keine Aufzählung.", { sub: "Trag die Anforderungen dann unten selbst ein." })); return; }
+        for (const t of found) { const id = fingerprint(t); if (!progress.abgleich.some(a => a.id === id)) progress.abgleich.push({ id, text: t, stand: "" }); }
+        save(); draw();
+      } });
+      box.replaceChildren(h("h3", { text: "Antrag und Dokumentation vergleichen" }),
+        h("p", { class: "aside-line", text: "Du entscheidest je Anforderung selbst, ob die Dokumentation sie erfüllt. Das Programm urteilt hier nicht." }),
+        h("div", { class: "actions" }, fetchBtn), ...rows, add);
+    };
+    draw();
+    return box;
+  }
+
+  // ---------------------------------------------------------------- actions
+  async function act(step, phaseKey) {
+    const z = step.ziel;
+    if (z.art === "angaben") return viewIntake(z.feld);
+    if (z.art === "bestaetigen") { progress.schritte[z.id] = true; await save(); return ui.rerender(); }
+    if (z.art === "vorlage") { state.selected.templates = z.name; return ui.go("templates"); }
+    if (z.art === "pruefung") {
+      if (progress.rollen[z.rolle]) ui.setFile(progress.rollen[z.rolle]);
+      return ui.openTool(CHECK_OF_ROLE[z.rolle]);
+    }
+    const target = z.art === "rolle" ? `rolle-${z.rolle}` : z.art === "aufgabe" ? `task-${z.id}` : z.art === "checkliste" ? `checkliste-${z.phase}` : "abgleich";
+    const key = z.art === "checkliste" ? z.phase : z.art === "abgleich" ? "pruefen" : phaseKey;
+    await showPhase(key);
+    await paneReady;
+    const el = document.getElementById(target);
+    if (!el) return undefined;
+    if (el.tagName === "DETAILS") el.open = true;
+    el.scrollIntoView({ block: "start" });
+    (el.querySelector("summary, select, button, input") || el).focus();
+    return undefined;
+  }
+
+  // ---------------------------------------------------------------- screens
+  async function viewIntake(focus = "") {
+    const ctx = await context();
+    const f = ctx.fakten;
+    const p = state.info.profiles;
+    const beruf = h("select", { class: "select", name: "beruf" }, h("option", { value: "", text: "Noch nicht sicher" }),
+      p.berufe.map(b => h("option", { value: b.name, text: `${b.kurz} · ${b.name}` })));
+    beruf.value = p.berufe.some(b => b.name === f.beruf.wert) ? f.beruf.wert : "";
+    const kammerList = h("datalist", { id: "kammer-liste" }, p.kammern.map(k => h("option", { value: k.name })));
+    const kammer = input("kammer", { value: f.kammer.wert, list: "kammer-liste", placeholder: "zum Beispiel IHK zu Leipzig" });
+    const exams = examOptions(new Date());
+    const pruefung = h("select", { class: "select", name: "pruefung" }, h("option", { value: "", text: "Noch nicht sicher" }),
+      [...new Set([...exams, f.pruefung.wert].filter(Boolean))].map(o => h("option", { value: o, text: o })));
+    pruefung.value = f.pruefung.wert;
+    const betrieb = input("betrieb", { value: f.betrieb.wert, placeholder: "Name des Betriebs, leer lassen, wenn noch keiner feststeht" });
+    const thema = input("thema", { value: f.thema.wert, placeholder: "Arbeitstitel genügt, leer lassen, wenn noch offen" });
+    const date = key => input(key, { type: "date", value: dayToIso(f[key].wert) });
+    const dates = { antragsfrist: date("antragsfrist"), abgabe: date("abgabe"), fachgespraech: date("fachgespraech") };
+    const msg = h("div");
+    const form = h("form", { class: "form", novalidate: true },
+      h("div", { class: "fields" },
+        field("Ausbildungsberuf", beruf),
+        field("Kammer", kammer, { hint: "Fristen kennt das Programm nur für die IHK zu Leipzig." }),
+        field("Prüfungstermin", pruefung, { hint: "Sommer- oder Winterprüfung, in der Du Dein Projekt abschließt." }),
+        field("Betrieb", betrieb), field("Thema", thema, { wide: true })),
+      h("h3", { text: "Termine, die Du schon kennst" }),
+      h("div", { class: "fields" },
+        field("Antragsfrist", dates.antragsfrist, { hint: "Leer lassen: bei der IHK zu Leipzig schlägt das Programm sie mit Quelle vor." }),
+        field("Abgabetag", dates.abgabe, { hint: "Steht im Genehmigungsbescheid." }),
+        field("Präsentation und Fachgespräch", dates.fachgespraech, { hint: "Steht in der Einladung." })),
+      h("div", { class: "actions" }, h("button", { type: "submit", class: "btn is-primary", text: "Speichern und weiter" }),
+        progress.gestartet ? null : h("button", { type: "button", class: "btn", text: "Überspringen", onclick: async () => { progress.gestartet = true; await save(); ui.go("plan"); } })),
+      msg, kammerList);
+    form.addEventListener("submit", async ev => {
+      ev.preventDefault();
+      try {
+        await writeFacts({ beruf: beruf.value, kammer: kammer.value, pruefung: pruefung.value, betrieb: betrieb.value, thema: thema.value,
+          ...Object.fromEntries(Object.entries(dates).map(([k, el]) => [k, el.value ? isoToDay(el.value) : ""])) });
+        progress.gestartet = true;
+        await save();
+        ui.go("plan");
+      } catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
+    });
+    ui.mount(null, h("div", { class: "detail-inner" },
+      h("h2", { text: progress.gestartet ? "Deine Angaben" : "Wo stehst Du?" }),
+      h("p", { class: "lede", text: "Fünf kurze Fragen. Jede darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md), dort stehen alle Fakten Deines Projekts." }),
+      form,
+      h("p", { class: "aside-line", text: "Alles bleibt in diesem Browser auf diesem Gerät." })));
+    const el = focus && form.elements[focus];
+    if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
+  }
+
+  async function viewPlan() {
+    ui.mount(null, h("div", { class: "detail-inner" }, h("p", { class: "aside-line", text: "Fahrplan wird geladen …" })));
+    let ctx;
+    try { ctx = await context(); } catch (e) { ui.mount(null, h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
+    if (state.view !== "plan") return;
+    if (!progress.gestartet) { viewIntake(); return; }
+    const phases = plan(ctx);
+    const current = phases.find(p => !p.erledigt);
+    const inner = h("div", { class: "detail-inner" }, h("h2", { text: "Dein Fahrplan" }),
+      h("p", { class: "lede", text: "Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich dieser Browser." }));
+    inner.append(current ? stepCard(current.next, current.label, current.key)
+      : notice("Im Fahrplan ist nichts mehr offen.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
+    inner.append(...datesBlock(ctx));
+    if (current) inner.append(...checklistBlock(current.key));
+    inner.append(h("h3", { text: "Alle Phasen" }), h("ol", { class: "phase-list" }, phases.map(p => {
+      const done = p.steps.filter(s => s.fertig).length;
+      const status = p.skipped ? "übersprungen" : p.erledigt ? "nichts mehr offen" : `${done} von ${p.steps.length} Schritten erledigt`;
+      return h("li", {}, h("button", { type: "button", class: "phase-row", dataset: { done: String(p.erledigt), current: String(p === current) }, onclick: () => showPhase(p.key) },
+        icon(p.erledigt ? "check" : p === current ? "chev" : "none"), h("span", { class: "phase-name", text: p.label }), h("span", { class: "phase-status", text: status })));
+    })));
+    ui.mount(null, inner);
+  }
+
+  async function showPhase(key) {
+    if (state.view === `phase:${key}`) { ui.openTool(`g:${key}`); return; }
+    state.selected[key] = `g:${key}`;
+    ui.go(`phase:${key}`);
+  }
+
+  /** The step pane of one phase; fills itself once the context is there. */
+  function phasePane(key) {
+    const box = h("div", { class: "detail-inner" }, h("p", { class: "aside-line", text: "Wird geladen …" }));
+    paneReady = (async () => {
+      const ctx = await context();
+      const p = plan(ctx).find(x => x.key === key);
+      if (!p) return;
+      const role = ROLE_OF_PHASE[key];
+      const parts = [h("h2", { text: p.label }), h("p", { class: "lede", text: state.info.phases.find(x => x.key === key)?.hint || "" })];
+      parts.push(p.next ? stepCard(p.next, "", key)
+        : notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
+      parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
+        icon(s.fertig ? "check" : "none"), h("span", { text: s.titel }),
+        s.selbst && s.fertig ? h("button", { type: "button", class: "link", text: "zurücknehmen", onclick: () => { delete progress.schritte[s.ziel.id || s.id]; save(); ui.rerender(); } }) : null))));
+      if (p.steps.some(s => s.ziel.art === "rolle" && !s.fertig) || (role && progress.rollen[role])) {
+        const r = p.steps.find(s => s.ziel.art === "rolle")?.ziel.rolle;
+        if (r) parts.push(roleChooser(r));
+      }
+      if (role) parts.push(...tasksBlock(role, ctx, key === "doku" ? isGap : () => true));
+      parts.push(...checklistBlock(key));
+      if (key === "pruefen") parts.push(await abgleichBlock());
+      parts.push(h("p", { class: "aside-line" }, h("button", { type: "button", class: "link",
+        text: progress.phasen[key] ? "Phase wieder aufnehmen" : "Diese Phase brauche ich nicht", onclick: () => {
+          if (progress.phasen[key]) delete progress.phasen[key]; else progress.phasen[key] = true;
+          save(); ui.rerender();
+        } })));
+      box.replaceChildren(...parts);
+    })().catch(e => box.replaceChildren(notice(e.message, { error: true })));
+    return box;
+  }
+
+  /** After a check: remembers the run for its role and returns what changed since the last one. */
+  async function afterRun(key, file, r) {
+    if (!["check_antrag", "check_doc"].includes(key) || !file || !r.report || !Array.isArray(r.report.befunde)) return null;
+    await load();
+    let role = Object.keys(progress.rollen).find(k => progress.rollen[k] === file);
+    if (!role) {
+      role = key === "check_antrag" ? "antrag" : "doku";
+      if (progress.rollen[role]) return null;           // a different file: not part of the plan
+      progress.rollen[role] = file;
+    }
+    const content = await text(file);
+    const befunde = findingsOf(r.report, content);
+    const old = progress.laeufe[role];
+    progress.laeufe[role] = { datei: file, hash: fingerprint(content), zeit: new Date().toISOString(), befunde,
+      vorher: old && old.datei === file ? old.befunde : null };
+    await save();
+    const tasks = openTasks(progress, role).length;
+    const box = h("div", { class: "form" }, notice(`Im Fahrplan stehen daraus ${tasks} ${tasks === 1 ? "Aufgabe" : "Aufgaben"}.`, { sub: "Befunde und offene Platzhalter sind dort nach Kapitel und Art gebündelt." }));
+    box.firstChild.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Zu den Aufgaben", onclick: () => showPhase(role === "antrag" ? "antrag" : "pruefen") })));
+    if (old && old.datei === file) box.append(compareBlock(old.befunde, befunde, file));
+    return box;
+  }
+
+  async function exportProject() {
+    const url = URL.createObjectURL(new Blob([await backend.exportProject()], { type: "application/json" }));
+    h("a", { href: url, download: `fisi-projekt-${new Date().toISOString().slice(0, 10)}.json` }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  }
+
+  return { viewPlan, viewIntake, phasePane, afterRun, exportProject, reset, load };
+}

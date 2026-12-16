@@ -5,6 +5,7 @@
  * @typedef {Object} Capabilities
  * @property {boolean} ai             runs with Claude (prompt, startRun, runStatus, cancelRun)
  * @property {boolean} projectFolder  project is a folder on disk (setProject); otherwise files are added to the browser
+ * @property {boolean} guide          plan, next step and tasks (guide, progress, exportProject …)
  * @property {string[]} actions       local actions runScript accepts
  */
 
@@ -66,6 +67,11 @@
  * @property {(path: string) => Promise<string>} [fileText]                    only without can.projectFolder
  * @property {(path: string) => Promise<void>} [removeFile]                    only without can.projectFolder
  * @property {() => Promise<void>} [clearProject]                              only without can.projectFolder
+ * @property {() => Promise<Object>} [guide]                                   only with can.guide; checklists and deadlines of the skill
+ * @property {() => Promise<Object>} [progress]                                only with can.guide
+ * @property {(progress: Object) => Promise<void>} [saveProgress]              only with can.guide
+ * @property {() => Promise<string>} [exportProject]                           only with can.guide; files, progress and history as one text
+ * @property {(file: File, replace?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing
  * @property {(request: Object) => Promise<string>} [prompt]                   only with can.ai
  * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
  * @property {(id: string, since: number) => Promise<Object>} [runStatus]      only with can.ai

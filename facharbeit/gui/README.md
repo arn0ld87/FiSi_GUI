@@ -58,6 +58,7 @@ python3 gui/tests/test_gui.py
 python3 gui/tests/test_haertung.py
 node gui/tests/test_md.mjs
 python3 gui/build_web.py && node gui/tests/test_web.mjs   # Web-Version gegen python3
+node gui/tests/test_guide.mjs                             # Führung: Aufgaben, Projektakte, Export
 ```
 
 Die HTTP-Tests nutzen ein Fake-`claude`; es entstehen keine Kosten.

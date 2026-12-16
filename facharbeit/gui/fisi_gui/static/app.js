@@ -1,8 +1,11 @@
 import { FileExistsError, loadBackend } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
+import { createGuide } from "./guide/view.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
+/** Guide of the web version; null where the backend has none. */
+let guide = null;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
@@ -95,6 +98,7 @@ const MATERIAL = [
   { view: "library", label: "Nachschlagen", icon: "book", sub: "Lernbeispiele und Referenzen des Skills lesen" },
   { view: "history", label: "Verlauf", icon: "clock", sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
 ];
+const PLAN_VIEW = { view: "plan", label: "Fahrplan", sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen" };
 const setupView = () => ({ view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub });
 const TOOLS = [
   ["claude", "Claude Code", "Alle Aufgaben „Mit Claude“. Ohne Claude Code kannst Du den Prompt kopieren."],
@@ -111,7 +115,7 @@ function offered(info) {
   const modes = backend.can.ai ? info.modes : [];
   const known = (keys, list) => keys.filter(k => list.some(x => x.key === k));
   const phases = info.phases.map(p => ({ ...p, actions: known(p.actions, actions), modes: known(p.modes, modes) }))
-    .filter(p => p.actions.length || p.modes.length);
+    .filter(p => p.actions.length || p.modes.length || backend.can.guide);
   return { ...info, actions, modes, phases };
 }
 
@@ -455,6 +459,10 @@ function buildActionPane(key) {
       const ctx = { file: params.file || "", time: null };
       result.replaceChildren(renderScriptResult(r, ctx));
       rememberMarkers(r, params.file);
+      if (guide) {
+        const extra = await guide.afterRun(key, params.file, r).catch(e => { console.error("guide", e); return null; });
+        if (extra) result.firstChild.after(extra);
+      }
       if (key === "export" && r.exit_code === 0) { await refreshFiles(); toast("Export geschrieben"); }
       result.firstChild.scrollIntoView({ block: "nearest" });
     } catch (e) {
@@ -712,6 +720,7 @@ function markSelected(id) {
 
 // ------------------------------------------------------------------ view: phase
 function paneFor(toolId) {
+  if (toolId.startsWith("g:")) return guide.phasePane(toolId.slice(2));   // always fresh: progress changes elsewhere
   if (!state.panes.has(toolId)) {
     const [kind, key] = toolId.split(":");
     state.panes.set(toolId, kind === "a" ? buildActionPane(key) : buildModePane(key));
@@ -723,7 +732,7 @@ function paneFor(toolId) {
 function openTool(toolId) {
   const current = phase(state.view.replace("phase:", ""));
   const [kind, key] = toolId.split(":");
-  const inPhase = p => (kind === "a" ? p.actions : p.modes).includes(key);
+  const inPhase = p => (kind === "g" ? p.key === key : (kind === "a" ? p.actions : p.modes).includes(key));
   if (!current || !inPhase(current)) {
     const target = state.info.phases.find(inPhase);
     if (!target) return;
@@ -738,9 +747,11 @@ function openTool(toolId) {
 
 function viewPhase(p) {
   const list = h("div", { "aria-label": `Aufgaben in ${p.label}` });
-  const ids = [...p.actions.map(k => `a:${k}`), ...p.modes.map(k => `m:${k}`)];
+  const ids = [...(guide ? [`g:${p.key}`] : []), ...p.actions.map(k => `a:${k}`), ...p.modes.map(k => `m:${k}`)];
   const selected = ids.includes(state.selected[p.key]) ? state.selected[p.key] : ids[0];
   state.selected[p.key] = selected;
+  if (ids.length === 1) { mount(null, paneFor(selected)); return; }
+  if (guide) list.append(row({ id: `g:${p.key}`, title: "Schritte", sub: "Was in dieser Phase zu tun ist", iconName: "list", selected: selected === `g:${p.key}`, onselect: () => openTool(`g:${p.key}`) }));
   if (p.actions.length) {
     list.append(h("h2", { class: "list-heading", text: "Ohne KI" }));
     for (const k of p.actions) {
@@ -971,6 +982,7 @@ function viewFiles() {
   const wipe = confirmButton("Alles löschen …", "Alle Dateien und den ganzen Verlauf aus diesem Browser löschen?", "Alles löschen", async () => {
     try {
       await backend.clearProject();
+      guide?.reset();
       state.markers.clear();
       state.panes.clear();                                  // old results show the deleted text
       await Promise.all([refreshFiles(), refreshHistory()]);
@@ -979,6 +991,31 @@ function viewFiles() {
     } catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
   });
 
+  const projectBlock = [];
+  if (guide) {
+    const importer = async (file, replace = false) => {
+      try {
+        await backend.importProject(file, replace);
+        guide.reset();
+        state.markers.clear();
+        state.panes.clear();
+        await Promise.all([refreshFiles(), refreshHistory()]);
+        viewFiles();
+        toast("Projekt geladen");
+      } catch (e) {
+        const note = notice(e.message, { error: !(e instanceof FileExistsError) });
+        if (e instanceof FileExistsError) note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Vorhandenes Projekt ersetzen", onclick: () => importer(file, true) })));
+        msg.replaceChildren(note);
+      }
+    };
+    const pick = h("input", { type: "file", accept: ".json,application/json", class: "file-input", id: "project-input",
+      onchange: ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importer(f); } });
+    projectBlock.push(h("h3", { text: "Projekt sichern und mitnehmen" }),
+      h("p", { class: "aside-line", text: "Eine Datei mit allen Dateien, Deinem Fortschritt und dem Verlauf. Damit wechselst Du das Gerät oder sicherst Deinen Stand." }),
+      h("div", { class: "actions" },
+        h("button", { type: "button", class: "btn", text: "Projekt herunterladen", onclick: () => guide.exportProject().catch(e => toast(e.message)) }),
+        h("label", { class: "btn", for: "project-input" }, pick, "Projekt laden …")));
+  }
   const { berufe, kammern } = profileBlocks(state.info.profiles);
   draw();
   mount(null, h("div", { class: "detail-inner" },
@@ -987,6 +1024,7 @@ function viewFiles() {
     drop, msg,
     h("details", { class: "more" }, h("summary", { text: "Text einfügen, zum Beispiel aus Word" }), paste),
     h("h3", { text: "Hinzugefügte Dateien" }), list,
+    ...projectBlock,
     h("h3", { text: "Wo liegen die Daten?" }),
     h("p", { class: "aside-line", text: "Dateien und Verlauf liegen nur in diesem Browser auf diesem Gerät. Es wird nichts hochgeladen. Der Browser kann den Speicher aber leeren, zum Beispiel nach längerer Pause: Behalte deshalb immer Deine Originaldatei." }),
     h("p", { class: "aside-line" }, wipe),
@@ -1149,7 +1187,9 @@ function renderChrome() {
   $("#reload-files").hidden = !backend.can.projectFolder;
   $("#add-file").hidden = backend.can.projectFolder;
   $("#project-button").title = info.project_dir;
-  $("#nav-phases").replaceChildren(...info.phases.map((p, i) => h("li", {},
+  const planItem = guide ? [h("li", {}, h("button", { type: "button", class: "side-item", dataset: { view: "plan" }, onclick: () => go("plan") },
+    icon("plan"), h("span", { text: "Fahrplan" })))] : [];
+  $("#nav-phases").replaceChildren(...planItem, ...info.phases.map((p, i) => h("li", {},
     h("button", { type: "button", class: "side-item", dataset: { view: `phase:${p.key}` }, onclick: () => go(`phase:${p.key}`) },
       h("span", { class: "step", "aria-hidden": "true", text: String(i + 1) }), h("span", { text: p.label })))));
   $("#nav-material-list").replaceChildren(...MATERIAL.map(m => h("li", {},
@@ -1168,7 +1208,7 @@ function markNav() {
 
 function go(view) {
   const p = view.startsWith("phase:") ? phase(view.slice(6)) : null;
-  const material = [...MATERIAL, setupView()].find(m => m.view === view);
+  const material = [...MATERIAL, setupView(), ...(guide ? [PLAN_VIEW] : [])].find(m => m.view === view);
   if (!p && !material) return go(`phase:${state.info.phases[0].key}`);
   state.view = view;
   $("#app").dataset.sidebar = "closed";
@@ -1180,6 +1220,7 @@ function go(view) {
   history.replaceState(null, "", `?view=${encodeURIComponent(view)}`);
   markNav();
   if (p) viewPhase(p);
+  else if (view === "plan") guide.viewPlan();
   else if (view === "templates") viewTemplates();
   else if (view === "library") viewLibrary();
   else if (view === "history") viewHistory();
@@ -1216,6 +1257,11 @@ function bindChrome() {
   try {
     backend = await loadBackend();
     state.info = offered(await backend.state());
+    if (backend.can.guide) {
+      guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,
+        openTool, go, rerender: () => go(state.view) });
+      await guide.load();
+    }
   } catch (e) {
     $("#boot").textContent = e.message;
     return;
@@ -1226,6 +1272,6 @@ function bindChrome() {
   const params = new URLSearchParams(location.search);
   const legacy = params.get("mode");
   if (legacy && mode(legacy)) { go("phase:antrag"); openTool(`m:${legacy}`); }
-  else go(params.get("view") || (backend.can.projectFolder || state.files.length ? "phase:antrag" : "setup"));
+  else go(params.get("view") || (guide ? "plan" : backend.can.projectFolder || state.files.length ? "phase:antrag" : "setup"));
   if (window.matchMedia("(min-width: 1360px)").matches) setInspector(true);
 })();
