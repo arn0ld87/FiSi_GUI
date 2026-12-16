@@ -284,7 +284,7 @@ def _stored_login_present() -> bool:
 def claude_status() -> dict:
     """Whether Claude Code can answer, without a paid request: `claude auth status`.
 
-    Runs ignore the global settings (see build_claude_cmd), so an apiKeyHelper there does not count;
+    Runs read no settings files (see build_claude_cmd), so an apiKeyHelper there does not count;
     what counts is the stored claude.ai login or an API key in the environment.
     """
     binary = claude_bin()
@@ -328,10 +328,12 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
     allowed = ["Read", "Glob", "Grep", "Skill",
                *(f"Bash(python3 {scripts}/{name} *)" for name in CLAUDE_SCRIPTS),
                f"Bash(bash {scripts}/export.sh *)"]
-    # The user's global settings (~/.claude/settings.json) stay out: an apiKeyHelper, hooks or plugins
-    # there can stall or redirect the run. Claude then always uses the stored claude.ai login.
+    # No settings file is read: not the user's (~/.claude/settings.json: an apiKeyHelper, hooks or plugins
+    # there can stall or redirect the run) and not the project folder's (.claude/settings*.json: hooks or
+    # MCP servers there would run code from a foreign folder, and `-p` shows no trust prompt).
+    # Claude then always uses the stored claude.ai login.
     cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
-           "--setting-sources", "project,local", "--add-dir", str(skill_dir)]
+           "--setting-sources", "", "--add-dir", str(skill_dir)]
     if claude_unsafe():
         cmd += ["--dangerously-skip-permissions"]
     else:

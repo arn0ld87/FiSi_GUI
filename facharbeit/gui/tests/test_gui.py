@@ -131,11 +131,12 @@ class ClaudeCmd(unittest.TestCase):
         with self.assertRaises(runner.UserError):
             runner.build_claude_cmd("claude", "hi", SKILL, "bypassPermissions", None, None)
 
-    def test_runs_ignore_global_user_settings(self):
-        # an apiKeyHelper or hooks in ~/.claude/settings.json must not stall the app's runs
+    def test_runs_read_no_settings_files(self):
+        # an apiKeyHelper in ~/.claude/settings.json stalls runs; hooks in a project's
+        # .claude/settings.json would run code from a foreign folder without a trust prompt
         for perm in ("read", "edit"):
             cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
-            self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "project,local")
+            self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
 
 
 class ClaudeStatus(unittest.TestCase):
