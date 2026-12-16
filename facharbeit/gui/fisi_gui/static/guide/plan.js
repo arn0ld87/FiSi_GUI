@@ -1,0 +1,163 @@
+// The way to the exam as steps. Every phase offers its first open step, the plan the first open one of all.
+import { findingKey, tasksOf } from "./tasks.js";
+
+const DAY = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
+
+/** @returns {Date|null} only for a real calendar day written as DD.MM.YYYY */
+export function parseDay(text) {
+  const m = DAY.exec((text || "").trim());
+  if (!m) return null;
+  const d = new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  return d.getUTCDate() === +m[1] && d.getUTCMonth() === +m[2] - 1 ? d : null;
+}
+export const isoToDay = iso => iso.split("-").reverse().join(".");
+export const dayToIso = text => { const d = parseDay(text); return d ? d.toISOString().slice(0, 10) : ""; };
+export const daysUntil = (day, today) => Math.round((day - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000);
+
+/** Exams a learner can still be heading for, the running one included. */
+export function examOptions(today) {
+  const y = today.getFullYear();
+  return [...(today.getMonth() < 2 ? [`Winter ${y - 1}/${String(y).slice(2)}`] : []),
+    `Sommer ${y}`, `Winter ${y}/${String(y + 1).slice(2)}`, `Sommer ${y + 1}`, `Winter ${y + 1}/${String(y + 2).slice(2)}`, `Sommer ${y + 2}`]
+    .filter(o => !(o === `Sommer ${y}` && today.getMonth() > 7));
+}
+
+export const isLeipzig = kammer => /\bleipzig\b/i.test(kammer || "");
+
+/**
+ * Dates of the plan. A day is either the learner's own entry or comes with its source.
+ * Anything the source only gives roughly stays "offen"; the rough wording is shown as a remark.
+ */
+export function termine(fakten, fristen) {
+  const exam = /^(Sommer|Winter) (\d{4})/.exec(fakten.pruefung.wert);
+  const known = exam && isLeipzig(fakten.kammer.wert) ? fristen.leipzig[exam[1].toLowerCase()] : null;
+  const row = (key, label, vorschlag, hinweis) => {
+    const eigen = fakten[key].wert;
+    if (eigen) return { key, label, wert: eigen, herkunft: "eigen", hinweis: "" };
+    if (vorschlag) return { key, label, wert: vorschlag, herkunft: "quelle", hinweis, quelle: known.quelle };
+    return { key, label, wert: "", herkunft: "offen", hinweis, quelle: hinweis && known ? known.quelle : undefined };
+  };
+  return [
+    row("antragsfrist", "Antrag einreichen bis", known ? `${known.antrag}${exam[2]}` : "", ""),
+    row("abgabe", "Dokumentation abgeben", "", known ? `In Leipzig ${known.abgabe}. Der genaue Tag steht im Genehmigungsbescheid.` : "Der Tag steht im Genehmigungsbescheid."),
+    row("fachgespraech", "Präsentation und Fachgespräch", "", known ? `In Leipzig ${known.fachgespraech}. Den Tag nennt die Einladung.` : "Den Tag nennt die Einladung."),
+  ];
+}
+
+const plain = text => text.replace(/\*\*|`/g, "");
+export const checklistText = plain;
+
+const visible = (progress, role) => (progress.laeufe[role]?.befunde || []).filter(b => !(b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]));
+export const openTasks = (progress, role) => tasksOf(visible(progress, role));
+// Filling gaps belongs to writing, everything else to checking.
+export const isGap = task => task.kind === "platzhalter" || task.kind === "leeres_feld";
+
+const hasFile = (ctx, name) => ctx.files.some(f => f.split("/").pop() === name);
+
+/**
+ * @typedef {Object} Step
+ * @property {string} id
+ * @property {string} titel
+ * @property {string} warum
+ * @property {string} knopf
+ * @property {Object} ziel       what the button does
+ * @property {boolean} fertig
+ * @property {boolean} [selbst]  the learner may tick it off
+ */
+
+/** @returns {Step[]} */
+function steps(key, ctx) {
+  const { fakten, progress, guide } = ctx;
+  const own = id => Boolean(progress.schritte[id]);
+  const fact = (feld, titel, warum) => ({ id: `fakt:${feld}`, titel, warum, knopf: "Angabe eintragen", ziel: { art: "angaben", feld }, fertig: Boolean(fakten[feld].wert) });
+  const confirm = (id, titel, warum, knopf) => ({ id, titel, warum, knopf, ziel: { art: "bestaetigen", id }, fertig: own(id), selbst: true });
+  const template = (id, name, titel, warum) => ({ id, titel, warum, knopf: "Vorlage öffnen", ziel: { art: "vorlage", name }, fertig: own(id) || hasFile(ctx, name), selbst: true });
+  const role = (r, titel, warum) => ({ id: `datei:${r}`, titel, warum, knopf: "Datei festlegen", ziel: { art: "rolle", rolle: r }, fertig: ctx.files.includes(progress.rollen[r]) });
+  const check = (r, was) => {
+    const lauf = progress.laeufe[r];
+    const alt = Boolean(lauf) && ctx.geaendert[r];
+    return { id: `pruefung:${r}`, titel: alt ? `${was} erneut prüfen` : `${was} prüfen lassen`,
+      warum: alt ? "Deine Datei hat sich seit der letzten Prüfung geändert. Danach siehst Du, was behoben ist." : "Das Prüfprogramm findet Lücken und Rechenfehler in wenigen Sekunden.",
+      knopf: "Zur Prüfung", ziel: { art: "pruefung", rolle: r }, fertig: Boolean(lauf) && !alt };
+  };
+  const task = (r, pick) => {
+    const open = openTasks(progress, r).filter(pick);
+    const t = open[0];
+    return { id: `aufgaben:${r}`, titel: t ? `${t.abschnitt}: ${t.titel}` : "Gefundene Aufgaben erledigen",
+      warum: t ? `${t.grund}${open.length > 1 ? ` Danach warten noch ${open.length - 1} weitere Aufgaben.` : ""}` : "",
+      knopf: "Aufgabe ansehen", ziel: { art: "aufgabe", id: t?.id }, fertig: !t };
+  };
+  const list = (phase, titel) => {
+    const items = guide.checklisten[phase];
+    const open = items.filter(i => !progress.erledigt[i.id]).length;
+    return { id: `checkliste:${phase}`, titel, warum: `Das Prüfprogramm kann nicht alles sehen. Noch ${open} von ${items.length} Punkten offen.`,
+      knopf: "Checkliste öffnen", ziel: { art: "checkliste", phase }, fertig: open === 0 };
+  };
+
+  if (key === "antrag") return [
+    fact("betrieb", "Betrieb für das Projekt klären", "Das Projekt muss echt sein und in einem Betrieb stattfinden. Ohne Betrieb gibt es kein Thema."),
+    fact("thema", "Thema finden", "Such ein Problem im Betrieb, das Du in der erlaubten Zeit selbst lösen kannst. Ein Arbeitstitel reicht."),
+    fact("kammer", "Deine Kammer eintragen", "Fristen und Vorgaben unterscheiden sich von Kammer zu Kammer."),
+    ...(termine(fakten, guide.fristen)[0].wert ? [] : [isLeipzig(fakten.kammer.wert)
+      ? fact("pruefung", "Prüfungstermin eintragen", "Daraus ergibt sich, bis wann der Antrag eingereicht sein muss.")
+      : fact("antragsfrist", "Antragsfrist eintragen", "Die Frist nennt Dir Deine Kammer, meist im Merkblatt oder in der Einladung. Das Programm schätzt sie nicht.")]),
+    role("antrag", "Projektantrag anlegen", "Nimm die Vorlage oder Deine eigene Datei. Die Vorlage sagt Dir in jedem Feld, was hineingehört."),
+    check("antrag", "Antrag"), task("antrag", () => true), list("antrag", "Checkliste für den Antrag durchgehen"),
+    confirm("antrag-eingereicht", "Antrag einreichen", "Reiche den Antrag im Portal Deiner Kammer ein und heb Dir die Bestätigung auf.", "Ja, ist eingereicht"),
+  ];
+  if (key === "durchfuehrung") return [
+    confirm("genehmigt", "Auf die Genehmigung warten", "Fang erst an, wenn der Antrag genehmigt ist. Bei einer Ablehnung nennt Dir der Bescheid, wie es weitergeht.", "Ja, ist genehmigt"),
+    fact("abgabe", "Abgabetag eintragen", "Er steht im Genehmigungsbescheid."),
+    template("tagebuch", "projekttagebuch.md", "Projekttagebuch anlegen", "Schreib jeden Tag auf, was Du wie lange gemacht hast. Daraus entstehen später Zeitvergleich und Umsetzungskapitel."),
+    template("testprotokoll", "testprotokoll.md", "Testprotokoll anlegen", "Halte Tests fest, während Du sie machst, mit Datum, Ergebnis und Screenshot. Nachträglich lassen sie sich nicht belegen."),
+    confirm("durchgefuehrt", "Projekt durchführen und abnehmen lassen", "Arbeite nach Deinem Zeitplan. Weichst Du ab, notiere warum.", "Ja, ist abgeschlossen"),
+  ];
+  if (key === "doku") return [
+    role("doku", "Dokumentation anlegen", "Nimm die Vorlage oder Deine eigene Datei. Schreib auf der Grundlage von Tagebuch und Testprotokoll."),
+    check("doku", "Dokumentation"), task("doku", isGap), list("doku", "Checkliste zum Inhalt durchgehen"),
+  ];
+  if (key === "pruefen") return [
+    role("doku", "Dokumentation festlegen", "Ohne Datei kann nichts geprüft werden."),
+    check("doku", "Dokumentation"), task("doku", () => true),
+    { id: "abgleich", titel: "Antrag und Dokumentation vergleichen", warum: "Alles, was Du im Antrag angekündigt hast, muss in der Dokumentation vorkommen oder begründet fehlen.",
+      knopf: "Abgleich öffnen", ziel: { art: "abgleich" }, fertig: progress.abgleich.length > 0 && progress.abgleich.every(a => a.stand === "erfuellt" || a.stand === "teilweise") },
+  ];
+  if (key === "abgabe") return [
+    check("doku", "Dokumentation"), list("abgabe", "Formale Checkliste durchgehen"),
+    confirm("abgegeben", "Dokumentation abgeben", "Prüfe die fertige PDF Seite für Seite, bevor Du sie hochlädst, und heb Dir die Bestätigung auf.", "Ja, ist abgegeben"),
+  ];
+  return [
+    fact("fachgespraech", "Termin eintragen", "Er steht in der Einladung Deiner Kammer."),
+    list("fachgespraech", "Präsentation vorbereiten"),
+    template("fragenkatalog", "fachgespraech-fragenkatalog.md", "Eigene Fragen sammeln", "Überleg Dir zu jeder Entscheidung die Frage „Warum so und nicht anders?“ und schreib Deine Antwort auf."),
+    confirm("geprobt", "Präsentation laut proben", "Stopp die Zeit und lass Dir von jemandem Fragen stellen.", "Ja, habe ich geprobt"),
+  ];
+}
+
+/** @returns {{key: string, label: string, steps: Step[], next: Step|null, erledigt: boolean}[]} */
+export function plan(ctx) {
+  return ctx.phases.map(p => {
+    const all = steps(p.key, ctx);
+    const skipped = Boolean(ctx.progress.phasen[p.key]);
+    const next = skipped ? null : all.find(s => !s.fertig) || null;
+    return { key: p.key, label: p.label, steps: all, next, erledigt: !next, skipped };
+  });
+}
+
+/** Lines of the proposal worth comparing: list items and figures under aims, requirements and results. */
+export function anforderungenAus(text) {
+  const out = [];
+  let wanted = 0;
+  for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r\n|\n|\r/)) {
+    const head = line.match(/^(#{1,6})\s+(.+)$/);
+    if (head) {
+      if (wanted && head[1].length > wanted) continue;
+      wanted = /ziel|anforderung|soll|ergebnis|deliverable/i.test(head[2]) ? head[1].length : 0;
+      continue;
+    }
+    const item = wanted && line.match(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/);
+    const value = item ? plain(item[1]).trim() : "";
+    if (value && !value.startsWith("[[") && !out.includes(value)) out.push(value);
+  }
+  return out;
+}

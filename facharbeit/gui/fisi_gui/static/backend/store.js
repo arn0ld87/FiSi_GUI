@@ -1,4 +1,4 @@
-// Project files and run history of the web version, kept in IndexedDB of this browser.
+// Project files, run history and progress of the web version, kept in IndexedDB of this browser.
 
 const DB_NAME = "fisi";
 const HISTORY_LIMIT = 200;          // entries kept, as in the local version
@@ -16,10 +16,13 @@ const finished = tx => new Promise((resolve, reject) => {
 let opening;
 function open() {
   opening ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB_NAME, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("files", { keyPath: "path" });
-      request.result.createObjectStore("history", { autoIncrement: true }).createIndex("id", "id", { unique: true });
+    const request = indexedDB.open(DB_NAME, 2);
+    request.onupgradeneeded = ev => {
+      if (ev.oldVersion < 1) {
+        request.result.createObjectStore("files", { keyPath: "path" });
+        request.result.createObjectStore("history", { autoIncrement: true }).createIndex("id", "id", { unique: true });
+      }
+      request.result.createObjectStore("progress");       // version 2: one record under the key "guide"
     };
     request.onsuccess = () => {
       request.result.onversionchange = () => request.result.close();
@@ -67,9 +70,25 @@ export async function putFile(path, text, replace) {
 
 export const removeFile = path => write(["files"], tx => { tx.objectStore("files").delete(path); });
 
-export const clearAll = () => write(["files", "history"], tx => {
-  tx.objectStore("files").clear();
-  tx.objectStore("history").clear();
+const ALL = ["files", "history", "progress"];
+export const clearAll = () => write(ALL, tx => { for (const name of ALL) tx.objectStore(name).clear(); });
+
+export const getProgress = async () => done((await open()).transaction("progress").objectStore("progress").get("guide"));
+export const putProgress = progress => write(["progress"], tx => { tx.objectStore("progress").put(progress, "guide"); });
+
+export async function readAll() {
+  const tx = (await open()).transaction(ALL);
+  const [files, history, progress] = await Promise.all([done(tx.objectStore("files").getAll()),
+    done(tx.objectStore("history").getAll()), done(tx.objectStore("progress").get("guide"))]);
+  return { files, history, progress };
+}
+
+/** Replaces the whole project in one step: either everything is there or nothing has changed. */
+export const replaceAll = ({ files, history, progress }) => write(ALL, tx => {
+  for (const name of ALL) tx.objectStore(name).clear();
+  for (const file of files) tx.objectStore("files").add(file);
+  for (const entry of history.slice(-HISTORY_LIMIT)) tx.objectStore("history").add(entry);
+  tx.objectStore("progress").put(progress, "guide");
 });
 
 const two = n => String(n).padStart(2, "0");

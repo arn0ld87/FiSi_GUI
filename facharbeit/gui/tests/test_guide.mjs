@@ -1,0 +1,109 @@
+// Tests of the guide logic (web version). Run: node facharbeit/gui/tests/test_guide.mjs
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
+import { plan, termine } from "../fisi_gui/static/guide/plan.js";
+import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
+import { compare, findingsOf, tasksOf } from "../fisi_gui/static/guide/tasks.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..", "..");
+const scripts = join(root, "abschlussarbeit", "scripts");
+const probe = join(root, "probelauf-8021x");
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+const checkDoc = file => JSON.parse(execFileSync("python3", [join(scripts, "check_doc.py"), file, "--json"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).toString() || "{}");
+const runDoc = (text, name) => {
+  const tmp = join(process.env.TMPDIR || "/tmp", `guide-${process.pid}-${name}.md`);
+  execFileSync("python3", ["-c", "import sys; open(sys.argv[1],'w',encoding='utf-8').write(sys.stdin.read())", tmp], { input: text });
+  try { return checkDoc(tmp); } catch (e) { return JSON.parse(e.stdout.toString()); }
+};
+const docReport = file => { try { return checkDoc(file); } catch (e) { return JSON.parse(e.stdout.toString()); } };
+
+test("Probelauf: alle Befunde landen in genau einer Aufgabe", () => {
+  const file = join(probe, "projektdokumentation.md");
+  const report = docReport(file);
+  const text = readFileSync(file, "utf8");
+  const findings = findingsOf(report, text);
+  assert.equal(findings.length, report.befunde.length);
+  assert.ok(findings.length >= 100, `nur ${findings.length} Befunde`);
+  const tasks = tasksOf(findings);
+  assert.ok(tasks.length < findings.length / 2, "Befunde wurden nicht gebündelt");
+  assert.equal(tasks.reduce((n, t) => n + t.befunde.length, 0), findings.length);
+  for (const t of tasks) assert.ok(t.titel && t.grund && t.handgriff && t.abschnitt, JSON.stringify(t).slice(0, 200));
+});
+
+test("Gefüllter Platzhalter steht unter „behoben“, auch nach eingefügten Zeilen", () => {
+  const before = "# Projekt\n\n## Kapitel 1\n\nText [[OFFEN: Zielgruppe nennen]].\n\n## Kapitel 2\n\nMehr [[OFFEN: Kosten]].\n";
+  const after = "# Projekt\n\nNeue Zeile.\nNoch eine.\nUnd eine dritte.\n\n## Kapitel 1\n\nText für Auszubildende.\n\n## Kapitel 2\n\nMehr [[OFFEN: Kosten]].\n";
+  const a = findingsOf(runDoc(before, "a"), before);
+  const b = findingsOf(runDoc(after, "b"), after);
+  const diff = compare(a, b);
+  assert.ok(diff.behoben.some(x => x.befund.includes("Zielgruppe")), JSON.stringify(diff.behoben));
+  assert.ok(diff.offen.some(x => x.befund.includes("Kosten")), "Kosten muss offen bleiben");
+  assert.ok(!diff.neu.some(x => x.befund.includes("Kosten")), "verschobene Zeile darf nicht neu sein");
+});
+
+test("Projektakte: Schreiben ändert nur die betroffenen Felder", () => {
+  const akte = readFileSync(join(root, "abschlussarbeit", "templates", "projektakte.md"), "utf8");
+  const out = writeFeld(writeFeld(akte, "thema", "VLAN | Planung"), "kammer", "IHK zu Leipzig");
+  const a = akte.split("\n"), b = out.split("\n");
+  assert.equal(a.length, b.length);
+  const changed = a.map((l, i) => (l === b[i] ? null : i)).filter(i => i !== null);
+  assert.equal(changed.length, 2, `geändert: ${changed.map(i => b[i]).join(" / ")}`);
+  const read = readAkte(out);
+  assert.equal(read.thema.wert, "VLAN | Planung");
+  assert.equal(read.thema.status, "ANGABE");
+  assert.equal(writeFeld(out, "thema", "VLAN | Planung"), out, "gleicher Wert darf nichts ändern");
+  const belegt = out.replace("| VLAN \\| Planung | ANGABE |", "| VLAN \\| Planung | BELEGT |");
+  assert.equal(writeFeld(belegt, "thema", "VLAN | Planung"), belegt, "BELEGT bleibt stehen");
+  const crlf = akte.replace(/\n/g, "\r\n");
+  assert.ok(!/[^\r]\n/.test(writeFeld(crlf, "betrieb", "Musterfirma")), "Zeilenenden bleiben CRLF");
+});
+
+test("Export und Import ergeben dasselbe Projekt", () => {
+  const progress = { ...emptyProgress(), gestartet: true, rollen: { antrag: "antrag.md", doku: "" }, erledigt: { abc: true }, schritte: { genehmigt: true } };
+  const project = { files: [{ path: "antrag.md", text: "# A\nÄöü" }, { path: "ordner/b.txt", text: "b" }], progress: cleanProgress(progress),
+    history: [{ id: "1", art: "script", zeit: "2026-12-16T10:00:00Z", result: { action: "check_doc" } }] };
+  const back = unpackProject(packProject(project), p => p);
+  assert.deepEqual(back, project);
+  assert.throws(() => unpackProject("{}", p => p), /keine Projektdatei/);
+  assert.throws(() => unpackProject(packProject({ ...project, files: [project.files[0], project.files[0]] }), p => p), /doppelt/);
+});
+
+test("Fristen nur mit Quelle oder als eigene Angabe", () => {
+  const guide = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "guide.json"), "utf8"));
+  const fakten = readAkte("");
+  const empty = termine(fakten, guide.fristen);
+  assert.ok(empty.every(t => t.herkunft === "offen" && !t.wert));
+  const leipzig = readAkte(writeFeld(writeFeld("", "kammer", "IHK zu Leipzig"), "pruefung", "Sommer 2027"));
+  const t = termine(leipzig, guide.fristen);
+  assert.equal(t[0].wert, "01.03.2027");
+  assert.ok(t[0].quelle.url.startsWith("https://"));
+  assert.ok(t.slice(1).every(x => x.herkunft === "offen" && !x.wert), "Abgabe und Fachgespräch werden nie geschätzt");
+  const other = termine(readAkte(writeFeld(writeFeld("", "kammer", "IHK Berlin"), "pruefung", "Sommer 2027")), guide.fristen);
+  assert.ok(other.every(x => x.herkunft === "offen"));
+});
+
+test("Jede Phase hat einen nächsten Schritt oder ist ohne offene Schritte", () => {
+  const guide = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "guide.json"), "utf8"));
+  const phases = ["antrag", "durchfuehrung", "doku", "pruefen", "abgabe", "fachgespraech"].map(key => ({ key, label: key }));
+  const ctx = { fakten: readAkte(""), progress: emptyProgress(), guide, files: [], geaendert: {}, phases };
+  const result = plan(ctx);
+  assert.equal(result.length, 6);
+  for (const p of result) assert.ok(p.next || p.erledigt);
+  assert.equal(result[0].next.id, "fakt:betrieb");
+  const words = JSON.stringify(result).toLowerCase();
+  assert.ok(!/bestanden|abgabefertig/.test(words), "keine Zusage über das Ergebnis");
+});
+
+let failed = 0;
+for (const [name, fn] of tests) {
+  try { fn(); console.log(`ok   ${name}`); }
+  catch (e) { failed += 1; console.log(`FAIL ${name}\n     ${e.message}`); }
+}
+console.log(`${tests.length - failed}/${tests.length}`);
+process.exit(failed ? 1 : 0);

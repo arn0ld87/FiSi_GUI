@@ -26,7 +26,7 @@ Reihenfolge, keine Termine. Eine Phase gilt als fertig, wenn Tests laufen und di
 - [x] KI-Funktionen im Web ausgeblendet, ein Hinweis „KI-Funktionen folgen“
 - [ ] Beta ohne KI auf eigener Subdomain, vorgesehen `fisi.alex-schneider.dev` ([ADR 0002](docs/adr/0002-web-core-no-build-own-origin.md))
 - [ ] Danach: DOCX und PDF im Browser lesen
-- [ ] Führung für Prüflinge ohne Vorwissen: Fahrplan, nächster Schritt, Befunde als Aufgaben ([Issue #7](https://github.com/arn0ld87/FiSi_GUI/issues/7))
+- [x] Führung für Prüflinge ohne Vorwissen: Fahrplan, nächster Schritt, Befunde als Aufgaben ([Issue #7](https://github.com/arn0ld87/FiSi_GUI/issues/7))
 
 ## Phase 4 – Online mit BYOK
 
