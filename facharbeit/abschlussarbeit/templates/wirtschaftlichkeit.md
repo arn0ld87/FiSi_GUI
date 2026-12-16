@@ -23,6 +23,7 @@ Tabelle N: Projektkosten
 | Lizenzen/Abos                      |        |         |           |                |
 | Administrationsaufwand (h × Satz) |        |         |           |                |
 | Strom                              |        |         |           |                |
+| Ersatz für Verschleiß und Ausfall  |        |         |           |                |
 | **Summe**                    |        |         |           |                |
 
 ## Amortisation
