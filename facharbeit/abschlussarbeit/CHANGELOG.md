@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`_markdown.py` – schon umgewandelter Text:** Beginnt eine Datei mit `<!-- fisi:umgewandelt DOCX -->` oder `<!-- fisi:umgewandelt PDF -->`, gilt sie als aus DOCX bzw. PDF umgewandelt (gleiche Warnungen wie nach pandoc/pdftotext); die Zeile bleibt als Leerzeile, damit Zeilennummern stimmen.
+- **`_markdown.py` – Platzhalter aus Word:** pandoc schreibt `[` und `]` als `\[` und `\]`; das wird zurückgenommen, sonst fand die Prüfung keinen `[[OFFEN: …]]` in einer DOCX-Datei.
 - **`modes/redteam.md`:** Abgleich der Anforderungen aus Antrag oder Auftrag, unvollständige Kostentabellen, Widersprüche zwischen Pauschalaussage und Einzelposition; bei einem früheren Bericht zuerst „Behoben seit der letzten Runde“.
 - **`references/wirtschaftlichkeit.md`, Vorlage:** Position „Ersatz für Verschleiß und Ausfall“; fehlende Kostenarten begründen; Preise einheitlich netto oder brutto.
 - **`check_antrag.py`, `check_doc.py`, `check_pdf.py` – Dezimalkomma auf der Kommandozeile:** `--max-stunden`, `--min-pages` und `--max-pages` lehnten `15,5` mit einer englischen Meldung ab. Sie folgen jetzt derselben Zahlenregel wie der Text (`1.200` ist also 1200). Unlesbare Werte, 0 und negative Werte enden mit Exit-Code 2 und deutscher Meldung, mit `--json` als JSON. `check_pdf.py` verlangt bei Seiten weiterhin ganze Zahlen.

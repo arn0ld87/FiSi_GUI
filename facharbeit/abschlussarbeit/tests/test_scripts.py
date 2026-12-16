@@ -475,6 +475,32 @@ class CheckDocFormate(unittest.TestCase):
             self.assertTrue(r["quelle"]["konvertiert"])
             self.assertTrue(funde(r, "geheimnis."), "Klartext-Passwort auch nach DOCX-Konvertierung gefunden")
 
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_docx_platzhalter(self):
+        # pandoc schreibt [[OFFEN: …]] als \[\[OFFEN: …\]\]; die Prüfung muss die Platzhalter trotzdem finden.
+        with tempfile.TemporaryDirectory() as d:
+            md, docx = Path(d) / "t.md", Path(d) / "t.docx"
+            md.write_text("# Projekt\n\nAufwand [[OFFEN: Stunden]] und [[QUELLE: Hersteller]].\n", encoding="utf-8")
+            subprocess.run(["pandoc", str(md), "-o", str(docx)], check=True)
+            _, r = doc(docx)
+            self.assertEqual(len(funde(r, "platzhalter.")), 2)
+
+    def test_umgewandelter_text(self):
+        # Text, den die Web-Version schon aus DOCX/PDF umgewandelt hat, gilt als konvertiert.
+        with tempfile.TemporaryDirectory() as d:
+            for fmt in ("DOCX", "PDF"):
+                p = Path(d) / f"t.{fmt.lower()}.md"
+                p.write_text(f"<!-- fisi:umgewandelt {fmt} -->\n# Projekt\n\nOffen [[OFFEN: Zahl]].\n", encoding="utf-8")
+                _, r = doc(p)
+                self.assertEqual(r["quelle"]["format"], fmt)
+                self.assertTrue(r["quelle"]["konvertiert"])
+                self.assertEqual(len(r["quelle"]["warnungen"]), 2 if fmt == "PDF" else 1)
+                self.assertEqual([b["zeile"] for b in funde(r, "platzhalter.")], [4], "Zeilen zählen ab der gespeicherten Datei")
+            p = Path(d) / "mitten.md"
+            p.write_text("# Projekt\n<!-- fisi:umgewandelt PDF -->\nText\n", encoding="utf-8")
+            _, r = doc(p)
+            self.assertFalse(r["quelle"]["konvertiert"], "nur am Dateianfang")
+
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf(self):
         with tempfile.TemporaryDirectory() as d:

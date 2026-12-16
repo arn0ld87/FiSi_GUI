@@ -43,8 +43,19 @@ Quelltext: https://github.com/pyodide/pyodide/tree/{PYODIDE_VERSION}
 Enthält CPython (PSF License), https://docs.python.org/3/license.html
 """
 
+PDFJS_VERSION = "6.5.438"
+PDFJS_URL = f"https://registry.npmjs.org/pdfjs-dist/-/pdfjs-dist-{PDFJS_VERSION}.tgz"
+PDFJS_SHA512 = "vg8Pw1x+AFKy4AMDvhuWl5cOYV8d698UoEANoFFhc79hqXDnZQqnOXoxw3HG907WHOg1JYOvLhP756boddFxpA=="
+# The "legacy" build runs in older browsers too (the modern one needs Math.sumPrecise).
+PDFJS_FILES = {"pdf.min.mjs": "legacy/build/pdf.min.mjs", "pdf.worker.min.mjs": "legacy/build/pdf.worker.min.mjs",
+               "LICENSE": "LICENSE"}
+PDFJS_NOTICE = f"""pdf.js {PDFJS_VERSION} (Mozilla), unverändert aus dem npm-Paket „pdfjs-dist“, Build „legacy“.
+Lizenz: Apache License 2.0, siehe LICENSE in diesem Ordner.
+Quelltext: https://github.com/mozilla/pdf.js/tree/v{PDFJS_VERSION}
+"""
+
 SCRIPTS = ("_bericht.py", "_markdown.py", *(f"{a}.py" for a in webrun.ACTIONS))
-MODULES = ("__init__.py", "checks.py", "modes.py", "webrun.py")
+MODULES = ("__init__.py", "checks.py", "docx_md.py", "modes.py", "webrun.py")
 
 # Without AI, export and PDF a phase offers less than its usual hint promises.
 PHASE_HINTS = {"antrag": "Den Projektantrag vor dem Einreichen nachrechnen",
@@ -85,21 +96,30 @@ def app_state(skill: Path) -> dict:
     return state
 
 
-def fetch_pyodide(cache: Path) -> Path:
-    """The pinned Pyodide package, downloaded once and checked against its checksum."""
-    target = cache / f"pyodide-{PYODIDE_VERSION}"
-    if all((target / n).is_file() for n in PYODIDE_FILES):
+def fetch_package(cache: Path, label: str, url: str, sha512: str, files: dict[str, str]) -> Path:
+    """A pinned npm package, downloaded once and checked against its checksum."""
+    target = cache / url.rsplit("/", 1)[1].removesuffix(".tgz")
+    if all((target / n).is_file() for n in files):
         return target
-    print(f"Lade Pyodide {PYODIDE_VERSION} von registry.npmjs.org …", file=sys.stderr)
-    with urllib.request.urlopen(PYODIDE_URL, timeout=120) as res:  # noqa: S310 - constant https address
+    print(f"Lade {label} von registry.npmjs.org …", file=sys.stderr)
+    with urllib.request.urlopen(url, timeout=120) as res:  # noqa: S310 - constant https address
         data = res.read()
-    if base64.b64encode(hashlib.sha512(data).digest()).decode() != PYODIDE_SHA512:
-        raise SystemExit("Prüfsumme von Pyodide stimmt nicht. Nichts geschrieben.")
+    if base64.b64encode(hashlib.sha512(data).digest()).decode() != sha512:
+        raise SystemExit(f"Prüfsumme von {label} stimmt nicht. Nichts geschrieben.")
     target.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
-        for name in PYODIDE_FILES:  # read by name, so no path from the archive is ever used
-            (target / name).write_bytes(tar.extractfile(f"package/{name}").read())
+        for name, member in files.items():  # read by name, so no path from the archive is ever used
+            (target / name).write_bytes(tar.extractfile(f"package/{member}").read())
     return target
+
+
+def fetch_pyodide(cache: Path) -> Path:
+    return fetch_package(cache, f"Pyodide {PYODIDE_VERSION}", PYODIDE_URL, PYODIDE_SHA512,
+                         {n: n for n in PYODIDE_FILES})
+
+
+def fetch_pdfjs(cache: Path) -> Path:
+    return fetch_package(cache, f"pdf.js {PDFJS_VERSION}", PDFJS_URL, PDFJS_SHA512, PDFJS_FILES)
 
 
 def web_index(html: str) -> str:
@@ -111,7 +131,7 @@ def web_index(html: str) -> str:
                                 '  <meta name="fisi-backend" content="browser">')
 
 
-def build(out: Path, pyodide: Path, skill: Path = SKILL) -> None:
+def build(out: Path, pyodide: Path, pdfjs: Path, skill: Path = SKILL) -> None:
     if out.exists():
         if not (out / "skill" / "state.json").is_file() and any(out.iterdir()):
             raise SystemExit(f"{out} ist kein früherer Web-Build. Nichts gelöscht.")
@@ -138,6 +158,11 @@ def build(out: Path, pyodide: Path, skill: Path = SKILL) -> None:
         shutil.copyfile(pyodide / name, out / "pyodide" / name)
     (out / "pyodide" / "LIZENZ.txt").write_text(PYODIDE_NOTICE, encoding="utf-8")
 
+    (out / "pdfjs").mkdir()
+    for name in PDFJS_FILES:
+        shutil.copyfile(pdfjs / name, out / "pdfjs" / name)
+    (out / "pdfjs" / "LIZENZ.txt").write_text(PDFJS_NOTICE, encoding="utf-8")
+
 
 class Preview(SimpleHTTPRequestHandler):
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
@@ -154,9 +179,10 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Web-Version der FISI-Oberfläche als statische Dateien schreiben")
     ap.add_argument("--out", type=Path, default=BUILD / "web", help="Zielordner (Standard: build/web)")
     ap.add_argument("--pyodide", type=Path, help=f"Ordner mit Pyodide {PYODIDE_VERSION} statt Download")
+    ap.add_argument("--pdfjs", type=Path, help=f"Ordner mit pdf.js {PDFJS_VERSION} statt Download")
     ap.add_argument("--serve", type=int, metavar="PORT", help="danach auf 127.0.0.1 ausliefern")
     args = ap.parse_args(argv)
-    build(args.out, args.pyodide or fetch_pyodide(BUILD / "cache"))
+    build(args.out, args.pyodide or fetch_pyodide(BUILD / "cache"), args.pdfjs or fetch_pdfjs(BUILD / "cache"))
     size = sum(p.stat().st_size for p in args.out.rglob("*") if p.is_file()) / 1e6
     print(f"Geschrieben: {args.out} ({size:.1f} MB)")
     if args.serve is not None:

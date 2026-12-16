@@ -1,0 +1,236 @@
+"""DOCX to Markdown with the standard library only, so it runs in Pyodide.
+
+A .docx file is a ZIP archive with WordprocessingML. This reads the main text:
+headings, paragraphs, lists and tables. Pictures, footnotes, comments, headers
+and footers are left out and counted, so the page can say what was not checked.
+Text stays as written: nothing is escaped, so placeholders like [[OFFEN: …]]
+are found by the check scripts.
+"""
+from __future__ import annotations
+
+import io
+import re
+import zipfile
+import xml.etree.ElementTree as ET
+
+W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+MAX_UNPACKED = 50 * 1024 * 1024   # a small file must not unpack into gigabytes
+MARKER = "<!-- fisi:umgewandelt DOCX -->"
+
+
+class DocxError(Exception):
+    """The file is no readable DOCX document."""
+
+
+def _read(z: zipfile.ZipFile, name: str) -> bytes | None:
+    try:
+        info = z.getinfo(name)
+    except KeyError:
+        return None
+    if info.file_size > MAX_UNPACKED:
+        raise DocxError(f"{name} ist entpackt größer als {MAX_UNPACKED // 1024 // 1024} MB.")
+    return z.read(info)
+
+
+def _heading_styles(styles: bytes | None) -> dict[str, int]:
+    """styleId -> heading level, from the built-in names „heading 1“ … „heading 9“ and „Title“."""
+    out: dict[str, int] = {}
+    if not styles:
+        return out
+    for style in ET.fromstring(styles).iter(f"{W}style"):
+        sid = style.get(f"{W}styleId") or ""
+        name = style.find(f"{W}name")
+        label = (name.get(f"{W}val") if name is not None else "").lower()
+        m = re.fullmatch(r"heading (\d)", label)
+        if m:
+            out[sid] = int(m[1])
+        elif label == "title":
+            out[sid] = 1
+    return out
+
+
+def _ordered_lists(numbering: bytes | None) -> set[tuple[str, str]]:
+    """(numId, ilvl) of numbered lists; everything else becomes a bullet list."""
+    if not numbering:
+        return set()
+    root = ET.fromstring(numbering)
+    ordered_abstract = set()
+    for abstract in root.iter(f"{W}abstractNum"):
+        for lvl in abstract.iter(f"{W}lvl"):
+            fmt = lvl.find(f"{W}numFmt")
+            if fmt is not None and fmt.get(f"{W}val") not in (None, "bullet", "none"):
+                ordered_abstract.add((abstract.get(f"{W}abstractNumId"), lvl.get(f"{W}ilvl")))
+    out = set()
+    for num in root.iter(f"{W}num"):
+        ref = num.find(f"{W}abstractNumId")
+        if ref is None:
+            continue
+        for abstract_id, ilvl in ordered_abstract:
+            if abstract_id == ref.get(f"{W}val"):
+                out.add((num.get(f"{W}numId"), ilvl))
+    return out
+
+
+def _count(z: zipfile.ZipFile, part: str, tag: str) -> int:
+    """Real notes or comments; Word always writes two separator notes."""
+    data = _read(z, part)
+    if not data:
+        return 0
+    try:
+        root = ET.fromstring(data)
+    except ET.ParseError:
+        return 0
+    return sum(1 for el in root.iter(f"{W}{tag}") if el.get(f"{W}type") in (None, "normal"))
+
+
+def _has_text(z: zipfile.ZipFile, part: str) -> bool:
+    data = _read(z, part)
+    try:
+        return bool(data) and any((t.text or "").strip() for t in ET.fromstring(data).iter(f"{W}t"))
+    except ET.ParseError:
+        return False
+
+
+class _Converter:
+    def __init__(self, headings: dict[str, int], ordered: set[tuple[str, str]]):
+        self.headings, self.ordered = headings, ordered
+        self.lines: list[str] = []
+        self.counter: dict[tuple[str, str], int] = {}
+        self.skipped = {"bilder": 0, "geloescht": 0}
+
+    def text_of(self, node) -> str:
+        """Visible text of a paragraph or cell; deleted revisions and field codes are left out."""
+        parts: list[str] = []
+
+        def walk(el):
+            tag = el.tag
+            if tag == f"{W}del":
+                self.skipped["geloescht"] += 1
+                return
+            if tag in (f"{W}instrText", f"{W}delText"):
+                return
+            if tag == f"{W}t":
+                parts.append(el.text or "")
+            elif tag in (f"{W}tab", f"{W}ptab"):
+                parts.append(" ")
+            elif tag in (f"{W}br", f"{W}cr"):
+                parts.append(" ")
+            elif tag == f"{W}noBreakHyphen":
+                parts.append("-")
+            elif tag.endswith("}drawing") or tag.endswith("}pict"):
+                self.skipped["bilder"] += 1
+                return
+            for child in el:
+                walk(child)
+
+        walk(node)
+        return re.sub(r"[ \t]+", " ", "".join(parts)).strip()
+
+    def paragraph(self, p) -> None:
+        text = self.text_of(p)
+        ppr = p.find(f"{W}pPr")
+        style = num = None
+        if ppr is not None:
+            s = ppr.find(f"{W}pStyle")
+            style = s.get(f"{W}val") if s is not None else None
+            num = ppr.find(f"{W}numPr")
+        if not text:
+            self.blank()
+            return
+        level = self.headings.get(style or "")
+        if level:
+            self.blank()
+            self.lines.append(f"{'#' * level} {text}")
+            self.blank()
+            return
+        if num is not None:
+            ilvl_el, nid_el = num.find(f"{W}ilvl"), num.find(f"{W}numId")
+            ilvl = ilvl_el.get(f"{W}val") if ilvl_el is not None else "0"
+            nid = nid_el.get(f"{W}val") if nid_el is not None else "0"
+            if nid != "0":
+                indent = "  " * int(ilvl or 0)
+                if (nid, ilvl) in self.ordered:
+                    n = self.counter.get((nid, ilvl), 0) + 1
+                    self.counter[(nid, ilvl)] = n
+                    self.lines.append(f"{indent}{n}. {text}")
+                else:
+                    self.lines.append(f"{indent}- {text}")
+                return
+        self.blank()
+        self.lines.append(text)
+        self.blank()
+
+    def table(self, tbl) -> None:
+        rows = []
+        for tr in tbl.findall(f"{W}tr"):
+            cells = []
+            for tc in tr.findall(f"{W}tc"):
+                cells.append(" ".join(self.text_of(p) for p in tc.iter(f"{W}p") if self.text_of(p)).replace("|", "\\|"))
+            if cells:
+                rows.append(cells)
+        if not rows:
+            return
+        width = max(len(r) for r in rows)
+        rows = [r + [""] * (width - len(r)) for r in rows]
+        self.blank()
+        self.lines.append("| " + " | ".join(rows[0]) + " |")
+        self.lines.append("|" + "---|" * width)
+        for r in rows[1:]:
+            self.lines.append("| " + " | ".join(r) + " |")
+        self.blank()
+
+    def blank(self) -> None:
+        if self.lines and self.lines[-1] != "":
+            self.lines.append("")
+
+    def body(self, body) -> None:
+        for el in body:
+            if el.tag == f"{W}p":
+                self.paragraph(el)
+            elif el.tag == f"{W}tbl":
+                self.table(el)
+            elif el.tag == f"{W}sdt":
+                content = el.find(f"{W}sdtContent")
+                if content is not None:
+                    self.body(content)
+
+
+def convert(data: bytes) -> tuple[str, list[str]]:
+    """Markdown of the main text, starting with MARKER, and notes on what was left out."""
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile as exc:
+        raise DocxError("Die Datei ist kein DOCX-Dokument (kein gültiges ZIP-Archiv). Alte .doc-Dateien in Word als .docx speichern.") from exc
+    with z:
+        document = _read(z, "word/document.xml")
+        if document is None:
+            raise DocxError("Die Datei ist kein DOCX-Dokument (word/document.xml fehlt).")
+        try:
+            root = ET.fromstring(document)
+            conv = _Converter(_heading_styles(_read(z, "word/styles.xml")), _ordered_lists(_read(z, "word/numbering.xml")))
+        except ET.ParseError as exc:
+            raise DocxError(f"Das DOCX-Dokument ist beschädigt: {exc}") from exc
+        body = root.find(f"{W}body")
+        if body is None:
+            raise DocxError("Das DOCX-Dokument hat keinen Textteil.")
+        conv.body(body)
+        names = set(z.namelist())
+        counts = {kind: _count(z, part, tag) for kind, part, tag in (
+            ("fussnoten", "word/footnotes.xml", "footnote"), ("endnoten", "word/endnotes.xml", "endnote"),
+            ("kommentare", "word/comments.xml", "comment"))}
+        rand = any(_has_text(z, n) for n in names if re.fullmatch(r"word/(header|footer)\d*\.xml", n))
+    text = "\n".join(conv.lines).strip()
+    if not text:
+        raise DocxError("Das DOCX-Dokument enthält keinen Text.")
+    notes = []
+    if conv.skipped["bilder"]:
+        notes.append(f"{conv.skipped['bilder']} Bild(er) nicht übernommen; Bildbeschriftungen sind als Text da, wenn sie im Fließtext stehen.")
+    if rand:
+        notes.append("Kopf- und Fußzeilen nicht übernommen.")
+    if counts["fussnoten"] or counts["endnoten"]:
+        notes.append(f"{counts['fussnoten'] + counts['endnoten']} Fuß- oder Endnote(n) nicht übernommen.")
+    if counts["kommentare"]:
+        notes.append(f"{counts['kommentare']} Kommentar(e) nicht übernommen.")
+    if conv.skipped["geloescht"]:
+        notes.append("Gelöschter Text aus der Änderungsverfolgung nicht übernommen.")
+    return f"{MARKER}\n{text}\n", notes

@@ -1,0 +1,129 @@
+"""Tests of the DOCX converter of the web version. Run: python3 facharbeit/gui/tests/test_docx.py"""
+from __future__ import annotations
+
+import collections
+import io
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from fisi_gui import docx_md  # noqa: E402
+
+ROOT = HERE.parent.parent
+SCRIPTS = ROOT / "abschlussarbeit" / "scripts"
+PROBE = ROOT / "probelauf-8021x"
+NS = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+
+
+def p(text: str, style: str = "", num: tuple[str, str] | None = None) -> str:
+    ppr = ""
+    if style or num:
+        ppr = "<w:pPr>" + (f'<w:pStyle w:val="{style}"/>' if style else "")
+        ppr += (f'<w:numPr><w:ilvl w:val="{num[1]}"/><w:numId w:val="{num[0]}"/></w:numPr>' if num else "") + "</w:pPr>"
+    return f"<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r></w:p>"
+
+
+def docx(body: str, extra: dict[str, str] | None = None) -> bytes:
+    styles = (f'<w:styles {NS}><w:style w:styleId="berschrift1"><w:name w:val="heading 1"/></w:style>'
+              f'<w:style w:styleId="berschrift2"><w:name w:val="heading 2"/></w:style></w:styles>')
+    numbering = (f'<w:numbering {NS}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
+                 f'<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+                 f'<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", f"<w:document {NS}><w:body>{body}</w:body></w:document>")
+        z.writestr("word/styles.xml", styles)
+        z.writestr("word/numbering.xml", numbering)
+        for name, xml in (extra or {}).items():
+            z.writestr(name, xml)
+    return buf.getvalue()
+
+
+class Convert(unittest.TestCase):
+    def test_structure(self):
+        body = (p("Projektdokumentation", "berschrift1") + p("Ist-Analyse", "berschrift2") + p("Text mit [[OFFEN: Zahl]] darin.")
+                + p("erster", num=("1", "0")) + p("zweiter", num=("1", "0")) + p("Punkt", num=("2", "0"))
+                + '<w:tbl><w:tr><w:tc>' + p("Phase") + '</w:tc><w:tc>' + p("Stunden") + '</w:tc></w:tr>'
+                + '<w:tr><w:tc>' + p("Analyse | Ist") + '</w:tc><w:tc>' + p("4 h") + '</w:tc></w:tr></w:tbl>')
+        text, notes = docx_md.convert(docx(body))
+        lines = text.splitlines()
+        self.assertEqual(lines[0], docx_md.MARKER)
+        for expected in ("# Projektdokumentation", "## Ist-Analyse", "Text mit [[OFFEN: Zahl]] darin.", "1. erster", "2. zweiter",
+                         "- Punkt", "| Phase | Stunden |", "| Analyse \\| Ist | 4 h |"):
+            self.assertIn(expected, lines)
+        self.assertEqual(notes, [])
+
+    def test_left_out_parts_are_named(self):
+        body = (p("Text") + '<w:p><w:r><w:drawing/></w:r></w:p>'
+                + '<w:p><w:del><w:r><w:delText>weg</w:delText></w:r></w:del><w:r><w:t>bleibt</w:t></w:r></w:p>')
+        foot = (f'<w:footnotes {NS}><w:footnote w:type="separator" w:id="-1"/><w:footnote w:type="continuationSeparator" w:id="0"/>'
+                f'<w:footnote w:id="1"><w:p><w:r><w:t>Quelle</w:t></w:r></w:p></w:footnote></w:footnotes>')
+        header = f'<w:hdr {NS}><w:p><w:r><w:t>Kopf</w:t></w:r></w:p></w:hdr>'
+        text, notes = docx_md.convert(docx(body, {"word/footnotes.xml": foot, "word/header1.xml": header,
+                                                   "word/comments.xml": f'<w:comments {NS}><w:comment w:id="0"/></w:comments>'}))
+        self.assertIn("bleibt", text)
+        self.assertNotIn("weg", text)
+        joined = " ".join(notes)
+        for part in ("1 Bild", "Kopf- und Fußzeilen", "1 Fuß- oder Endnote", "1 Kommentar", "Gelöschter Text"):
+            self.assertIn(part, joined)
+
+    def test_empty_word_parts_give_no_notes(self):
+        foot = f'<w:footnotes {NS}><w:footnote w:type="separator" w:id="-1"/></w:footnotes>'
+        _, notes = docx_md.convert(docx(p("Text"), {"word/footnotes.xml": foot, "word/footer1.xml": f'<w:ftr {NS}><w:p/></w:ftr>'}))
+        self.assertEqual(notes, [])
+
+    def test_unreadable_input(self):
+        for data in (b"kein zip", docx(""), b"PK\x05\x06" + b"\0" * 18):
+            with self.assertRaises(docx_md.DocxError):
+                docx_md.convert(data)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("word/document.xml", "<kaputt")
+        with self.assertRaises(docx_md.DocxError):
+            docx_md.convert(buf.getvalue())
+
+    def test_unpacked_size_is_limited(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("word/document.xml", " " * (docx_md.MAX_UNPACKED + 1))
+        with self.assertRaises(docx_md.DocxError):
+            docx_md.convert(buf.getvalue())
+
+
+def check_doc(path: Path) -> dict:
+    out = subprocess.run([sys.executable, str(SCRIPTS / "check_doc.py"), str(path), "--json"], capture_output=True, text=True).stdout
+    return json.loads(out)
+
+
+@unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+class Probelauf(unittest.TestCase):
+    """The fictive documentation as Word file: the web path finds what the Markdown source has."""
+
+    def test_same_findings_as_the_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            word = Path(tmp) / "doku.docx"
+            subprocess.run(["pandoc", str(PROBE / "projektdokumentation.md"), "-o", str(word)], check=True, capture_output=True,
+                           cwd=PROBE)
+            text, _ = docx_md.convert(word.read_bytes())
+            converted = Path(tmp) / "doku.docx.md"
+            converted.write_text(text, encoding="utf-8")
+            source, web, local = check_doc(PROBE / "projektdokumentation.md"), check_doc(converted), check_doc(word)
+        count = lambda r: collections.Counter(b["regel"] for b in r["befunde"])  # noqa: E731
+        self.assertEqual(web["quelle"]["format"], "DOCX")
+        self.assertTrue(web["quelle"]["konvertiert"])
+        self.assertEqual(count(web)["platzhalter.offen"], count(source)["platzhalter.offen"])
+        self.assertEqual(count(local)["platzhalter.offen"], count(source)["platzhalter.offen"], "pandoc-Weg verliert Platzhalter")
+        # Known difference: Word adds one table, so the caption count can differ by that one.
+        self.assertLessEqual(sum((count(source) - count(web)).values()), 0)
+        self.assertLessEqual(set(count(web)) - set(count(source)), {"tabelle.ohne_beschriftung"})
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=1)

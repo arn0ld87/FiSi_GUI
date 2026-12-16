@@ -63,7 +63,7 @@
  * @property {(id: string) => Promise<Object>} historyEntry
  * @property {() => Promise<void>} clearHistory
  * @property {(path: string) => Promise<Object>} [setProject]                  only with can.projectFolder
- * @property {(file: File|{name: string, text: string}, replace?: boolean) => Promise<string>} [addFile]  only without
+ * @property {(file: File|{name: string, text: string}, replace?: boolean, onstatus?: Function) => Promise<{path: string, notes: string[]}>} [addFile]  only without
  * @property {(path: string) => Promise<string>} [fileText]                    only without can.projectFolder
  * @property {(path: string) => Promise<void>} [removeFile]                    only without can.projectFolder
  * @property {() => Promise<void>} [clearProject]                              only without can.projectFolder

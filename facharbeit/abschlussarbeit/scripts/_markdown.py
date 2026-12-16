@@ -43,6 +43,14 @@ CONVERT_WARNING = (
 )
 
 
+PDF_WARNING = "Tabellen aus PDFs erscheinen als Fließtext; Stundenangaben ohne Einheit (h, Std., Stunden) werden nicht erkannt."
+
+# Text, den ein anderes Programm (z. B. die Web-Version im Browser) schon aus DOCX oder PDF umgewandelt
+# hat, beginnt mit dieser Zeile. Er wird dann wie nach pandoc bzw. pdftotext behandelt. Die Zeile
+# bleibt als Leerzeile stehen, damit Zeilennummern zur gespeicherten Datei passen.
+UMGEWANDELT_RE = re.compile(r"\A<!-- fisi:umgewandelt (DOCX|PDF) -->[ \t]*(?=\r?\n|\Z)")
+
+
 class LoadError(Exception):
     """Eingabe nicht lesbar oder Konverter fehlt (Exit-Code 2)."""
 
@@ -254,6 +262,11 @@ def lade(path: Path) -> Dokument:
             text = path.read_text(encoding="utf-8-sig")
             if not text.strip():
                 raise LoadError(f"{path.name} ist leer.")
+            m = UMGEWANDELT_RE.match(text)
+            if m:
+                fmt = m[1]
+                warn = [CONVERT_WARNING.format(fmt=fmt)] + ([PDF_WARNING] if fmt == "PDF" else [])
+                return Dokument(text[m.end():], fmt, True, warn)
             return Dokument(text, suffix.lstrip(".") or "text", False)
         except UnicodeDecodeError as e:
             raise LoadError(
@@ -270,7 +283,10 @@ def lade(path: Path) -> Dokument:
         if not proc.stdout.strip():
             raise LoadError(f"{path.name}: Konvertierung ergab keinen Text.")
         fmt = suffix.lstrip(".").upper()
-        return Dokument(proc.stdout, fmt, True, [CONVERT_WARNING.format(fmt=fmt)])
+        # pandoc schreibt „[“ und „]“ im Text als „\[“ und „\]“; ohne Rücknahme fände die Prüfung
+        # keinen Platzhalter [[OFFEN: …]] aus einem Word-Dokument.
+        text = re.sub(r"\\([\[\]])", r"\1", proc.stdout)
+        return Dokument(text, fmt, True, [CONVERT_WARNING.format(fmt=fmt)])
     if suffix in PDF_SUFFIXES:
         if not shutil.which("pdftotext"):
             raise LoadError("pdftotext fehlt – PDF kann nicht gelesen werden (brew install poppler).")
@@ -284,7 +300,7 @@ def lade(path: Path) -> Dokument:
             )
         return Dokument(proc.stdout, "PDF", True, [
             CONVERT_WARNING.format(fmt="PDF"),
-            "Tabellen aus PDFs erscheinen als Fließtext; Stundenangaben ohne Einheit (h, Std., Stunden) werden nicht erkannt.",
+            PDF_WARNING,
         ])
     raise LoadError(f"Dateiformat {suffix or '(ohne Endung)'} wird nicht unterstützt. "
                     "Unterstützt: .md, .txt, .docx, .odt, .rtf, .html, .pdf (mit Textebene).")

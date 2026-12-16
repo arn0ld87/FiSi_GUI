@@ -937,8 +937,13 @@ function viewFiles() {
   const add = async (files, replace = false) => {
     const added = [];
     const notes = [];
+    const converted = [];
     for (const file of files) {
-      try { added.push(await backend.addFile(file, replace)); }
+      try {
+        const res = await backend.addFile(file, replace, status => msg.replaceChildren(notice(status)));
+        added.push(res.path);
+        if (res.notes.length) converted.push(notice(`${file.name} → ${res.path}`, { sub: res.notes.join(" ") }));
+      }
       catch (e) {
         const note = notice(e.message, { error: !(e instanceof FileExistsError) });
         if (e instanceof FileExistsError) {
@@ -955,16 +960,16 @@ function viewFiles() {
       const first = state.info.phases[0];
       const ok = notice(replace ? `Ersetzt: ${added[0]}` : `Hinzugefügt: ${added.join(", ")}`, { sub: "Oben in der Leiste ist die Datei schon gewählt." });
       ok.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: `Weiter zu „${first.label}“`, onclick: () => go(`phase:${first.key}`) })));
-      notes.unshift(ok);
+      notes.unshift(ok, ...converted);
     }
     msg.replaceChildren(...notes);
     return added.length === files.length;
   };
 
-  const picker = h("input", { type: "file", multiple: true, accept: ".md,.txt,.csv,text/markdown,text/plain,text/csv", class: "file-input", id: "file-input",
+  const picker = h("input", { type: "file", multiple: true, accept: ".docx,.pdf,application/pdf,.md,.txt,.csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain,text/csv", class: "file-input", id: "file-input",
     onchange: async ev => { await add([...ev.target.files]); ev.target.value = ""; } });
   const drop = h("label", { class: "drop", for: "file-input" }, picker, icon("folder"),
-    h("span", { class: "drop-text" }, h("strong", { text: "Dateien auswählen" }), h("span", { text: "oder hierher ziehen. Möglich sind .md, .txt und .csv." })));
+    h("span", { class: "drop-text" }, h("strong", { text: "Dateien auswählen" }), h("span", { text: "oder hierher ziehen. Möglich sind Word (.docx), PDF, .md, .txt und .csv." })));
   drop.addEventListener("dragover", ev => { ev.preventDefault(); drop.classList.add("is-over"); });
   drop.addEventListener("dragleave", () => drop.classList.remove("is-over"));
   drop.addEventListener("drop", ev => { ev.preventDefault(); drop.classList.remove("is-over"); add([...ev.dataTransfer.files]); });
