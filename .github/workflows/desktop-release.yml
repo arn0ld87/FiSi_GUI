@@ -1,0 +1,58 @@
+# Unsigned desktop builds (macOS Apple Silicon, Windows, Linux) as a DRAFT release.
+# Start by pushing a tag like "desktop-v0.1.0". Publishing the draft stays a manual step.
+name: desktop-release
+
+on:
+  push:
+    tags: ["desktop-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos-latest
+            args: "--target aarch64-apple-darwin"
+          - platform: windows-latest
+            args: ""
+          - platform: ubuntu-22.04
+            args: ""
+    runs-on: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: "24"
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin' || '' }}
+      - name: Linux packages for Tauri
+        if: matrix.platform == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+      - name: Install Tauri CLI
+        working-directory: facharbeit/desktop
+        run: npm ci
+      - uses: tauri-apps/tauri-action@action-v1.0.0
+        with:
+          projectPath: facharbeit/desktop
+          tauriScript: npx tauri
+          args: ${{ matrix.args }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          releaseName: "FISI Skill Tool ${{ github.ref_name }} (unsigniert)"
+          releaseBody: |
+            Unsignierte Testversion. Beim ersten Start warnen macOS und Windows.
+            macOS: Rechtsklick auf die App, „Öffnen“. Windows: „Weitere Informationen“, „Trotzdem ausführen“.
+            Ohne KI; alle Prüfungen laufen auf dem Gerät, nichts wird hochgeladen.
+          releaseDraft: true
+          prerelease: true
+          uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}

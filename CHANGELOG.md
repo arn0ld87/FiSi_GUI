@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unveröffentlicht]
 
 ### Hinzugefügt
+- Desktop-App mit Tauri 2 (`facharbeit/desktop/`): packt die Web-Version für macOS, Windows und Linux, ohne KI. Workflow `desktop-release.yml` baut auf Tag `desktop-v*` unsignierte Installer in einen Release-Entwurf.
 - Projektdokumentation: README, PROJECT, ARCHITECTURE, API, DESIGN, ROADMAP, SECURITY, CONTRIBUTING, GLOSSARY, ADR 0001.
 - ADR 0002: Web-Kern ohne Build-Schritt, auf eigener Subdomain, neben dem lokalen Server.
 - Web-Version ohne KI (noch nicht veröffentlicht): Antrag und Dokumentation prüfen, Wirtschaftlichkeit rechnen, Vorlagen und Nachschlagen laufen ganz im Browser. Dateien und Verlauf bleiben dort und lassen sich löschen. Bauen mit `facharbeit/gui/build_web.py`.

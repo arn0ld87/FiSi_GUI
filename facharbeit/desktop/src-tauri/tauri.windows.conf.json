@@ -1,0 +1,5 @@
+{
+  "build": {
+    "beforeBuildCommand": "python ../gui/build_web.py"
+  }
+}
