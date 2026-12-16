@@ -13,6 +13,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -265,6 +266,54 @@ def claude_bin() -> str | None:
     return os.environ.get("FISI_CLAUDE_BIN") or shutil.which("claude")
 
 
+def _stored_login_present() -> bool:
+    """Whether a claude.ai login is stored, without reading it: macOS keychain item or credentials file."""
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    if (config / ".credentials.json").is_file():
+        return True
+    security = "/usr/bin/security"
+    if sys.platform == "darwin" and os.path.exists(security):
+        try:
+            return subprocess.run([security, "find-generic-password", "-s", "Claude Code-credentials"],
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=10).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+    return False
+
+
+def claude_status() -> dict:
+    """Whether Claude Code can answer, without a paid request: `claude auth status`.
+
+    Runs read no settings files (see build_claude_cmd), so an apiKeyHelper there does not count;
+    what counts is the stored claude.ai login or an API key in the environment.
+    """
+    binary = claude_bin()
+    if not binary:
+        return {"connected": False, "reason": "Claude Code ist nicht installiert."}
+    try:
+        proc = subprocess.run([binary, "auth", "status", "--json"], capture_output=True, text=True,
+                              errors="replace", stdin=subprocess.DEVNULL, timeout=15)
+        data = json.loads(proc.stdout or "{}")
+    except subprocess.TimeoutExpired:
+        return {"connected": False, "reason": "Claude Code antwortet nicht (Zeitüberschreitung)."}
+    except (OSError, json.JSONDecodeError):
+        return {"connected": False, "reason": "Claude Code meldet keinen lesbaren Anmeldestatus."}
+    if not isinstance(data, dict):
+        return {"connected": False, "reason": "Claude Code meldet keinen lesbaren Anmeldestatus."}
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return {"connected": True, "via": "API-Key aus der Umgebung"}
+    stored = data.get("storedClaudeAiLogin")
+    if stored is None:
+        # With an apiKeyHelper in the settings the CLI may report only the helper; look for the stored login itself.
+        stored = (data.get("loggedIn") and data.get("authMethod") == "claude.ai") or _stored_login_present()
+    login = stored
+    if not login:
+        return {"connected": False, "reason": "Nicht angemeldet. Im Terminal `claude` starten und `/login` ausführen."}
+    plan = data.get("subscriptionType")
+    return {"connected": True, "via": f"claude.ai-Abo ({plan})" if isinstance(plan, str) and plan else "claude.ai-Login",
+            "expires": data.get("loginExpiresAt") if isinstance(data.get("loginExpiresAt"), str) else None}
+
+
 def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
                      session_id: str | None, model: str | None) -> list[str]:
     if permission not in PERMISSIONS:
@@ -279,8 +328,12 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
     allowed = ["Read", "Glob", "Grep", "Skill",
                *(f"Bash(python3 {scripts}/{name} *)" for name in CLAUDE_SCRIPTS),
                f"Bash(bash {scripts}/export.sh *)"]
+    # No settings file is read: not the user's (~/.claude/settings.json: an apiKeyHelper, hooks or plugins
+    # there can stall or redirect the run) and not the project folder's (.claude/settings*.json: hooks or
+    # MCP servers there would run code from a foreign folder, and `-p` shows no trust prompt).
+    # Claude then always uses the stored claude.ai login.
     cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
-           "--add-dir", str(skill_dir)]
+           "--setting-sources", "", "--add-dir", str(skill_dir)]
     if claude_unsafe():
         cmd += ["--dangerously-skip-permissions"]
     else:

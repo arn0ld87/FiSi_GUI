@@ -24,6 +24,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/progress` | – | `{"progress": <Fortschritt>\|null}` aus `.fisi-verlauf/fortschritt.json` |
 | `/api/history` | – | `{"entries": [<Kurzfassung>, …]}` |
 | `/api/history/<id>` | – | Vollständiger Verlaufseintrag |
+| `/api/claude/status` | – | `{"connected": bool, "via"?, "reason"?, "expires"?}` aus `claude auth status`, ohne kostenpflichtige Anfrage. Zählt nur der gespeicherte claude.ai-Login oder `ANTHROPIC_API_KEY`, weil Läufe keine Einstellungsdateien lesen (weder global noch im Projektordner) |
 | `/api/job/<id>` | `since` (Ereignisindex, Standard 0) | Stand eines Claude-Laufs: neue Ereignisse, Status, Exit-Code |
 
 ### POST (Body: JSON, max. 1 MB)

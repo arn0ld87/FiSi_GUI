@@ -56,6 +56,7 @@ export function createBackend() {
     setProject: path => api("/api/project", { path }),
     prompt: async request => (await api("/api/prompt", request)).prompt,
     startRun: async request => (await api("/api/claude", request)).job,
+    claudeStatus: () => api("/api/claude/status"),
     runStatus: (id, since) => api(`/api/job/${q(id)}?since=${since}`),
     cancelRun: async id => { await api(`/api/job/${q(id)}/cancel`, {}); },
     // Guide: progress lives in the project folder (.fisi-verlauf/fortschritt.json); the guide writes only projektakte.md.
