@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version: Ansicht „Schreiben“ mit CodeMirror 6 (#9). Befunde von `check_antrag`/`check_doc` erscheinen nach einer Pause im Tippen am Zeilenrand, der Text wird automatisch gespeichert. CodeMirror liegt als vorgebündelte Datei unter `static/vendor/` und läuft im Shadow DOM, damit die strenge CSP bleibt ([ADR 0003](docs/adr/0003-codemirror-vendored-shadow-dom.md)).
+
 - Web-Version: Rechner für Amortisation, Projektkosten, Nutzwertanalyse und Stromkosten mit Reglern und Diagramm (#9). Die Zahlen rechnet weiter `wirtschaftlichkeit.py`; Ergebnis als Tabelle kopier- oder als Datei speicherbar, ohne Verlaufseintrag je Reglerbewegung.
 
 - Desktop-App: KI über die installierte Claude CLI des Nutzers (#8). Fehlt `python3` oder `claude`, bleibt die Web-Version ohne KI. Neuer Server-Schalter `--exit-on-eof`.

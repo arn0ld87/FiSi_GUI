@@ -2,6 +2,7 @@ import { FileExistsError, loadBackend } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
 import { createCalc } from "./calc/view.js";
+import { createEditor } from "./editor/view.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
@@ -9,6 +10,8 @@ let backend;
 let guide = null;
 /** Calculators; only where the backend writes files and calculates live. */
 let calc = null;
+/** Editor with findings at the line; same condition as the calculators. */
+let editor = null;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
@@ -102,7 +105,8 @@ const MATERIAL = [
   { view: "history", label: "Verlauf", icon: "clock", sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
 ];
 const CALC_VIEW = { view: "calc", label: "Rechner", icon: "coins", sub: "Amortisation, Kosten und Nutzwertanalyse mit Reglern" };
-const materialViews = () => (calc ? [CALC_VIEW, ...MATERIAL] : MATERIAL);
+const WRITE_VIEW = { view: "write", label: "Schreiben", icon: "pen", sub: "Antrag und Doku im Programm schreiben, Befunde an der Zeile" };
+const materialViews = () => (calc ? [WRITE_VIEW, CALC_VIEW, ...MATERIAL] : MATERIAL);
 const PLAN_VIEW = { view: "plan", label: "Fahrplan", sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen" };
 const setupView = () => ({ view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub });
 const TOOLS = [
@@ -1232,6 +1236,7 @@ function go(view) {
   if (p) viewPhase(p);
   else if (view === "plan") guide.viewPlan();
   else if (view === "calc") calc.viewCalc(state.selected.calc, row, mount);
+  else if (view === "write") editor.viewWrite().catch(e => toast(e.message));
   else if (view === "templates") viewTemplates();
   else if (view === "library") viewLibrary();
   else if (view === "history") viewHistory();
@@ -1273,7 +1278,10 @@ function bindChrome() {
         openTool, go, rerender: () => go(state.view) });
       await guide.load();
     }
-    if (backend.can.write) calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles });
+    if (backend.can.write) {
+      calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles });
+      editor = createEditor({ h, field, notice, backend, state, toast, refreshFiles, mount, row });
+    }
   } catch (e) {
     $("#boot").textContent = e.message;
     return;

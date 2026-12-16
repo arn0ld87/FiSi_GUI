@@ -187,6 +187,12 @@ export function createBackend() {
       const p = csv === undefined ? params : { ...params, file: "nutzwertanalyse.csv" };
       return (await python({ action: "wirtschaftlichkeit", params: p, files })).result;
     },
+    // Editor: check the unsaved text; no history entry per pause in typing.
+    checkText: async (action, text) => {
+      if (!["check_antrag", "check_doc"].includes(action)) throw new Error("Diese Prüfung gibt es im Editor nicht.");
+      const params = { file: "entwurf.md" };
+      return (await python({ action, params, files: { "entwurf.md": text } })).result;
+    },
     saveFile: async (path, text) => {
       const clean = cleanPath(path);
       if (!SUFFIXES.includes(suffixOf(clean))) throw new Error(`„${clean}“: dieses Format kann die Web-Version nicht speichern.`);
