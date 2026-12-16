@@ -632,3 +632,22 @@ button.finding .finding-line { color: var(--accent-text); }
 /* ---------------------------------------------------------------- editor (web version) */
 .editor-host { margin-block: var(--s-3); }
 .list-foot { padding: var(--s-3); }
+
+/* Guided application form */
+.row.antrag-sub { padding-left: 1.75rem; }
+.antrag-text { width: 100%; min-height: 9rem; font: inherit; resize: vertical; }
+.antrag-list { margin: 0.25rem 0 0.75rem 1.1rem; display: grid; gap: 0.35rem; }
+.antrag-expect { margin-bottom: 0.75rem; }
+.antrag-more { margin: 0.75rem 0; border-top: 1px solid var(--line); padding-top: 0.6rem; }
+.antrag-more > summary { cursor: pointer; color: var(--accent); }
+.antrag-plan input { width: 100%; }
+.antrag-plan td:nth-child(3) { width: 6.5rem; }
+.antrag-sum { font-family: var(--mono); margin: 0.5rem 0; }
+.antrag-sum.is-over { color: var(--always); }
+.antrag-findings:empty { display: none; }
+@media (max-width: 640px) {
+  .antrag-plan thead { display: none; }
+  .antrag-plan tr { display: grid; grid-template-columns: 1fr 5rem auto; gap: var(--s-1); padding: var(--s-2) 0; border-bottom: 1px solid var(--line-soft); }
+  .antrag-plan td { padding: 0; width: auto !important; }
+  .antrag-plan td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+}

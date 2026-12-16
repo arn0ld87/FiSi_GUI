@@ -208,6 +208,7 @@ export function createBackend() {
     },
     clearHistory: store.clearHistory,
     guide: async () => (await getStatic("guide.json")).json(),
+    antragFields: async () => (await getStatic("antrag.json")).json(),
     progress: async () => cleanProgress(await store.getProgress()),
     saveProgress: store.putProgress,
     exportProject: async () => {

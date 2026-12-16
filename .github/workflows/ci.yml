@@ -118,5 +118,7 @@ jobs:
         run: node facharbeit/gui/tests/test_calc.mjs
       - name: Editor
         run: node facharbeit/gui/tests/test_editor.mjs
+      - name: Guided application form
+        run: node facharbeit/gui/tests/test_antrag.mjs
       - name: PDF text (pdf.js against pdftotext)
         run: node facharbeit/gui/tests/test_pdf.mjs

@@ -87,13 +87,14 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 | `addFile`, `fileText`, `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
 | `prompt`, `startRun`, `runStatus`, `cancelRun` | nur bei `can.ai` |
 | `guide`, `progress`, `saveProgress`, `exportProject`, `importProject` | nur bei `can.guide` (Führung, nur im Web) |
-| `calculate`, `checkText`, `saveFile` | nur bei `can.write` (Rechner und Editor, nur im Web) |
+| `calculate`, `checkText`, `saveFile`, `antragFields` | nur bei `can.write` (Rechner, Editor und geführter Antrag, nur im Web) |
 
 - `can.actions` nennt die Aktionen, die `runScript` annimmt. Was fehlt, zeigt die Oberfläche nicht an.
 - `runScript` liefert in beiden Fällen dasselbe Ergebnis wie `/api/script`. Parameter prüfen und Ergebnis zusammenstellen macht überall `fisi_gui/checks.py`, im Browser aufgerufen über `fisi_gui/webrun.py`.
 - `guide` liefert Checklisten und Leipziger Fristen, beim Bauen aus `references/checklisten.md`, `references/ihk-anforderungen.md` und `research/quellen.md` gelesen (`fisi_gui/guide_data.py`). Ändert sich deren Form, bricht der Bau ab.
 - Der Fortschritt (`progress`) enthält keine Fakten. Fakten schreibt die Führung als Zeilen in `projektakte.md` (Status `ANGABE`, `BELEGT` setzt nur der Prüfling). Wiedererkannt wird ein Befund über Regel, Stelle und Text ohne Zahlen, nie über die Zeile. Format der Projektdatei: `{"format": "fisi-projekt", "version": 1, "dateien", "fortschritt", "verlauf"}`; ein Import ersetzt alles oder nichts.
 - `calculate(params, csv?)` rechnet `wirtschaftlichkeit` wie `runScript`, legt aber keinen Verlaufseintrag an (Rechner mit Reglern). Bei `csv` wird daraus die Datei der Nutzwertanalyse. Diagramme lesen ihre Zahlen aus der Markdown-Tabelle des Skripts, es gibt keine zweite Rechenlogik in JavaScript.
+- `antragFields()` liefert die Felder des geführten Antrags (`skill/antrag.json`, beim Bauen aus Vorlage, Leipziger Prüfkatalog und fiktivem Beispiel 4 erzeugt): Kopf, je Feld Nummer, Titel, Erwartung, Beanstandungen, Beispiel; Feld 5 mit den Phasen des Zeitplans.
 - `checkText(action, text)` prüft ungespeicherten Text mit `check_antrag` oder `check_doc`, ohne Verlaufseintrag (Editor, nach einer Pause im Tippen).
 - `saveFile(path, text)` legt eine Textdatei an oder ersetzt sie.
 - Fehler kommen als `Error` mit deutscher Meldung. `FileExistsError` heißt: Die Datei gibt es schon, erst nachfragen.

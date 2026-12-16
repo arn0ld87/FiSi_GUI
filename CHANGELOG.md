@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version: Ansicht „Antrag geführt“ (#9). Der Projektantrag entsteht Feld für Feld in der Gliederung der Skill-Vorlage; je Feld steht, was hinein gehört, woran die Leipziger Prüfer oft beanstanden und ein ausdrücklich fiktives Beispiel. Zeitplanung als Tabelle mit Live-Summe gegen den Stundenrahmen des Berufs aus der Projektakte. Gespeichert wird als `projektantrag.md`, geprüft mit `check_antrag` nach jeder Pause im Tippen, Download als Markdown. Die Felder liest `antrag_data.py` beim Bauen aus Vorlage, Prüfkatalog und Beispiel 4.
+- Fahrplan und Editor: Leere Platzhalter `[[OFFEN]]` landeten alle auf der ersten Fundstelle; jede Fundstelle zählt jetzt einzeln.
+
 - Web-Version: Ansicht „Schreiben“ mit CodeMirror 6 (#9). Befunde von `check_antrag`/`check_doc` erscheinen nach einer Pause im Tippen am Zeilenrand, der Text wird automatisch gespeichert. CodeMirror liegt als vorgebündelte Datei unter `static/vendor/` und läuft im Shadow DOM, damit die strenge CSP bleibt ([ADR 0003](docs/adr/0003-codemirror-vendored-shadow-dom.md)).
 
 - Web-Version: Rechner für Amortisation, Projektkosten, Nutzwertanalyse und Stromkosten mit Reglern und Diagramm (#9). Die Zahlen rechnet weiter `wirtschaftlichkeit.py`; Ergebnis als Tabelle kopier- oder als Datei speicherbar, ohne Verlaufseintrag je Reglerbewegung.

@@ -100,6 +100,12 @@ test("Jede Phase hat einen nächsten Schritt oder ist ohne offene Schritte", () 
   assert.ok(!/bestanden|abgabefertig/.test(words), "keine Zusage über das Ergebnis");
 });
 
+test("empty placeholders each keep their own line", () => {
+  const text = "# A\n[[OFFEN]]\n\n## B\n[[OFFEN]] und [[OFFEN]]\n## C\n[[OFFEN]]\n";
+  const report = { befunde: [], platzhalter: [{ typ: "OFFEN", text: "" }, { typ: "OFFEN", text: "" }, { typ: "OFFEN", text: "" }, { typ: "OFFEN", text: "" }] };
+  assert.deepEqual(findingsOf(report, text).map(b => b.zeile), [2, 5, 5, 7]);
+});
+
 test("Checklisten ohne Fachkürzel, Wortlaut des Skills bleibt erhalten", () => {
   const guide = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "guide.json"), "utf8"));
   const items = Object.values(guide.checklisten).flat();
@@ -127,3 +133,4 @@ for (const [name, fn] of tests) {
 }
 console.log(`${tests.length - failed}/${tests.length}`);
 process.exit(failed ? 1 : 0);
+
