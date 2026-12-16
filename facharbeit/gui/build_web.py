@@ -28,6 +28,7 @@ sys.path.insert(0, str(GUI))
 
 from fisi_gui import checks, modes, runner, webrun  # noqa: E402
 from fisi_gui.guide_data import guide_data  # noqa: E402
+from fisi_gui.antrag_data import antrag_data  # noqa: E402
 
 STATIC = GUI / "fisi_gui" / "static"
 SKILL = GUI.parent / "abschlussarbeit"
@@ -147,6 +148,7 @@ def build(out: Path, pyodide: Path, pdfjs: Path, skill: Path = SKILL) -> None:
     write_json(out / "skill" / "state.json", app_state(skill))
     write_json(out / "skill" / "library.json", library)
     write_json(out / "skill" / "guide.json", guide_data(skill))
+    write_json(out / "skill" / "antrag.json", antrag_data(skill))
     for kind, items in library.items():
         (out / "skill" / kind).mkdir()
         for item in items:

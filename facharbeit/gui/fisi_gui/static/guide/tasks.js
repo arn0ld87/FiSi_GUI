@@ -85,12 +85,17 @@ export function findingsOf(report, text) {
   // check_antrag only counts placeholders; here they are work to do like any other.
   if (!all.some(b => b.regel === "platzhalter.offen") && Array.isArray(report.platzhalter)) {
     const lines = text.split(/\r\n|\n|\r/);
+    // A line may hold several placeholders, and empty ones ("[[OFFEN]]") all look alike:
+    // each occurrence is used once, in reading order.
+    const used = new Map();
+    const free = (l, i, open) => l.split(open).length - 1 > (used.get(`${i}|${open}`) || 0);
     let from = 0;
     for (const p of report.platzhalter) {
       const open = `[[${p.typ}`;
-      let at = lines.findIndex((l, i) => i >= from && l.includes(open) && l.includes(p.text.slice(0, 30)));
-      if (at < 0) at = lines.findIndex(l => l.includes(open) && l.includes(p.text.slice(0, 30)));
-      if (at >= 0) from = at;
+      const fits = (l, i) => free(l, i, open) && l.includes(p.text.slice(0, 30));
+      let at = lines.findIndex((l, i) => i >= from && fits(l, i));
+      if (at < 0) at = lines.findIndex(fits);
+      if (at >= 0) { from = at; used.set(`${at}|${open}`, (used.get(`${at}|${open}`) || 0) + 1); }
       all.push({ regel: "platzhalter.offen", befund: `[[${p.typ}]] ${p.text}`.trim(), zeile: at < 0 ? null : at + 1, stelle: "", gewicht: "strict", stufe: "" });
     }
   }

@@ -3,6 +3,7 @@ import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
 import { createCalc } from "./calc/view.js";
 import { createEditor } from "./editor/view.js";
+import { createAntrag } from "./antrag/view.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
@@ -12,6 +13,7 @@ let guide = null;
 let calc = null;
 /** Editor with findings at the line; same condition as the calculators. */
 let editor = null;
+let antrag = null;
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
@@ -106,7 +108,8 @@ const MATERIAL = [
 ];
 const CALC_VIEW = { view: "calc", label: "Rechner", icon: "coins", sub: "Amortisation, Kosten und Nutzwertanalyse mit Reglern" };
 const WRITE_VIEW = { view: "write", label: "Schreiben", icon: "pen", sub: "Antrag und Doku im Programm schreiben, Befunde an der Zeile" };
-const materialViews = () => (calc ? [WRITE_VIEW, CALC_VIEW, ...MATERIAL] : MATERIAL);
+const ANTRAG_VIEW = { view: "antrag-form", label: "Antrag geführt", icon: "list", sub: "Projektantrag Feld für Feld, mit Erwartung der IHK und Live-Summe" };
+const materialViews = () => (calc ? [ANTRAG_VIEW, WRITE_VIEW, CALC_VIEW, ...MATERIAL] : MATERIAL);
 const PLAN_VIEW = { view: "plan", label: "Fahrplan", sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen" };
 const setupView = () => ({ view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub });
 const TOOLS = [
@@ -1237,6 +1240,7 @@ function go(view) {
   else if (view === "plan") guide.viewPlan();
   else if (view === "calc") calc.viewCalc(state.selected.calc, row, mount);
   else if (view === "write") editor.viewWrite().catch(e => toast(e.message));
+  else if (view === "antrag-form") antrag.viewAntrag().catch(e => toast(e.message));
   else if (view === "templates") viewTemplates();
   else if (view === "library") viewLibrary();
   else if (view === "history") viewHistory();
@@ -1281,6 +1285,7 @@ function bindChrome() {
     if (backend.can.write) {
       calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles });
       editor = createEditor({ h, field, notice, backend, state, toast, refreshFiles, mount, row });
+      antrag = createAntrag({ h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl });
     }
   } catch (e) {
     $("#boot").textContent = e.message;

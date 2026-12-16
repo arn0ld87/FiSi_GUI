@@ -63,6 +63,7 @@
  * @property {(params: Object, csv?: string) => Promise<ScriptResult>} [calculate]  wirtschaftlichkeit without a history entry
  * @property {(action: string, text: string) => Promise<ScriptResult>} [checkText]  check_antrag/check_doc on unsaved text, no history entry
  * @property {(path: string, text: string) => Promise<string>} [saveFile]  creates or replaces a text file; returns its path
+ * @property {() => Promise<Object>} [antragFields]  fields of the guided application form (antrag.json); only with can.write
  * @property {() => Promise<Object[]>} history
  * @property {(id: string) => Promise<Object>} historyEntry
  * @property {() => Promise<void>} clearHistory
