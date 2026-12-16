@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`wirtschaftlichkeit.py strom`:** kWh und Preis in deutscher Schreibweise (1.576,8 kWh × 0,32 €/kWh statt 1,576.8 und 0.32).
 - **`_markdown.py` – schon umgewandelter Text:** Beginnt eine Datei mit `<!-- fisi:umgewandelt DOCX -->` oder `<!-- fisi:umgewandelt PDF -->`, gilt sie als aus DOCX bzw. PDF umgewandelt (gleiche Warnungen wie nach pandoc/pdftotext); die Zeile bleibt als Leerzeile, damit Zeilennummern stimmen.
 - **`_markdown.py` – Platzhalter aus Word:** pandoc schreibt `[` und `]` als `\[` und `\]`; das wird zurückgenommen, sonst fand die Prüfung keinen `[[OFFEN: …]]` in einer DOCX-Datei.
 - **`modes/redteam.md`:** Abgleich der Anforderungen aus Antrag oder Auftrag, unvollständige Kostentabellen, Widersprüche zwischen Pauschalaussage und Einzelposition; bei einem früheren Bericht zuerst „Behoben seit der letzten Runde“.

@@ -87,18 +87,16 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 | `addFile`, `fileText`, `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
 | `prompt`, `startRun`, `runStatus`, `cancelRun` | nur bei `can.ai` |
 | `guide`, `progress`, `saveProgress`, `exportProject`, `importProject` | nur bei `can.guide` (Führung, nur im Web) |
+| `calculate`, `saveFile` | nur bei `can.write` (Rechner und Editor, nur im Web) |
 
 - `can.actions` nennt die Aktionen, die `runScript` annimmt. Was fehlt, zeigt die Oberfläche nicht an.
 - `runScript` liefert in beiden Fällen dasselbe Ergebnis wie `/api/script`. Parameter prüfen und Ergebnis zusammenstellen macht überall `fisi_gui/checks.py`, im Browser aufgerufen über `fisi_gui/webrun.py`.
 - `guide` liefert Checklisten und Leipziger Fristen, beim Bauen aus `references/checklisten.md`, `references/ihk-anforderungen.md` und `research/quellen.md` gelesen (`fisi_gui/guide_data.py`). Ändert sich deren Form, bricht der Bau ab.
 - Der Fortschritt (`progress`) enthält keine Fakten. Fakten schreibt die Führung als Zeilen in `projektakte.md` (Status `ANGABE`, `BELEGT` setzt nur der Prüfling). Wiedererkannt wird ein Befund über Regel, Stelle und Text ohne Zahlen, nie über die Zeile. Format der Projektdatei: `{"format": "fisi-projekt", "version": 1, "dateien", "fortschritt", "verlauf"}`; ein Import ersetzt alles oder nichts.
+- `calculate(params, csv?)` rechnet `wirtschaftlichkeit` wie `runScript`, legt aber keinen Verlaufseintrag an (Rechner mit Reglern). Bei `csv` wird daraus die Datei der Nutzwertanalyse. Diagramme lesen ihre Zahlen aus der Markdown-Tabelle des Skripts, es gibt keine zweite Rechenlogik in JavaScript.
+- `saveFile(path, text)` legt eine Textdatei an oder ersetzt sie.
 - Fehler kommen als `Error` mit deutscher Meldung. `FileExistsError` heißt: Die Datei gibt es schon, erst nachfragen.
 
-### BYOK im Browser-Backend (geplant, Stufe 3)
+### KI
 
-- Endpunkt: `POST https://api.anthropic.com/v1/messages`, Streaming über Server-Sent Events.
-- Header: `x-api-key`, `anthropic-version`, `content-type: application/json`, `anthropic-dangerous-direct-browser-access: true`.
-- Systemprompt: `SKILL.md` + `commands/fisi-<modus>.md`; Datei des Prüflings als Inhalt der Nutzernachricht.
-- Werkzeuge (Tool Use) statt Claude-Code-Tools: `read_project_file`, `read_skill_reference`, `run_check_script`, `propose_edit` (Änderung wird angezeigt und erst nach Bestätigung angewandt).
-- Modellwahl in der UI; Standardmodell und Preise nicht fest im Code verdrahten, sondern konfigurierbar halten.
-- Schlüssel: nur auf Wunsch gespeichert (`localStorage`), sonst nur im Speicher der Sitzung; Löschen-Knopf in den Einstellungen.
+Entschieden in #8: KI nur über die installierte Claude CLI des Nutzers (lokale Version und Desktop-App, eigenes Login und Abo). Die Web-Version und die iPhone-App bleiben ohne KI; es gibt keinen API-Schlüssel im Browser.

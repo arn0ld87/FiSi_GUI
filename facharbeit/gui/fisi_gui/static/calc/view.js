@@ -1,0 +1,286 @@
+// Calculators of the web version: sliders and tables, results always from wirtschaftlichkeit.py.
+// The numbers in the chart are read back from the script's own Markdown table, so there is one
+// source of truth for every figure the learner copies into the documentation.
+
+/** German number for the script: no thousands separator, decimal comma. */
+export const de = n => String(n).replace(".", ",");
+
+/** "−1.234,56 €" / "1.234,56 €" → number; null if not a euro amount. */
+export function euro(cell) {
+  const m = String(cell).replace(/\*/g, "").trim().match(/^(-?[\d.]+(?:,\d+)?)\s*€$/);
+  return m ? Number(m[1].replace(/\./g, "").replace(",", ".")) : null;
+}
+
+/** Rows of the first Markdown table in the script output, cells trimmed, separator row dropped. */
+export function tableRows(stdout) {
+  return stdout.split("\n").filter(l => l.startsWith("|") && !/^\|[-|\s]+\|$/.test(l))
+    .map(l => l.slice(1, -1).split("|").map(c => c.trim()));
+}
+
+/** Only the table lines: what goes into the documentation. */
+export const tableText = stdout => stdout.split("\n").filter(l => l.startsWith("|")).join("\n");
+
+export function postenLines(rows) {
+  return rows.filter(r => r.name.trim()).map(r => {
+    const name = r.name.replace(/[:\n]/g, " ").trim();
+    return r.art === "stunden" ? `${name}:${de(r.menge)}h*${de(r.satz)}` : `${name}:${de(r.betrag)}`;
+  });
+}
+
+export function nwaCsv(alts, rows) {
+  const cell = s => String(s).replace(/[;\n"]/g, " ").trim();
+  return [["Kriterium", "Gewicht", ...alts.map(cell)].join(";"),
+    ...rows.map(r => [cell(r.name), de(r.gewicht), ...r.punkte.map(de)].join(";"))].join("\n") + "\n";
+}
+
+/** Chart data per calculator, read from the script table. */
+export function chartData(sub, stdout) {
+  const rows = tableRows(stdout).slice(1);
+  if (sub === "amort") return rows.map(r => ({ label: r[0], value: euro(r[2]) })).filter(d => d.value !== null);
+  if (sub === "kosten") return rows.filter(r => !r[0].includes("Summe")).map(r => ({ label: r[0], value: euro(r[2]) })).filter(d => d.value !== null);
+  if (sub === "nwa") {
+    const head = tableRows(stdout)[0] || [];
+    const total = rows.find(r => r[0].includes("Nutzwert"));
+    if (!total) return [];
+    return total.slice(2).map((c, i) => ({ label: (head[i + 2] || "").replace(/\s*\(P \/ TN\)$/, ""), value: Number(c.replace(/\*/g, "")) }))
+      .filter(d => Number.isFinite(d.value));
+  }
+  return [];
+}
+
+const SVG = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs, text) {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+/** Bar chart; bars below zero (amortisation balance) hang from the zero line. */
+export function barChart(data, { title, unit = "" }) {
+  const W = 640, H = 220, padL = 8, padB = 28, padT = 12;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, class: "calc-chart", role: "img", "aria-label": title });
+  if (!data.length) return svg;
+  const max = Math.max(0, ...data.map(d => d.value)), min = Math.min(0, ...data.map(d => d.value));
+  const span = max - min || 1, plotH = H - padT - padB;
+  const y = v => padT + (max - v) / span * plotH;
+  const step = (W - padL * 2) / data.length, bw = Math.max(2, Math.min(48, step * 0.7));
+  svg.append(svgEl("line", { x1: padL, x2: W - padL, y1: y(0), y2: y(0), class: "calc-zero" }));
+  const every = Math.ceil(data.length / 12);
+  data.forEach((d, i) => {
+    const x = padL + i * step + (step - bw) / 2, top = y(Math.max(0, d.value)), bottom = y(Math.min(0, d.value));
+    const bar = svgEl("rect", { x, y: top, width: bw, height: Math.max(1, bottom - top), class: d.value < 0 ? "calc-bar is-neg" : "calc-bar" });
+    bar.append(svgEl("title", {}, `${d.label}: ${d.value.toLocaleString("de-DE", { maximumFractionDigits: 2 })}${unit}`));
+    svg.append(bar);
+    if (i % every === 0) svg.append(svgEl("text", { x: x + bw / 2, y: H - 8, class: "calc-label", "text-anchor": "middle" }, d.label.slice(0, 14)));
+  });
+  return svg;
+}
+
+export function createCalc(ui) {
+  const { h, field, input, notice, backend, toast, mdEl, refreshFiles } = ui;
+
+  const slider = (label, value, { min, max, step, unit = "", hint = "" }, onchange) => {
+    const num = input("", { inputmode: "decimal", value: de(value), class: "input calc-num" });
+    const range = h("input", { type: "range", min, max, step, value, class: "calc-range", "aria-label": `${label} (Regler)` });
+    const set = v => { num.value = de(v); range.value = v; onchange(v); };
+    range.addEventListener("input", () => set(Number(range.value)));
+    num.addEventListener("input", () => {
+      const v = Number(num.value.replace(/\./g, "").replace(",", "."));
+      if (Number.isFinite(v)) { range.value = v; onchange(v); }
+    });
+    return field(`${label}${unit ? ` (${unit})` : ""}`, h("div", { class: "calc-pair" }, range, num), { hint });
+  };
+
+  // One run at a time; a newer input supersedes the waiting one.
+  function liveRunner(out) {
+    let timer = 0, seq = 0;
+    return (params, csv) => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        const mine = ++seq;
+        try {
+          const r = await backend.calculate(params, csv);
+          if (mine !== seq) return;
+          out(r);
+        } catch (e) { if (mine === seq) out({ error: e.message }); }
+      }, 250);
+    };
+  }
+
+  function resultBlock(sub, title, unit, fileName) {
+    const box = h("div", { class: "calc-result", "aria-live": "polite" }, h("p", { class: "aside-line", text: "Wird gerechnet …" }));
+    let last = "";
+    const copy = h("button", { type: "button", class: "btn", text: "Tabelle kopieren", disabled: true, onclick: async () => {
+      try { await navigator.clipboard.writeText(tableText(last)); toast("Tabelle kopiert"); } catch { toast("Kopieren ging nicht. Tabelle markieren und kopieren."); }
+    } });
+    const save = h("button", { type: "button", class: "btn", text: `Als „${fileName}“ speichern`, disabled: true, onclick: async () => {
+      try {
+        await backend.saveFile(fileName, `${last.trim()}\n\n[[QUELLE: Woher stammen die angenommenen Werte?]]\n`);
+        await refreshFiles();
+        toast(`Gespeichert unter Deinen Dateien: ${fileName}`);
+      } catch (e) { toast(e.message); }
+    } });
+    const show = r => {
+      if (r.error || r.exit_code !== 0) {
+        last = "";
+        copy.disabled = save.disabled = true;
+        box.replaceChildren(notice(r.error || (r.stderr || r.stdout).trim().split("\n").pop() || r.meaning, { error: true }));
+        return;
+      }
+      last = r.stdout;
+      copy.disabled = save.disabled = false;
+      const data = chartData(sub, r.stdout);
+      box.replaceChildren(...(data.length ? [barChart(data, { title, unit })] : []), mdEl(r.stdout));
+    };
+    return { box, actions: h("div", { class: "actions" }, copy, save), show };
+  }
+
+  function amort() {
+    const p = { investition: 3710, einsparung: 385, laufend: 0, periode: "Monat" };
+    const res = resultBlock("amort", "Saldo je Periode", " €", "amortisation.md");
+    const run = liveRunner(res.show);
+    const go = () => run({ sub: "amort", investition: de(p.investition), einsparung: de(p.einsparung), laufend: de(p.laufend), periode: p.periode });
+    const per = h("select", { class: "select", name: "periode" }, ["Monat", "Quartal", "Jahr"].map(v => h("option", { value: v, text: v })));
+    per.addEventListener("change", () => { p.periode = per.value; go(); });
+    go();
+    return [h("div", { class: "fields" },
+      slider("Investition", p.investition, { min: 0, max: 50000, step: 10, unit: "€", hint: "Einmalige Kosten des Projekts" }, v => { p.investition = v; go(); }),
+      slider("Einsparung je Periode", p.einsparung, { min: 0, max: 5000, step: 5, unit: "€" }, v => { p.einsparung = v; go(); }),
+      slider("Laufende Zusatzkosten je Periode", p.laufend, { min: 0, max: 2000, step: 1, unit: "€", hint: "z. B. Lizenz, Strom, Wartung" }, v => { p.laufend = v; go(); }),
+      field("Periode", per)), res.box, res.actions];
+  }
+
+  function strom() {
+    const p = { watt: 180, preis: 0.32, stunden: 8760 };
+    const res = resultBlock("strom", "", "", "stromkosten.md");
+    const run = liveRunner(res.show);
+    const go = () => run({ sub: "strom", watt: de(p.watt), preis: de(p.preis), stunden: de(p.stunden) });
+    go();
+    return [h("div", { class: "fields" },
+      slider("Leistung", p.watt, { min: 1, max: 2000, step: 1, unit: "W" }, v => { p.watt = v; go(); }),
+      slider("Preis je kWh", p.preis, { min: 0.05, max: 0.8, step: 0.01, unit: "€", hint: "Preis aus der Stromrechnung des Betriebs; netto oder brutto einheitlich" }, v => { p.preis = v; go(); }),
+      slider("Betriebsstunden im Jahr", p.stunden, { min: 1, max: 8760, step: 1, unit: "h", hint: "Dauerbetrieb: 8760" }, v => { p.stunden = v; go(); })), res.box, res.actions];
+  }
+
+  function editableTable(columns, rows, onchange, newRow) {
+    const body = h("tbody");
+    const draw = () => body.replaceChildren(...rows.map((r, i) => h("tr", {},
+      ...columns.map(c => h("td", {}, c.cell(r, i, () => onchange()))),
+      h("td", {}, rows.length > 1 ? h("button", { type: "button", class: "btn", text: "Entfernen", onclick: () => { rows.splice(i, 1); draw(); onchange(); } }) : null))));
+    draw();
+    return h("div", { class: "calc-table" },
+      h("table", { class: "sheet-table" }, h("thead", {}, h("tr", {}, ...columns.map(c => h("th", { text: c.label })), h("th", {}))), body),
+      h("button", { type: "button", class: "btn", text: "Zeile hinzufügen", onclick: () => { rows.push(newRow()); draw(); onchange(); } }));
+  }
+
+  const textCell = (get, set, label) => (r, i, changed) => {
+    const el = input("", { value: get(r), "aria-label": `${label} Zeile ${i + 1}` });
+    el.addEventListener("input", () => { set(r, el.value); changed(); });
+    return el;
+  };
+  const numCell = (get, set, label) => (r, i, changed) => {
+    const el = input("", { value: de(get(r)), inputmode: "decimal", class: "input calc-num", "aria-label": `${label} Zeile ${i + 1}` });
+    el.addEventListener("input", () => {
+      const v = Number(el.value.replace(/\./g, "").replace(",", "."));
+      if (Number.isFinite(v)) { set(r, v); changed(); }
+    });
+    return el;
+  };
+
+  function kosten() {
+    const rows = [
+      { name: "Prüfling", art: "stunden", menge: 40, satz: 15, betrag: 0 },
+      { name: "Fachgespräche", art: "stunden", menge: 4, satz: 55, betrag: 0 },
+      { name: "Hardware", art: "betrag", menge: 0, satz: 0, betrag: 1890 },
+    ];
+    const res = resultBlock("kosten", "Kosten je Posten", " €", "projektkosten.md");
+    const run = liveRunner(res.show);
+    const go = () => {
+      const posten = postenLines(rows);
+      if (!posten.length) { res.show({ error: "Mindestens einen Posten mit Namen eintragen." }); return; }
+      run({ sub: "kosten", posten: posten.join("\n") });
+    };
+    const art = (r, i, changed) => {
+      const sel = h("select", { class: "select", "aria-label": `Art Zeile ${i + 1}` },
+        h("option", { value: "stunden", text: "Stunden × Satz" }), h("option", { value: "betrag", text: "Betrag" }));
+      sel.value = r.art;
+      sel.addEventListener("change", () => { r.art = sel.value; changed(); });
+      return sel;
+    };
+    go();
+    return [editableTable([
+      { label: "Posten", cell: textCell(r => r.name, (r, v) => { r.name = v; }, "Posten") },
+      { label: "Art", cell: art },
+      { label: "Stunden / Menge", cell: numCell(r => r.menge, (r, v) => { r.menge = v; }, "Stunden") },
+      { label: "Satz (€)", cell: numCell(r => r.satz, (r, v) => { r.satz = v; }, "Satz") },
+      { label: "Betrag (€)", cell: numCell(r => r.betrag, (r, v) => { r.betrag = v; }, "Betrag") },
+    ], rows, go, () => ({ name: "", art: "stunden", menge: 1, satz: 0, betrag: 0 })),
+    h("p", { class: "field-hint", text: "Bei „Stunden × Satz“ zählen Stunden und Satz, bei „Betrag“ nur der Betrag. Kalkulatorische Sätze mit Quelle angeben." }),
+    res.box, res.actions];
+  }
+
+  function nwa() {
+    const alts = ["Alternative A", "Alternative B"];
+    const rows = [
+      { name: "Kosten", gewicht: 40, punkte: [6, 8] },
+      { name: "Sicherheit", gewicht: 35, punkte: [9, 6] },
+      { name: "Wartungsaufwand", gewicht: 25, punkte: [7, 7] },
+    ];
+    const res = resultBlock("nwa", "Nutzwert je Alternative", "", "nutzwertanalyse.md");
+    const run = liveRunner(res.show);
+    const sum = h("p", { class: "field-hint" });
+    const go = () => {
+      const total = rows.reduce((s, r) => s + r.gewicht, 0);
+      sum.textContent = `Summe der Gewichte: ${de(total)} % (muss 100 % ergeben)`;
+      run({ sub: "nwa", skala: "1-10" }, nwaCsv(alts, rows));
+    };
+    const tableBox = h("div");
+    const drawTable = () => {
+      const scoreCols = alts.map((a, j) => ({ label: a, cell: numCell(r => r.punkte[j], (r, v) => { r.punkte[j] = v; }, a) }));
+      tableBox.replaceChildren(editableTable([
+        { label: "Kriterium", cell: textCell(r => r.name, (r, v) => { r.name = v; }, "Kriterium") },
+        { label: "Gewicht (%)", cell: numCell(r => r.gewicht, (r, v) => { r.gewicht = v; }, "Gewicht") },
+        ...scoreCols,
+      ], rows, go, () => ({ name: "", gewicht: 0, punkte: alts.map(() => 5) })));
+    };
+    const altNames = h("div", { class: "fields" }, ...alts.map((a, j) => {
+      const el = input("", { value: a });
+      el.addEventListener("input", () => { alts[j] = el.value || `Alternative ${j + 1}`; drawTable(); go(); });
+      return field(`Name Alternative ${j + 1}`, el);
+    }));
+    drawTable();
+    go();
+    return [altNames, tableBox, sum,
+      h("p", { class: "field-hint", text: "Punkte von 1 (schlecht) bis 10 (sehr gut). Gewichte und Punkte begründest Du in der Doku selbst." }),
+      res.box, res.actions];
+  }
+
+  const CALCS = [
+    { key: "amort", label: "Amortisation", sub: "Ab wann rechnet sich das Projekt?", build: amort },
+    { key: "kosten", label: "Projektkosten", sub: "Posten mit Stunden und Sätzen", build: kosten },
+    { key: "nwa", label: "Nutzwertanalyse", sub: "Alternativen nach gewichteten Kriterien", build: nwa },
+    { key: "strom", label: "Stromkosten", sub: "Betriebskosten im Jahr", build: strom },
+  ];
+
+  function viewCalc(selected, rowFn, mount) {
+    const list = h("div", { "aria-label": "Rechner" });
+    const detail = h("div", { class: "detail-inner" });
+    const open = c => {
+      ui.state.selected.calc = c.key;
+      detail.replaceChildren(h("h2", { text: c.label }), h("p", { class: "lede", text: c.sub }),
+        notice("Die Zahlen rechnet das Prüfskript nach. Die Annahmen dahinter musst Du in der Doku begründen und belegen."),
+        ...c.build());
+      list.querySelectorAll(".row").forEach(b => {
+        const on = b.dataset.id === `c:${c.key}`;
+        b.setAttribute("aria-selected", String(on));
+        b.tabIndex = on ? 0 : -1;
+      });
+    };
+    list.append(...CALCS.map(c => rowFn({ id: `c:${c.key}`, title: c.label, sub: c.sub, iconName: "coins", selected: false, onselect: () => open(c) })));
+    mount(list, detail);
+    open(CALCS.find(c => c.key === selected) || CALCS[0]);
+  }
+
+  return { viewCalc };
+}

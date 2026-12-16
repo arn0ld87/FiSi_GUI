@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version: Rechner für Amortisation, Projektkosten, Nutzwertanalyse und Stromkosten mit Reglern und Diagramm (#9). Die Zahlen rechnet weiter `wirtschaftlichkeit.py`; Ergebnis als Tabelle kopier- oder als Datei speicherbar, ohne Verlaufseintrag je Reglerbewegung.
+
 - Desktop-App: KI über die installierte Claude CLI des Nutzers (#8). Fehlt `python3` oder `claude`, bleibt die Web-Version ohne KI. Neuer Server-Schalter `--exit-on-eof`.
 
 ### Hinzugefügt

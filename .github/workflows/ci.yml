@@ -114,5 +114,7 @@ jobs:
         run: node facharbeit/gui/tests/test_web.mjs
       - name: Guide logic
         run: node facharbeit/gui/tests/test_guide.mjs
+      - name: Calculators
+        run: node facharbeit/gui/tests/test_calc.mjs
       - name: PDF text (pdf.js against pdftotext)
         run: node facharbeit/gui/tests/test_pdf.mjs

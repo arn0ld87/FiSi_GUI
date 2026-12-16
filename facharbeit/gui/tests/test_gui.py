@@ -171,7 +171,7 @@ class Scripts(unittest.TestCase):
 
     def test_electricity_price_below_one_euro(self):
         r = runner.run_script(SKILL, EXAMPLES, "wirtschaftlichkeit", {"sub": "strom", "watt": "100", "preis": "0.325"})
-        self.assertIn("0.325 €/kWh = 284,70 €", r.stdout, r.stderr)
+        self.assertIn("0,325 €/kWh = 284,70 €", r.stdout, r.stderr)
 
     def test_hours_and_pages_in_german_notation(self):
         def value(action, params, flag):

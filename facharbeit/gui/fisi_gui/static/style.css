@@ -615,3 +615,16 @@ button.finding .finding-line { color: var(--accent-text); }
   .phase-status { grid-column: 2; }
   .dates td:first-child { white-space: normal; }
 }
+
+/* ---------------------------------------------------------------- calculators (web version) */
+.calc-pair { display: grid; grid-template-columns: 1fr 7.5rem; gap: var(--s-2); align-items: center; }
+.calc-range { width: 100%; accent-color: var(--accent); }
+.calc-num { font-family: var(--mono); text-align: right; }
+.calc-table { display: grid; gap: var(--s-2); justify-items: start; max-width: 100%; overflow-x: auto; }
+.calc-table .input, .calc-table .select { min-width: 6rem; }
+.calc-result { display: grid; gap: var(--s-3); margin-block: var(--s-4) var(--s-3); }
+.calc-chart { width: 100%; max-width: 40rem; height: auto; border: 1px solid var(--line); border-radius: var(--radius); }
+.calc-bar { fill: var(--accent); }
+.calc-bar.is-neg { fill: var(--text-2); }
+.calc-zero { stroke: var(--line); stroke-width: 1; }
+.calc-label { fill: var(--text-2); font-size: 11px; font-family: var(--mono); }

@@ -120,7 +120,7 @@ export function createBackend() {
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${kind}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: false, projectFolder: false, guide: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
@@ -180,6 +180,19 @@ export function createBackend() {
       // A full or blocked store must not take the result away from the user.
       const stored = await store.addHistory(entry).catch(e => { console.error("history", e); return null; });
       return { ...entry.result, history_id: stored?.id };
+    },
+    // Live calculators: same script, no history entry per slider move. `csv` stands in for the NWA file.
+    calculate: async (params, csv) => {
+      const files = csv === undefined ? {} : { "nutzwertanalyse.csv": csv };
+      const p = csv === undefined ? params : { ...params, file: "nutzwertanalyse.csv" };
+      return (await python({ action: "wirtschaftlichkeit", params: p, files })).result;
+    },
+    saveFile: async (path, text) => {
+      const clean = cleanPath(path);
+      if (!SUFFIXES.includes(suffixOf(clean))) throw new Error(`„${clean}“: dieses Format kann die Web-Version nicht speichern.`);
+      if (new Blob([text]).size > FILE_MAX) throw new Error(`„${clean}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
+      await store.putFile(clean, text, true);
+      return clean;
     },
     history: store.historySummaries,
     historyEntry: async id => {
