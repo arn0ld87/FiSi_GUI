@@ -64,7 +64,7 @@ export function createAntrag(ui) {
         try { await backend.saveFile(name, compose(data, copyValues(values)).text, false); break; }
         catch (e) {
           if (!(e instanceof FileExistsError)) { toast(`Nicht gespeichert: ${e.message}`); go.disabled = false; return; }
-          name = freeName(name, await backend.listFiles());
+          name = freeName(OWN_PATH, await backend.listFiles());   // always "…-N.md" of the form's own name, so load() finds it again
         }
       }
       await refreshFiles();
