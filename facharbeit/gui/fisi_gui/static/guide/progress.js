@@ -33,7 +33,32 @@ export function cleanProgress(raw) {
 export const packProject = ({ files, progress, history }) =>
   JSON.stringify({ format: FORMAT, version: VERSION, dateien: files, fortschritt: progress, verlauf: history }, null, 1);
 
-/** Reads an exported project. `checkPath` throws for names that are not allowed. */
+// History entries by kind ("art"). Only the fields below are kept, so nothing else (a key, an endpoint) can ride along in a backup.
+const optional = (e, key, ok) => e[key] === undefined || ok(e[key]);
+const isText = v => typeof v === "string";
+const isCode = v => Number.isInteger(v);
+const EVENT_KINDS = ["user", "text", "error", "log"];
+const ROLES_AI = ["user", "assistant"];
+const textEvent = ev => isObject(ev) && EVENT_KINDS.includes(ev.kind) && isText(ev.text) && optional(ev, "block", isText);
+const message = m => isObject(m) && ROLES_AI.includes(m.role) && isText(m.content);
+const copy = (e, keys) => Object.fromEntries(keys.filter(k => e[k] !== undefined).map(k => [k, e[k]]));
+const BASE = ["id", "art", "zeit", "key", "label", "datei", "exit_code", "kurz"];
+const baseOk = e => isObject(e) && isText(e.id) && e.id && isText(e.zeit) && ["key", "label", "datei", "kurz"].every(k => optional(e, k, isText)) && optional(e, "exit_code", isCode);
+
+const ENTRY_KINDS = {
+  // Output of a local check: params and result are kept as they are, the output must be text.
+  script: e => baseOk(e) && optional(e, "params", isObject) && isObject(e.result) && ["stdout", "stderr"].every(k => e.result[k] === undefined || isText(e.result[k]))
+    && copy(e, [...BASE, "params", "result"]),
+  // Conversation with Claude: what was said (events) and what a follow-up needs (messages, session_id).
+  claude: e => baseOk(e) && Array.isArray(e.events) && e.events.every(textEvent) && optional(e, "messages", m => Array.isArray(m) && m.every(message))
+    && optional(e, "session_id", v => v === null || isText(v))
+    && { ...copy(e, [...BASE, "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "block", "text"])) },
+};
+
+/** @returns {Object|null} the cleaned entry, or null if its kind is unknown or it is damaged */
+const cleanEntry = e => (isObject(e) && Object.hasOwn(ENTRY_KINDS, e.art) ? ENTRY_KINDS[e.art](e) || null : null);
+
+/** Reads an exported project. `skipped` counts history entries that were not taken over. `checkPath` throws for names that are not allowed. */
 export function unpackProject(text, checkPath) {
   let raw;
   try { raw = JSON.parse(text.replace(/^﻿/, "")); } catch { raw = null; }
@@ -44,8 +69,7 @@ export function unpackProject(text, checkPath) {
     return { path: checkPath(f.path), text: f.text };
   });
   if (new Set(files.map(f => f.path)).size !== files.length) throw new Error("Die Projektdatei enthält einen Dateinamen doppelt. Nichts wurde geändert.");
-  const history = (Array.isArray(raw.verlauf) ? raw.verlauf : [])
-    .filter(e => isObject(e) && e.art === "script" && typeof e.id === "string" && typeof e.zeit === "string" && isObject(e.result)
-      && ["stdout", "stderr"].every(k => e.result[k] === undefined || typeof e.result[k] === "string"));
-  return { files, progress: cleanProgress(raw.fortschritt), history: [...new Map(history.map(e => [e.id, e])).values()] };
+  const list = Array.isArray(raw.verlauf) ? raw.verlauf : [];
+  const history = list.map(cleanEntry).filter(Boolean);
+  return { files, progress: cleanProgress(raw.fortschritt), history: [...new Map(history.map(e => [e.id, e])).values()], skipped: list.length - history.length };
 }

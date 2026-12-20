@@ -76,7 +76,7 @@
  * @property {() => Promise<Object>} [progress]                                only with can.guide
  * @property {(progress: Object) => Promise<void>} [saveProgress]              only with can.guide
  * @property {() => Promise<string>} [exportProject]                           only with can.guide; files, progress and history as one text
- * @property {(file: File, replace?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing
+ * @property {(file: File, replace?: boolean, acceptSkipped?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing; throws SkippedEntriesError if entries would be dropped and acceptSkipped is not set
  * @property {(request: Object) => Promise<string>} [prompt]                   only with can.ai
  * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
  * @property {(id: string, since: number) => Promise<Object>} [runStatus]      only with can.ai
@@ -95,3 +95,10 @@ export async function loadBackend() {
 
 /** Error the UI can react to: the file is already there. */
 export class FileExistsError extends Error {}
+/** An imported project holds history entries that cannot be taken over; `count` of them. Thrown before anything is replaced. */
+export class SkippedEntriesError extends Error {
+  constructor(count) {
+    super(`Die Projektdatei enthält ${count} ${count === 1 ? "Verlaufseintrag" : "Verlaufseinträge"}, ${count === 1 ? "den" : "die"} diese Oberfläche nicht lesen kann. ${count === 1 ? "Er würde" : "Sie würden"} nicht übernommen.`);
+    this.count = count;
+  }
+}

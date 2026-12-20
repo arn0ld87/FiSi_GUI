@@ -1,4 +1,4 @@
-import { FileExistsError, loadBackend } from "./backend/backend.js";
+import { FileExistsError, SkippedEntriesError, loadBackend } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
 import { createCalc } from "./calc/view.js";
@@ -1043,9 +1043,9 @@ function viewFiles() {
 
   const projectBlock = [];
   if (guide) {
-    const importer = async (file, replace = false) => {
+    const importer = async (file, replace = false, acceptSkipped = false) => {
       try {
-        await backend.importProject(file, replace);
+        await backend.importProject(file, replace, acceptSkipped);
         guide.reset();
         state.markers.clear();
         state.panes.clear();
@@ -1053,8 +1053,12 @@ function viewFiles() {
         viewFiles();
         toast("Projekt geladen");
       } catch (e) {
-        const note = notice(e.message, { error: !(e instanceof FileExistsError) });
-        if (e instanceof FileExistsError) note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Vorhandenes Projekt ersetzen", onclick: () => importer(file, true) })));
+        const asks = e instanceof FileExistsError || e instanceof SkippedEntriesError;
+        const note = notice(e.message, { error: !asks });
+        if (e instanceof SkippedEntriesError) {
+          note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Trotzdem laden", onclick: () => importer(file, replace, true) }),
+            " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: () => { msg.replaceChildren(); toast("Nichts geändert"); } })));
+        } else if (e instanceof FileExistsError) note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Vorhandenes Projekt ersetzen", onclick: () => importer(file, true, acceptSkipped) })));
         msg.replaceChildren(note);
       }
     };

@@ -66,6 +66,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Verlauf: Sehr große Einträge und Einträge mit Unicode-Zeilentrennern gehen nicht mehr still verloren.
 - Schon der erste Klick auf einen Befund springt in der Dateivorschau zur richtigen Zeile.
 - Eine Antwort im Gespräch, die mit einem Bindestrich beginnt („- Punkt 1“), wird als Text übergeben und nicht als Option.
+- Web-Version: Die Projektsicherung behält auch die Gespräche mit Claude. Einträge, die sich nicht lesen lassen, werden vor dem Ersetzen gezählt; Abbrechen ändert nichts.
 
 ## [0.1.0] – 2026-12-16
 

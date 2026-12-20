@@ -100,7 +100,12 @@ function localTime(d = new Date()) {
 function capped(entry) {
   if (JSON.stringify(entry).length <= ENTRY_MAX) return entry;
   // A Claude conversation keeps what was said, but can no longer be continued after a reload.
-  if (entry.art === "claude") { const { messages, ...rest } = entry; return rest; }
+  if (entry.art === "claude") {
+    const { messages, ...rest } = entry;
+    const events = [...(rest.events || [])];
+    while (events.length > 1 && JSON.stringify({ ...rest, events }).length > ENTRY_MAX) events.pop();
+    return { ...rest, events };
+  }
   return { ...entry, result: { ...entry.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
 }
 
