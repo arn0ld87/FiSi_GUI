@@ -62,3 +62,30 @@ test("without facts the standard is used and named: FISI, 70 hours exceed 40", a
   const { result } = await everywhere(page, "FISI, IHK zu Leipzig", "fisi");
   await expect(result).toContainText(OVER);
 });
+
+test("single check: a click before the project file is read still uses its profile", async ({ page }) => {
+  // Reading projektakte.md takes 1.5 s once `slowAkte` is set: time enough to submit before the preset arrives.
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const real = get.call(this, key);
+      if (key !== "projektakte.md" || !window.slowAkte) return real;
+      return {
+        set onsuccess(fn) { real.onsuccess = () => setTimeout(() => { this.result = real.result; fn(); }, 1500); },
+        set onerror(fn) { real.onerror = fn; },
+      };
+    };
+  });
+  await openApp(page);
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "IHK Dresden") } });
+  await nav(page, "Antrag").click();
+  await page.locator("#file").selectOption(PATH);
+  await page.evaluate(() => { window.slowAkte = true; });
+  await page.locator("#row-a-check_antrag").click();
+  const form = page.locator("form.form").filter({ has: page.locator("select[name=beruf]") });
+  await expect(form.locator("select[name=beruf]")).toBeDisabled();     // no pick that the preset would overwrite
+  await page.getByRole("button", { name: "Antrag prüfen", exact: true }).click();
+  await expect(page.locator(".detail-inner")).toContainText("FIAE, ohne Kammerprofil", { timeout: 60_000 });
+  await expect(form.locator("select[name=beruf]")).toBeEnabled();
+  await expect(form.locator("select[name=beruf]")).toHaveValue("fiae");
+});

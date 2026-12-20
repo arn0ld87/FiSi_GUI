@@ -216,10 +216,12 @@ function actionFields(key) {
     const kammer = select("kammer", p.kammern.map(k => [k.key, k.name]), p.standard.kammer);
     // The project file decides, as in the guided form and the editor; without it the standard stays.
     if (backend.can.guide) {
-      projectProfile(backend, p).then(own => {
+      // Locked until the project file is read: no pick the preset would overwrite. Submitting waits for `preset`.
+      beruf.disabled = kammer.disabled = true;
+      beruf.preset = projectProfile(backend, p).then(own => {
         if (own.beruf) { beruf.value = own.beruf; sync(); }
         if (own.kammer) kammer.value = own.kammer;
-      }).catch(() => {});
+      }).catch(() => {}).finally(() => { beruf.disabled = kammer.disabled = false; });
     }
     return [h("div", { class: "fields" },
       field("Beruf", beruf),
@@ -483,6 +485,7 @@ function buildActionPane(key) {
   form.addEventListener("change", updateFileNotes);
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
+    await Promise.all([...form.elements].map(el => el.preset));   // a preset still loading (profile of the project file)
     const params = collect(form);
     if (needsFile(key, params)) {
       if (!state.file) {
