@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
-- **`export.sh` – fehlende Bilder:** Vor jedem Lauf prüft `check_ressourcen.py` (nur Standardbibliothek), ob alle eingebundenen lokalen Bilder da sind (`![..](pfad)` und `<img src>`, ohne URLs, Code und Kommentare). Fehlt eines, steht jede Datei mit Zeile und Pfad auf stderr, es entsteht keine Ausgabedatei, Exit 2. `export.sh` braucht damit `python3`. Verweise im Referenzstil (`![Text][marke]`) werden noch nicht geprüft.
+- **`export.sh` – fehlende Bilder:** Vor jedem Lauf prüft `check_ressourcen.py` (nur Standardbibliothek), ob alle eingebundenen lokalen Bilder da sind (`![..](pfad)` und `<img src>`, auch mit Klammern im Pfad; ohne URLs, Code und Kommentare). Fehlt eines, steht jede Datei mit Zeile und Pfad auf stderr, es entsteht keine Ausgabedatei, Exit 2. `export.sh` braucht damit `python3`. Verweise im Referenzstil (`![Text][marke]`) werden noch nicht geprüft.
 - **`wirtschaftlichkeit.py amort` – Periode genau auf der Grenze:** Mit Gleitkomma ergab z. B. 439,10 / (188,90 − 144,99) 10,000000000000002 und damit „ab Monat 11“ statt 10; die Tabelle zeigte beim Break-even „-0,00 €“. Gerechnet wird jetzt exakt (`fractions.Fraction`), die Ausgabe bleibt gleich. Neuer Regressionstest; der bewiesene Gegenpart liegt in `verified/` des GUI-Repos.
 - **`/fisi-fachgespraech`:** Prüferrollen als feste Auswahl; Auswertung mit Punkten und Note nach dem 100-Punkte-Schlüssel (Prüfungsordnung der IHK zu Leipzig, § 24, Fundstelle in `research/quellen.md`), ausdrücklich als Übungseinschätzung ohne Prognose.
 - **`wirtschaftlichkeit.py strom`:** kWh und Preis in deutscher Schreibweise (1.576,8 kWh × 0,32 €/kWh statt 1,576.8 und 0.32).

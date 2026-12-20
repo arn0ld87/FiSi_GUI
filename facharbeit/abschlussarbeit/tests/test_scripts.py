@@ -880,14 +880,14 @@ class AuditBefunde(unittest.TestCase):
             self.assertNotEqual(out.read_text(encoding="utf-8"), "ALT")
 
     # --- export.sh: fehlende Bilder (#57) ------------------------------------------------
-    PROBELAUF = ROOT.parent / "probelauf-8021x"
+    DOKU_MIT_BILDERN = ROOT / "tests" / "fixtures" / "doku-acht-abbildungen.md"   # im Skill, läuft auch ohne das Repo drumherum
     ABBILDUNGEN = ["abb1-netzplan", "abb2-anmeldeablauf", "abb3-nps-richtlinie", "abb4-zertifikatvorlage",
                    "abb5-gpo-kabelnetz", "abb6-switch-port", "abb7-ereignis-6273", "abb8-test-gaeste-vlan"]
 
     def _probelauf_kopie(self, d, mit_bildern):
-        """Doku des Beispielprojekts ohne Videos und PDFs in einen Temp-Ordner; Bilder auf Wunsch als Platzhalter."""
+        """Doku mit den acht Abbildungen des Beispielprojekts in einen Temp-Ordner; Bilder auf Wunsch als Platzhalter."""
         src = Path(d) / "doku.md"
-        shutil.copy(self.PROBELAUF / "projektdokumentation.md", src)
+        shutil.copy(self.DOKU_MIT_BILDERN, src)
         (Path(d) / "anlagen").mkdir()
         if mit_bildern:
             for n in self.ABBILDUNGEN:
@@ -927,6 +927,19 @@ class AuditBefunde(unittest.TestCase):
             self.assertEqual(r.returncode, 1, r.stderr)
             genannt = [z.split(": ", 1)[1] for z in r.stderr.splitlines() if z.startswith("Fehlende Datei")]
             self.assertEqual(genannt, ["fehlt-mit-titel.png", "fehlt-html.png"])
+
+    def test_export_bildpruefung_klammern_im_pfad_und_eingerueckter_code(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "plan(1).png").write_bytes(b"x")
+            src = Path(d) / "x.md"
+            src.write_text(
+                "# 1 Titel\n\n![da](plan(1).png) ![weg](fehlt(2).png)\n\n"
+                "Ein Beispiel für die Schreibweise:\n\n    ![im Code](fehlt-eingerueckt.png)\n\n"
+                "- Punkt\n\n    ![in der Liste](fehlt-liste.png)\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(ROOT / "scripts/check_ressourcen.py"), str(src)],
+                               capture_output=True, text=True)
+            genannt = [z.split(": ", 1)[1] for z in r.stderr.splitlines() if z.startswith("Fehlende Datei")]
+            self.assertEqual(genannt, ["fehlt(2).png", "fehlt-liste.png"])
 
 
 def doc_text(text, *extra):

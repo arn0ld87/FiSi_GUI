@@ -4,7 +4,7 @@
 Aufruf: check_ressourcen.py <datei.md>
 Gesucht wird wie bei export.sh: relative Pfade gelten ab dem Ordner der Markdown-Datei
 (pandoc --resource-path). Markdown-Bilder ![..](pfad "Titel") und <img src="..."> zählen;
-http(s):-, data:- und andere URLs, Codeblöcke, Inline-Code und Kommentare bleiben außen vor.
+http(s):-, data:- und andere URLs, Codeblöcke (auch eingerückte), Inline-Code und Kommentare bleiben außen vor.
 Exit 0 = alles da, 1 = Dateien fehlen (jede steht in einer eigenen Zeile auf stderr),
 2 = Eingabe nicht lesbar.
 """
@@ -16,8 +16,11 @@ from pathlib import Path
 
 from _markdown import LoadError, aus_text, lade
 
-# ![alt](ziel "titel") – Alt-Text darf eine Ebene eckiger Klammern enthalten; Ziel als <…> oder bis zum Leerzeichen.
-MD_BILD_RE = re.compile(r"!\[(?:[^\[\]\\]|\\.|\[[^\[\]]*\])*\]\(\s*(<[^>\n]*>|[^\s)]*)")
+# ![alt](ziel "titel") – Alt-Text darf eine Ebene eckiger Klammern enthalten; Ziel als <…> oder bis zum
+# Leerzeichen, mit einer Ebene runder Klammern wie in plan(1).png.
+MD_BILD_RE = re.compile(r"!\[(?:[^\[\]\\]|\\.|\[[^\[\]]*\])*\]\(\s*(<[^>\n]*>|(?:[^\s()]|\([^\s()]*\))*)")
+EINGERUECKT_RE = re.compile(r"^(?: {4}|\t)")
+LISTENPUNKT_RE = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])\s")
 HTML_BILD_RE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
 INLINE_CODE_RE = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
 PROZENT_RE = re.compile(r"(?:%[0-9a-fA-F]{2})+")
@@ -29,9 +32,30 @@ def entschluesseln(ziel: str) -> str:
     return PROZENT_RE.sub(lambda m: bytes.fromhex(m.group(0).replace("%", "")).decode("utf-8", "replace"), ziel)
 
 
+def ohne_eingerueckten_code(text: str) -> str:
+    """Eingerückte Codeblöcke geleert (vier Leerzeichen nach einer Leerzeile), Zeilennummern unverändert.
+
+    Unter einem Listenpunkt ist dieselbe Einrückung Fließtext der Liste und bleibt stehen.
+    """
+    out, im_block, in_liste, davor_leer = [], False, False, True
+    for z in text.split("\n"):
+        leer = not z.strip()
+        if leer:
+            out.append(z)
+            davor_leer = True
+            continue
+        eingerueckt = bool(EINGERUECKT_RE.match(z))
+        if not eingerueckt:
+            in_liste = bool(LISTENPUNKT_RE.match(z))
+        im_block = eingerueckt and not in_liste and (im_block or davor_leer)
+        out.append("" if im_block else z)
+        davor_leer = False
+    return "\n".join(out)
+
+
 def lokale_ressourcen(text: str) -> list[tuple[int, str]]:
     """(Zeilennummer, Pfad) jeder lokalen Bilddatei, in Dokumentreihenfolge."""
-    bereinigt = aus_text(text).ohne_kommentare().ohne_code().text
+    bereinigt = ohne_eingerueckten_code(aus_text(text).ohne_kommentare().ohne_code().text)
     # Inline-Code zeilenweise leeren; ein Treffer über Zeilengrenzen hinweg ist selten und bleibt unberührt.
     bereinigt = "\n".join(INLINE_CODE_RE.sub("", z) for z in bereinigt.split("\n"))
     treffer: list[tuple[int, str]] = []
