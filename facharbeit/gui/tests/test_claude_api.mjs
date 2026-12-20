@@ -75,6 +75,7 @@ test("Anthropic: a run streams text, sends file and Projektakte, and can be cont
     assert.equal(init.headers["x-api-key"], "test-key");
     assert.equal(init.headers.authorization, "Bearer test-key");
     assert.equal(init.headers["anthropic-dangerous-direct-browser-access"], "true");
+    assert.equal(init.redirect, "error", "a redirect must not carry the key to another address");
     bodies.push(JSON.parse(init.body));
     return answer(bodies.length === 1 ? "Erster Schritt: Thema schärfen." : "Gern, hier der Zeitplan.");
   };
@@ -169,4 +170,49 @@ test("OpenAI-compatible: 404 names the interface, content_filter is a refusal", 
   globalThis.fetch = async () => new Response(sse([{ choices: [{ index: 0, delta: {}, finish_reason: "content_filter" }] }]).body, { status: 200 });
   done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
   assert.match(done.all.find(e => e.kind === "error").text, /abgelehnt/);
+});
+
+test("a stored key stays with its origin and never follows the endpoint to another one", async () => {
+  const realFetch = globalThis.fetch;
+  const sent = [];
+  globalThis.fetch = async (...args) => { sent.push(args); throw new Error("no request expected"); };
+  try {
+    api.clearSettings();
+    // Nothing stored: an empty key is simply missing.
+    assert.throws(() => api.saveSettings({ endpoint: "https://router.example/v1", key: "", model: "m" }), /Key fehlt/);
+
+    api.saveSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key-a", model: "m" });
+    // Same origin, other path, format or model: the key is kept.
+    assert.equal(api.saveSettings({ format: "anthropic", endpoint: "https://router.example/anthropic", key: "", model: "m2" }).key, "test-key-a");
+    assert.equal(api.saveSettings({ format: "openai", endpoint: "https://router.example/v1", key: " ", model: "m" }).key, "test-key-a");
+
+    // Another host, port or a look-alike host: refused, nothing stored, nothing sent.
+    const before = mem.get("fisi-claude-api");
+    for (const endpoint of ["https://rooter.example/v1", "https://router.example:8443/v1", "https://router.example.evil.test/v1", "https://evil.test/router.example/v1"]) {
+      assert.throws(() => api.saveSettings({ format: "openai", endpoint, key: "", model: "m" }), /neu ein/, endpoint);
+      assert.equal(mem.get("fisi-claude-api"), before, endpoint);
+    }
+    assert.equal(sent.length, 0);
+
+    // Settings written by an older version carry no origin field: they count for the origin of their endpoint.
+    mem.set("fisi-claude-api", JSON.stringify({ endpoint: "https://alt.example/v1", key: "test-key-old", model: "m" }));
+    assert.equal(api.saveSettings({ format: "openai", endpoint: "https://alt.example/v1", key: "", model: "m3" }).key, "test-key-old");
+    assert.throws(() => api.saveSettings({ format: "openai", endpoint: "https://neu.example/v1", key: "", model: "m" }), /neu ein/);
+
+    // A new key for a new origin replaces both together.
+    const moved = api.saveSettings({ format: "openai", endpoint: "https://neu.example/v1", key: "test-key-b", model: "m" });
+    assert.deepEqual([moved.endpoint, moved.key], ["https://neu.example/v1", "test-key-b"]);
+  } finally { globalThis.fetch = realFetch; api.clearSettings(); }
+});
+
+test("the connection test refuses redirects too", async () => {
+  const realFetch = globalThis.fetch;
+  let seen = null;
+  globalThis.fetch = async (url, init) => { seen = init; return new Response(JSON.stringify({ model: "m" }), { status: 200 }); };
+  try {
+    await api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" });
+    assert.equal(seen.redirect, "error");
+    globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+    await assert.rejects(api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" }), /leitet .* weiter/);
+  } finally { globalThis.fetch = realFetch; }
 });

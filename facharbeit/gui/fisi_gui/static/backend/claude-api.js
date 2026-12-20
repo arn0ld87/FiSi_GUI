@@ -20,14 +20,27 @@ export function getSettings() {
   return null;
 }
 
-/** Normalises and stores the settings; throws on an address that is not https or a missing field. */
+/**
+ * Normalises and stores the settings; throws on an address that is not https or a missing field.
+ * An empty key means "keep the stored one", and that holds only while the origin (scheme, host, port) stays
+ * the same: a key was entered for one server and must never follow the endpoint to another one. Endpoint and
+ * key are stored together, so the stored key always belongs to the origin of the stored endpoint.
+ */
 export function saveSettings({ format = "openai", endpoint, key, model }) {
   if (!FORMATS.includes(format)) throw new Error("Unbekannte Schnittstelle.");
   const clean = normalEndpoint(endpoint, format);
-  if (!String(key || "").trim()) throw new Error("Der API-Key fehlt.");
+  key = String(key || "").trim();
+  if (!key) {
+    const saved = getSettings();
+    if (!saved) throw new Error("Der API-Key fehlt.");
+    if (new URL(saved.endpoint).origin !== new URL(clean).origin) {
+      throw new Error(`Der gespeicherte API-Key gehört zu ${new URL(saved.endpoint).host}. Für ${new URL(clean).host} gib den Key bitte neu ein. Nichts wurde gespeichert oder gesendet.`);
+    }
+    key = saved.key;
+  }
   const m = String(model || "").trim() || (format === "anthropic" ? ANTHROPIC_DEFAULTS.model : "");
   if (!m) throw new Error("Das Modell fehlt. Trag den Namen ein, den Dein Endpunkt erwartet.");
-  localStorage.setItem(SETTINGS, JSON.stringify({ format, endpoint: clean, key: key.trim(), model: m }));
+  localStorage.setItem(SETTINGS, JSON.stringify({ format, endpoint: clean, key, model: m }));
   return getSettings();
 }
 
@@ -143,15 +156,17 @@ async function failure(res, provider) {
   return new Error(`${hint} (HTTP ${res.status}${detail ? `: ${detail.slice(0, 300)}` : ""})`);
 }
 
-const unreachable = s => new Error(`${where(s)} ist nicht erreichbar oder lässt Anfragen aus der App nicht zu (CORS). `
-  + "Prüfe Adresse und Verbindung. Ein eigener Proxy muss Anfragen aus dem Browser erlauben.");
+const unreachable = s => new Error(`${where(s)} ist nicht erreichbar, lässt Anfragen aus der App nicht zu (CORS) oder leitet auf eine andere Adresse weiter. `
+  + "Prüfe Adresse und Verbindung. Ein eigener Proxy muss Anfragen aus dem Browser erlauben; Weiterleitungen folgt die App nicht.");
+// Every request that carries the key: a redirect is an error, because the browser would send the key header on to the new address.
+const POST = { method: "POST", redirect: "error" };
 
 /** One short request, to check endpoint, key and model before the first real run. */
 export async function testSettings(s) {
   const P = PROVIDERS[s.format];
   let res;
   try {
-    res = await fetch(P.url(s), { method: "POST", headers: P.headers(s), body: JSON.stringify(P.testBody(s)) });
+    res = await fetch(P.url(s), { ...POST, headers: P.headers(s), body: JSON.stringify(P.testBody(s)) });
   } catch { throw unreachable(s); }
   if (!res.ok) throw await failure(res, P);
   const j = await res.json().catch(() => null);
@@ -226,7 +241,7 @@ export function createApiRuns({ material, fileText, history }) {
       const P = PROVIDERS[s.format];
       let res;
       try {
-        res = await fetch(P.url(s), { method: "POST", headers: P.headers(s),
+        res = await fetch(P.url(s), { ...POST, headers: P.headers(s),
           body: JSON.stringify(P.body(s, system, messages)), signal: job.controller.signal });
       } catch (e) { if (e.name === "AbortError") throw e; throw unreachable(s); }
       if (!res.ok) throw await failure(res, P);
