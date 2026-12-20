@@ -1,0 +1,10 @@
+"""Verified reference calculations for FiSi GUI, written in Rattle."""
+
+module(name = "fisi_verified")
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # A clone of anthropics/rattle next to this repository: ../rattle/rattle seen from its root.
+    path = "../../rattle/rattle",
+)

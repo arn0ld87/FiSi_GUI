@@ -1,0 +1,29 @@
+//! Input and output for the differential test. Only memory safety is proved here;
+//! the calculation and its proof are in the crate `amort`.
+
+#![dialect(Rust)]
+
+use std::io::BufRead;
+
+fn main() {
+    let stdin = std::io::stdin();
+    for line in stdin.lock().lines() {
+        let line = line.expect("readable stdin");
+        let mut felder: Vec<u64> = Vec::new();
+        let mut lesbar = true;
+        for wort in line.split_whitespace() {
+            match wort.parse() {
+                Ok(cent) => felder.push(cent),
+                Err(_) => lesbar = false,
+            }
+        }
+        if !lesbar || felder.len() != 3 {
+            println!("fehler");
+            continue;
+        }
+        match amort::amortisation(felder[0], felder[1], felder[2]) {
+            Some(p) => println!("{p}"),
+            None => println!("keine"),
+        }
+    }
+}

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`wirtschaftlichkeit.py amort` – Periode genau auf der Grenze:** Mit Gleitkomma ergab z. B. 439,10 / (188,90 − 144,99) 10,000000000000002 und damit „ab Monat 11“ statt 10; die Tabelle zeigte beim Break-even „-0,00 €“. Gerechnet wird jetzt exakt (`fractions.Fraction`), die Ausgabe bleibt gleich. Neuer Regressionstest; der bewiesene Gegenpart liegt in `verified/` des GUI-Repos.
 - **`/fisi-fachgespraech`:** Prüferrollen als feste Auswahl; Auswertung mit Punkten und Note nach dem 100-Punkte-Schlüssel (Prüfungsordnung der IHK zu Leipzig, § 24, Fundstelle in `research/quellen.md`), ausdrücklich als Übungseinschätzung ohne Prognose.
 - **`wirtschaftlichkeit.py strom`:** kWh und Preis in deutscher Schreibweise (1.576,8 kWh × 0,32 €/kWh statt 1,576.8 und 0.32).
 - **`_markdown.py` – schon umgewandelter Text:** Beginnt eine Datei mit `<!-- fisi:umgewandelt DOCX -->` oder `<!-- fisi:umgewandelt PDF -->`, gilt sie als aus DOCX bzw. PDF umgewandelt (gleiche Warnungen wie nach pandoc/pdftotext); die Zeile bleibt als Leerzeile, damit Zeilennummern stimmen.

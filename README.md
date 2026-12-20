@@ -29,7 +29,7 @@ Der Browser öffnet sich automatisch. Wähle den Projektantrag aus dem **fiktive
 | --- | --- |
 | **01 · Antrag** | Projektantrag anlegen und offene Stellen, Stundenrahmen und Aufbau prüfen. |
 | **02 · Dokumentation** | Formale Vorgaben prüfen, zur betroffenen Textstelle springen und Aufgaben in der Projektakte festhalten. |
-| **03 · Abgabe** | Wirtschaftlichkeit mit Kosten, Nutzwert, Amortisation, TCO und Stromverbrauch belegen. Lokal je nach Format mit Pandoc oder Typst exportieren. |
+| **03 · Abgabe** | Wirtschaftlichkeit mit Kosten, Nutzwert, Amortisation, TCO und Stromverbrauch belegen; die Amortisation ist [mathematisch bewiesen](#mathematisch-bewiesen). Lokal je nach Format mit Pandoc oder Typst exportieren. |
 | **04 · Fachgespräch** | Mit optionaler KI Rückfragen üben. Vorlagen und Referenzen gibt’s auch ohne KI. |
 
 FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/abschlussarbeit/README.md). Die Projektunterlagen bleiben deine Arbeit; das Werkzeug markiert Befunde und offene Aufgaben.
@@ -49,13 +49,21 @@ Web-Build lokal ansehen:
 python3 facharbeit/gui/build_web.py --serve 8080
 ```
 
+## Mathematisch bewiesen
+
+Eine falsche Zahl in der Wirtschaftlichkeitsbetrachtung fällt spätestens im Fachgespräch auf. Deshalb steht die Amortisationsrechnung in [`verified/`](verified/README.md) ein zweites Mal, in der Sprache [Rattle](https://github.com/anthropics/rattle) mit **maschinell geprüftem Beweis**. Der Beweis zeigt: Für jede Eingabe ist das Ergebnis die kleinste Zahl von Perioden, deren Netto-Einsparung die Investition deckt, und die Rechnung läuft nicht über.
+
+Die CI vergleicht bei jeder Änderung die Python-Rechnung des Tools mit der bewiesenen Version, jeweils an 50.000 Zufallsfällen. Dieser Vergleich hat einen Rundungsfehler gefunden: Fiel die Amortisation genau auf eine Periodengrenze, nannte das Tool oft eine Periode zu viel. Inzwischen rechnet es exakt.
+
+Bewiesen ist nur die Amortisation. Die übrigen Rechnungen und alle Prüfungen von Antrag und Doku sind mit normalen Tests abgesichert. Was genau bewiesen ist und was nicht, steht in [`verified/README.md`](verified/README.md).
+
 ## Datenschutz
 
 Ohne KI laufen die Prüfungen lokal auf deinem Rechner bzw. im Browser. Die lokale Oberfläche legt den Verlauf im Projektordner ab. In der Web-Version bleiben Dateien und Verlauf im Browser. **Wenn du Web-KI nutzt, gehen die ausgewählte Datei und die Projektakte an den von dir eingetragenen Anbieter.** Die Web-Version speichert dessen API-Einstellungen im Browser (`localStorage`); sie lassen sich wieder löschen. Für die genaue Anbieterwahl und den Datenfluss siehe [ADR 0004](docs/adr/0004-claude-api-own-endpoint.md).
 
 ## Technik und CI
 
-Die lokale Python-Variante und die Web-Version teilen sich die Prüfskripte. Die CI vergleicht ihre Ergebnisse am fiktiven Probelauf. Lokale GUI-Tests nutzen ein Fake-`claude` und brauchen keinen echten API-Zugriff.
+Die lokale Python-Variante und die Web-Version teilen sich die Prüfskripte. Die CI vergleicht ihre Ergebnisse am fiktiven Probelauf. Der Workflow [`verified.yml`](.github/workflows/verified.yml) prüft die Beweise in `verified/` und vergleicht die Amortisation mit der bewiesenen Version. Lokale GUI-Tests nutzen ein Fake-`claude` und brauchen keinen echten API-Zugriff.
 
 ```bash
 python3 facharbeit/gui/tests/test_gui.py

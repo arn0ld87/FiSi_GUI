@@ -1,0 +1,76 @@
+# Checks the Rattle proofs in verified/ and compares the payback calculation of
+# wirtschaftlichkeit.py against the proved version (differential test).
+# Red means: a proof does not check, or Python differs from the proved specification.
+name: Verified
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - "verified/**"
+      - "facharbeit/abschlussarbeit/scripts/wirtschaftlichkeit.py"
+      - "facharbeit/abschlussarbeit/scripts/_markdown.py"
+      - ".github/workflows/verified.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verified-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Rattle is a research preview without releases: a fixed commit and a binary with a known hash.
+  RATTLE_COMMIT: 3237c1496bb7566637d2bacf51c67d8c984d4e56
+  # Unofficial build (irhamuba/rattle-prebuilt); two independent builds report the same hash.
+  RATTLE_URL: https://github.com/irhamuba/rattle-prebuilt/releases/download/v0.0.0-3237c1496/rattle
+  RATTLE_SHA256: f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0
+
+jobs:
+  verified:
+    name: Rattle proofs and differential test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # verified/MODULE.bazel expects Rattle at ../rattle/rattle, seen from the repository root.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: fisi-gui
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: anthropics/rattle
+          ref: ${{ env.RATTLE_COMMIT }}
+          path: rattle
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Rattle compiler, checked by SHA-256
+        run: |
+          grep -q avx2 /proc/cpuinfo || { echo "::error::Rattle needs AVX2."; exit 1; }
+          curl --fail --silent --show-error --location --proto '=https' --tlsv1.2 \
+            --create-dirs -o rattle/rattle/build/rattle "$RATTLE_URL"
+          echo "$RATTLE_SHA256  rattle/rattle/build/rattle" | sha256sum --check
+          chmod 755 rattle/rattle/build/rattle
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/bazel-disk
+            ~/.cache/bazel-repo
+          key: bazel-${{ env.RATTLE_COMMIT }}-${{ hashFiles('fisi-gui/verified/**') }}
+          restore-keys: bazel-${{ env.RATTLE_COMMIT }}-
+      - name: Check proofs
+        working-directory: fisi-gui/verified
+        run: bazel build //... --disk_cache="$HOME/.cache/bazel-disk" --repository_cache="$HOME/.cache/bazel-repo"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Differential test (payback period)
+        working-directory: fisi-gui/verified
+        shell: bash # with pipefail, so tee keeps the exit code
+        run: |
+          python3 tests/differenz_amort.py --rattle bazel-bin/amort_cli/amort_cli \
+            --faelle 50000 --seed "$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_STEP_SUMMARY"
