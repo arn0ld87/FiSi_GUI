@@ -19,7 +19,7 @@ Es gibt drei Wege. Für den Anfang reicht der erste.
 
 ### 1. App herunterladen
 
-Unter [Releases](https://github.com/arn0ld87/FiSi_GUI/releases) liegen Installer für macOS (Apple Silicon), Windows und Linux. Die App enthält die Web-Version: Prüfungen und Rechner laufen ohne Python und ohne Einrichtung.
+Unter [Releases](https://github.com/arn0ld87/FiSi_GUI/releases) liegen Installer für macOS (Apple Silicon), Windows und Linux. Die App enthält die Web-Version: Prüfungen und Rechner laufen ohne Python und ohne Einrichtung. Sind Python und die Claude CLI installiert, startet sie von selbst den lokalen Server; dann stehen auch KI und Export bereit.
 
 Die Installer sind **nicht signiert**, deshalb warnt das Betriebssystem beim ersten Start:
 
@@ -66,7 +66,7 @@ Danach `http://localhost:8080` öffnen. Wie du sie auf einem eigenen Server bere
 | --- | --- |
 | **Antrag** | Projektantrag anlegen, geführt ausfüllen und auf offene Stellen, Stundenrahmen und Aufbau prüfen. |
 | **Dokumentation** | Formale Vorgaben prüfen, zur betroffenen Textstelle springen, Aufgaben in der Projektakte festhalten. |
-| **Abgabe** | Wirtschaftlichkeit belegen (Kosten, Nutzwert, Amortisation, TCO, Stromverbrauch). Der Export als PDF, DOCX oder HTML läuft bisher nur in der Variante aus dem Quelltext. |
+| **Abgabe** | Wirtschaftlichkeit belegen (Kosten, Nutzwert, Amortisation, TCO, Stromverbrauch). Der Export als PDF, DOCX oder HTML läuft mit dem lokalen Server, nicht in der reinen Web-Version. |
 | **Fachgespräch** | Mit optionaler KI Rückfragen üben. Vorlagen und Nachschlagetexte gibt es auch ohne KI. |
 
 Dazu kommt:
@@ -82,7 +82,7 @@ Was in welcher Variante geht (lokal, Web, Desktop, iPhone), steht in der Tabelle
 - **Kammer:** Die Formalien sind auf die IHK zu Leipzig ausgelegt. Für andere Kammern prüft das Programm nur nach der Ausbildungsverordnung.
 - **Erfahrungswerte:** Was Prüfer oft bemängeln, ist bisher nur für FiSi belegt.
 - **Inhalt:** Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob dein Projekt fachlich trägt, beurteilt es nicht.
-- **Export:** PDF, DOCX und HTML gibt es nur in der Variante aus dem Quelltext; sie braucht dafür Pandoc, für das PDF zusätzlich Typst. App und Web-Version exportieren noch nicht, einzelne Dateien lassen sich dort herunterladen.
+- **Export:** PDF, DOCX und HTML gibt es nur mit dem lokalen Server: beim Start aus dem Quelltext und in der Desktop-App, wenn dort Python und die Claude CLI installiert sind. Nötig ist Pandoc, für das PDF zusätzlich Typst. Die reine Web-Version und die App ohne lokalen Server exportieren nicht; einzelne Dateien lassen sich dort herunterladen.
 
 Deine Kammer macht etwas anders? [Sag es mir](https://github.com/arn0ld87/FiSi_GUI/issues/new/choose), am liebsten mit der Fundstelle. Besonders gespannt bin ich auf FIAE, FIDP und FIDV.
 
