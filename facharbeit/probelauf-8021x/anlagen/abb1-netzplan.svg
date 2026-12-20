@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1000" width="1400" height="1000" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#111827">
+  <title>Abbildung 1: Netzplan des Soll-Zustands, Standorte Zentrum und Plagwitz</title>
+  <style>
+    .site { fill: #f8fafc; stroke: #64748b; stroke-width: 2; }
+    .pilot { fill: #f0fdfa; stroke: #0f766e; stroke-width: 3; }
+    .fw { fill: #fee2e2; stroke: #991b1b; stroke-width: 2; }
+    .sw { fill: #e0e7ff; stroke: #3730a3; stroke-width: 2; }
+    .srv { fill: #fef3c7; stroke: #92400e; stroke-width: 2; }
+    .note { fill: #ffffff; stroke: #64748b; stroke-width: 1.5; stroke-dasharray: 6 4; }
+    .link { stroke: #1f2937; stroke-width: 2.5; fill: none; }
+    .tunnel { stroke: #991b1b; stroke-width: 3; stroke-dasharray: 12 7; fill: none; }
+    .h { font-size: 26px; font-weight: bold; }
+    .b { font-size: 22px; font-weight: bold; }
+    .c { text-anchor: middle; }
+  </style>
+  <rect width="1400" height="1000" fill="#ffffff"/>
+
+  <!-- Sites -->
+  <rect class="site" x="30" y="150" width="470" height="590" rx="10"/>
+  <text class="h" x="50" y="190">Standort Zentrum</text>
+  <rect class="pilot" x="560" y="150" width="825" height="720" rx="10"/>
+  <text class="h" x="1365" y="190" text-anchor="end">Standort Plagwitz (Pilot)</text>
+
+  <!-- Links (drawn first, boxes cover the ends) -->
+  <path class="link" d="M700 80 L265 230 M700 80 L965 230"/>
+  <path class="tunnel" d="M410 270 L780 270"/>
+  <path class="link" d="M265 310 L265 640 M265 430 L147 500 M265 430 L377 500"/>
+  <path class="link" d="M965 310 L965 500 M810 400 L865 400 M1230 460 L1140 500"/>
+  <path class="link" d="M825 580 L672 640 M915 580 L872 640 M1015 580 L1072 640 M1105 580 L1272 640"/>
+
+  <!-- Internet -->
+  <ellipse cx="700" cy="60" rx="120" ry="42" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+  <text class="b c" x="700" y="68">Internet</text>
+
+  <!-- IPsec label -->
+  <rect x="523" y="222" width="144" height="34" fill="#ffffff" stroke="#991b1b" stroke-width="1.5" rx="4"/>
+  <text class="c" x="595" y="246">IPsec-Tunnel</text>
+
+  <!-- Zentrum -->
+  <rect class="fw" x="120" y="230" width="290" height="80" rx="6"/>
+  <text class="b c" x="265" y="263">Firewall-Cluster</text>
+  <text class="c" x="265" y="292">Sophos XGS 2100</text>
+
+  <rect class="sw" x="165" y="370" width="200" height="60" rx="6"/>
+  <text class="b c" x="265" y="408">Core-Switch</text>
+
+  <rect class="srv" x="40" y="500" width="215" height="100" rx="6"/>
+  <text class="b c" x="147" y="532">DC01</text>
+  <text class="c" x="147" y="560">AD, NPS (RADIUS)</text>
+  <text class="c" x="147" y="586">Ersatz für Plagwitz</text>
+
+  <rect class="srv" x="275" y="500" width="205" height="100" rx="6"/>
+  <text class="b c" x="377" y="532">CA01</text>
+  <text class="c" x="377" y="560">Zertifizierungs-</text>
+  <text class="c" x="377" y="586">stelle (AD CS)</text>
+
+  <rect class="sw" x="105" y="640" width="320" height="80" rx="6"/>
+  <text class="b c" x="265" y="673">9 Access-Switches</text>
+  <text class="c" x="265" y="701">unverändert (Port-Security)</text>
+
+  <!-- Plagwitz -->
+  <rect class="fw" x="780" y="230" width="370" height="80" rx="6"/>
+  <text class="b c" x="965" y="263">Firewall-Cluster Sophos XGS 2100</text>
+  <text class="c" x="965" y="292">Gateways der VLANs 10, 20, 30, 40</text>
+
+  <rect class="sw" x="865" y="370" width="200" height="60" rx="6"/>
+  <text class="b c" x="965" y="408">Core-Switch</text>
+
+  <rect class="srv" x="580" y="350" width="230" height="100" rx="6"/>
+  <text class="b c" x="695" y="382">DC02</text>
+  <text class="c" x="695" y="410">AD, NPS (RADIUS)</text>
+  <text class="c" x="695" y="436">wird zuerst gefragt</text>
+
+  <rect class="note" x="1105" y="370" width="260" height="90" rx="6"/>
+  <text class="b c" x="1235" y="405">Bereitstellungsport</text>
+  <text class="c" x="1235" y="435">IT-Raum, VLAN 10 fest</text>
+
+  <rect class="sw" x="745" y="500" width="440" height="80" rx="6"/>
+  <text class="b c" x="965" y="533">5 × Aruba 2930F-24G (Access)</text>
+  <text class="c" x="965" y="561">Authenticator: 802.1X, Rückfall MAB</text>
+
+  <!-- VLANs -->
+  <g>
+    <rect x="580" y="640" width="185" height="205" rx="6" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+    <text class="b c" x="672" y="674">VLAN 10</text>
+    <text class="c" x="672" y="704">Büro</text>
+    <text class="c" x="672" y="750">24 Notebooks</text>
+    <text class="c" x="672" y="822">EAP-TLS</text>
+
+    <rect x="780" y="640" width="185" height="205" rx="6" fill="#e0f2fe" stroke="#075985" stroke-width="2"/>
+    <text class="b c" x="872" y="674">VLAN 20</text>
+    <text class="c" x="872" y="704">Drucker</text>
+    <text class="c" x="872" y="742">4 Drucker,</text>
+    <text class="c" x="872" y="766">2 Konferenz-</text>
+    <text class="c" x="872" y="790">raumsysteme</text>
+    <text class="c" x="872" y="822">MAB</text>
+
+    <rect x="980" y="640" width="185" height="205" rx="6" fill="#ede9fe" stroke="#5b21b6" stroke-width="2"/>
+    <text class="b c" x="1072" y="674">VLAN 30</text>
+    <text class="c" x="1072" y="704">Telefonie</text>
+    <text class="c" x="1072" y="750">8 IP-Telefone</text>
+    <text class="c" x="1072" y="822">MAB</text>
+
+    <rect x="1180" y="640" width="185" height="205" rx="6" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+    <text class="b c" x="1272" y="674">VLAN 40</text>
+    <text class="c" x="1272" y="704">Gäste</text>
+    <text class="c" x="1272" y="750">übrige Geräte</text>
+    <text class="c" x="1272" y="822">nur Internet</text>
+  </g>
+
+  <!-- Note below Zentrum -->
+  <text x="30" y="785">Alle VLAN-Gateways liegen auf der Firewall.</text>
+  <text x="30" y="813">Die Core-Switches routen nicht zwischen</text>
+  <text x="30" y="841">den VLANs.</text>
+
+  <!-- Legend -->
+  <path class="link" d="M30 915 L90 915"/>
+  <text x="102" y="922">Kabelverbindung</text>
+  <path class="tunnel" d="M300 915 L360 915"/>
+  <text x="372" y="922">IPsec-Tunnel zwischen den Standorten</text>
+  <text x="30" y="970" fill="#374151">Fiktives Beispiel: Steuerberatung Kranich &amp; Partner mbB. Illustration, KI-erzeugt, kein Nachweis.</text>
+</svg>
