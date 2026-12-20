@@ -15,6 +15,11 @@ test("documentation, check and submission select the documentation", () => {
 test("phases without a role leave the selection alone", () => assert.equal(pick("fachgespraech"), null));
 test("no fixed file leaves the selection alone", () => assert.equal(pick("pruefen", { rollen: { antrag: "", doku: "" } }), null));
 test("a deleted fixed file is not selected", () => assert.equal(pick("antrag", { files: ["doku.md"] }), null));
+test("a preselected file of the other role is cleared when the phase has no fixed file", () => {
+  assert.equal(pick("antrag", { rollen: { antrag: "", doku: "doku.md" }, auto: true }), "");
+  assert.equal(pick("antrag", { rollen: { antrag: "", doku: "doku.md" }, auto: false }), null);   // picked by hand: stays
+  assert.equal(pick("fachgespraech", { auto: true }), null);                                       // no role: stays
+});
 test("a file picked by hand stays", () => assert.equal(pick("doku", { manual: true }), null));
 
 let failed = 0;

@@ -30,7 +30,7 @@ export function createGuide(ui) {
     }
   };
   const save = () => backend.saveProgress(progress).catch(e => ui.toast(e.message));
-  const reset = () => { progress = null; epoch++; };
+  const reset = () => { progress = null; preselected = ""; epoch++; };
   const text = async path => (path && state.files.includes(path) ? backend.fileText(path).catch(() => "") : "");
 
   async function context() {
@@ -327,13 +327,17 @@ export function createGuide(ui) {
   }
 
   /** Selects the fixed file of a phase in the top bar when the phase opens, unless the user picks one meanwhile. */
+  let preselected = "";   // the file preselect() put into the top bar; a file picked by hand is never cleared
   async function preselect(key) {
     const before = state.file;
     const view = state.view;
     await load();
     if (state.view !== view) return;
-    const file = fileForPhase({ phase: key, rollen: progress.rollen, files: state.files, manual: state.file !== before });
-    if (file !== null && file !== state.file) ui.setFile(file);
+    const file = fileForPhase({ phase: key, rollen: progress.rollen, files: state.files,
+      manual: state.file !== before, auto: Boolean(state.file) && state.file === preselected });
+    if (file === null) return;
+    if (file !== state.file) ui.setFile(file);
+    preselected = file;
   }
 
   /** The step pane of one phase; fills itself once the context is there. */
