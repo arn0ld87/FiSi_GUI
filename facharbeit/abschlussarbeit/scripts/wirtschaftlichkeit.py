@@ -96,7 +96,8 @@ def cmd_amort(a):
         raise Eingabefehler("Die Amortisationsdauer ist nicht endlich (Investition im Verhältnis zur Netto-Einsparung "
                             "zu groß). Eingaben prüfen.")
     perioden = math.ceil(genau(a.investition) / netto_genau)
-    print(f"Amortisationsdauer: {t:.2f} {a.periode}e (Formel: {a.investition} / ({a.einsparung} - {a.laufend}))")
+    print(f"Amortisationsdauer: {deutsch(t, 2)} {a.periode}e (Formel: {deutsch(a.investition, 2)} / "
+          f"({deutsch(a.einsparung, 2)} - {deutsch(a.laufend, 2)}))")
     print(f"→ ab {a.periode} {perioden} positiv")
     if perioden > MAX_PERIODEN:
         print(f"\nHinweis: Die Dauer liegt über {MAX_PERIODEN} {a.periode}e; die Tabelle wird nicht ausgegeben.")
@@ -152,10 +153,13 @@ def cmd_nwa(a):
                   if not lo <= num(x) <= hi]
     for krit, alt, p in ausserhalb:
         print(f"WARNUNG: {krit} / {alt}: {p:g} Punkte liegen außerhalb der Skala {lo:g}–{hi:g}.")
+    for r in data:
+        if num(r[1]) <= 0:
+            raise Eingabefehler(f"Kriterium „{r[0]}“: Das Gewicht muss größer als 0 sein (ist {num(r[1]):g} %).")
     wsum = sum(num(r[1]) for r in data)
     if abs(wsum - 100) > 0.01:
-        print(f"WARNUNG: Gewichte summieren auf {wsum:g} %, nicht 100 %."
-              + (" Gewichte als Prozentwerte angeben (30 statt 0,3)." if abs(wsum - 1) < 0.01 else ""))
+        raise Eingabefehler(f"Die Gewichte summieren auf {wsum:g} %, nicht auf 100 %."
+                            + (" Gewichte als Prozentwerte angeben (30 statt 0,3)." if abs(wsum - 1) < 0.01 else ""))
     totals = [0.0] * len(alts)
     print("| Kriterium | Gewicht | " + " | ".join(f"{x} (P / TN)" for x in alts) + " |")
     print("|---|---|" + "---|" * len(alts))
@@ -187,11 +191,19 @@ def cmd_tco(a):
         if ":" not in spec:
             raise Eingabefehler(f"--alt „{spec}“ braucht die Form Name:einmalig=5000,jaehrlich=1200.")
         name, rest = spec.split(":", 1)
-        try:
-            vals = dict(kv.split("=") for kv in rest.split(","))
-        except ValueError:
-            raise Eingabefehler(f"--alt „{spec}“ braucht die Form Name:einmalig=5000,jaehrlich=1200.") from None
-        e, j = num(vals.get("einmalig", "0")), num(vals.get("jaehrlich", vals.get("jährlich", "0")))
+        vals: dict[str, str] = {}
+        for kv in rest.split(","):
+            if kv.count("=") != 1:
+                raise Eingabefehler(f"--alt „{spec}“ braucht die Form Name:einmalig=5000,jaehrlich=1200.")
+            key, val = (x.strip() for x in kv.split("="))
+            kanon = "jaehrlich" if key == "jährlich" else key
+            if kanon not in ("einmalig", "jaehrlich"):
+                raise Eingabefehler(f"--alt „{spec}“: Unbekannter Schlüssel „{key}“ (erlaubt: einmalig, jaehrlich).")
+            if kanon in vals:
+                raise Eingabefehler(f"--alt „{spec}“: Schlüssel „{key}“ kommt doppelt vor.")
+            vals[kanon] = val
+        name = name.strip()
+        e, j = num(vals.get("einmalig", "0")), num(vals.get("jaehrlich", "0"))
         print(f"| {name} | {eur(e)} | {eur(j)} | {eur(e + j * a.jahre)} |")
 
 

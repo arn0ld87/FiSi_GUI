@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { chartData, de, euro, nwaCsv, postenLines, tableText } from "../fisi_gui/static/calc/view.js";
+import { chartData, de, euro, inputGate, nwaCsv, parseNumber, postenLines, tableText } from "../fisi_gui/static/calc/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, "../../abschlussarbeit/scripts/wirtschaftlichkeit.py");
@@ -47,4 +47,35 @@ test("NWA grid becomes a CSV the script reads, totals reach the chart", () => {
   writeFileSync(join(dir, "nwa.csv"), csv);
   const out = run("nwa", join(dir, "nwa.csv"));
   assert.deepEqual(chartData("nwa", out), [{ label: "A  x", value: 7.4 }, { label: "B", value: 7.2 }]);
+});
+
+test("one number grammar for typed input", () => {
+  const cases = [["0,30", 0.3], ["0.30", 0.3], ["1.890,50", 1890.5], ["1.890", 1890], ["1890", 1890],
+    ["1.890.000", 1890000], ["14.02", 14.02], ["-5", -5], ["  12,5 ", 12.5], ["0", 0]];
+  for (const [text, want] of cases) assert.equal(parseNumber(text), want, text);
+  for (const bad of ["", "   ", "abc", "1,2,3", "12 Stück", "--1", ",5", "1,", "NaN", "Infinity", "1e3"]) {
+    assert.equal(parseNumber(bad), null, JSON.stringify(bad));
+  }
+  assert.equal(parseNumber("1.89"), 1.89);
+});
+
+test("0,30 and 0.30 EUR/kWh give the same yearly electricity cost", () => {
+  const strom = text => run("strom", "--watt", "100", "--preis", de(parseNumber(text)));
+  assert.match(strom("0,30"), /262,80 €/);
+  assert.equal(strom("0.30"), strom("0,30"));
+});
+
+test("an invalid field blocks the result until it is valid again", () => {
+  const shown = [];
+  const gate = inputGate(msg => shown.push(msg));
+  const a = { isConnected: true }, b = { isConnected: true };
+  assert.equal(gate.check(), true);
+  gate.set(a, "A kaputt");
+  gate.set(b, "B kaputt");
+  assert.equal(gate.check(), false);
+  assert.deepEqual(shown, ["A kaputt"]);
+  gate.set(a, null);
+  assert.equal(gate.check(), false);
+  b.isConnected = false;   // row removed
+  assert.equal(gate.check(), true);
 });

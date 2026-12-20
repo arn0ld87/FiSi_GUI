@@ -298,6 +298,7 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 .field.is-wide { grid-column: 1 / -1; }
 .field > label, .field > .label { font-size: var(--fs-12); font-weight: 550; }
 .field-hint { font-size: var(--fs-11); color: var(--text-2); }
+.field-error { color: var(--always); }
 
 .input, .select, .textarea {
   width: 100%; min-height: 28px; padding: 3px var(--s-2);

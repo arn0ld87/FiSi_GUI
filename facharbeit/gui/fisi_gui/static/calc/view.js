@@ -5,6 +5,38 @@
 /** German number for the script: no thousands separator, decimal comma. */
 export const de = n => String(n).replace(".", ",");
 
+/**
+ * Typed number, same grammar as zahl() in the check scripts: comma is the decimal separator, a dot
+ * followed by exactly three digits (and no comma) is a thousands separator, any other dot is decimal.
+ * "0,30" and "0.30" are 0.3, "1.890,50" is 1890.5, "1.890" is 1890. null if it is not one number.
+ */
+export function parseNumber(text) {
+  const s = String(text).replace(/\s+/g, "");
+  let n;
+  if (/^-?(\d{1,3}(\.\d{3})*|\d+),\d+$/.test(s)) n = s.replace(/\./g, "").replace(",", ".");
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) n = s.replace(/\./g, "");
+  else if (/^-?\d+(\.\d+)?$/.test(s)) n = s;
+  else return null;
+  const v = Number(n);
+  return Number.isFinite(v) ? v : null;
+}
+
+/** Invalid fields of one calculator. check() tells the calculator whether it may run. */
+export function inputGate(onInvalid) {
+  const bad = new Map();
+  return {
+    set(key, message) { if (message) bad.set(key, message); else bad.delete(key); },
+    check() {
+      for (const key of [...bad.keys()]) if (key.isConnected === false) bad.delete(key);   // row was removed
+      if (!bad.size) return true;
+      onInvalid([...bad.values()][0]);
+      return false;
+    },
+  };
+}
+
+export const invalidMessage = text => `„${String(text).trim()}“ ist keine Zahl. Beispiele: 0,30 oder 1.890,50.`;
+
 /** "−1.234,56 €" / "1.234,56 €" → number; null if not a euro amount. */
 export function euro(cell) {
   const m = String(cell).replace(/\*/g, "").trim().match(/^(-?[\d.]+(?:,\d+)?)\s*€$/);
@@ -80,22 +112,34 @@ export function barChart(data, { title, unit = "" }) {
 export function createCalc(ui) {
   const { h, field, input, notice, backend, toast, mdEl, refreshFiles } = ui;
 
-  const slider = (label, value, { min, max, step, unit = "", hint = "" }, onchange) => {
-    const num = input("", { inputmode: "decimal", value: de(value), class: "input calc-num" });
+  const markInput = (el, gate, text) => {
+    const v = parseNumber(text);
+    el.setAttribute("aria-invalid", String(v === null));
+    gate.set(el, v === null ? `${invalidMessage(text)} Ergebnis erst nach gültiger Eingabe.` : null);
+    return v;
+  };
+
+  const slider = (label, value, { min, max, step, unit = "", hint = "" }, onchange, gate) => {
+    const num = input("", { inputmode: "decimal", value: de(value), class: "input calc-num", "aria-invalid": "false" });
+    const err = h("p", { class: "field-hint field-error", role: "alert", hidden: true });
     const range = h("input", { type: "range", min, max, step, value, class: "calc-range", "aria-label": `${label} (Regler)` });
-    const set = v => { num.value = de(v); range.value = v; onchange(v); };
+    const set = v => { num.value = de(v); range.value = v; err.hidden = true; markInput(num, gate, num.value); onchange(v); };
     range.addEventListener("input", () => set(Number(range.value)));
     num.addEventListener("input", () => {
-      const v = Number(num.value.replace(/\./g, "").replace(",", "."));
-      if (Number.isFinite(v)) { range.value = v; onchange(v); }
+      const v = markInput(num, gate, num.value);
+      err.hidden = v !== null;
+      err.textContent = v === null ? invalidMessage(num.value) : "";
+      if (v === null) gate.refresh(); else { range.value = v; onchange(v); }
     });
-    return field(`${label}${unit ? ` (${unit})` : ""}`, h("div", { class: "calc-pair" }, range, num), { hint });
+    const f = field(`${label}${unit ? ` (${unit})` : ""}`, h("div", { class: "calc-pair" }, range, num), { hint });
+    f.append(err);
+    return f;
   };
 
   // One run at a time; a newer input supersedes the waiting one.
   function liveRunner(out) {
     let timer = 0, seq = 0;
-    return (params, csv) => {
+    const schedule = (params, csv) => {
       clearTimeout(timer);
       timer = setTimeout(async () => {
         const mine = ++seq;
@@ -106,6 +150,15 @@ export function createCalc(ui) {
         } catch (e) { if (mine === seq) out({ error: e.message }); }
       }, 250);
     };
+    schedule.cancel = () => { clearTimeout(timer); seq++; };   // a waiting or running calculation must not replace the error
+    return schedule;
+  }
+
+  /** Gate of one calculator: while a field is invalid the old result is withdrawn and nothing runs. */
+  function makeGate(res, run, go) {
+    const gate = inputGate(message => { run.cancel(); res.invalid(message); });
+    gate.refresh = go;
+    return gate;
   }
 
   function resultBlock(sub, title, unit, fileName) {
@@ -121,11 +174,17 @@ export function createCalc(ui) {
         toast(`Gespeichert unter Deinen Dateien: ${fileName}`);
       } catch (e) { toast(e.message); }
     } });
+    const invalid = message => {
+      last = "";
+      copy.disabled = save.disabled = true;
+      box.replaceChildren(notice(message, { error: true }));
+    };
     const show = r => {
       if (r.error || r.exit_code !== 0) {
         last = "";
         copy.disabled = save.disabled = true;
-        box.replaceChildren(notice(r.error || (r.stderr || r.stdout).trim().split("\n").pop() || r.meaning, { error: true }));
+        const lines = (r.stderr || r.stdout || "").trim().split("\n");
+        box.replaceChildren(notice(r.error || lines.find(l => l.startsWith("Fehler:")) || lines.pop() || r.meaning, { error: true }));
         return;
       }
       last = r.stdout;
@@ -133,21 +192,22 @@ export function createCalc(ui) {
       const data = chartData(sub, r.stdout);
       box.replaceChildren(...(data.length ? [barChart(data, { title, unit })] : []), mdEl(r.stdout));
     };
-    return { box, actions: h("div", { class: "actions" }, copy, save), show };
+    return { box, actions: h("div", { class: "actions" }, copy, save), show, invalid };
   }
 
   function amort() {
     const p = { investition: 3710, einsparung: 385, laufend: 0, periode: "Monat" };
     const res = resultBlock("amort", "Saldo je Periode", " €", "amortisation.md");
     const run = liveRunner(res.show);
-    const go = () => run({ sub: "amort", investition: de(p.investition), einsparung: de(p.einsparung), laufend: de(p.laufend), periode: p.periode });
+    const gate = makeGate(res, run, () => go());
+    const go = () => gate.check() && run({ sub: "amort", investition: de(p.investition), einsparung: de(p.einsparung), laufend: de(p.laufend), periode: p.periode });
     const per = h("select", { class: "select", name: "periode" }, ["Monat", "Quartal", "Jahr"].map(v => h("option", { value: v, text: v })));
     per.addEventListener("change", () => { p.periode = per.value; go(); });
     go();
     return [h("div", { class: "fields" },
-      slider("Investition", p.investition, { min: 0, max: 50000, step: 10, unit: "€", hint: "Einmalige Kosten des Projekts" }, v => { p.investition = v; go(); }),
-      slider("Einsparung je Periode", p.einsparung, { min: 0, max: 5000, step: 5, unit: "€" }, v => { p.einsparung = v; go(); }),
-      slider("Laufende Zusatzkosten je Periode", p.laufend, { min: 0, max: 2000, step: 1, unit: "€", hint: "z. B. Lizenz, Strom, Wartung" }, v => { p.laufend = v; go(); }),
+      slider("Investition", p.investition, { min: 0, max: 50000, step: 10, unit: "€", hint: "Einmalige Kosten des Projekts" }, v => { p.investition = v; go(); }, gate),
+      slider("Einsparung je Periode", p.einsparung, { min: 0, max: 5000, step: 5, unit: "€" }, v => { p.einsparung = v; go(); }, gate),
+      slider("Laufende Zusatzkosten je Periode", p.laufend, { min: 0, max: 2000, step: 1, unit: "€", hint: "z. B. Lizenz, Strom, Wartung" }, v => { p.laufend = v; go(); }, gate),
       field("Periode", per)), res.box, res.actions];
   }
 
@@ -155,18 +215,19 @@ export function createCalc(ui) {
     const p = { watt: 180, preis: 0.32, stunden: 8760 };
     const res = resultBlock("strom", "", "", "stromkosten.md");
     const run = liveRunner(res.show);
-    const go = () => run({ sub: "strom", watt: de(p.watt), preis: de(p.preis), stunden: de(p.stunden) });
+    const gate = makeGate(res, run, () => go());
+    const go = () => gate.check() && run({ sub: "strom", watt: de(p.watt), preis: de(p.preis), stunden: de(p.stunden) });
     go();
     return [h("div", { class: "fields" },
-      slider("Leistung", p.watt, { min: 1, max: 2000, step: 1, unit: "W" }, v => { p.watt = v; go(); }),
-      slider("Preis je kWh", p.preis, { min: 0.05, max: 0.8, step: 0.01, unit: "€", hint: "Preis aus der Stromrechnung des Betriebs; netto oder brutto einheitlich" }, v => { p.preis = v; go(); }),
-      slider("Betriebsstunden im Jahr", p.stunden, { min: 1, max: 8760, step: 1, unit: "h", hint: "Dauerbetrieb: 8760" }, v => { p.stunden = v; go(); })), res.box, res.actions];
+      slider("Leistung", p.watt, { min: 1, max: 2000, step: 1, unit: "W" }, v => { p.watt = v; go(); }, gate),
+      slider("Preis je kWh", p.preis, { min: 0.05, max: 0.8, step: 0.01, unit: "€", hint: "Preis aus der Stromrechnung des Betriebs; netto oder brutto einheitlich" }, v => { p.preis = v; go(); }, gate),
+      slider("Betriebsstunden im Jahr", p.stunden, { min: 1, max: 8760, step: 1, unit: "h", hint: "Dauerbetrieb: 8760" }, v => { p.stunden = v; go(); }, gate)), res.box, res.actions];
   }
 
-  function editableTable(columns, rows, onchange, newRow) {
+  function editableTable(columns, rows, onchange, newRow, gate) {
     const body = h("tbody");
     const draw = () => body.replaceChildren(...rows.map((r, i) => h("tr", {},
-      ...columns.map(c => h("td", {}, c.cell(r, i, () => onchange()))),
+      ...columns.map(c => h("td", {}, c.cell(r, i, () => onchange(), gate))),
       h("td", {}, rows.length > 1 ? h("button", { type: "button", class: "btn", text: "Entfernen", onclick: () => { rows.splice(i, 1); draw(); onchange(); } }) : null))));
     draw();
     return h("div", { class: "calc-table" },
@@ -179,11 +240,11 @@ export function createCalc(ui) {
     el.addEventListener("input", () => { set(r, el.value); changed(); });
     return el;
   };
-  const numCell = (get, set, label) => (r, i, changed) => {
-    const el = input("", { value: de(get(r)), inputmode: "decimal", class: "input calc-num", "aria-label": `${label} Zeile ${i + 1}` });
+  const numCell = (get, set, label) => (r, i, changed, gate) => {
+    const el = input("", { value: de(get(r)), inputmode: "decimal", class: "input calc-num", "aria-label": `${label} Zeile ${i + 1}`, "aria-invalid": "false" });
     el.addEventListener("input", () => {
-      const v = Number(el.value.replace(/\./g, "").replace(",", "."));
-      if (Number.isFinite(v)) { set(r, v); changed(); }
+      const v = markInput(el, gate, el.value);
+      if (v === null) gate.refresh(); else { set(r, v); changed(); }
     });
     return el;
   };
@@ -196,7 +257,9 @@ export function createCalc(ui) {
     ];
     const res = resultBlock("kosten", "Kosten je Posten", " €", "projektkosten.md");
     const run = liveRunner(res.show);
+    const gate = makeGate(res, run, () => go());
     const go = () => {
+      if (!gate.check()) return;
       const posten = postenLines(rows);
       if (!posten.length) { res.show({ error: "Mindestens einen Posten mit Namen eintragen." }); return; }
       run({ sub: "kosten", posten: posten.join("\n") });
@@ -215,7 +278,7 @@ export function createCalc(ui) {
       { label: "Stunden / Menge", cell: numCell(r => r.menge, (r, v) => { r.menge = v; }, "Stunden") },
       { label: "Satz (€)", cell: numCell(r => r.satz, (r, v) => { r.satz = v; }, "Satz") },
       { label: "Betrag (€)", cell: numCell(r => r.betrag, (r, v) => { r.betrag = v; }, "Betrag") },
-    ], rows, go, () => ({ name: "", art: "stunden", menge: 1, satz: 0, betrag: 0 })),
+    ], rows, go, () => ({ name: "", art: "stunden", menge: 1, satz: 0, betrag: 0 }), gate),
     h("p", { class: "field-hint", text: "Bei „Stunden × Satz“ zählen Stunden und Satz, bei „Betrag“ nur der Betrag. Kalkulatorische Sätze mit Quelle angeben." }),
     res.box, res.actions];
   }
@@ -230,9 +293,13 @@ export function createCalc(ui) {
     const res = resultBlock("nwa", "Nutzwert je Alternative", "", "nutzwertanalyse.md");
     const run = liveRunner(res.show);
     const sum = h("p", { class: "field-hint" });
+    const gate = makeGate(res, run, () => go());
     const go = () => {
       const total = rows.reduce((s, r) => s + r.gewicht, 0);
-      sum.textContent = `Summe der Gewichte: ${de(total)} % (muss 100 % ergeben)`;
+      const ok = Math.abs(total - 100) <= 0.01 && rows.every(r => r.gewicht > 0);
+      sum.textContent = `Summe der Gewichte: ${de(Math.round(total * 100) / 100)} % (muss 100 % ergeben, jedes Gewicht größer als 0)`;
+      sum.classList.toggle("field-error", !ok);
+      if (!gate.check()) return;
       run({ sub: "nwa", skala: "1-10" }, nwaCsv(alts, rows));
     };
     const tableBox = h("div");
@@ -242,7 +309,7 @@ export function createCalc(ui) {
         { label: "Kriterium", cell: textCell(r => r.name, (r, v) => { r.name = v; }, "Kriterium") },
         { label: "Gewicht (%)", cell: numCell(r => r.gewicht, (r, v) => { r.gewicht = v; }, "Gewicht") },
         ...scoreCols,
-      ], rows, go, () => ({ name: "", gewicht: 0, punkte: alts.map(() => 5) })));
+      ], rows, go, () => ({ name: "", gewicht: 0, punkte: alts.map(() => 5) }), gate));
     };
     const altNames = h("div", { class: "fields" }, ...alts.map((a, j) => {
       const el = input("", { value: a });
