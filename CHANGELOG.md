@@ -55,6 +55,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Design wird auf „Systemwerk" von alex-schneider.dev umgestellt (in Arbeit).
 
 ### Sicherheit
+- Claude-Zugang (Web und iPhone): Wer nur den Endpunkt änderte und das Key-Feld leer ließ, schickte den gespeicherten API-Key an den neuen Server (Gutachten-Befund F11). Der Key gilt jetzt nur für den Server, für den er eingegeben wurde: Bei einem anderen Server verlangt die App eine neue Eingabe, speichert nichts und sendet nichts. Ändern sich nur Pfad, Schnittstelle oder Modell, bleibt der Key. Weiterleitungen des Endpunkts folgt die App nicht mehr, weil der Key sonst an die neue Adresse mitginge.
 - Läufe von Claude Code: nur noch namentlich erlaubte Skripte, Zeitlimit von 60 Minuten, begrenzte Puffer. Abbrechen und Beenden der Oberfläche beenden auch die gestarteten Werkzeuge.
 - Unerwartete Ausgaben von Claude Code lassen einen Lauf nicht mehr endlos hängen.
 - Verlauf: wird in einem Schritt ersetzt (ein Abbruch beim Schreiben zerstört ihn nicht) und ist nur für den eigenen Benutzer lesbar.

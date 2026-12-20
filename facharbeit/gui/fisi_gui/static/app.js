@@ -1101,12 +1101,12 @@ function claudeSettings() {
   const model = input("model", { value: saved?.model || "", placeholder: "z. B. claude-opus-5-5", autocapitalize: "off", spellcheck: "false" });
   const apply = async () => { state.info = offered(await backend.state()); renderChrome(); };
   const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
-    key: key.value.trim() || saved?.key || "", model: model.value });
+    key: key.value.trim(), model: model.value });   // empty: the backend keeps the stored key, but only for the same server
   const form = h("form", { class: "form", novalidate: true }, format,
     h("p", { class: "field-hint", text: "OpenAI-kompatibel: Basis-URL wie in den OpenAI-SDKs, meist mit /v1 am Ende; die App hängt /chat/completions an. Anthropic: https://api.anthropic.com oder ein Proxy mit /v1/messages." }),
     h("div", { class: "fields" },
       field("Endpunkt", endpoint, { hint: "Nur https. Muss vom Gerät erreichbar sein und Anfragen aus der App erlauben (CORS)." }),
-      field("API-Key", key, { hint: "Bleibt nur auf diesem Gerät und geht nur an den Endpunkt oben." }),
+      field("API-Key", key, { hint: "Bleibt nur auf diesem Gerät und geht nur an den Endpunkt oben. Trägst Du einen anderen Server ein, musst Du den Key neu eingeben." }),
       field("Modell", model, { hint: "Der Modellname, den Dein Endpunkt erwartet." })),
     h("div", { class: "actions" },
       h("button", { type: "submit", class: "btn is-primary", text: "Speichern und testen" }),
