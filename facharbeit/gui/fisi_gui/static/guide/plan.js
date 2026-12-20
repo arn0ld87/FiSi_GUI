@@ -189,15 +189,15 @@ export function anforderungenAus(text) {
   const AIMS = /ziel|anforderung|soll|ergebnis|deliverable/i;
   const PRIORITY = /^(?:[\d.]+\s*)?(?:muss|soll|kann|pflicht|optional|wunsch)\b/i;  // grouping words, not topics
   let counting = false;   // the heading itself names aims, or is a priority group inside such a section
-  let base = 0;           // level of the last heading that names aims
+  let base = 0;           // level of the enclosing section that names aims; headings below it do not replace it
   let header = null;      // header cells of the table being read
   for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r\n|\n|\r/)) {
     const head = line.match(/^(#{1,6})\s+(.+)$/);
     if (head) {
       const level = head[1].length;
-      if (AIMS.test(head[2])) { counting = true; base = level; }
-      else if (base && level > base && PRIORITY.test(head[2])) counting = true;
-      else { counting = false; if (level <= base) base = 0; }
+      const inside = base && level > base;
+      if (inside) counting = AIMS.test(head[2]) || PRIORITY.test(head[2]);
+      else { counting = AIMS.test(head[2]); base = counting ? level : 0; }
       header = null;
       continue;
     }

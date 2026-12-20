@@ -210,6 +210,14 @@ test("Tabellen: Kennung, ohne Kennung, Platzhalterzeile, maskierter Strich, frem
   assert.deepEqual(t("- Punkt eins\n- Punkt zwei\n\n### Kosten\n\n- Teuer", "## Ziele"), ["Punkt eins", "Punkt zwei"]);
 });
 
+test("Anforderungen: Geschwister-Gruppen wie Muss, Soll, Kann zählen alle", () => {
+  // "Soll" and "Muss-Anforderungen" also read like aims; they must not become the new enclosing section
+  assert.deepEqual(anforderungenAus("## Ziele\n\n### Muss\n- m1\n\n### Soll\n- s1\n\n### Kann\n- k1\n\n## Zeitplan\n- z\n"), ["m1", "s1", "k1"]);
+  assert.deepEqual(anforderungenAus("## Ziele\n\n### Muss-Anforderungen\n- m1\n\n### Kann\n- k1\n"), ["m1", "k1"]);
+  // a nested aims heading or a topic in between does not end the enclosing section either
+  assert.deepEqual(anforderungenAus("## Projektziel\n\n### Qualitative Ziele\n- q1\n\n### Alternativen\n- a1\n\n### Kann\n- k1\n\n## Zeitplan\n\n### Muss\n- x\n"), ["q1", "k1"]);
+});
+
 for (const [name, fn] of tests) {
   try { fn(); console.log(`ok   ${name}`); }
   catch (e) { failed += 1; console.log(`FAIL ${name}\n     ${e.message}`); }
