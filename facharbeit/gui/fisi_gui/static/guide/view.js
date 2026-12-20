@@ -2,6 +2,7 @@
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { AKTE, readAkte, writeFeld } from "./akte.js";
 import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 
 const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
@@ -29,7 +30,7 @@ export function createGuide(ui) {
     }
   };
   const save = () => backend.saveProgress(progress).catch(e => ui.toast(e.message));
-  const reset = () => { progress = null; epoch++; };
+  const reset = () => { progress = null; preselected = ""; epoch++; };
   const text = async path => (path && state.files.includes(path) ? backend.fileText(path).catch(() => "") : "");
 
   async function context() {
@@ -169,6 +170,7 @@ export function createGuide(ui) {
     const take = h("button", { type: "button", class: "btn is-primary", text: "Übernehmen", onclick: () => {
       if (!sel.value) { msg.replaceChildren(notice("Wähle zuerst eine Datei.", { error: true })); return; }
       progress.rollen[role] = sel.value;
+      ui.setFile(sel.value);
       save(); ui.rerender();
     } });
     return h("section", { class: "form role-chooser", id: `rolle-${role}` },
@@ -324,6 +326,22 @@ export function createGuide(ui) {
     ui.go(`phase:${key}`);
   }
 
+  /** Selects the fixed file of a phase in the top bar when the phase opens, unless the user picks one meanwhile. */
+  let preselected = "";   // the file preselect() put into the top bar; a file picked by hand is never cleared
+  /** The user chose in the top bar: from now on the selection is theirs, even if it is the same file again. */
+  const handPicked = () => { preselected = ""; };
+  async function preselect(key) {
+    const before = state.file;
+    const view = state.view;
+    await load();
+    if (state.view !== view) return;
+    const file = fileForPhase({ phase: key, rollen: progress.rollen, files: state.files,
+      manual: state.file !== before, auto: Boolean(state.file) && state.file === preselected });
+    if (file === null) return;
+    if (file !== state.file) ui.setFile(file);
+    preselected = file;
+  }
+
   /** The step pane of one phase; fills itself once the context is there. */
   function phasePane(key) {
     const box = h("div", { class: "detail-inner" }, h("p", { class: "aside-line", text: "Wird geladen …" }));
@@ -385,5 +403,5 @@ export function createGuide(ui) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  return { viewPlan, viewIntake, phasePane, afterRun, exportProject, reset, load };
+  return { viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportProject, reset, load };
 }

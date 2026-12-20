@@ -154,6 +154,8 @@ jobs:
         run: node facharbeit/gui/tests/test_antrag.mjs
       - name: Project switch (progress stays with its project)
         run: node facharbeit/gui/tests/test_project_switch.mjs
+      - name: Preselected file per phase
+        run: node facharbeit/gui/tests/test_preselect.mjs
       - name: PDF text (pdf.js against pdftotext)
         run: node facharbeit/gui/tests/test_pdf.mjs
 
