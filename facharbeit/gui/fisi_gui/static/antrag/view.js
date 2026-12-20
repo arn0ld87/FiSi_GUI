@@ -9,6 +9,7 @@ import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, lim
 
 const PAUSE_MS = 900;
 const OWN_PATH = "projektantrag-gefuehrt.md";
+const OWN_COPY = /^projektantrag-gefuehrt-(\d+)\.md$/;
 
 export function createAntrag(ui) {
   const { h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl } = ui;
@@ -30,9 +31,16 @@ export function createAntrag(ui) {
       if (r.parsed.known >= 3 && r.ok) values = r.parsed.values;
       else { path = OWN_PATH; blocked = { path: PATH, files, values: r.parsed.values }; }
     }
-    if (path !== PATH && files.includes(path)) {
-      const r = await read(path);
-      if (r.ok) { values = r.parsed.values; blocked = null; } else blocked = { path, files, values: r.parsed.values };
+    if (path !== PATH) {
+      // The form's own file, or a later copy of it ("…-2.md"): the newest one it can rewrite safely wins,
+      // so a copy made from the notice below is found again on the next visit.
+      const own = files.filter(f => f === OWN_PATH || OWN_COPY.test(f))
+        .sort((a, b) => Number(OWN_COPY.exec(b)?.[1] || 1) - Number(OWN_COPY.exec(a)?.[1] || 1));
+      for (const candidate of own) {
+        const r = await read(candidate);
+        if (r.ok) { path = candidate; values = r.parsed.values; blocked = null; break; }
+        if (candidate === OWN_PATH) blocked = { path: candidate, files, values: r.parsed.values };
+      }
     }
     const akte = files.includes(AKTE) ? readAkte(await backend.fileText(AKTE)) : null;
     return { path, values, blocked, limit: limitFor(state.info.profiles, akte?.beruf.wert) };
@@ -62,7 +70,7 @@ export function createAntrag(ui) {
       await refreshFiles();
       result.replaceChildren(notice(`Fertig: „${name}“ ist neu angelegt. Die Datei „${path}“ ist unverändert.`),
         h("p", { class: "field-hint", text: `Fehlendes holst Du aus „${path}“ von Hand nach.` }),
-        ...(name === OWN_PATH ? [h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag().catch(e => toast(e.message)) }))] : []));
+        h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag().catch(e => toast(e.message)) })));
     } });
     mount(h("div", { "aria-label": "Felder des Projektantrags" }), h("div", { class: "detail-inner" },
       h("p", { class: "lede", text: "Antrag geführt" }),
@@ -156,7 +164,7 @@ export function createAntrag(ui) {
         const total = shownTotal(sum, checkTotal);   // no total rather than one the check does not confirm
         const over = total !== null && limit && total > limit.stunden;
         sumOut.className = `antrag-sum${over ? " is-over" : ""}`;
-        sumOut.textContent = (total === null ? "Summe: noch nicht sicher berechnet" : `Summe: ${fmtHours(total)} h`)
+        sumOut.textContent = (total === null ? "Summe: erscheint, sobald die Prüfung sie bestätigt" : `Summe: ${fmtHours(total)} h`)
           + (limit ? ` · höchstens ${limit.stunden} h (${limit.beruf}, ${limit.fundstelle})` : "")
           + (missing.length ? ` · ${missing.length} Zeile(n) ohne gültige Stundenzahl` : "")
           + (over ? " · über dem Rahmen: Das ist ein Ablehnungsgrund." : "");
