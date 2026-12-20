@@ -19,11 +19,42 @@ export function diagnostics(findings, lineInfo, hints = {}) {
   });
 }
 
+/**
+ * Saves one file after a pause in typing. The path and the source of the text are fixed when the saver
+ * is made, so a timer that fires after a file switch still writes its own file. Writes run one after
+ * another; a failed write keeps the text marked as unsaved.
+ */
+export function createSaver({ path, read, write, delay = SAVE_MS, onState = () => {} }) {
+  let timer = 0;
+  let dirty = false;
+  let queue = Promise.resolve(true);
+  const run = async () => {
+    if (!dirty) return true;
+    dirty = false;
+    try { await write(path, read()); } catch (e) { dirty = true; onState("failed", e); return false; }
+    if (!dirty) onState("saved");
+    return true;
+  };
+  const save = () => (queue = queue.then(run));
+  /** Writes now. True: nothing unsaved is left. False: the write failed, the text is still unsaved. */
+  const flush = async () => {
+    clearTimeout(timer);
+    const ok = await save();
+    return ok && dirty ? flush() : ok;   // typed during the write: write once more
+  };
+  return {
+    touch() { dirty = true; onState("dirty"); clearTimeout(timer); timer = setTimeout(save, delay); },
+    flush,
+    dirty: () => dirty,
+  };
+}
+
 export function createEditor(ui) {
   const { h, field, notice, backend, state, toast, refreshFiles, mount } = ui;
   let cm = null;           // the CodeMirror module, loaded on first use
   let view = null;         // the open EditorView
-  let open = null;         // { path, action, saved }
+  let open = null;         // { path, action, saver, nodes }
+  let opening = 0;         // the newest request to open a file; older ones give up
 
   const loadCm = async () => (cm ||= await import("../vendor/codemirror.js"));
 
@@ -52,22 +83,36 @@ export function createEditor(ui) {
     return { found, hints: report.hinweistexte || {} };
   }
 
+  /** Opens a file. False: the file before could not be saved and stays open, so no text is lost. */
   async function openFile(path, detail) {
+    const mine = ++opening;
     const CM = await loadCm();
+    // The file being left is written first, under its own name.
+    if (open && !(await open.saver.flush())) {
+      if (!detail.contains(open.nodes[0])) detail.replaceChildren(...open.nodes);
+      return false;
+    }
     let text;
-    try { text = await backend.fileText(path); } catch (e) { detail.replaceChildren(notice(e.message, { error: true })); return; }
+    try { text = await backend.fileText(path); }
+    catch (e) { if (mine === opening) detail.replaceChildren(notice(e.message, { error: true })); return true; }
+    if (mine !== opening) return true;   // a newer click opens another file
     view?.destroy();
     const status = h("p", { class: "field-hint", role: "status", text: "" });
     const saved = h("span", { class: "actions-note", text: "Gespeichert" });
     const actionSel = h("select", { class: "select" },
       h("option", { value: "check_antrag", text: "als Projektantrag" }), h("option", { value: "check_doc", text: "als Dokumentation" }));
     actionSel.value = checkFor(path);
-    open = { path, action: actionSel.value };
-    let saveTimer = 0;
-    const save = async () => {
-      try { await backend.saveFile(path, view.state.doc.toString()); saved.textContent = "Gespeichert"; }
-      catch (e) { saved.textContent = "Nicht gespeichert"; toast(e.message); }
-    };
+    let own = null;        // this file's EditorView; `view` moves on when another file opens
+    const saver = createSaver({
+      path,
+      read: () => own.state.doc.toString(),
+      write: (p, t) => backend.saveFile(p, t),
+      onState: (s, e) => {
+        saved.textContent = { dirty: "Ungespeichert …", saved: "Gespeichert", failed: "Nicht gespeichert" }[s];
+        if (s === "failed") toast(`„${path}“ ließ sich nicht speichern: ${e.message} Dein Text bleibt im Editor.`);
+      },
+    });
+    open = { path, action: actionSel.value, saver, nodes: [] };
     const lint = CM.linter(async v => {
       const doc = v.state.doc;
       const { found, hints } = await check(doc.toString(), open.action, status)
@@ -80,7 +125,7 @@ export function createEditor(ui) {
     // allows; in the document it would insert <style> tags, which the CSP blocks.
     const host = h("div", { class: "editor-host" });
     const root = host.attachShadow({ mode: "open" });
-    view = new CM.EditorView({
+    view = own = new CM.EditorView({
       parent: root,
       root,
       state: CM.EditorState.create({
@@ -92,30 +137,43 @@ export function createEditor(ui) {
           CM.keymap.of([...CM.defaultKeymap, ...CM.historyKeymap, ...CM.searchKeymap]),
           CM.EditorView.contentAttributes.of({ "aria-label": `Text von ${path}`, spellcheck: "true", lang: "de" }),
           CM.EditorView.updateListener.of(u => {
-            if (!u.docChanged) return;
-            saved.textContent = "Ungespeichert …";
-            clearTimeout(saveTimer);
-            saveTimer = setTimeout(save, SAVE_MS);
+            if (u.docChanged) saver.touch();
           }),
         ],
       }),
     });
     actionSel.addEventListener("change", () => { open.action = actionSel.value; CM.forceLinting(view); });
-    detail.replaceChildren(h("h2", { text: path }),
+    open.nodes = [h("h2", { text: path }),
       h("p", { class: "lede", text: "Du schreibst, das Programm markiert. Befunde stehen am Zeilenrand; mit der Maus darüber oder Strg/⌘+Umschalt+M liest Du sie." }),
       h("div", { class: "fields" }, field("Prüfen", actionSel)),
-      host, h("div", { class: "actions" }, saved, status));
+      host, h("div", { class: "actions" }, saved, status)];
+    detail.replaceChildren(...open.nodes);
     view.focus();
+    return true;
+  }
+
+  /** Writes what is still unsaved and closes the file, e.g. before the project changes. False: saving failed. */
+  async function close() {
+    opening++;
+    if (open && !(await open.saver.flush())) return false;
+    view?.destroy();
+    view = open = null;
+    return true;
   }
 
   async function viewWrite() {
     const files = (await backend.listFiles()).filter(f => /\.(md|txt)$/i.test(f));
     const detail = h("div", { class: "detail-inner" });
     const list = h("div", { "aria-label": "Dateien zum Schreiben" });
-    const select = path => {
+    const mark = path => {
       state.selected.write = path;
       list.querySelectorAll(".row").forEach(b => { const on = b.dataset.id === `w:${path}`; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-      openFile(path, detail).catch(e => detail.replaceChildren(notice(`Der Editor ließ sich nicht laden: ${e.message}`, { error: true })));
+    };
+    const select = path => {
+      mark(path);
+      openFile(path, detail)
+        .then(ok => { if (!ok) mark(open.path); })   // the file before stays open until it is saved
+        .catch(e => detail.replaceChildren(notice(`Der Editor ließ sich nicht laden: ${e.message}`, { error: true })));
     };
     const newFile = async () => {
       const name = prompt("Name der neuen Datei", "entwurf.md");
@@ -131,5 +189,5 @@ export function createEditor(ui) {
     select(files.includes(state.selected.write) ? state.selected.write : files[0]);
   }
 
-  return { viewWrite };
+  return { viewWrite, close };
 }

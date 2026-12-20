@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version, Schreiben: Wer eine Datei änderte und sofort eine andere öffnete, konnte die erste mit dem Text der zweiten überschreiben (Gutachten-Befund F01). Jede Datei speichert jetzt fest unter ihrem eigenen Namen und mit ihrem eigenen Text, Schreibvorgänge laufen nacheinander. Vor dem Wechsel zu einer anderen Datei oder Ansicht wird gespeichert; schlägt das fehl, bleibt die Datei mit dem Text geöffnet.
 - Wirtschaftlichkeit: Die Amortisation nannte oft eine Periode zu viel, wenn sie genau auf eine Periodengrenze fiel (z. B. 439,10 € bei 43,91 € Netto-Einsparung: „ab Monat 11“ statt 10). Grund war Gleitkomma in `math.ceil`. `cmd_amort` rechnet jetzt exakt mit `fractions.Fraction`, auch die Tabelle; damit verschwindet auch das „-0,00 €“ beim Break-even. Gefunden hat den Fehler der neue Differenztest.
 - Neu: `verified/` mit der Amortisation in Rattle, mathematisch bewiesen (kleinste deckende Periodenzahl, ohne Überlauf). Der Workflow `verified.yml` prüft die Beweise und vergleicht `wirtschaftlichkeit.py` an 50.000 Zufallsfällen mit der bewiesenen Version.
 

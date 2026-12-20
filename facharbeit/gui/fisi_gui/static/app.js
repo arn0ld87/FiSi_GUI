@@ -1308,6 +1308,16 @@ function markNav() {
 }
 
 function go(view) {
+  // Leaving the editor: unsaved text is written before another view reads or replaces the files.
+  // If saving fails, the editor stays open and keeps the text.
+  if (state.view === "write" && view !== "write" && editor) {
+    editor.close().then(ok => { if (ok) show(view); });
+    return;
+  }
+  show(view);
+}
+
+function show(view) {
   const p = view.startsWith("phase:") ? phase(view.slice(6)) : null;
   const material = [...materialViews(), setupView(), ...(guide ? [PLAN_VIEW] : [])].find(m => m.view === view);
   if (!p && !material) return go(`phase:${state.info.phases[0].key}`);
