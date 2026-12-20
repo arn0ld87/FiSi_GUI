@@ -328,6 +328,8 @@ export function createGuide(ui) {
 
   /** Selects the fixed file of a phase in the top bar when the phase opens, unless the user picks one meanwhile. */
   let preselected = "";   // the file preselect() put into the top bar; a file picked by hand is never cleared
+  /** The user chose in the top bar: from now on the selection is theirs, even if it is the same file again. */
+  const handPicked = () => { preselected = ""; };
   async function preselect(key) {
     const before = state.file;
     const view = state.view;
@@ -401,5 +403,5 @@ export function createGuide(ui) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  return { viewPlan, viewIntake, phasePane, preselect, afterRun, exportProject, reset, load };
+  return { viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportProject, reset, load };
 }

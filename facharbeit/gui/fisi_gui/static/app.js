@@ -1358,7 +1358,7 @@ function show(view) {
 }
 
 function bindChrome() {
-  $("#file").addEventListener("change", ev => setFile(ev.target.value));
+  $("#file").addEventListener("change", ev => { setFile(ev.target.value); guide?.handPicked(); });
   $("#reload-files").addEventListener("click", async () => { await refreshFiles(); toast("Dateiliste neu geladen"); });
   $("#add-file").addEventListener("click", () => go("setup"));
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));

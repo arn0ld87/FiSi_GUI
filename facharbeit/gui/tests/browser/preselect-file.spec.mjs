@@ -32,3 +32,19 @@ test("opening the check phase preselects the documentation; a hand pick stays in
   await nav(page, "Antrag").click();
   await expect(topFile(page)).toHaveValue("antrag.md");
 });
+
+test("a preselected file leaves with its phase, but not once the user picked it by hand", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { files: { "doku.md": "# Doku", "notiz.md": "Notiz" }, progress: progress({ antrag: "", doku: "doku.md" }) });
+  await nav(page, "Prüfen").click();
+  await expect(topFile(page)).toHaveValue("doku.md");
+  await nav(page, "Antrag").click();                    // no application fixed: the documentation must not stay
+  await expect(topFile(page)).toHaveValue("");
+
+  await nav(page, "Prüfen").click();
+  await expect(topFile(page)).toHaveValue("doku.md");
+  await topFile(page).selectOption("notiz.md");
+  await topFile(page).selectOption("doku.md");          // the same file again, this time by hand
+  await nav(page, "Antrag").click();
+  await expect(topFile(page)).toHaveValue("doku.md");
+});
