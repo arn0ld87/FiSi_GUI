@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkFor, createSaver, diagnostics } from "../fisi_gui/static/editor/view.js";
+import { checkFor, createSaver, diagnostics, kindLabel } from "../fisi_gui/static/editor/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const VENDOR = join(here, "../fisi_gui/static/vendor");
@@ -15,6 +15,24 @@ test("the check follows the file name", () => {
   assert.equal(checkFor("ihk-projektantrag.md"), "check_antrag");
   assert.equal(checkFor("Antrag-v2.md"), "check_antrag");
   assert.equal(checkFor("projektdoku.md"), "check_doc");
+});
+
+test("the project file is its own kind and gets no check of its own", () => {
+  assert.equal(checkFor("projektakte.md"), null);
+  assert.equal(kindLabel("projektakte.md"), "Projektakte");
+  assert.equal(kindLabel("ihk-projektantrag.md"), "Projektantrag");
+  assert.equal(kindLabel("projektdoku.md"), "Dokumentation");
+});
+
+test("a role fixed in the guide wins over the file name", () => {
+  const rollen = { antrag: "mein-text.md", doku: "antrag-notizen.md" };
+  assert.equal(checkFor("mein-text.md", rollen), "check_antrag");
+  assert.equal(kindLabel("mein-text.md", rollen), "Projektantrag");
+  assert.equal(checkFor("antrag-notizen.md", rollen), "check_doc");
+  assert.equal(kindLabel("antrag-notizen.md", rollen), "Dokumentation");
+  assert.equal(checkFor("projektdoku.md", rollen), "check_doc");   // no role: by name as before
+  assert.equal(checkFor("x.md", undefined), "check_doc");
+  assert.equal(checkFor("x.md", { antrag: null, doku: null }), "check_doc");
 });
 
 test("findings become marks on their line, weight sets the severity", () => {
