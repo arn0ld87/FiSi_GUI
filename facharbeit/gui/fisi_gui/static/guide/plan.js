@@ -186,12 +186,18 @@ export function anforderungenAus(text) {
   const out = [];
   const add = value => { if (value && !value.includes("[[") && !out.includes(value)) out.push(value); };
   const cells = line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(c => plain(c.replace(/\\\|/g, "|")).trim());
-  let counting = false;   // the nearest heading names aims; subsections must name them themselves
+  const AIMS = /ziel|anforderung|soll|ergebnis|deliverable/i;
+  const PRIORITY = /^(?:[\d.]+\s*)?(?:muss|soll|kann|pflicht|optional|wunsch)\b/i;  // grouping words, not topics
+  let counting = false;   // the heading itself names aims, or is a priority group inside such a section
+  let base = 0;           // level of the last heading that names aims
   let header = null;      // header cells of the table being read
   for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r\n|\n|\r/)) {
     const head = line.match(/^(#{1,6})\s+(.+)$/);
     if (head) {
-      counting = /ziel|anforderung|soll|ergebnis|deliverable/i.test(head[2]);
+      const level = head[1].length;
+      if (AIMS.test(head[2])) { counting = true; base = level; }
+      else if (base && level > base && PRIORITY.test(head[2])) counting = true;
+      else { counting = false; if (level <= base) base = 0; }
       header = null;
       continue;
     }
@@ -200,14 +206,14 @@ export function anforderungenAus(text) {
       if (/^\s*\|[\s:|-]+\|?\s*$/.test(line)) continue;           // separator row
       const row = cells(line);
       if (!header) { header = row; continue; }
-      if (line.includes("[[")) continue;
       const filled = row.filter(Boolean);
       if (/^[A-Za-zÄÖÜ]{0,3}\d+(?:\.\d+)*[.)]?$/.test(row[0] || "") && row.length > 1) {
         const find = re => header.findIndex((h, i) => i > 0 && re.test(h));
         const di = find(/anforderung|beschreibung|kriterium/i);
         const ti = find(/zielwert|soll|messgr|ma(?:ß|ss)/i);
         const desc = row[di > 0 ? di : 1];
-        add(desc && `${row[0]}: ${desc}${ti > 0 && ti !== di && row[ti] ? ` (${row[ti]})` : ""}`);
+        const target = ti > 0 && ti !== di && row[ti] && !row[ti].includes("[[") ? ` (${row[ti]})` : "";
+        add(desc && `${row[0]}: ${desc}${target}`);
       } else add(filled.join(" · "));
       continue;
     }
