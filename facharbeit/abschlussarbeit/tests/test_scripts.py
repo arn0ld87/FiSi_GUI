@@ -518,6 +518,12 @@ class Wirtschaftlichkeit(unittest.TestCase):
     def test_amort(self):
         self.assertIn("10.00 Monate", wirt("amort", "--investition", "3710", "--einsparung", "385", "--laufend", "14.02"))
 
+    def test_amort_genau_auf_periodengrenze(self):
+        # 439,10 / (188,90 - 144,99) ist genau 10; mit float wurde daraus 10.000000000000002 und Monat 11.
+        aus = wirt("amort", "--investition", "439,10", "--einsparung", "188,90", "--laufend", "144,99")
+        self.assertIn("→ ab Monat 10 positiv", aus)
+        self.assertIn("| 10 | 439,10 € | 0,00 € |", aus)
+
     def test_keine_amortisation(self):
         self.assertIn("Keine monetäre Amortisation", wirt("amort", "--investition", "1000", "--einsparung", "10", "--laufend", "20"))
 

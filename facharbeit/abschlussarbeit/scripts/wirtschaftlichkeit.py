@@ -29,6 +29,7 @@ import csv
 import math
 import re
 import sys
+from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -69,26 +70,41 @@ def arg_zahl(s: str) -> float:
 MAX_PERIODEN = 1000   # darüber nur die Dauer, keine Tabelle
 
 
+def genau(x: float) -> Fraction:
+    """Der Dezimalwert, wie er eingegeben wurde: 0.1 wird 1/10, nicht der nächste Binärbruch.
+
+    repr() liefert die kürzeste Dezimalzahl, die zum float zurückführt; das ist bei Beträgen mit
+    bis zu 15 Stellen genau die Eingabe.
+    """
+    return Fraction(repr(x))
+
+
 def cmd_amort(a):
-    netto = a.einsparung - a.laufend
+    # Exakt rechnen: Mit float ergibt z. B. 439,10 / (188,90 - 144,99) = 10.000000000000002 und
+    # ceil() damit Monat 11 statt 10. Die Regel „kleinste Periode, deren Netto-Einsparung die
+    # Investition deckt“ ist in verified/amort bewiesen; verified/tests vergleicht beide.
+    netto_genau = genau(a.einsparung) - genau(a.laufend)
+    netto = float(netto_genau)
     print(f"Investition: {eur(a.investition)}")
     print(f"Einsparung je {a.periode}: {eur(a.einsparung)}; zusätzliche laufende Kosten: {eur(a.laufend)}")
     print(f"Netto-Einsparung je {a.periode}: {eur(netto)}")
-    if netto <= 0:
+    if netto_genau <= 0:
         print("Keine monetäre Amortisation (Netto-Einsparung ≤ 0). Qualitative Gründe darstellen.")
         return
     t = a.investition / netto
-    if not math.isfinite(t):   # z. B. Netto-Einsparung fast 0: sonst Überlauf bei ceil(t) oder eine endlose Tabelle
+    if not math.isfinite(t):   # z. B. Netto-Einsparung fast 0: sonst eine endlose Tabelle
         raise Eingabefehler("Die Amortisationsdauer ist nicht endlich (Investition im Verhältnis zur Netto-Einsparung "
                             "zu groß). Eingaben prüfen.")
+    perioden = math.ceil(genau(a.investition) / netto_genau)
     print(f"Amortisationsdauer: {t:.2f} {a.periode}e (Formel: {a.investition} / ({a.einsparung} - {a.laufend}))")
-    print(f"→ ab {a.periode} {math.ceil(t)} positiv")
-    if math.ceil(t) > MAX_PERIODEN:
+    print(f"→ ab {a.periode} {perioden} positiv")
+    if perioden > MAX_PERIODEN:
         print(f"\nHinweis: Die Dauer liegt über {MAX_PERIODEN} {a.periode}e; die Tabelle wird nicht ausgegeben.")
         return
     print(f"\n| {a.periode} | kumulierte Einsparung | Saldo |\n|---|---|---|")
-    for p in range(0, math.ceil(t) + 2):
-        print(f"| {p} | {eur(netto * p)} | {eur(netto * p - a.investition)} |")
+    investition = genau(a.investition)
+    for p in range(0, perioden + 2):   # exakt, sonst steht am Break-even „-0,00 €“
+        print(f"| {p} | {eur(float(netto_genau * p))} | {eur(float(netto_genau * p - investition))} |")
 
 
 def cmd_kosten(a):
