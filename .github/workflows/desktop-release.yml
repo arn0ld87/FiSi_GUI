@@ -53,7 +53,7 @@ jobs:
           releaseName: "FISI Skill Tool ${{ github.ref_name }} (unsigniert)"
           releaseBody: |
             Unsignierte Testversion. Beim ersten Start warnen macOS und Windows.
-            macOS: Rechtsklick auf die App, „Öffnen“. Windows: „Weitere Informationen“, „Trotzdem ausführen“.
+            macOS: App einmal starten, dann unter Systemeinstellungen, „Datenschutz & Sicherheit“ auf „Dennoch öffnen“ klicken (bis macOS 14 reicht Rechtsklick auf die App, „Öffnen“). Windows: „Weitere Informationen“, „Trotzdem ausführen“.
             Alle Prüfungen laufen auf dem Gerät. KI ist optional: über die Claude CLI (lokaler Server, wenn Python und Claude CLI installiert sind) oder über einen selbst eingetragenen Endpunkt in der Web-Version. Ohne KI-Lauf wird nichts hochgeladen; bei einem KI-Lauf gehen die gewählte Datei und die Projektakte an den Anbieter bzw. Endpunkt.
           releaseDraft: true
           prerelease: true
