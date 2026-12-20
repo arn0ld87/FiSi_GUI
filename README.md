@@ -2,13 +2,15 @@
 
 ![FiSi GUI im Systemwerk-Design: Projektantrag und Doku prüfen. Die Arbeit bleibt deine.](docs/readme/fisi-gui-hero.svg)
 
-**Der Prüfplatz für dein FiSi-Abschlussprojekt.** Antrag und Doku prüfen, Wirtschaftlichkeit rechnen und das Fachgespräch üben. Die Kernfunktionen laufen **ohne API-Key und ohne Claude Code**.
+Ich baue ein Programm, das Fachinformatikern in der Ausbildung beim Abschlussprojekt hilft. Es prüft Antrag und Doku, rechnet die Wirtschaftlichkeit durch und übt mit dir das Fachgespräch. Läuft lokal, nur fürs Üben brauchst du eine KI. Die Kernfunktionen laufen **ohne API-Key und ohne Claude Code**.
+
+Gebaut für FiSi, inzwischen sind alle vier Fachrichtungen drin: FiSi, FIAE, FIDP und FIDV. Die Formalien sind bisher auf die IHK Leipzig ausgelegt, und was Prüfer oft bemängeln, ist bisher nur für FiSi belegt. Andere Kammer? Schreib mir, was bei euch abweicht. Besonders gespannt bin ich auf FIAE, FIDP und FIDV. Das Projekt ist kein Angebot der IHK.
 
 [Probelauf starten](#schnellstart) · [Funktionen ansehen](#projektablauf) · [Datenfluss prüfen](SECURITY.md) · [CI-Status](https://github.com/arn0ld87/FiSi_GUI/actions/workflows/ci.yml)
 
-FiSi GUI begleitet angehende Fachinformatiker:innen für Systemintegration vom Antrag bis zum Fachgespräch. Erster Schwerpunkt ist die IHK zu Leipzig. Das Projekt ist kein Angebot der IHK.
-
-> [!IMPORTANT]
+> [!WARNING]
+> **Sehr frühes Stadium.** Das Ding wird Fehler haben, und genau die suche ich. Fehler bitte als Issue melden. Verlass dich bei deiner echten Abgabe noch nicht drauf.
+>
 > **Kein Befund heißt nicht bestanden.** FiSi GUI zeigt, was geprüft wurde und was offenbleibt. Die fachliche Bewertung bleibt bei dir und der prüfenden Stelle.
 
 ## Schnellstart
@@ -19,6 +21,15 @@ FiSi GUI begleitet angehende Fachinformatiker:innen für Systemintegration vom A
 demo="$(mktemp -d)"
 cp -R facharbeit/probelauf-8021x/. "$demo/"
 python3 facharbeit/gui/fisi-gui.py --project "$demo"
+```
+
+Unter Windows in PowerShell:
+
+```powershell
+$demo = Join-Path $env:TEMP ([guid]::NewGuid())
+New-Item -ItemType Directory $demo | Out-Null
+Copy-Item -Recurse facharbeit/probelauf-8021x/* $demo
+py facharbeit/gui/fisi-gui.py --project $demo
 ```
 
 Der Browser öffnet sich automatisch. Wähle den Projektantrag aus dem **fiktiven Probelauf** und starte „Antrag prüfen“. Der Probelauf enthält absichtlich offene Stellen. Du arbeitest an einer Kopie, nicht an den Beispieldateien im Repo. Beenden mit Strg+C.

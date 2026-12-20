@@ -1,0 +1,76 @@
+name: Fehler melden
+description: Etwas läuft nicht oder zeigt etwas Falsches. Genau dafür ist der Test da.
+title: "[Fehler] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Testen. Das Programm ist noch in einem sehr frühen Stadium, Fehler sind ausdrücklich erwünscht.
+        Bitte keine echten Projektunterlagen und keine persönlichen Daten anhängen. Das Beispielprojekt aus dem Repo reicht fast immer.
+  - type: dropdown
+    id: fachrichtung
+    attributes:
+      label: Fachrichtung
+      options:
+        - FiSi (Systemintegration)
+        - FIAE (Anwendungsentwicklung)
+        - FIDP (Daten- und Prozessanalyse)
+        - FIDV (Digitale Vernetzung)
+        - Weiß ich nicht / andere
+    validations:
+      required: true
+  - type: input
+    id: ihk
+    attributes:
+      label: IHK / Kammer
+      placeholder: "z. B. IHK Leipzig"
+    validations:
+      required: true
+  - type: dropdown
+    id: variante
+    attributes:
+      label: Welche Variante hast du benutzt?
+      options:
+        - Lokal (Python-Server im Browser)
+        - Web-Version
+        - Desktop (Tauri)
+        - iPhone
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Betriebssystem und Python-Version
+      placeholder: "z. B. Windows 11, Python 3.12"
+      description: "Python-Version bekommst du mit `python3 --version` (Windows: `py --version`)."
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Was hast du gemacht?
+      description: Schritt für Schritt, so dass ich es nachstellen kann. Mit dem Beispielprojekt oder mit eigenen Unterlagen?
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: passiert
+    attributes:
+      label: Was ist passiert?
+      description: Fehlermeldung bitte im Wortlaut hierher kopieren, wenn es eine gab.
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Was hast du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: sonstiges
+    attributes:
+      label: Sonst noch was?
+      description: Screenshot geht auch, aber bitte ohne echte Unterlagen oder Namen.
