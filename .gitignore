@@ -119,3 +119,6 @@ facharbeit/desktop/src-tauri/gen/
 /facharbeit/probelauf-8021x/anlagen/*
 !/facharbeit/probelauf-8021x/anlagen/nutzwertanalyse.csv
 /facharbeit/README.md
+# Playwright (browser tests, dev only)
+/facharbeit/gui/playwright-report/
+/facharbeit/gui/test-results/

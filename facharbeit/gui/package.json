@@ -1,0 +1,12 @@
+{
+  "name": "fisi-gui-browser-tests",
+  "private": true,
+  "type": "module",
+  "description": "Dev-only browser tests (Playwright). Nothing here is shipped; the web core has no build step.",
+  "scripts": {
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1"
+  }
+}

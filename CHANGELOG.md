@@ -47,6 +47,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - Bereitstellung der Web-Version vorbereitet (`deploy/web/`): Container mit nginx ohne root, Sicherheits-Header passend zu `build_web.py`, Traefik-Beispiel für `fisi.alex-schneider.dev`. Noch nicht gebaut und nicht ausgerollt.
 - Lizenz: FiSi GUI steht jetzt unter der MIT-Lizenz (`LICENSE` im Stammordner). Nutzen, Verändern und Weitergeben sind erlaubt, der Copyright-Vermerk muss erhalten bleiben.
+- Tests: Browser-Abläufe mit Playwright (Chromium) unter `facharbeit/gui/tests/browser/`, in der CI als eigener Job. Sie bedienen die Oberfläche wie ein Lernender und vergleichen danach den gespeicherten Endstand mit festen Sollwerten (Editor-Dateiwechsel, Rechner mit `0,30` und `0.30`, Fahrplan-Abgleich, Rechner-Speichern bei vergebenem Namen, Projekt-Sicherung, Projektwechsel in der lokalen Version). Playwright ist nur Dev-Abhängigkeit ([ADR 0005](docs/adr/0005-playwright-browser-tests.md)).
 
 ### Geändert
 - Checklisten im Fahrplan in einfacher Sprache: Stufen heißen „Pflicht“, „Empfehlung“, „Prüfer achten darauf“ oder „Ablehnungsgrund“, Kürzel wie `[P-A]`, `L-FISI`, `VO § 20` und Dateinamen des Skills werden umschrieben. Der Wortlaut des Skills bleibt die Quelle und steht im Tooltip; ein Test meldet neue Kürzel.

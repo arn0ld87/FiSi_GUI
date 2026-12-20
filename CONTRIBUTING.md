@@ -36,4 +36,6 @@ docs: describe BYOK data flow
 python3 facharbeit/gui/tests/test_gui.py
 ```
 
+Browser-Abläufe (Playwright, einmalig `npm ci` und `npx playwright install chromium` in `facharbeit/gui`; dann `npx playwright test` ebenda): nötig, wenn Du Editor, Rechner, Fahrplan oder die Projekt-Sicherung der Web-Version änderst.
+
 Dazu die Oberfläche starten und die geänderte Ansicht im Browser ansehen, auch bei 680 px Breite.
