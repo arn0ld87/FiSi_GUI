@@ -1,11 +1,14 @@
 // Guided application form: field by field, with what the IHK expects, typical objections of the
 // examiners and a fictitious example. The learner writes; nothing is filled in for them.
+import { FileExistsError } from "../backend/backend.js";
+import { freeName } from "../calc/view.js";
 import { AKTE, readAkte } from "../guide/akte.js";
 import { plain, STUFE_LAIE } from "../guide/plan.js";
 import { findingsOf } from "../guide/tasks.js";
-import { PATH, blank, compose, findingsByField, fmtHours, hours, limitFor, parse, sumPlan } from "./form.js";
+import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./form.js";
 
 const PAUSE_MS = 900;
+const OWN_PATH = "projektantrag-gefuehrt.md";
 
 export function createAntrag(ui) {
   const { h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl } = ui;
@@ -16,22 +19,71 @@ export function createAntrag(ui) {
     const files = await backend.listFiles();
     let path = PATH;
     let values = blank(data);
+    let blocked = null;   // a file the form cannot rewrite without losing text: it stays untouched
+    const read = async p => {
+      const text = await backend.fileText(p);
+      return { parsed: parse(data, text), ok: isLossless(data, text) };
+    };
     if (files.includes(PATH)) {
-      const parsed = parse(data, await backend.fileText(PATH));
+      const r = await read(PATH);
       // A file in another structure is never overwritten; the guided form gets its own file.
-      if (parsed.known >= 3) values = parsed.values; else path = "projektantrag-gefuehrt.md";
-      if (path !== PATH && files.includes(path)) values = parse(data, await backend.fileText(path)).values;
+      if (r.parsed.known >= 3 && r.ok) values = r.parsed.values;
+      else { path = OWN_PATH; blocked = { path: PATH, files, values: r.parsed.values }; }
+    }
+    if (path !== PATH && files.includes(path)) {
+      const r = await read(path);
+      if (r.ok) { values = r.parsed.values; blocked = null; } else blocked = { path, files, values: r.parsed.values };
     }
     const akte = files.includes(AKTE) ? readAkte(await backend.fileText(AKTE)) : null;
-    return { path, values, limit: limitFor(state.info.profiles, akte?.beruf.wert) };
+    return { path, values, blocked, limit: limitFor(state.info.profiles, akte?.beruf.wert) };
+  }
+
+  // What the form understood of the old file; the plan table starts anew, its hours cannot be trusted.
+  function copyValues(values) {
+    const copy = { ...values };
+    for (const f of data.felder) if (f.zeitplan) copy[f.nr] = { ...blank(data)[f.nr], text: values[f.nr].text };
+    return copy;
+  }
+
+  // The existing application has parts the form would lose when it rewrites the file: leave it alone.
+  function viewBlocked({ blocked }) {
+    const { path, files, values } = blocked;
+    const result = h("div", {});
+    const go = h("button", { type: "button", class: "btn is-primary", text: "In einer neuen Datei weitermachen", onclick: async () => {
+      go.disabled = true;
+      let name = files.includes(OWN_PATH) ? freeName(OWN_PATH, files) : OWN_PATH;
+      for (;;) {
+        try { await backend.saveFile(name, compose(data, copyValues(values)).text, false); break; }
+        catch (e) {
+          if (!(e instanceof FileExistsError)) { toast(`Nicht gespeichert: ${e.message}`); go.disabled = false; return; }
+          name = freeName(name, await backend.listFiles());
+        }
+      }
+      await refreshFiles();
+      result.replaceChildren(notice(`Fertig: „${name}“ ist neu angelegt. Die Datei „${path}“ ist unverändert.`),
+        h("p", { class: "field-hint", text: `Fehlendes holst Du aus „${path}“ von Hand nach.` }),
+        ...(name === OWN_PATH ? [h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag().catch(e => toast(e.message)) }))] : []));
+    } });
+    mount(h("div", { "aria-label": "Felder des Projektantrags" }), h("div", { class: "detail-inner" },
+      h("p", { class: "lede", text: "Antrag geführt" }),
+      notice(`Das geführte Formular kann „${path}“ nicht sicher bearbeiten.`, { error: true }),
+      h("p", { text: "Die Datei hat einen Aufbau, den das Formular nicht ganz versteht. Würde es sie speichern, gingen Texte oder Zahlen verloren. Deshalb fasst es sie nicht an: Deine Datei bleibt genau so, wie sie ist." }),
+      h("p", { text: "Du hast zwei Wege:" }),
+      h("ul", { class: "antrag-list" },
+        h("li", { text: "Unter „Schreiben“ bearbeitest Du die Datei selbst. Dort bleibt alles erhalten." }),
+        h("li", { text: "Oder Du machst in einer neuen Datei weiter. Sie enthält die Texte, die das Formular lesen konnte. Die Zeitplan-Tabelle beginnt neu, denn ihre Stunden stimmen nicht sicher. Deine alte Datei wird nicht geändert." })),
+      h("div", { class: "actions" }, go), result));
   }
 
   async function viewAntrag() {
-    const { path, values, limit } = await load();
+    const loaded = await load();
+    if (loaded.blocked) return viewBlocked(loaded);
+    const { path, values, limit } = loaded;
     const detail = h("div", { class: "detail-inner" });
     const list = h("div", { "aria-label": "Felder des Projektantrags" });
     const status = h("p", { class: "field-hint", role: "status", text: "" });
     let by = {};
+    let checkTotal = null, refreshSum = () => {};
     let saveTimer = 0, checkTimer = 0, seq = 0;
 
     const doc = () => compose(data, values);
@@ -52,6 +104,8 @@ export function createAntrag(ui) {
       try {
         const r = await backend.checkText("check_antrag", text);
         if (mine !== seq) return;
+        checkTotal = r.report ? r.report.gesamt_stunden : null;
+        refreshSum();
         const found = r.report ? findingsOf(r.report, text) : [];
         by = findingsByField(found, lines);
         status.textContent = found.length ? `${found.length} Befunde im ganzen Antrag. Kein Befund heißt nie „bestanden“.`
@@ -99,12 +153,15 @@ export function createAntrag(ui) {
       const sumOut = h("p", { class: "antrag-sum", "aria-live": "polite" });
       const showSum = () => {
         const { sum, missing } = sumPlan(v.rows);
-        const over = limit && sum > limit.stunden;
+        const total = shownTotal(sum, checkTotal);   // no total rather than one the check does not confirm
+        const over = total !== null && limit && total > limit.stunden;
         sumOut.className = `antrag-sum${over ? " is-over" : ""}`;
-        sumOut.textContent = `Summe: ${fmtHours(sum)} h${limit ? ` von höchstens ${limit.stunden} h (${limit.beruf}, ${limit.fundstelle})` : ""}`
+        sumOut.textContent = (total === null ? "Summe: noch nicht sicher berechnet" : `Summe: ${fmtHours(total)} h`)
+          + (limit ? ` · höchstens ${limit.stunden} h (${limit.beruf}, ${limit.fundstelle})` : "")
           + (missing.length ? ` · ${missing.length} Zeile(n) ohne gültige Stundenzahl` : "")
           + (over ? " · über dem Rahmen: Das ist ein Ablehnungsgrund." : "");
       };
+      refreshSum = showSum;
       const body = h("tbody");
       const drawRows = () => {
         body.replaceChildren(...v.rows.map((r, i) => {
