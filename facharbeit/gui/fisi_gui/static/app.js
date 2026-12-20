@@ -1341,6 +1341,7 @@ function show(view) {
   const p = view.startsWith("phase:") ? phase(view.slice(6)) : null;
   const material = [...materialViews(), setupView(), ...(guide ? [PLAN_VIEW] : [])].find(m => m.view === view);
   if (!p && !material) return go(`phase:${state.info.phases[0].key}`);
+  const entering = Boolean(p) && state.view !== view;
   state.view = view;
   $("#app").dataset.sidebar = "closed";
   $("#toggle-sidebar").setAttribute("aria-expanded", "false");
@@ -1350,8 +1351,10 @@ function show(view) {
   $("#tb-file").hidden = !p;
   history.replaceState(null, "", `?view=${encodeURIComponent(view)}`);
   markNav();
-  if (p) viewPhase(p);
-  else if (view === "plan") guide.viewPlan();
+  if (p) {
+    viewPhase(p);
+    if (entering) guide?.preselect(p.key).catch(() => {});   // only on entering: a file picked by hand stays within the phase
+  } else if (view === "plan") guide.viewPlan();
   else if (view === "calc") calc.viewCalc(state.selected.calc, row, mount);
   else if (view === "write") editor.viewWrite().catch(e => toast(e.message));
   else if (view === "antrag-form") antrag.viewAntrag().catch(e => toast(e.message));
@@ -1364,7 +1367,7 @@ function show(view) {
 }
 
 function bindChrome() {
-  $("#file").addEventListener("change", ev => setFile(ev.target.value));
+  $("#file").addEventListener("change", ev => { setFile(ev.target.value); guide?.handPicked(); });
   $("#reload-files").addEventListener("click", async () => { await refreshFiles(); toast("Dateiliste neu geladen"); });
   $("#add-file").addEventListener("click", () => go("setup"));
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));

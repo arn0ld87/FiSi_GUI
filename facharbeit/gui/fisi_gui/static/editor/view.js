@@ -1,5 +1,6 @@
 // Writing in the web version: CodeMirror 6 with findings at the line, checked after a pause in typing.
 // The learner writes; the editor only marks what the check scripts find. No text is suggested.
+import { AKTE } from "../guide/akte.js";
 import { projectProfile } from "../guide/profil.js";
 import { findingsOf } from "../guide/tasks.js";
 
@@ -7,8 +8,23 @@ const SEVERITY = { immer: "error", strict: "warning", hinweis: "info" };
 const PAUSE_MS = 900;     // check after this pause in typing
 const SAVE_MS = 700;      // save after this pause
 
-/** Which check fits a file: the application form by name, otherwise the documentation. */
-export const checkFor = path => (/antrag/i.test(path) ? "check_antrag" : "check_doc");
+/**
+ * Which check fits a file. A role fixed in the guide (`rollen`: { antrag, doku }) wins over the name;
+ * without a role the application form is recognised by name, otherwise it is the documentation.
+ * The project file has no check of its own: null, so nothing runs until the learner picks one.
+ */
+export function checkFor(path, rollen = {}) {
+  if (path === rollen?.antrag) return "check_antrag";
+  if (path === rollen?.doku) return "check_doc";
+  if (path === AKTE) return null;
+  return /antrag/i.test(path) ? "check_antrag" : "check_doc";
+}
+
+/** The kind of a file as the list shows it. */
+export function kindLabel(path, rollen = {}) {
+  const check = checkFor(path, rollen);
+  return check === "check_antrag" ? "Projektantrag" : check === "check_doc" ? "Dokumentation" : "Projektakte";
+}
 
 /** Findings → CodeMirror diagnostics (line based, 1-indexed lines; lines past the end go to the last line). */
 export function diagnostics(findings, lineInfo, hints = {}) {
@@ -57,6 +73,9 @@ export function createEditor(ui) {
   let open = null;         // { path, action, saver, nodes }
   let opening = 0;         // the newest request to open a file; older ones give up
 
+  // The roles fixed in the guide; without a guide (or on an error) the names decide.
+  const rollenOf = async () => (backend.can.guide ? (await backend.progress().catch(() => null))?.rollen : null) || {};
+
   const loadCm = async () => (cm ||= await import("../vendor/codemirror.js"));
 
   function theme(CM) {
@@ -73,10 +92,12 @@ export function createEditor(ui) {
   }
 
   // Findings of one check of the unsaved text; nothing goes to the history.
-  async function check(text, action, status) {
+  // `live` turns false when another check was chosen meanwhile: then nothing is shown and null comes back.
+  async function check(text, action, status, live = () => true) {
     status.textContent = "Wird geprüft …";
     // The same profile as in the guided form and the single check: the one of the project file.
     const r = await backend.checkText(action, text, await projectProfile(backend, state.info.profiles));
+    if (!live()) return null;
     const report = r.report;
     if (!report) { status.textContent = (r.stderr || r.stdout || r.meaning).trim().split("\n").pop(); return { found: [], hints: {} }; }
     // findingsOf keeps the report order and appends placeholders after it.
@@ -96,6 +117,7 @@ export function createEditor(ui) {
       return false;
     }
     let text;
+    const rollen = await rollenOf();
     try { text = await backend.fileText(path); }
     catch (e) { if (mine === opening) detail.replaceChildren(notice(e.message, { error: true })); return true; }
     if (mine !== opening) return true;   // a newer click opens another file
@@ -103,8 +125,9 @@ export function createEditor(ui) {
     const status = h("p", { class: "field-hint", role: "status", text: "" });
     const saved = h("span", { class: "actions-note", text: "Gespeichert" });
     const actionSel = h("select", { class: "select" },
+      h("option", { value: "", text: "nicht prüfen" }),
       h("option", { value: "check_antrag", text: "als Projektantrag" }), h("option", { value: "check_doc", text: "als Dokumentation" }));
-    actionSel.value = checkFor(path);
+    actionSel.value = checkFor(path, rollen) || "";
     let own = null;        // this file's EditorView; `view` moves on when another file opens
     const saver = createSaver({
       path,
@@ -116,14 +139,22 @@ export function createEditor(ui) {
       },
     });
     open = { path, action: actionSel.value, saver, nodes: [] };
+    // Another check was chosen: without this the linter waits for the next change of the text.
+    const recheck = CM.StateEffect.define();
+    let pass = 0;          // bumped when another check is chosen: a result still on its way is out of date
+    let shown = [];        // the marks of the newest pass that still counts
     const lint = CM.linter(async v => {
       const doc = v.state.doc;
-      const { found, hints } = await check(doc.toString(), open.action, status)
-        .catch(e => { status.textContent = e.message; return { found: [], hints: {} }; });
+      const mine = pass;
+      const live = () => mine === pass;
+      if (!open.action) { status.textContent = ""; return (shown = []); }   // no check chosen
+      const result = await check(doc.toString(), open.action, status, live)
+        .catch(e => { if (!live()) return null; status.textContent = e.message; return { found: [], hints: {} }; });
+      if (!result) return shown;   // out of date: the pass for the chosen check decides what is shown
       if (v !== view || doc !== view.state.doc) return [];   // the text moved on; the next pass marks it
       const lineInfo = n => doc.line(Math.min(Math.max(1, n || 1), doc.lines));
-      return diagnostics(found, lineInfo, hints);
-    }, { delay: PAUSE_MS });
+      return (shown = diagnostics(result.found, lineInfo, result.hints));
+    }, { delay: PAUSE_MS, needsRefresh: u => u.transactions.some(tr => tr.effects.some(e => e.is(recheck))) });
     // Shadow root: there CodeMirror uses constructed style sheets, which the strict CSP (style-src 'self')
     // allows; in the document it would insert <style> tags, which the CSP blocks.
     const host = h("div", { class: "editor-host" });
@@ -145,7 +176,12 @@ export function createEditor(ui) {
         ],
       }),
     });
-    actionSel.addEventListener("change", () => { open.action = actionSel.value; CM.forceLinting(view); });
+    actionSel.addEventListener("change", () => {
+      open.action = actionSel.value;
+      pass++;
+      own.dispatch({ effects: recheck.of(null) });
+      CM.forceLinting(own);
+    });
     open.nodes = [h("h2", { text: path }),
       h("p", { class: "lede", text: "Du schreibst, das Programm markiert. Befunde stehen am Zeilenrand; mit der Maus darüber oder Strg/⌘+Umschalt+M liest Du sie." }),
       h("div", { class: "fields" }, field("Prüfen", actionSel)),
@@ -167,6 +203,7 @@ export function createEditor(ui) {
 
   async function viewWrite() {
     const files = (await backend.listFiles()).filter(f => /\.(md|txt)$/i.test(f));
+    const rollen = await rollenOf();
     const detail = h("div", { class: "detail-inner" });
     const list = h("div", { "aria-label": "Dateien zum Schreiben" });
     const mark = path => {
@@ -186,7 +223,7 @@ export function createEditor(ui) {
       if (files.includes(path)) { toast(`„${path}“ gibt es schon.`); return; }
       try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; viewWrite(); } catch (e) { toast(e.message); }
     };
-    list.append(...files.map(f => ui.row({ id: `w:${f}`, title: f, sub: checkFor(f) === "check_antrag" ? "Projektantrag" : "Dokumentation", iconName: "pen", selected: false, onselect: () => select(f) })),
+    list.append(...files.map(f => ui.row({ id: `w:${f}`, title: f, sub: kindLabel(f, rollen), iconName: "pen", selected: false, onselect: () => select(f) })),
       h("div", { class: "list-foot" }, h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: newFile })));
     mount(list, detail);
     if (!files.length) { detail.append(notice("Noch keine Markdown- oder Textdatei.", { sub: "Lege unter „Vorlagen“ eine Kopie an oder beginne mit „Neue Datei“." })); return; }
