@@ -44,7 +44,8 @@ test("a save started for A and arriving after the switch does not land in B", as
   const late = backend.saveProgress({ erledigt: { a1: true } });   // started for A, still on its way
   await backend.setProject("B");
   g.open();
-  await late;
+  // The server refuses it, and the caller hears about it: a dropped save must not look like a saved one.
+  await assert.rejects(late, /Nicht gespeichert/);
   assert.equal(srv.store.B, null);
   assert.equal(srv.store.A, null);
 });
