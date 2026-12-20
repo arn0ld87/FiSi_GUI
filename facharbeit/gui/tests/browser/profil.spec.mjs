@@ -1,0 +1,91 @@
+// Every check uses the profile of the project file: the guided form, the editor and the single check
+// judge the same 70-hour application alike (#49, F05).
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test, expect } from "@playwright/test";
+import { PATH, blank, compose } from "../../fisi_gui/static/antrag/form.js";
+import { openApp, seed } from "./helpers.mjs";
+
+const here = dirname(fileURLToPath(import.meta.url));
+// An application of the guided form with 70 hours. Read when a test runs: the build exists only once the web server is up.
+function antrag() {
+  const data = JSON.parse(readFileSync(join(here, "../../build/web/skill/antrag.json"), "utf8"));
+  const values = blank(data);
+  values["5"].rows.forEach((r, n) => { r.stunden = n ? "0" : "70"; });
+  return compose(data, values).text;
+}
+const akte = (beruf, kammer) => "# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n"
+  + `| Ausbildungsberuf | ${beruf} | ${beruf ? "ANGABE" : "OFFEN"} |\n| Zuständige Stelle | ${kammer} | ${kammer ? "ANGABE" : "OFFEN"} |\n`;
+
+const nav = (page, name) => page.getByRole("button", { name, exact: true });
+const status = page => page.locator(".detail-inner [role=status]");
+const count = async page => Number((await status(page).textContent()).match(/^(\d+) Befunde/)?.[1] ?? 0);
+const OVER = /Rahmen|überschreit|höchstens 40/i;
+
+async function everywhere(page, expectProfile, expectBeruf) {
+  // Guided form
+  await nav(page, "Antrag geführt").click();
+  await expect(status(page)).toContainText("Geprüft als:", { timeout: 60_000 });
+  await expect(status(page)).toContainText(expectProfile);
+  const inForm = await count(page);
+  // Editor, same file
+  await nav(page, "Schreiben").click();
+  await page.getByRole("tab", { name: new RegExp(`^${PATH.replace(".", "\\.")}`) }).click();
+  await expect(status(page)).toContainText("Geprüft als:", { timeout: 60_000 });
+  await expect(status(page)).toContainText(expectProfile);
+  expect(await count(page)).toBe(inForm);
+  // Single check: the form is preset from the project file and the result names the profile
+  await nav(page, "Antrag").click();
+  await page.locator("#file").selectOption(PATH);
+  await page.locator("#row-a-check_antrag").click();
+  const form = page.locator("form.form").filter({ has: page.locator("select[name=beruf]") });
+  await expect(form.locator("select[name=beruf]")).toHaveValue(expectBeruf);   // preset before the run starts
+  await page.getByRole("button", { name: "Antrag prüfen", exact: true }).click();
+  const result = page.locator(".detail-inner");
+  await expect(result).toContainText(expectProfile, { timeout: 60_000 });
+  return { form, result };
+}
+
+test("FIAE at another chamber: 70 hours are within the limit in the form, the editor and the single check", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "IHK Dresden") } });
+  const { form, result } = await everywhere(page, "FIAE, ohne Kammerprofil", "fiae");
+  await expect(form.locator("select[name=kammer]")).toHaveValue("allgemein");
+  await expect(result).toContainText("höchstens 80");
+  await expect(result).not.toContainText("höchstens 40");
+});
+
+test("without facts the standard is used and named: FISI, 70 hours exceed 40", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("", "") } });
+  const { result } = await everywhere(page, "FISI, IHK zu Leipzig", "fisi");
+  await expect(result).toContainText(OVER);
+});
+
+test("single check: a click before the project file is read still uses its profile", async ({ page }) => {
+  // Reading projektakte.md takes 1.5 s once `slowAkte` is set: time enough to submit before the preset arrives.
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (key) {
+      const real = get.call(this, key);
+      if (key !== "projektakte.md" || !window.slowAkte) return real;
+      return {
+        set onsuccess(fn) { real.onsuccess = () => setTimeout(() => { this.result = real.result; fn(); }, 1500); },
+        set onerror(fn) { real.onerror = fn; },
+      };
+    };
+  });
+  await openApp(page);
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "IHK Dresden") } });
+  await nav(page, "Antrag").click();
+  await page.locator("#file").selectOption(PATH);
+  await page.evaluate(() => { window.slowAkte = true; });
+  await page.locator("#row-a-check_antrag").click();
+  const form = page.locator("form.form").filter({ has: page.locator("select[name=beruf]") });
+  await expect(form.locator("select[name=beruf]")).toBeDisabled();     // no pick that the preset would overwrite
+  await page.getByRole("button", { name: "Antrag prüfen", exact: true }).click();
+  await expect(page.locator(".detail-inner")).toContainText("FIAE, ohne Kammerprofil", { timeout: 60_000 });
+  await expect(form.locator("select[name=beruf]")).toBeEnabled();
+  await expect(form.locator("select[name=beruf]")).toHaveValue("fiae");
+});

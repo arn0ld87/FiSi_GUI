@@ -61,7 +61,7 @@
  * @property {(name: string, target: string) => Promise<string>} copyTemplate  path of the copy; never overwrites
  * @property {(action: string, params: Object, onstatus?: (text: string) => void) => Promise<ScriptResult>} runScript
  * @property {(params: Object, csv?: string) => Promise<ScriptResult>} [calculate]  wirtschaftlichkeit without a history entry
- * @property {(action: string, text: string) => Promise<ScriptResult>} [checkText]  check_antrag/check_doc on unsaved text, no history entry
+ * @property {(action: string, text: string, profile?: {beruf?: string, kammer?: string}) => Promise<ScriptResult>} [checkText]  check_antrag/check_doc on unsaved text, no history entry; profile: keys from guide/profil.js
  * @property {(path: string, text: string, replace?: boolean) => Promise<string>} [saveFile]  creates or replaces a text file; returns its path. replace=false: FileExistsError if the name is taken
  * @property {() => Promise<Object>} [antragFields]  fields of the guided application form (antrag.json); only with can.write
  * @property {() => Promise<Object[]>} history

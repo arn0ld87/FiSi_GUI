@@ -4,6 +4,7 @@ import { FileExistsError } from "../backend/backend.js";
 import { freeName } from "../calc/view.js";
 import { AKTE, readAkte } from "../guide/akte.js";
 import { plain, STUFE_LAIE } from "../guide/plan.js";
+import { practiceApplies, profileFor } from "../guide/profil.js";
 import { findingsOf } from "../guide/tasks.js";
 import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./form.js";
 
@@ -43,7 +44,7 @@ export function createAntrag(ui) {
       }
     }
     const akte = files.includes(AKTE) ? readAkte(await backend.fileText(AKTE)) : null;
-    return { path, values, blocked, limit: limitFor(state.info.profiles, akte?.beruf.wert) };
+    return { path, values, blocked, limit: limitFor(state.info.profiles, akte?.beruf.wert), profile: profileFor(state.info.profiles, akte) };
   }
 
   // What the form understood of the old file; the plan table starts anew, its hours cannot be trusted.
@@ -86,7 +87,7 @@ export function createAntrag(ui) {
   async function viewAntrag() {
     const loaded = await load();
     if (loaded.blocked) return viewBlocked(loaded);
-    const { path, values, limit } = loaded;
+    const { path, values, limit, profile } = loaded;
     const detail = h("div", { class: "detail-inner" });
     const list = h("div", { "aria-label": "Felder des Projektantrags" });
     const status = h("p", { class: "field-hint", role: "status", text: "" });
@@ -110,14 +111,14 @@ export function createAntrag(ui) {
       const { text, lines } = doc();
       status.textContent = "Wird geprüft …";
       try {
-        const r = await backend.checkText("check_antrag", text);
+        const r = await backend.checkText("check_antrag", text, profile);
         if (mine !== seq) return;
         checkTotal = r.report ? r.report.gesamt_stunden : null;
         refreshSum();
         const found = r.report ? findingsOf(r.report, text) : [];
         by = findingsByField(found, lines);
-        status.textContent = found.length ? `${found.length} Befunde im ganzen Antrag. Kein Befund heißt nie „bestanden“.`
-          : "Keine Befunde. Das heißt nicht „bestanden“.";
+        status.textContent = (found.length ? `${found.length} Befunde im ganzen Antrag. Kein Befund heißt nie „bestanden“.`
+          : "Keine Befunde. Das heißt nicht „bestanden“.") + (r.report?.profil ? ` Geprüft als: ${r.report.profil}.` : "");
         counts();
         renderFindings();
       } catch (e) { if (mine === seq) status.textContent = e.message; }
@@ -144,6 +145,9 @@ export function createAntrag(ui) {
     const objections = f => (f.beanstandungen.length
       ? h("details", { class: "antrag-more" },
         h("summary", { text: `Woran die Prüfer Anträge hier oft beanstanden (${f.beanstandungen.length})` }),
+        // Collected at one chamber for one profession: elsewhere a pointer, never a duty.
+        ...(practiceApplies(state.info.profiles, profile) ? []
+          : [h("p", { class: "field-hint", text: "Diese Liste stammt aus der Prüferpraxis der IHK zu Leipzig für FISI. Für Deinen Beruf oder Deine Kammer ist sie ein Anhaltspunkt, keine Pflicht. Maßgeblich sind die Vorgaben Deiner Kammer." })]),
         h("ul", { class: "antrag-list" }, ...f.beanstandungen.map(b => h("li", {},
           h("strong", { text: `${b.beanstandung}. ` }),
           h("span", { class: "field-hint", text: `${(STUFE_LAIE[b.stufe] || [b.stufe])[0]}. ` }),
