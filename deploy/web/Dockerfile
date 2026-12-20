@@ -10,7 +10,7 @@ COPY facharbeit/abschlussarbeit facharbeit/abschlussarbeit
 RUN python3 facharbeit/gui/build_web.py --out /site
 
 # Official image built to run as an unprivileged user (uid 101, port 8080, pid in /tmp).
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 COPY deploy/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /site /usr/share/nginx/html
 EXPOSE 8080
