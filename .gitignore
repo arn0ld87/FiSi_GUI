@@ -118,6 +118,11 @@ facharbeit/desktop/src-tauri/gen/
 !/facharbeit/probelauf-8021x/anlagen/
 /facharbeit/probelauf-8021x/anlagen/*
 !/facharbeit/probelauf-8021x/anlagen/nutzwertanalyse.csv
+# Figures of the sample run: listed one by one, each checked before it goes public (#52)
+!/facharbeit/probelauf-8021x/anlagen/abb1-netzplan.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb1-netzplan.svg
+!/facharbeit/probelauf-8021x/anlagen/abb2-anmeldeablauf.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb2-anmeldeablauf.svg
 /facharbeit/README.md
 # Playwright (browser tests, dev only)
 /facharbeit/gui/playwright-report/

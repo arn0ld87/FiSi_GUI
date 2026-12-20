@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 1050" width="1400" height="1050" font-family="Helvetica, Arial, sans-serif" font-size="20" fill="#111827">
+  <title>Abbildung 2: Ablauf der Anmeldung und VLAN-Zuweisung</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f2937"/>
+    </marker>
+  </defs>
+  <style>
+    .step { fill: #e0e7ff; stroke: #3730a3; stroke-width: 2; }
+    .start { fill: #f1f5f9; stroke: #475569; stroke-width: 2; }
+    .dec { fill: #fef3c7; stroke: #92400e; stroke-width: 2; }
+    .flow { stroke: #1f2937; stroke-width: 2.5; fill: none; marker-end: url(#arrow); }
+    .b { font-size: 22px; font-weight: bold; }
+    .c { text-anchor: middle; }
+    .lbl { font-size: 20px; font-style: italic; }
+  </style>
+  <rect width="1400" height="1050" fill="#ffffff"/>
+
+  <!-- Flows -->
+  <path class="flow" d="M700 90 L700 125"/>
+  <path class="flow" d="M700 195 L700 225"/>
+  <path class="flow" d="M470 290 L330 290 L330 390"/>
+  <path class="flow" d="M930 290 L1070 290 L1070 390"/>
+  <path class="flow" d="M330 490 L330 535"/>
+  <path class="flow" d="M1070 490 L1070 535"/>
+  <path class="flow" d="M330 685 L330 800"/>
+  <path class="flow" d="M570 610 L700 610 L700 800"/>
+  <path class="flow" d="M810 610 L700 610"/>
+  <path class="flow" d="M1070 685 L1070 745 L945 745 L945 800"/>
+  <path class="flow" d="M1070 745 L1205 745 L1205 800"/>
+
+  <!-- Start -->
+  <rect class="start" x="470" y="30" width="460" height="60" rx="30"/>
+  <text class="b c" x="700" y="68">Gerät wird an einen Port gesteckt</text>
+
+  <rect class="step" x="390" y="125" width="620" height="70" rx="6"/>
+  <text class="b c" x="700" y="168">Switch (Authenticator) fragt die Identität ab</text>
+
+  <!-- Decision 1 -->
+  <path class="dec" d="M700 225 L930 290 L700 355 L470 290 z"/>
+  <text class="c" x="700" y="285">Antwortet das Gerät</text>
+  <text class="c" x="700" y="311">per 802.1X?</text>
+  <text class="lbl" x="350" y="278">ja</text>
+  <text class="lbl" x="945" y="278">nein, keine Antwort</text>
+
+  <!-- Left: EAP-TLS -->
+  <rect class="step" x="70" y="390" width="520" height="100" rx="6"/>
+  <text class="b c" x="330" y="432">Switch leitet per RADIUS an NPS weiter</text>
+  <text class="c" x="330" y="464">NPS prüft das Computerzertifikat (EAP-TLS)</text>
+
+  <path class="dec" d="M330 535 L570 610 L330 685 L90 610 z"/>
+  <text class="c" x="330" y="605">Zertifikat gültig</text>
+  <text class="c" x="330" y="631">und nicht gesperrt?</text>
+  <text class="lbl" x="345" y="735">ja</text>
+  <text class="lbl" x="590" y="598">nein</text>
+
+  <!-- Right: MAB -->
+  <rect class="step" x="810" y="390" width="520" height="100" rx="6"/>
+  <text class="b c" x="1070" y="432">MAB: Switch meldet die MAC-Adresse</text>
+  <text class="c" x="1070" y="464">per RADIUS (PAP) an NPS</text>
+
+  <path class="dec" d="M1070 535 L1330 610 L1070 685 L810 610 z"/>
+  <text class="c" x="1070" y="605">AD-Konto mit dieser MAC</text>
+  <text class="c" x="1070" y="631">in einer Gerätegruppe?</text>
+  <text class="lbl" x="750" y="598">nein</text>
+  <text class="lbl" x="1085" y="725">ja, je nach Gruppe</text>
+
+  <!-- Results -->
+  <rect x="210" y="800" width="240" height="115" rx="6" fill="#dcfce7" stroke="#166534" stroke-width="2"/>
+  <text class="b c" x="330" y="838">VLAN 10</text>
+  <text class="c" x="330" y="868">Büro</text>
+
+  <rect x="585" y="800" width="230" height="115" rx="6" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>
+  <text class="b c" x="700" y="838">VLAN 40</text>
+  <text class="c" x="700" y="868">Gäste,</text>
+  <text class="c" x="700" y="894">nur Internet</text>
+
+  <rect x="830" y="800" width="230" height="115" rx="6" fill="#e0f2fe" stroke="#075985" stroke-width="2"/>
+  <text class="b c" x="945" y="838">VLAN 20</text>
+  <text class="c" x="945" y="868">Drucker, Konferenz-</text>
+  <text class="c" x="945" y="894">raumsysteme</text>
+
+  <rect x="1090" y="800" width="230" height="115" rx="6" fill="#ede9fe" stroke="#5b21b6" stroke-width="2"/>
+  <text class="b c" x="1205" y="838">VLAN 30</text>
+  <text class="c" x="1205" y="868">Telefone</text>
+  <text class="c" x="1205" y="894">(Voice-VLAN)</text>
+
+  <!-- Notes -->
+  <text x="30" y="960">Bei Erfolg nennt NPS dem Switch das VLAN mit Tunnel-Type = 13 (VLAN), Tunnel-Medium-Type = 6 (802) und</text>
+  <text x="30" y="988">Tunnel-Private-Group-ID = VLAN-Nummer. Schlägt die Anmeldung fehl, schaltet der Switch den Port in VLAN 40.</text>
+  <text x="30" y="1030" fill="#374151">Fiktives Beispiel. Illustration, KI-erzeugt, kein Nachweis.</text>
+</svg>
