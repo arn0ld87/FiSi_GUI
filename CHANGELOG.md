@@ -60,6 +60,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Prüfskripte und Markdown-Anzeige: präparierte oder sehr lange Eingaben führen nicht mehr zu Hängern (Details im Changelog des Skills).
 
 ### Behoben
+- Lokale Version, Projektwechsel: Abgehakte Punkte des Fahrplans aus dem bisherigen Projekt erschienen im neuen Projektordner und wurden dort gespeichert (Gutachten-Befund F03). Nach dem Wechsel kommt der Fortschritt jetzt aus dem neuen Ordner; ein Speichern oder ein Prüfergebnis, das noch zum alten Projekt gehört, wird nicht übernommen und als nicht gespeichert gemeldet.
 - Zahlenfelder: `0.325` wurde als `0325` weitergegeben, die Stromkosten rechneten dann mit 325 €/kWh. Auch `14,025` kam als 14025 an. Oberfläche und Skripte lesen Zahlen jetzt nach derselben Regel.
 - Stunden, Seiten und Jahre nehmen die deutsche Schreibweise (`15,5`) an; unmögliche Werte ergeben eine deutsche Meldung statt einer englischen.
 - Befunde zeigen den Hinweis im Wortlaut statt interner Kennungen wie `nicht_uebertragbar`.

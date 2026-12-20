@@ -51,18 +51,24 @@ class AppState:
             return None
         return data if isinstance(data, dict) else None
 
-    def write_progress(self, progress) -> None:
+    def write_progress(self, progress, project) -> bool:
+        """Saves for the project the progress was made for; returns False (nothing written) if the project changed since."""
         if not isinstance(progress, dict):
             raise runner.UserError("Fortschritt fehlt.")
-        try:
-            path = self._progress_path()
-        except PermissionError as exc:
-            raise runner.UserError(str(exc)) from None
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
+        if not isinstance(project, str) or not project:
+            raise runner.UserError("Projekt fehlt.")
         with self.lock:
+            if project != str(self.project_dir):
+                return False
+            try:
+                path = self._progress_path()
+            except PermissionError as exc:
+                raise runner.UserError(str(exc)) from None
+            path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(progress, ensure_ascii=False), encoding="utf-8")
             tmp.replace(path)
+        return True
 
     def info(self) -> dict:
         return {
@@ -166,7 +172,9 @@ def make_handler(state: AppState):
                 if url.path == "/api/guide":
                     return self._json(200, guide_data(state.skill_dir))
                 if url.path == "/api/progress":
-                    return self._json(200, {"progress": state.read_progress()})
+                    with state.lock:   # progress and its project belong together
+                        project, progress = str(state.project_dir), state.read_progress()
+                    return self._json(200, {"progress": progress, "project": project})
                 if url.path == "/api/claude/status":
                     return self._json(200, runner.claude_status())
                 if url.path == "/api/history":
@@ -206,8 +214,8 @@ def make_handler(state: AppState):
                                                str(body.get("name", "")), str(body.get("target", "")))
                     return self._json(200, {"file": rel})
                 if path == "/api/progress":
-                    state.write_progress(body.get("progress"))
-                    return self._json(200, {"ok": True})
+                    saved = state.write_progress(body.get("progress"), body.get("project"))
+                    return self._json(200, {"ok": saved, "stale": not saved})
                 if path == "/api/akte":
                     # The guide writes exactly one file: the project record. Nothing else is writable.
                     text = body.get("text")
