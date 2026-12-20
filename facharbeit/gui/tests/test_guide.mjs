@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { chapters, compare, findingsOf, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -151,6 +151,36 @@ test("imported history must carry string output", () => {
                  { art: "script", id: "b", zeit: "z", result: { stdout: "ok", stderr: "" } }];
   const out = unpackProject(JSON.stringify(raw), p => p);
   assert.deepEqual(out.history.map(e => e.id), ["b"]);
+});
+
+test("Anforderungen aus dem Antrag: saubere Zeilen, kein Absturz, keine Dubletten", () => {
+  const lines = anforderungenAus(readFileSync(join(probe, "projektantrag.md"), "utf8"));
+  assert.ok(lines.length >= 3, `zu wenige Zeilen: ${lines.length}`);
+  for (const l of lines) {
+    assert.ok(!/\*\*|`|\[\[|^[-*+]\s|^\d+[.)]\s/.test(l), `Markdown-Reste: ${l}`);
+    assert.equal(l, l.trim());
+  }
+  assert.equal(new Set(lines).size, lines.length);
+  assert.ok(lines.some(l => l.startsWith("Nachvollziehbare Entscheidung für Produkt und Verfahren")));
+  // Markdown inside an item is cleaned, a second run over the same text gives the same lines.
+  const md = "## Ziele\n- **Fett:** `code` bleibt lesbar\n- [x] Erledigt\n- Fett: `code` bleibt lesbar\n";
+  assert.deepEqual(anforderungenAus(md), ["Fett: code bleibt lesbar", "Erledigt"]);
+  assert.deepEqual(anforderungenAus(md), anforderungenAus(md));
+});
+
+test("Antrag ohne erkennbare Ziele ergibt eine leere Liste", () => {
+  assert.deepEqual(anforderungenAus("# Antrag\n\n## Thema\n- etwas\n"), []);
+  assert.deepEqual(anforderungenAus(""), []);
+});
+
+test("Zweites Holen aus dem Antrag legt keine Dubletten an und erhält den Stand", () => {
+  const lines = anforderungenAus(readFileSync(join(probe, "projektantrag.md"), "utf8"));
+  const abgleich = [];
+  assert.equal(addAnforderungen(abgleich, lines), lines.length);
+  abgleich[0].stand = "erfuellt";
+  assert.equal(addAnforderungen(abgleich, lines), 0);
+  assert.equal(abgleich.length, lines.length);
+  assert.equal(abgleich[0].stand, "erfuellt");
 });
 
 for (const [name, fn] of tests) {
