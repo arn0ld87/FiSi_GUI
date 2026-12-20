@@ -41,6 +41,17 @@ def deutsch(x: float, stellen: int) -> str:
     return f"{x:,.{stellen}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
+def gz(x: float) -> str:
+    """Zahl ohne feste Nachkommastellen, mit Dezimalkomma: 12.5 -> 12,5; 40.0 -> 40."""
+    return f"{x:g}".replace(".", ",")
+
+
+def preis(x: float) -> str:
+    """Preis mit mindestens zwei Nachkommastellen, weitere nur wenn eingegeben: 0.3 -> 0,30; 0.325 -> 0,325."""
+    stellen = max(2, len(f"{x:.10f}".rstrip("0").partition(".")[2]))
+    return deutsch(x, stellen)
+
+
 def eur(x: float) -> str:
     return f"{deutsch(x, 2)} €"
 
@@ -118,7 +129,7 @@ def cmd_kosten(a):
         m = re.fullmatch(r"\s*([\d.,]+)\s*(h?)\s*[*x×]\s*([\d.,]+)\s*€?\s*", expr)
         if m:
             menge, rate = num(m.group(1)), num(m.group(3))
-            val, calc = menge * rate, f"{menge:g}{' h' if m.group(2) else ''} × {eur(rate)}"
+            val, calc = menge * rate, f"{gz(menge)}{' h' if m.group(2) else ''} × {eur(rate)}"
         else:
             val, calc = num(expr), "Betrag"
         total += val
@@ -152,13 +163,13 @@ def cmd_nwa(a):
     ausserhalb = [(r[0], alts[i], num(x)) for r in data for i, x in enumerate(r[2:2 + len(alts)])
                   if not lo <= num(x) <= hi]
     for krit, alt, p in ausserhalb:
-        print(f"WARNUNG: {krit} / {alt}: {p:g} Punkte liegen außerhalb der Skala {lo:g}–{hi:g}.")
+        print(f"WARNUNG: {krit} / {alt}: {gz(p)} Punkte liegen außerhalb der Skala {gz(lo)}–{gz(hi)}.")
     for r in data:
         if num(r[1]) <= 0:
-            raise Eingabefehler(f"Kriterium „{r[0]}“: Das Gewicht muss größer als 0 sein (ist {num(r[1]):g} %).")
+            raise Eingabefehler(f"Kriterium „{r[0]}“: Das Gewicht muss größer als 0 sein (ist {gz(num(r[1]))} %).")
     wsum = sum(num(r[1]) for r in data)
     if abs(wsum - 100) > 0.01:
-        raise Eingabefehler(f"Die Gewichte summieren auf {wsum:g} %, nicht auf 100 %."
+        raise Eingabefehler(f"Die Gewichte summieren auf {gz(wsum)} %, nicht auf 100 %."
                             + (" Gewichte als Prozentwerte angeben (30 statt 0,3)." if abs(wsum - 1) < 0.01 else ""))
     totals = [0.0] * len(alts)
     print("| Kriterium | Gewicht | " + " | ".join(f"{x} (P / TN)" for x in alts) + " |")
@@ -170,19 +181,19 @@ def cmd_nwa(a):
             p = num(x)
             tn = w / 100 * p
             totals[i] += tn
-            cells.append(f"{p:g} / {tn:.2f}")
-        print(f"| {r[0]} | {w:g} % | " + " | ".join(cells) + " |")
-    print("| **Nutzwert** | 100 % | " + " | ".join(f"**{t:.2f}**" for t in totals) + " |")
+            cells.append(f"{gz(p)} / {deutsch(tn, 2)}")
+        print(f"| {r[0]} | {gz(w)} % | " + " | ".join(cells) + " |")
+    print("| **Nutzwert** | 100 % | " + " | ".join(f"**{deutsch(t, 2)}**" for t in totals) + " |")
     best = max(range(len(alts)), key=lambda i: totals[i])
     ranked = sorted(totals, reverse=True)
     if len(ranked) > 1 and abs(ranked[0] - ranked[1]) < 1e-9:
         gleich = [alts[i] for i, t in enumerate(totals) if abs(t - ranked[0]) < 1e-9]
-        print(f"\nGleichstand: {', '.join(gleich)} ({ranked[0]:.2f}) – die Analyse entscheidet nicht; Kriterien oder Gewichte prüfen.")
+        print(f"\nGleichstand: {', '.join(gleich)} ({deutsch(ranked[0], 2)}) – die Analyse entscheidet nicht; Kriterien oder Gewichte prüfen.")
     else:
-        print(f"\nHöchster Nutzwert: {alts[best]} ({totals[best]:.2f})")
+        print(f"\nHöchster Nutzwert: {alts[best]} ({deutsch(totals[best], 2)})")
     schwelle = 0.03 * hi  # 3 % des Skalenmaximums, bei 1–10 also 0,3
     if len(ranked) > 1 and ranked[0] - ranked[1] < schwelle:
-        print(f"Hinweis: Abstand < {schwelle:g} – Ergebnis empfindlich gegenüber Gewichtung; Sensitivität diskutieren.")
+        print(f"Hinweis: Abstand < {gz(schwelle)} – Ergebnis empfindlich gegenüber Gewichtung; Sensitivität diskutieren.")
 
 
 def cmd_tco(a):
@@ -209,7 +220,7 @@ def cmd_tco(a):
 
 def cmd_strom(a):
     kwh = a.watt / 1000 * a.stunden
-    print(f"{a.watt:g} W × {a.stunden:g} h = {deutsch(kwh, 1)} kWh × {str(a.preis).replace('.', ',')} €/kWh = {eur(kwh * a.preis)} pro Jahr")
+    print(f"{gz(a.watt)} W × {gz(a.stunden)} h = {deutsch(kwh, 1)} kWh × {preis(a.preis)} €/kWh = {eur(kwh * a.preis)} pro Jahr")
 
 
 def main():

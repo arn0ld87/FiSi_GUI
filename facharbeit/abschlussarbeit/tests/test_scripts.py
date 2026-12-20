@@ -529,8 +529,8 @@ class Wirtschaftlichkeit(unittest.TestCase):
 
     def test_nwa(self):
         out = wirt("nwa", str(ROOT / "examples/beispiel1-nwa.csv"))
-        self.assertIn("**8.40**", out)
-        self.assertIn("**6.85**", out)
+        self.assertIn("**8,40**", out)
+        self.assertIn("**6,85**", out)
 
     def test_nwa_gewichte(self):
         p = FIX / "nwa-falsch.csv"
@@ -632,6 +632,20 @@ class RechnerZahlen(unittest.TestCase):
         p = self.nwa_roh("Kriterium;Gewicht;A;B\nX;50;5;5\nY;50;7;7\n")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn("Gleichstand", p.stdout)
+
+    def test_alle_ausgaben_deutsch(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_text("Kriterium;Gewicht;A;B\nX;33,5;6;8\nY;66,5;9,5;6\n", encoding="utf-8")
+            aus = wirt("nwa", str(f))
+        self.assertIn("| X | 33,5 % | 6 / 2,01 | 8 / 2,68 |", aus)
+        self.assertIn("| Y | 66,5 % | 9,5 / 6,32 | 6 / 3,99 |", aus)
+        self.assertIn("Höchster Nutzwert: A (8,33)", aus)
+        self.assertNotRegex(aus, r"\d\.\d")
+        self.assertIn("× 0,30 €/kWh = 262,80 €", wirt("strom", "--watt", "100", "--preis", "0.3"))
+        self.assertIn("× 0,325 €/kWh", wirt("strom", "--watt", "100", "--preis", "0,325"))
+        self.assertIn("1,5 h", wirt("strom", "--watt", "100", "--stunden", "1,5", "--preis", "0,3"))
+        self.assertIn("| 2,5 h × 15,00 € |", wirt("kosten", "--posten", "A:2,5h*15"))
 
     def test_amort_zahlen_deutsch(self):
         aus = wirt("amort", "--investition", "3710", "--einsparung", "385")
@@ -801,7 +815,7 @@ class AuditBefunde(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
             f.write_text("Kriterium;Gewicht;A;B\nRTO;60%;8;5\nKosten;40 %;4;9\n", encoding="utf-8")
-            self.assertIn("**6.40**", wirt("nwa", str(f)))
+            self.assertIn("**6,40**", wirt("nwa", str(f)))
 
     def test_nwa_fehler_enden_mit_exit2(self):
         with tempfile.TemporaryDirectory() as d:
@@ -1026,7 +1040,7 @@ class RedteamSkripte(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
             f.write_bytes("Kriterium;Gewicht;A;B\nVerfügbarkeit;60;8;5\nKosten;40;4;9\n".encode("cp1252"))
-            self.assertIn("**6.40**", wirt("nwa", str(f)), "Excel-CSV in Windows-Kodierung muss lesbar sein")
+            self.assertIn("**6,40**", wirt("nwa", str(f)), "Excel-CSV in Windows-Kodierung muss lesbar sein")
             f.write_text("Kriterium;Gewicht;A;B\nX;60;nan;5\nY;40;4;9\n", encoding="utf-8")
             p = wirt_roh("nwa", str(f))
             self.assertEqual(p.returncode, 2)

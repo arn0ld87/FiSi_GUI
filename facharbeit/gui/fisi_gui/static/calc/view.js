@@ -74,8 +74,8 @@ export function chartData(sub, stdout) {
     const head = tableRows(stdout)[0] || [];
     const total = rows.find(r => r[0].includes("Nutzwert"));
     if (!total) return [];
-    return total.slice(2).map((c, i) => ({ label: (head[i + 2] || "").replace(/\s*\(P \/ TN\)$/, ""), value: Number(c.replace(/\*/g, "")) }))
-      .filter(d => Number.isFinite(d.value));
+    return total.slice(2).map((c, i) => ({ label: (head[i + 2] || "").replace(/\s*\(P \/ TN\)$/, ""), value: parseNumber(c.replace(/\*/g, "")) }))
+      .filter(d => d.value !== null);
   }
   return [];
 }
