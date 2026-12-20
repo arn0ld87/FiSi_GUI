@@ -91,9 +91,11 @@ export function createEditor(ui) {
   }
 
   // Findings of one check of the unsaved text; nothing goes to the history.
-  async function check(text, action, status) {
+  // `live` turns false when another check was chosen meanwhile: then nothing is shown and null comes back.
+  async function check(text, action, status, live = () => true) {
     status.textContent = "Wird geprüft …";
     const r = await backend.checkText(action, text);
+    if (!live()) return null;
     const report = r.report;
     if (!report) { status.textContent = (r.stderr || r.stdout || r.meaning).trim().split("\n").pop(); return { found: [], hints: {} }; }
     // findingsOf keeps the report order and appends placeholders after it.
@@ -136,14 +138,19 @@ export function createEditor(ui) {
     open = { path, action: actionSel.value, saver, nodes: [] };
     // Another check was chosen: without this the linter waits for the next change of the text.
     const recheck = CM.StateEffect.define();
+    let pass = 0;          // bumped when another check is chosen: a result still on its way is out of date
+    let shown = [];        // the marks of the newest pass that still counts
     const lint = CM.linter(async v => {
       const doc = v.state.doc;
-      if (!open.action) { status.textContent = ""; return []; }   // no check chosen
-      const { found, hints } = await check(doc.toString(), open.action, status)
-        .catch(e => { status.textContent = e.message; return { found: [], hints: {} }; });
+      const mine = pass;
+      const live = () => mine === pass;
+      if (!open.action) { status.textContent = ""; return (shown = []); }   // no check chosen
+      const result = await check(doc.toString(), open.action, status, live)
+        .catch(e => { if (!live()) return null; status.textContent = e.message; return { found: [], hints: {} }; });
+      if (!result) return shown;   // out of date: the pass for the chosen check decides what is shown
       if (v !== view || doc !== view.state.doc) return [];   // the text moved on; the next pass marks it
       const lineInfo = n => doc.line(Math.min(Math.max(1, n || 1), doc.lines));
-      return diagnostics(found, lineInfo, hints);
+      return (shown = diagnostics(result.found, lineInfo, result.hints));
     }, { delay: PAUSE_MS, needsRefresh: u => u.transactions.some(tr => tr.effects.some(e => e.is(recheck))) });
     // Shadow root: there CodeMirror uses constructed style sheets, which the strict CSP (style-src 'self')
     // allows; in the document it would insert <style> tags, which the CSP blocks.
@@ -168,6 +175,7 @@ export function createEditor(ui) {
     });
     actionSel.addEventListener("change", () => {
       open.action = actionSel.value;
+      pass++;
       own.dispatch({ effects: recheck.of(null) });
       CM.forceLinting(own);
     });

@@ -27,3 +27,21 @@ test("editor: projektakte.md is listed as Projektakte and opens without a docume
   await page.getByRole("combobox").selectOption("");
   await expect(page.getByRole("status")).toHaveText("");
 });
+
+test("editor: a check still running does not come back after \"nicht prüfen\" was chosen", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { files: { "notizen.md": "# Notizen\n\n[[OFFEN: Thema]]\n" } });
+  await nav(page, "Schreiben").click();
+  await page.getByRole("tab", { name: /^notizen\.md/ }).click();
+  // The first check loads Python and takes a while: choose "nicht prüfen" while it runs.
+  await expect(page.getByRole("status")).toHaveText("Wird geprüft …");
+  await page.getByRole("combobox").selectOption("");
+  await expect(page.getByRole("status")).toHaveText("");
+  await page.waitForTimeout(8000);                       // the abandoned check has answered by now
+  await expect(page.getByRole("status")).toHaveText("");
+  await expect(page.locator(".cm-lint-marker")).toHaveCount(0);
+
+  // The chosen check still works afterwards.
+  await page.getByRole("combobox").selectOption("check_doc");
+  await expect(page.getByRole("status")).toContainText("Befund");
+});
