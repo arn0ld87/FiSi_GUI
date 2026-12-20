@@ -91,8 +91,11 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 | `setProject` | nur bei `can.projectFolder` (Projekt ist ein Ordner auf der Platte) |
 | `addFile`, `fileText`, `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
 | `prompt`, `startRun`, `runStatus`, `cancelRun` | nur bei `can.ai` |
-| `guide`, `progress`, `saveProgress`, `exportProject`, `importProject` | nur bei `can.guide` (Führung, nur im Web) |
-| `calculate`, `checkText`, `saveFile`, `antragFields` | nur bei `can.write` (Rechner, Editor und geführter Antrag, nur im Web) |
+| `guide`, `progress`, `saveProgress` | nur bei `can.guide` (Führung; `http` und `browser`) |
+| `exportProject`, `importProject` | nur bei `can.guide`, bisher nur in `browser` umgesetzt (Projekt-Sicherung) |
+| `calculate`, `checkText`, `saveFile`, `antragFields` | nur bei `can.write` (Rechner, Editor und geführter Antrag; nur `browser` setzt es) |
+
+Welche Betriebsart was kann, fasst die Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten) zusammen.
 
 - `can.actions` nennt die Aktionen, die `runScript` annimmt. Was fehlt, zeigt die Oberfläche nicht an.
 - `runScript` liefert in beiden Fällen dasselbe Ergebnis wie `/api/script`. Parameter prüfen und Ergebnis zusammenstellen macht überall `fisi_gui/checks.py`, im Browser aufgerufen über `fisi_gui/webrun.py`.
@@ -106,9 +109,9 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 
 ### KI
 
-Lokale Version und Desktop-App: KI über die installierte Claude CLI des Nutzers (#8, eigenes Login und Abo).
+Lokale Version und Desktop-App mit lokalem Server: KI über die installierte Claude CLI des Nutzers (#8, eigenes Login und Abo). Ohne Python oder Claude CLI zeigt die Desktop-App die Web-Version (Details: [Betriebsarten](ARCHITECTURE.md#betriebsarten)).
 
-Web-Version und iPhone-App: KI über einen Endpunkt, den der Nutzer unter „Deine Dateien“ einträgt, mit eigenem API-Key, wahlweise OpenAI-kompatibel (Chat Completions) oder Anthropic (Messages-API) ([ADR 0004](docs/adr/0004-claude-api-own-endpoint.md), `static/backend/claude-api.js`):
+Web-Version, Desktop-App im Web-Modus und iPhone-App: KI über einen Endpunkt, den der Nutzer unter „Deine Dateien“ einträgt, mit eigenem API-Key, wahlweise OpenAI-kompatibel (Chat Completions) oder Anthropic (Messages-API) ([ADR 0004](docs/adr/0004-claude-api-own-endpoint.md), `static/backend/claude-api.js`):
 
 - Einstellungen `{format, endpoint, key, model}` liegen nur in `localStorage` dieses Geräts (`fisi-claude-api`). Endpunkt nur `https://`, Modell Pflicht (bei Anthropic Standard `claude-opus-5-5`).
 - OpenAI-kompatibel (`format: "openai"`, Standard): Endpunkt ist die Basis-URL wie in den OpenAI-SDKs (meist mit `/v1`), `…/chat/completions` wird gekürzt. Anfrage `POST {endpoint}/chat/completions`, `Authorization: Bearer`, `stream: true`, Systemtext als erste Nachricht mit Rolle `system`, kein `max_tokens`. `finish_reason: "length"` und `"content_filter"` werden gemeldet.
