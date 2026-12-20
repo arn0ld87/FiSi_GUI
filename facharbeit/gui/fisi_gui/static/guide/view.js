@@ -2,6 +2,7 @@
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { AKTE, readAkte, writeFeld } from "./akte.js";
 import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 
 const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
@@ -169,6 +170,7 @@ export function createGuide(ui) {
     const take = h("button", { type: "button", class: "btn is-primary", text: "Übernehmen", onclick: () => {
       if (!sel.value) { msg.replaceChildren(notice("Wähle zuerst eine Datei.", { error: true })); return; }
       progress.rollen[role] = sel.value;
+      ui.setFile(sel.value);
       save(); ui.rerender();
     } });
     return h("section", { class: "form role-chooser", id: `rolle-${role}` },
@@ -324,6 +326,16 @@ export function createGuide(ui) {
     ui.go(`phase:${key}`);
   }
 
+  /** Selects the fixed file of a phase in the top bar when the phase opens, unless the user picks one meanwhile. */
+  async function preselect(key) {
+    const before = state.file;
+    const view = state.view;
+    await load();
+    if (state.view !== view) return;
+    const file = fileForPhase({ phase: key, rollen: progress.rollen, files: state.files, manual: state.file !== before });
+    if (file !== null && file !== state.file) ui.setFile(file);
+  }
+
   /** The step pane of one phase; fills itself once the context is there. */
   function phasePane(key) {
     const box = h("div", { class: "detail-inner" }, h("p", { class: "aside-line", text: "Wird geladen …" }));
@@ -385,5 +397,5 @@ export function createGuide(ui) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  return { viewPlan, viewIntake, phasePane, afterRun, exportProject, reset, load };
+  return { viewPlan, viewIntake, phasePane, preselect, afterRun, exportProject, reset, load };
 }
