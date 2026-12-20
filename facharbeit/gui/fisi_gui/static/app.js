@@ -487,8 +487,10 @@ function buildActionPane(key) {
     submit.disabled = true;
     submit.classList.add("is-busy");
     setBusy(1);
+    const project = state.info.project_dir;
     try {
       const r = await backend.runScript(key, params, text => { progress.textContent = text; });
+      if (state.info.project_dir !== project) return;   // the project changed meanwhile: this result belongs to the old one
       const ctx = { file: params.file || "", time: null };
       result.replaceChildren(renderScriptResult(r, ctx));
       rememberMarkers(r, params.file);

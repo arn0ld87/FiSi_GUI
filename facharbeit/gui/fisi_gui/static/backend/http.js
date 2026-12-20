@@ -67,7 +67,11 @@ export function createBackend() {
       progressProject = res.project || "";
       return cleanProgress(res.progress);
     },
-    saveProgress: async progress => { await api("/api/progress", { progress, project: progressProject }); },
+    saveProgress: async progress => {
+      const res = await api("/api/progress", { progress, project: progressProject });
+      // Never drop a save silently: the server refuses one that was made for another project.
+      if (res.stale) throw new Error("Nicht gespeichert: Der Projektordner wurde inzwischen gewechselt.");
+    },
     fileText: async path => (await api(`/api/file?path=${q(path)}`)).text || "",
     addFile: async file => ({ path: (await api("/api/akte", { text: file.text })).file, notes: [] }),
   };
