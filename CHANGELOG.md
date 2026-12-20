@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Dokumentation: `README.md` neu aufgebaut. Vorn steht jetzt, was das Programm ist und dass es ohne KI läuft, danach drei Wege zum Start (App herunterladen, aus dem Quelltext, Web-Version bauen), Funktionen, Grenzen und Datenschutz. Neu ist der ehrliche Hinweis, dass der Export als PDF, DOCX und HTML bisher nur in der Variante aus dem Quelltext läuft.
+
 ## [0.2.0] – 2026-12-20
 
 - Web-Version, Schreiben: Wer eine Datei änderte und sofort eine andere öffnete, konnte die erste mit dem Text der zweiten überschreiben (Gutachten-Befund F01). Jede Datei speichert jetzt fest unter ihrem eigenen Namen und mit ihrem eigenen Text, Schreibvorgänge laufen nacheinander. Vor dem Wechsel zu einer anderen Datei oder Ansicht wird gespeichert; schlägt das fehl, bleibt die Datei mit dem Text geöffnet.

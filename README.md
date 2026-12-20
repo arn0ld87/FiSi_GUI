@@ -2,20 +2,34 @@
 
 ![FiSi GUI im Systemwerk-Design: Projektantrag und Doku prüfen. Die Arbeit bleibt deine.](docs/readme/fisi-gui-hero.svg)
 
-Ich baue ein Programm, das Fachinformatikern in der Ausbildung beim Abschlussprojekt hilft. Es prüft Antrag und Doku, rechnet die Wirtschaftlichkeit durch und übt mit dir das Fachgespräch. Läuft lokal, nur fürs Üben brauchst du eine KI. Die Kernfunktionen laufen **ohne API-Key und ohne Claude Code**.
+FiSi GUI begleitet dich durch das Abschlussprojekt als Fachinformatiker: vom Projektantrag über die Dokumentation bis zum Fachgespräch. Es prüft Antrag und Doku gegen die Vorgaben, rechnet die Wirtschaftlichkeit durch und sagt dir, was noch offen ist. Die Arbeit schreibst du selbst.
 
-Gebaut für FiSi, inzwischen sind alle vier Fachrichtungen drin: FiSi, FIAE, FIDP und FIDV. Die Formalien sind bisher auf die IHK Leipzig ausgelegt, und was Prüfer oft bemängeln, ist bisher nur für FiSi belegt. Andere Kammer? Schreib mir, was bei euch abweicht. Besonders gespannt bin ich auf FIAE, FIDP und FIDV. Das Projekt ist kein Angebot der IHK.
+Alle Prüfungen und Rechner laufen auf deinem Gerät, **ohne KI, ohne API-Key und ohne Konto**. Eine KI brauchst du nur, wenn du das Fachgespräch üben oder Rückfragen zu deinem Text stellen willst.
 
-[Probelauf starten](#schnellstart) · [Funktionen ansehen](#projektablauf) · [Datenfluss prüfen](SECURITY.md) · [CI-Status](https://github.com/arn0ld87/FiSi_GUI/actions/workflows/ci.yml)
+[Herunterladen](#loslegen) · [Was es kann](#was-es-kann) · [Grenzen](#grenzen) · [Datenschutz](#datenschutz) · [Fehler melden](https://github.com/arn0ld87/FiSi_GUI/issues/new/choose)
 
 > [!WARNING]
-> **Sehr frühes Stadium.** Das Ding wird Fehler haben, und genau die suche ich. Fehler bitte als Issue melden. Verlass dich bei deiner echten Abgabe noch nicht drauf.
+> **Frühes Stadium.** Das Programm hat Fehler, und genau die suche ich. Verlass dich bei deiner echten Abgabe noch nicht darauf.
 >
-> **Kein Befund heißt nicht bestanden.** FiSi GUI zeigt, was geprüft wurde und was offenbleibt. Die fachliche Bewertung bleibt bei dir und der prüfenden Stelle.
+> **Kein Befund heißt nicht bestanden.** FiSi GUI zeigt, was geprüft wurde und was offenbleibt. Die fachliche Bewertung bleibt bei dir und beim Prüfungsausschuss. Das Projekt ist kein Angebot der IHK.
 
-## Schnellstart
+## Loslegen
 
-**Erster Test: der fiktive 802.1X-Probelauf.** Im Stammordner des Repos mit Python 3.11 oder neuer:
+Es gibt drei Wege. Für den Anfang reicht der erste.
+
+### 1. App herunterladen
+
+Unter [Releases](https://github.com/arn0ld87/FiSi_GUI/releases) liegen Installer für macOS (Apple Silicon), Windows und Linux. Die App enthält die Web-Version: Prüfungen und Rechner laufen ohne Python und ohne Einrichtung.
+
+Die Installer sind **nicht signiert**, deshalb warnt das Betriebssystem beim ersten Start:
+
+- **Windows:** „Weitere Informationen“, dann „Trotzdem ausführen“.
+- **macOS:** App einmal starten, die Meldung schließen, dann in den Systemeinstellungen unter „Datenschutz & Sicherheit“ auf „Dennoch öffnen“.
+- **Linux:** `.deb` installieren oder das AppImage ausführbar machen und starten.
+
+### 2. Aus dem Quelltext starten
+
+Du brauchst Python 3.11 oder neuer, sonst nichts. Im Stammordner des Repos:
 
 ```bash
 demo="$(mktemp -d)"
@@ -32,59 +46,83 @@ Copy-Item -Recurse facharbeit/probelauf-8021x/* $demo
 py facharbeit/gui/fisi-gui.py --project $demo
 ```
 
-Der Browser öffnet sich automatisch. Wähle den Projektantrag aus dem **fiktiven Probelauf** und starte „Antrag prüfen“. Der Probelauf enthält absichtlich offene Stellen. Du arbeitest an einer Kopie, nicht an den Beispieldateien im Repo. Beenden mit Strg+C.
+Der Browser öffnet sich von selbst. Wähle den Projektantrag aus dem Probelauf und starte „Antrag prüfen“. Der Probelauf enthält absichtlich offene Stellen, und du arbeitest an einer Kopie. Beenden mit Strg+C.
 
-## Projektablauf
+Für dein eigenes Projekt gibst du bei `--project` einfach deinen Ordner an.
 
-| Phase | Das kannst du damit machen |
-| --- | --- |
-| **01 · Antrag** | Projektantrag anlegen und offene Stellen, Stundenrahmen und Aufbau prüfen. |
-| **02 · Dokumentation** | Formale Vorgaben prüfen, zur betroffenen Textstelle springen und Aufgaben in der Projektakte festhalten. |
-| **03 · Abgabe** | Wirtschaftlichkeit mit Kosten, Nutzwert, Amortisation, TCO und Stromverbrauch belegen; die Amortisation ist [mathematisch bewiesen](#mathematisch-bewiesen). Lokal je nach Format mit Pandoc oder Typst exportieren. |
-| **04 · Fachgespräch** | Mit optionaler KI Rückfragen üben. Vorlagen und Referenzen gibt’s auch ohne KI. |
+### 3. Web-Version selbst bauen
 
-FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/abschlussarbeit/README.md). Die Projektunterlagen bleiben deine Arbeit; das Werkzeug markiert Befunde und offene Aufgaben.
-
-## Plattformen
-
-| Variante | Stand |
-| --- | --- |
-| **Lokal** | Python-Server und Browser-Oberfläche. Die Grundfunktionen laufen ohne Zusatzpakete. KI-Modi setzen ein installiertes und angemeldetes Claude Code voraus. |
-| **Web** | Statisch baubar. Die Prüfskripte laufen mit Pyodide im Browser. Optional lässt sich ein eigener HTTPS-Endpunkt für eine OpenAI-kompatible API oder die Anthropic Messages API eintragen. |
-| **Desktop** | Tauri-Projekt und Build-Workflow für macOS, Windows und Linux vorhanden. [Build-Anleitung](facharbeit/desktop/README.md) und [öffentliche Downloads, sofern veröffentlicht](https://github.com/arn0ld87/FiSi_GUI/releases). |
-| **iPhone** | Anleitung für Installation und Test auf dem eigenen Gerät vorhanden; keine App-Store-Veröffentlichung. |
-
-Was in welcher Variante geht (KI, Führung, Schreiben, Export, Speicherort), steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten).
-
-Web-Build lokal ansehen:
+Die Oberfläche läuft auch ganz im Browser; die Prüfskripte laufen dort mit Pyodide.
 
 ```bash
 python3 facharbeit/gui/build_web.py --serve 8080
 ```
 
-## Mathematisch bewiesen
+Danach `http://localhost:8080` öffnen. Wie du sie auf einem eigenen Server bereitstellst, steht in [deploy/web](deploy/web/README.md).
 
-Eine falsche Zahl in der Wirtschaftlichkeitsbetrachtung fällt spätestens im Fachgespräch auf. Deshalb steht die Amortisationsrechnung in [`verified/`](verified/README.md) ein zweites Mal, in der Sprache [Rattle](https://github.com/anthropics/rattle) mit **maschinell geprüftem Beweis**. Der Beweis zeigt: Für jede Eingabe ist das Ergebnis die kleinste Zahl von Perioden, deren Netto-Einsparung die Investition deckt, und die Rechnung läuft nicht über.
+## Was es kann
 
-Die CI vergleicht bei jeder Änderung die Python-Rechnung des Tools mit der bewiesenen Version, jeweils an 50.000 Zufallsfällen. Dieser Vergleich hat einen Rundungsfehler gefunden: Fiel die Amortisation genau auf eine Periodengrenze, nannte das Tool oft eine Periode zu viel. Inzwischen rechnet es exakt.
+| Phase | Das machst du damit |
+| --- | --- |
+| **Antrag** | Projektantrag anlegen, geführt ausfüllen und auf offene Stellen, Stundenrahmen und Aufbau prüfen. |
+| **Dokumentation** | Formale Vorgaben prüfen, zur betroffenen Textstelle springen, Aufgaben in der Projektakte festhalten. |
+| **Abgabe** | Wirtschaftlichkeit belegen (Kosten, Nutzwert, Amortisation, TCO, Stromverbrauch). Der Export als PDF, DOCX oder HTML läuft bisher nur in der Variante aus dem Quelltext. |
+| **Fachgespräch** | Mit optionaler KI Rückfragen üben. Vorlagen und Nachschlagetexte gibt es auch ohne KI. |
 
-Bewiesen ist nur die Amortisation. Die übrigen Rechnungen und alle Prüfungen von Antrag und Doku sind mit normalen Tests abgesichert. Was genau bewiesen ist und was nicht, steht in [`verified/README.md`](verified/README.md).
+Dazu kommt:
+
+- **Vier Fachrichtungen:** FiSi, FIAE, FIDP und FIDV, mit dem jeweils geltenden Stundenrahmen.
+- **Projektakte:** eine Datei, in der Entscheidungen, Zahlen und offene Punkte stehen, damit Antrag und Doku sich nicht widersprechen.
+- **Bewiesene Rechnung:** Die Amortisation ist [maschinell bewiesen](#mathematisch-bewiesen), nicht nur getestet.
+
+Was in welcher Variante geht (lokal, Web, Desktop, iPhone), steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten). FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/abschlussarbeit/README.md), der sich auch ohne Oberfläche mit Claude Code nutzen lässt.
+
+## Grenzen
+
+- **Kammer:** Die Formalien sind auf die IHK zu Leipzig ausgelegt. Für andere Kammern prüft das Programm nur nach der Ausbildungsverordnung.
+- **Erfahrungswerte:** Was Prüfer oft bemängeln, ist bisher nur für FiSi belegt.
+- **Inhalt:** Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob dein Projekt fachlich trägt, beurteilt es nicht.
+- **Export:** PDF, DOCX und HTML gibt es nur in der Variante aus dem Quelltext; sie braucht dafür Pandoc, für das PDF zusätzlich Typst. App und Web-Version exportieren noch nicht, einzelne Dateien lassen sich dort herunterladen.
+
+Deine Kammer macht etwas anders? [Sag es mir](https://github.com/arn0ld87/FiSi_GUI/issues/new/choose), am liebsten mit der Fundstelle. Besonders gespannt bin ich auf FIAE, FIDP und FIDV.
 
 ## Datenschutz
 
-Ohne KI laufen die Prüfungen lokal auf deinem Rechner bzw. im Browser. Die lokale Oberfläche legt den Verlauf im Projektordner ab. In der Web-Version bleiben Dateien und Verlauf im Browser. **Wenn du Web-KI nutzt, gehen die ausgewählte Datei und die Projektakte an den von dir eingetragenen Endpunkt.** Mit der Claude CLI (lokale Oberfläche, Desktop-App mit lokalem Server) gehen die Inhalte an den Anbieter, den Claude Code nutzt. Die Web-Version speichert die API-Einstellungen im Browser (`localStorage`); sie lassen sich wieder löschen. Die Übersicht je Variante steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten). Für die genaue Anbieterwahl und den Datenfluss siehe [ADR 0004](docs/adr/0004-claude-api-own-endpoint.md).
+- **Ohne KI** verlässt nichts dein Gerät. Die lokale Variante legt den Verlauf im Projektordner ab, die Web-Version im Browser.
+- **Mit KI in der Web-Version** gehen die gewählte Datei und die Projektakte an den Endpunkt, den du selbst einträgst. Die Zugangsdaten liegen im Browser (`localStorage`) und lassen sich dort löschen.
+- **Mit der Claude CLI** (lokale Variante, Desktop-App mit lokalem Server) gehen die Inhalte an den Anbieter, den Claude Code nutzt.
 
-## Technik und CI
+Die Übersicht je Variante steht unter [Betriebsarten](ARCHITECTURE.md#betriebsarten), der genaue Datenfluss in [SECURITY.md](SECURITY.md) und [ADR 0004](docs/adr/0004-claude-api-own-endpoint.md).
 
-Die lokale Python-Variante und die Web-Version teilen sich die Prüfskripte. Die CI vergleicht ihre Ergebnisse am fiktiven Probelauf. Der Workflow [`verified.yml`](.github/workflows/verified.yml) prüft die Beweise in `verified/` und vergleicht die Amortisation mit der bewiesenen Version. Lokale GUI-Tests nutzen ein Fake-`claude` und brauchen keinen echten API-Zugriff.
+## Mathematisch bewiesen
+
+Eine falsche Zahl in der Wirtschaftlichkeitsbetrachtung fällt spätestens im Fachgespräch auf. Deshalb steht die Amortisationsrechnung in [`verified/`](verified/README.md) ein zweites Mal, in der Sprache [Rattle](https://github.com/anthropics/rattle) und mit maschinell geprüftem Beweis: Für jede Eingabe ist das Ergebnis die kleinste Zahl von Perioden, deren Netto-Einsparung die Investition deckt, und die Rechnung läuft nicht über.
+
+Die CI vergleicht bei jeder Änderung die Python-Rechnung mit der bewiesenen Version, an 50.000 Zufallsfällen. Dieser Vergleich hat einen Rundungsfehler gefunden: Fiel die Amortisation genau auf eine Periodengrenze, nannte das Programm oft eine Periode zu viel. Inzwischen rechnet es exakt.
+
+Bewiesen ist nur die Amortisation. Alles andere ist mit normalen Tests abgesichert; die Einzelheiten stehen in [`verified/README.md`](verified/README.md).
+
+## Für Entwickler
+
+Die lokale Variante und die Web-Version teilen sich die Prüfskripte; die CI vergleicht ihre Ergebnisse am Probelauf. Die Tests nutzen ein nachgebautes `claude` und brauchen keinen API-Zugriff.
 
 ```bash
 python3 facharbeit/gui/tests/test_gui.py
 ```
 
-[GitHub Actions](https://github.com/arn0ld87/FiSi_GUI/actions) · [Architektur](ARCHITECTURE.md) · [API](API.md) · [Design](DESIGN.md) · [Sicherheit](SECURITY.md) · [Änderungen](CHANGELOG.md) · [Mitwirken](CONTRIBUTING.md)
+| Thema | Wo |
+| --- | --- |
+| Aufbau und Betriebsarten | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Schnittstelle des lokalen Servers | [API.md](API.md) |
+| Gestaltung | [DESIGN.md](DESIGN.md) |
+| Lokale Bedienung | [facharbeit/gui](facharbeit/gui/README.md) |
+| Desktop-App und iPhone bauen | [facharbeit/desktop](facharbeit/desktop/README.md) |
+| Änderungen | [CHANGELOG.md](CHANGELOG.md) |
+| CI | [GitHub Actions](https://github.com/arn0ld87/FiSi_GUI/actions) |
 
-Weitere Anleitungen: [Lokale Bedienung](facharbeit/gui/README.md) · [Web-Deployment](deploy/web/README.md) · [Tauri und iPhone](facharbeit/desktop/README.md)
+## Mitmachen
+
+Fehler und Abweichungen deiner Kammer nimmt das [Issue-Formular](https://github.com/arn0ld87/FiSi_GUI/issues/new/choose) auf. Wer Code beitragen will, liest [CONTRIBUTING.md](CONTRIBUTING.md); für den Umgang miteinander gilt der [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte nicht als Issue, sondern wie in [SECURITY.md](SECURITY.md) beschrieben.
 
 ## Lizenz
 
