@@ -1,6 +1,7 @@
 import { FileExistsError, SkippedEntriesError, loadBackend } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
+import { projectProfile } from "./guide/profil.js";
 import { createCalc } from "./calc/view.js";
 import { createEditor } from "./editor/view.js";
 import { createAntrag } from "./antrag/view.js";
@@ -212,9 +213,17 @@ function actionFields(key) {
     };
     beruf.addEventListener("change", sync);
     sync();
+    const kammer = select("kammer", p.kammern.map(k => [k.key, k.name]), p.standard.kammer);
+    // The project file decides, as in the guided form and the editor; without it the standard stays.
+    if (backend.can.guide) {
+      projectProfile(backend, p).then(own => {
+        if (own.beruf) { beruf.value = own.beruf; sync(); }
+        if (own.kammer) kammer.value = own.kammer;
+      }).catch(() => {});
+    }
     return [h("div", { class: "fields" },
       field("Beruf", beruf),
-      field("Kammer", select("kammer", p.kammern.map(k => [k.key, k.name]), p.standard.kammer),
+      field("Kammer", kammer,
         { hint: "Prüferpraxis ist nur für belegte Kammern und Berufe ein Maßstab." }),
       field("Stundenrahmen", stunden, { hint: "Leer lassen: Wert aus der Verordnung." })),
     check("strict", "Streng prüfen", "Auch Inhalts- und Textbefunde zählen, nicht nur Rechen- und Rahmenfehler.")];

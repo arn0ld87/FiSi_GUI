@@ -1,5 +1,6 @@
 // Writing in the web version: CodeMirror 6 with findings at the line, checked after a pause in typing.
 // The learner writes; the editor only marks what the check scripts find. No text is suggested.
+import { projectProfile } from "../guide/profil.js";
 import { findingsOf } from "../guide/tasks.js";
 
 const SEVERITY = { immer: "error", strict: "warning", hinweis: "info" };
@@ -74,12 +75,14 @@ export function createEditor(ui) {
   // Findings of one check of the unsaved text; nothing goes to the history.
   async function check(text, action, status) {
     status.textContent = "Wird geprüft …";
-    const r = await backend.checkText(action, text);
+    // The same profile as in the guided form and the single check: the one of the project file.
+    const r = await backend.checkText(action, text, await projectProfile(backend, state.info.profiles));
     const report = r.report;
     if (!report) { status.textContent = (r.stderr || r.stdout || r.meaning).trim().split("\n").pop(); return { found: [], hints: {} }; }
     // findingsOf keeps the report order and appends placeholders after it.
     const found = findingsOf(report, text).map((b, i) => ({ ...b, hinweise: report.befunde?.[i]?.hinweise || [] }));
-    status.textContent = found.length ? `${found.length} Befunde. Kein Befund heißt nie „bestanden“.` : "Keine Befunde. Das heißt nicht „bestanden“.";
+    status.textContent = (found.length ? `${found.length} Befunde. Kein Befund heißt nie „bestanden“.` : "Keine Befunde. Das heißt nicht „bestanden“.")
+      + (report.profil ? ` Geprüft als: ${report.profil}.` : "");
     return { found, hints: report.hinweistexte || {} };
   }
 

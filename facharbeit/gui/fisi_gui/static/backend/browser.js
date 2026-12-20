@@ -214,9 +214,11 @@ export function createBackend() {
       return (await python({ action: "wirtschaftlichkeit", params: p, files })).result;
     },
     // Editor: check the unsaved text; no history entry per pause in typing.
-    checkText: async (action, text) => {
+    checkText: async (action, text, profile = {}) => {
       if (!["check_antrag", "check_doc"].includes(action)) throw new Error("Diese Prüfung gibt es im Editor nicht.");
       const params = { file: "entwurf.md" };
+      // Only the application check knows professions and chambers; "" leaves the standard of profile.json.
+      if (action === "check_antrag") Object.assign(params, { beruf: profile.beruf || "", kammer: profile.kammer || "" });
       return (await python({ action, params, files: { "entwurf.md": text } })).result;
     },
     saveFile: async (path, text, replace = true) => {
