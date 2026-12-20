@@ -181,20 +181,39 @@ export function plan(ctx) {
   });
 }
 
-/** Lines of the proposal worth comparing: list items and figures under aims, requirements and results. */
+/** Lines of the proposal worth comparing: list items and table rows under aims, requirements and results. */
 export function anforderungenAus(text) {
   const out = [];
-  let wanted = 0;
+  const add = value => { if (value && !value.includes("[[") && !out.includes(value)) out.push(value); };
+  const cells = line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(c => plain(c.replace(/\\\|/g, "|")).trim());
+  let counting = false;   // the nearest heading names aims; subsections must name them themselves
+  let header = null;      // header cells of the table being read
   for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r\n|\n|\r/)) {
     const head = line.match(/^(#{1,6})\s+(.+)$/);
     if (head) {
-      if (wanted && head[1].length > wanted) continue;
-      wanted = /ziel|anforderung|soll|ergebnis|deliverable/i.test(head[2]) ? head[1].length : 0;
+      counting = /ziel|anforderung|soll|ergebnis|deliverable/i.test(head[2]);
+      header = null;
       continue;
     }
-    const item = wanted && line.match(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/);
-    const value = item ? plain(item[1]).trim() : "";
-    if (value && !value.includes("[[") && !out.includes(value)) out.push(value);
+    if (!counting) continue;
+    if (/^\s*\|/.test(line)) {
+      if (/^\s*\|[\s:|-]+\|?\s*$/.test(line)) continue;           // separator row
+      const row = cells(line);
+      if (!header) { header = row; continue; }
+      if (line.includes("[[")) continue;
+      const filled = row.filter(Boolean);
+      if (/^[A-Za-zÄÖÜ]{0,3}\d+(?:\.\d+)*[.)]?$/.test(row[0] || "") && row.length > 1) {
+        const find = re => header.findIndex((h, i) => i > 0 && re.test(h));
+        const di = find(/anforderung|beschreibung|kriterium/i);
+        const ti = find(/zielwert|soll|messgr|ma(?:ß|ss)/i);
+        const desc = row[di > 0 ? di : 1];
+        add(desc && `${row[0]}: ${desc}${ti > 0 && ti !== di && row[ti] ? ` (${row[ti]})` : ""}`);
+      } else add(filled.join(" · "));
+      continue;
+    }
+    header = null;
+    const item = line.match(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/);
+    if (item) add(plain(item[1]).trim());
   }
   return out;
 }
