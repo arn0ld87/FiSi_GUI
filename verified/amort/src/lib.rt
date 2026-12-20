@@ -1,0 +1,30 @@
+//! Static payback period in whole cents, without floating point.
+//!
+//! The period is the smallest number of periods whose net saving covers the investment.
+
+#![targets("x86_64-linux")]
+
+/// Smallest `p` with `investition ≤ p * netto`: division rounded up.
+#[total]
+pub fn perioden(investition: u64, netto: u64) -> u64
+    requires { 0 < netto }
+    ensures deckt { investition ≤ result * netto }
+    ensures kleinste { (q : ℕ) → investition ≤ q * netto → result ≤ q }
+{
+    let ganz = investition / netto;
+    if investition % netto == 0 { ganz } else { ganz + 1 }
+}
+
+/// Periods until payback. `None` means the saving does not exceed the running costs.
+#[total]
+pub fn amortisation(investition: u64, einsparung: u64, laufend: u64) -> Option<u64>
+    ensures keine { result ≡ None → einsparung ≤ laufend }
+    ensures deckt { (p : ℕ) → result ≡ Some p → (laufend < einsparung) × (investition ≤ p * (einsparung - laufend)) }
+    ensures kleinste { (p q : ℕ) → result ≡ Some p → investition ≤ q * (einsparung - laufend) → p ≤ q }
+{
+    if einsparung <= laufend {
+        None
+    } else {
+        Some(perioden(investition, einsparung - laufend))
+    }
+}

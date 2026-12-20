@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Shell for the differential test: reads "investition einsparung laufend" in cents per line from
+# stdin and prints the number of periods, "keine" or "fehler". The calculation is the proved crate amort.
+rattle_binary(
+    name = "amort_cli",
+    deps = [
+        "//amort",
+        "@rattle//library/std",
+    ],
+)
