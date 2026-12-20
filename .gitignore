@@ -123,6 +123,12 @@ facharbeit/desktop/src-tauri/gen/
 !/facharbeit/probelauf-8021x/anlagen/abb1-netzplan.svg
 !/facharbeit/probelauf-8021x/anlagen/abb2-anmeldeablauf.jpeg
 !/facharbeit/probelauf-8021x/anlagen/abb2-anmeldeablauf.svg
+!/facharbeit/probelauf-8021x/anlagen/abb3-nps-richtlinie.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb4-zertifikatvorlage.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb5-gpo-kabelnetz.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb6-switch-port.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb7-ereignis-6273.jpeg
+!/facharbeit/probelauf-8021x/anlagen/abb8-test-gaeste-vlan.jpeg
 /facharbeit/README.md
 # Playwright (browser tests, dev only)
 /facharbeit/gui/playwright-report/
