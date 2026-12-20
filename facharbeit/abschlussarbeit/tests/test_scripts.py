@@ -516,7 +516,7 @@ class CheckDocFormate(unittest.TestCase):
 
 class Wirtschaftlichkeit(unittest.TestCase):
     def test_amort(self):
-        self.assertIn("10.00 Monate", wirt("amort", "--investition", "3710", "--einsparung", "385", "--laufend", "14.02"))
+        self.assertIn("10,00 Monate", wirt("amort", "--investition", "3710", "--einsparung", "385", "--laufend", "14.02"))
 
     def test_amort_genau_auf_periodengrenze(self):
         # 439,10 / (188,90 - 144,99) ist genau 10; mit float wurde daraus 10.000000000000002 und Monat 11.
@@ -529,14 +529,17 @@ class Wirtschaftlichkeit(unittest.TestCase):
 
     def test_nwa(self):
         out = wirt("nwa", str(ROOT / "examples/beispiel1-nwa.csv"))
-        self.assertIn("**8.40**", out)
-        self.assertIn("**6.85**", out)
+        self.assertIn("**8,40**", out)
+        self.assertIn("**6,85**", out)
 
     def test_nwa_gewichte(self):
         p = FIX / "nwa-falsch.csv"
         p.write_text("Kriterium;Gewicht;A;B\nX;50;5;6\nY;40;7;3\n", encoding="utf-8")
         try:
-            self.assertIn("WARNUNG", wirt("nwa", str(p)))
+            r = subprocess.run([sys.executable, str(ROOT / "scripts/wirtschaftlichkeit.py"), "nwa", str(p)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("90", r.stderr)
         finally:
             p.unlink()
 
@@ -562,7 +565,7 @@ class Wirtschaftlichkeit(unittest.TestCase):
             self.assertEqual(check_pdf.fehlende_woerter(soll, [pdf]), {}, pdf)
 
     def test_dezimalkomma_auf_der_kommandozeile(self):
-        self.assertIn("8.88 Monate", wirt("amort", "--investition", "1.055", "--einsparung", "166,25", "--laufend", "47,50"))
+        self.assertIn("8,88 Monate", wirt("amort", "--investition", "1.055", "--einsparung", "166,25", "--laufend", "47,50"))
         self.assertIn("504,58 €", wirt("strom", "--watt", "180", "--preis", "0,32"))
         self.assertIn("512,46 €", wirt("strom", "--watt", "180", "--preis", "0.325"))
 
@@ -587,6 +590,73 @@ def antrag_text(text, *extra):
 def wirt_roh(*args):
     return subprocess.run([sys.executable, str(ROOT / "scripts/wirtschaftlichkeit.py"), *args],
                           capture_output=True, text=True)
+
+
+class RechnerZahlen(unittest.TestCase):
+    """F08/F09/D: TCO-Schlüssel, Nutzwert-Gewichte und deutsche Zahlen in der Amortisation."""
+
+    def test_tco_leerzeichen_aendern_nichts(self):
+        eng = wirt("tco", "--jahre", "5", "--alt", "X:einmalig=5000,jaehrlich=1200")
+        weit = wirt("tco", "--jahre", "5", "--alt", "X:einmalig=5000, jaehrlich=1200")
+        mitte = wirt("tco", "--jahre", "5", "--alt", " X : einmalig = 5000 , jaehrlich = 1200 ")
+        self.assertIn("11.000,00 €", eng)
+        self.assertEqual(eng, weit)
+        self.assertEqual(eng, mitte)
+
+    def test_tco_unbekannte_und_doppelte_schluessel(self):
+        for spec, wort in (("X:einmalig=5000,jaerlich=1200", "jaerlich"),
+                           ("X:einmalig=5000,einmalig=1,jaehrlich=1", "einmalig"),
+                           ("X:jaehrlich=1,jährlich=2", "jährlich")):
+            p = wirt_roh("tco", "--jahre", "5", "--alt", spec)
+            self.assertEqual(p.returncode, 2, spec)
+            self.assertIn(wort, p.stderr, spec)
+            self.assertNotIn("Traceback", p.stderr, spec)
+
+    def nwa_roh(self, inhalt):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_text(inhalt, encoding="utf-8")
+            return wirt_roh("nwa", str(f))
+
+    def test_nwa_gewichte_muessen_positiv_sein_und_100_ergeben(self):
+        for inhalt in ("Kriterium;Gewicht;A;B\nX;110;5;6\nY;-10;7;3\n",
+                       "Kriterium;Gewicht;A;B\nX;30;5;6\nY;30;7;3\n",
+                       "Kriterium;Gewicht;A;B\nX;100;5;6\nY;0;7;3\n"):
+            p = self.nwa_roh(inhalt)
+            self.assertEqual(p.returncode, 2, inhalt)
+            self.assertIn("Gewicht", p.stderr, inhalt)
+            self.assertNotIn("Höchster Nutzwert", p.stdout, inhalt)
+            self.assertNotIn("Nutzwert**", p.stdout, inhalt)
+
+    def test_nwa_gleichstand_bei_50_50(self):
+        p = self.nwa_roh("Kriterium;Gewicht;A;B\nX;50;5;5\nY;50;7;7\n")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("Gleichstand", p.stdout)
+
+    def test_alle_ausgaben_deutsch(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "n.csv"
+            f.write_text("Kriterium;Gewicht;A;B\nX;33,5;6;8\nY;66,5;9,5;6\n", encoding="utf-8")
+            aus = wirt("nwa", str(f))
+        self.assertIn("| X | 33,5 % | 6 / 2,01 | 8 / 2,68 |", aus)
+        self.assertIn("| Y | 66,5 % | 9,5 / 6,32 | 6 / 3,99 |", aus)
+        self.assertIn("Höchster Nutzwert: A (8,33)", aus)
+        self.assertNotRegex(aus, r"\d\.\d")
+        self.assertIn("× 0,30 €/kWh = 262,80 €", wirt("strom", "--watt", "100", "--preis", "0.3"))
+        self.assertIn("× 0,325 €/kWh", wirt("strom", "--watt", "100", "--preis", "0,325"))
+        self.assertIn("1,5 h", wirt("strom", "--watt", "100", "--stunden", "1,5", "--preis", "0,3"))
+        self.assertIn("| 2,5 h × 15,00 € |", wirt("kosten", "--posten", "A:2,5h*15"))
+
+    def test_amort_zahlen_deutsch(self):
+        aus = wirt("amort", "--investition", "3710", "--einsparung", "385")
+        self.assertIn("Amortisationsdauer: 9,64 Monate (Formel: 3.710,00 / (385,00 - 0,00))", aus)
+        self.assertNotIn("9.64", aus)
+        self.assertIn("→ ab Monat 10 positiv", aus)
+
+    def test_strom_komma_und_punkt_gleich(self):
+        a = wirt("strom", "--watt", "100", "--preis", "0,30")
+        self.assertEqual(a.split("=")[-1], wirt("strom", "--watt", "100", "--preis", "0.30").split("=")[-1])
+        self.assertIn("262,80 €", a)
 
 
 class AuditBefunde(unittest.TestCase):
@@ -745,7 +815,7 @@ class AuditBefunde(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
             f.write_text("Kriterium;Gewicht;A;B\nRTO;60%;8;5\nKosten;40 %;4;9\n", encoding="utf-8")
-            self.assertIn("**6.40**", wirt("nwa", str(f)))
+            self.assertIn("**6,40**", wirt("nwa", str(f)))
 
     def test_nwa_fehler_enden_mit_exit2(self):
         with tempfile.TemporaryDirectory() as d:
@@ -970,7 +1040,7 @@ class RedteamSkripte(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
             f.write_bytes("Kriterium;Gewicht;A;B\nVerfügbarkeit;60;8;5\nKosten;40;4;9\n".encode("cp1252"))
-            self.assertIn("**6.40**", wirt("nwa", str(f)), "Excel-CSV in Windows-Kodierung muss lesbar sein")
+            self.assertIn("**6,40**", wirt("nwa", str(f)), "Excel-CSV in Windows-Kodierung muss lesbar sein")
             f.write_text("Kriterium;Gewicht;A;B\nX;60;nan;5\nY;40;4;9\n", encoding="utf-8")
             p = wirt_roh("nwa", str(f))
             self.assertEqual(p.returncode, 2)
