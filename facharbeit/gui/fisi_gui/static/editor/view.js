@@ -1,13 +1,29 @@
 // Writing in the web version: CodeMirror 6 with findings at the line, checked after a pause in typing.
 // The learner writes; the editor only marks what the check scripts find. No text is suggested.
+import { AKTE } from "../guide/akte.js";
 import { findingsOf } from "../guide/tasks.js";
 
 const SEVERITY = { immer: "error", strict: "warning", hinweis: "info" };
 const PAUSE_MS = 900;     // check after this pause in typing
 const SAVE_MS = 700;      // save after this pause
 
-/** Which check fits a file: the application form by name, otherwise the documentation. */
-export const checkFor = path => (/antrag/i.test(path) ? "check_antrag" : "check_doc");
+/**
+ * Which check fits a file. A role fixed in the guide (`rollen`: { antrag, doku }) wins over the name;
+ * without a role the application form is recognised by name, otherwise it is the documentation.
+ * The project file has no check of its own: null, so nothing runs until the learner picks one.
+ */
+export function checkFor(path, rollen = {}) {
+  if (path === rollen?.antrag) return "check_antrag";
+  if (path === rollen?.doku) return "check_doc";
+  if (path === AKTE) return null;
+  return /antrag/i.test(path) ? "check_antrag" : "check_doc";
+}
+
+/** The kind of a file as the list shows it. */
+export function kindLabel(path, rollen = {}) {
+  const check = checkFor(path, rollen);
+  return check === "check_antrag" ? "Projektantrag" : check === "check_doc" ? "Dokumentation" : "Projektakte";
+}
 
 /** Findings → CodeMirror diagnostics (line based, 1-indexed lines; lines past the end go to the last line). */
 export function diagnostics(findings, lineInfo, hints = {}) {
@@ -56,6 +72,9 @@ export function createEditor(ui) {
   let open = null;         // { path, action, saver, nodes }
   let opening = 0;         // the newest request to open a file; older ones give up
 
+  // The roles fixed in the guide; without a guide (or on an error) the names decide.
+  const rollenOf = async () => (backend.can.guide ? (await backend.progress().catch(() => null))?.rollen : null) || {};
+
   const loadCm = async () => (cm ||= await import("../vendor/codemirror.js"));
 
   function theme(CM) {
@@ -93,6 +112,7 @@ export function createEditor(ui) {
       return false;
     }
     let text;
+    const rollen = await rollenOf();
     try { text = await backend.fileText(path); }
     catch (e) { if (mine === opening) detail.replaceChildren(notice(e.message, { error: true })); return true; }
     if (mine !== opening) return true;   // a newer click opens another file
@@ -100,8 +120,9 @@ export function createEditor(ui) {
     const status = h("p", { class: "field-hint", role: "status", text: "" });
     const saved = h("span", { class: "actions-note", text: "Gespeichert" });
     const actionSel = h("select", { class: "select" },
+      h("option", { value: "", text: "nicht prüfen" }),
       h("option", { value: "check_antrag", text: "als Projektantrag" }), h("option", { value: "check_doc", text: "als Dokumentation" }));
-    actionSel.value = checkFor(path);
+    actionSel.value = checkFor(path, rollen) || "";
     let own = null;        // this file's EditorView; `view` moves on when another file opens
     const saver = createSaver({
       path,
@@ -115,6 +136,7 @@ export function createEditor(ui) {
     open = { path, action: actionSel.value, saver, nodes: [] };
     const lint = CM.linter(async v => {
       const doc = v.state.doc;
+      if (!open.action) { status.textContent = ""; return []; }   // no check chosen
       const { found, hints } = await check(doc.toString(), open.action, status)
         .catch(e => { status.textContent = e.message; return { found: [], hints: {} }; });
       if (v !== view || doc !== view.state.doc) return [];   // the text moved on; the next pass marks it
@@ -164,6 +186,7 @@ export function createEditor(ui) {
 
   async function viewWrite() {
     const files = (await backend.listFiles()).filter(f => /\.(md|txt)$/i.test(f));
+    const rollen = await rollenOf();
     const detail = h("div", { class: "detail-inner" });
     const list = h("div", { "aria-label": "Dateien zum Schreiben" });
     const mark = path => {
@@ -183,7 +206,7 @@ export function createEditor(ui) {
       if (files.includes(path)) { toast(`„${path}“ gibt es schon.`); return; }
       try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; viewWrite(); } catch (e) { toast(e.message); }
     };
-    list.append(...files.map(f => ui.row({ id: `w:${f}`, title: f, sub: checkFor(f) === "check_antrag" ? "Projektantrag" : "Dokumentation", iconName: "pen", selected: false, onselect: () => select(f) })),
+    list.append(...files.map(f => ui.row({ id: `w:${f}`, title: f, sub: kindLabel(f, rollen), iconName: "pen", selected: false, onselect: () => select(f) })),
       h("div", { class: "list-foot" }, h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: newFile })));
     mount(list, detail);
     if (!files.length) { detail.append(notice("Noch keine Markdown- oder Textdatei.", { sub: "Lege unter „Vorlagen“ eine Kopie an oder beginne mit „Neue Datei“." })); return; }
