@@ -1,0 +1,56 @@
+name: IHK-Abweichung melden
+description: Bei deiner Kammer gilt etwas anderes als in Leipzig. Das will ich wissen.
+title: "[IHK] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Die Formalien sind bisher auf die IHK Leipzig ausgelegt. Wenn es bei dir anders läuft, schreib es hier rein.
+        Besonders hilft mir ein Link zur Vorgabe deiner Kammer, wenn es einen gibt.
+  - type: dropdown
+    id: fachrichtung
+    attributes:
+      label: Fachrichtung
+      options:
+        - FiSi (Systemintegration)
+        - FIAE (Anwendungsentwicklung)
+        - FIDP (Daten- und Prozessanalyse)
+        - FIDV (Digitale Vernetzung)
+        - Weiß ich nicht / andere
+    validations:
+      required: true
+  - type: input
+    id: ihk
+    attributes:
+      label: IHK / Kammer
+      placeholder: "z. B. IHK München"
+    validations:
+      required: true
+  - type: checkboxes
+    id: bereich
+    attributes:
+      label: Was betrifft es?
+      options:
+        - label: Projektantrag
+        - label: Dokumentation
+        - label: Wirtschaftlichkeit / Abgabe
+        - label: Fachgespräch
+        - label: Sonstiges
+  - type: textarea
+    id: abweichung
+    attributes:
+      label: Was gilt bei euch anders?
+      description: "Zum Beispiel: Seitenzahl, Stundenrahmen, Fristen, Aufbau, Dateiformat."
+      placeholder: "Bei uns ..."
+    validations:
+      required: true
+  - type: input
+    id: quelle
+    attributes:
+      label: Quelle (Link zur Vorgabe, wenn vorhanden)
+      placeholder: "https://..."
+  - type: textarea
+    id: pruefer
+    attributes:
+      label: Was bemängeln Prüfer bei euch oft?
+      description: Nur, wenn du es weißt. Für FiSi habe ich dazu Belege, für die anderen Fachrichtungen noch nicht.
