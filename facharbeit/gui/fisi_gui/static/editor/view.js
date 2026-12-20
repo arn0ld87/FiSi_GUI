@@ -154,8 +154,9 @@ export function createEditor(ui) {
 
   /** Writes what is still unsaved and closes the file, e.g. before the project changes. False: saving failed. */
   async function close() {
-    opening++;
+    const mine = ++opening;
     if (open && !(await open.saver.flush())) return false;
+    if (mine !== opening) return true;   // a file is being opened again: that request keeps the editor
     view?.destroy();
     view = open = null;
     return true;

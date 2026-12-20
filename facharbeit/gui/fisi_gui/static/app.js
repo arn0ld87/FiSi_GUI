@@ -1307,11 +1307,14 @@ function markNav() {
   });
 }
 
+let navigation = 0;        // the newest request to change the view
 function go(view) {
   // Leaving the editor: unsaved text is written before another view reads or replaces the files.
   // If saving fails, the editor stays open and keeps the text.
+  // A click that a newer one has overtaken does not switch the view any more.
+  const mine = ++navigation;
   if (state.view === "write" && view !== "write" && editor) {
-    editor.close().then(ok => { if (ok) show(view); });
+    editor.close().then(ok => { if (ok && mine === navigation) show(view); });
     return;
   }
   show(view);
