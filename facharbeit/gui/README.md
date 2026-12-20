@@ -49,7 +49,7 @@ python3 gui/build_web.py                # schreibt gui/build/web
 python3 gui/build_web.py --serve 8080   # baut und zeigt sie unter http://127.0.0.1:8080
 ```
 
-Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Word (.docx) und PDF werden beim Hinzufügen in Markdown umgewandelt (DOCX in Pyodide, PDF mit pdf.js). Der erste Bau lädt Pyodide und pdf.js von npm und prüft jeweils die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden. Claude läuft hier über einen selbst eingetragenen Endpunkt (OpenAI-kompatibel oder Anthropic-Messages-API) mit eigenem API-Key (unter „Deine Dateien“, siehe ADR 0004).
+Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser, Dateien und Verlauf bleiben dort. Word (.docx) und PDF werden beim Hinzufügen in Markdown umgewandelt (DOCX in Pyodide, PDF mit pdf.js). Der erste Bau lädt Pyodide und pdf.js von npm und prüft jeweils die Prüfsumme. Beim Veröffentlichen muss der Webserver die Header aus `HEADERS` in `build_web.py` senden. Claude läuft hier über einen selbst eingetragenen Endpunkt (OpenAI-kompatibel oder Anthropic-Messages-API) mit eigenem API-Key (unter „Deine Dateien“, siehe ADR 0004). Ohne eingetragenen Endpunkt läuft keine KI; die Prüfungen laufen trotzdem. Die Web-Version hat Führung, Editor, geführten Antrag und Rechner, aber keinen Export als PDF/DOCX/HTML. Die Übersicht je Betriebsart steht in der Tabelle [Betriebsarten](../../ARCHITECTURE.md#betriebsarten).
 
 ## Tests
 
