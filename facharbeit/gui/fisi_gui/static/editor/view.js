@@ -134,6 +134,8 @@ export function createEditor(ui) {
       },
     });
     open = { path, action: actionSel.value, saver, nodes: [] };
+    // Another check was chosen: without this the linter waits for the next change of the text.
+    const recheck = CM.StateEffect.define();
     const lint = CM.linter(async v => {
       const doc = v.state.doc;
       if (!open.action) { status.textContent = ""; return []; }   // no check chosen
@@ -142,7 +144,7 @@ export function createEditor(ui) {
       if (v !== view || doc !== view.state.doc) return [];   // the text moved on; the next pass marks it
       const lineInfo = n => doc.line(Math.min(Math.max(1, n || 1), doc.lines));
       return diagnostics(found, lineInfo, hints);
-    }, { delay: PAUSE_MS });
+    }, { delay: PAUSE_MS, needsRefresh: u => u.transactions.some(tr => tr.effects.some(e => e.is(recheck))) });
     // Shadow root: there CodeMirror uses constructed style sheets, which the strict CSP (style-src 'self')
     // allows; in the document it would insert <style> tags, which the CSP blocks.
     const host = h("div", { class: "editor-host" });
@@ -164,7 +166,11 @@ export function createEditor(ui) {
         ],
       }),
     });
-    actionSel.addEventListener("change", () => { open.action = actionSel.value; CM.forceLinting(view); });
+    actionSel.addEventListener("change", () => {
+      open.action = actionSel.value;
+      own.dispatch({ effects: recheck.of(null) });
+      CM.forceLinting(own);
+    });
     open.nodes = [h("h2", { text: path }),
       h("p", { class: "lede", text: "Du schreibst, das Programm markiert. Befunde stehen am Zeilenrand; mit der Maus darüber oder Strg/⌘+Umschalt+M liest Du sie." }),
       h("div", { class: "fields" }, field("Prüfen", actionSel)),

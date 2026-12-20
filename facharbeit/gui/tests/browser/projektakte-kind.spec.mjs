@@ -20,4 +20,10 @@ test("editor: projektakte.md is listed as Projektakte and opens without a docume
   await page.waitForTimeout(2000);                       // longer than the pause before a check starts
   await expect(page.getByRole("status")).toHaveText("");
   await expect(page.locator(".cm-lint-marker")).toHaveCount(0);
+
+  // A check picked by hand runs at once, without waiting for the next keystroke; "nicht prüfen" clears it again.
+  await page.getByRole("combobox").selectOption("check_doc");
+  await expect(page.getByRole("status")).toContainText("Befund");
+  await page.getByRole("combobox").selectOption("");
+  await expect(page.getByRole("status")).toHaveText("");
 });
