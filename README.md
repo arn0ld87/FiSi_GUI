@@ -86,4 +86,4 @@ Weitere Anleitungen: [Lokale Bedienung](facharbeit/gui/README.md) · [Web-Deploy
 
 ## Lizenz
 
-Für die Oberfläche ist noch keine Lizenz festgelegt. Der eingebundene [Skill steht unter MIT](facharbeit/abschlussarbeit/LICENSE); die mitgelieferten Schriften Archivo und Geist Mono unter SIL OFL 1.1.
+FiSi GUI steht unter der [MIT-Lizenz](LICENSE): Du darfst es nutzen, verändern und weitergeben, solange der Copyright-Vermerk erhalten bleibt. Der eingebundene [Skill steht ebenfalls unter MIT](facharbeit/abschlussarbeit/LICENSE); die mitgelieferten Schriften Archivo und Geist Mono unter SIL OFL 1.1, der Editor CodeMirror unter MIT. Deren Lizenztexte liegen bei den jeweiligen Dateien.
