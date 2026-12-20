@@ -19,6 +19,8 @@
 
 ## Web und iPhone: lokal prüfen, KI optional (BYOK)
 
+Das gilt auch für die Desktop-App, wenn sie die Web-Version zeigt (ohne Python oder Claude CLI). Mit lokalem Server gilt der Abschnitt „Lokale Variante“. Die Übersicht steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten).
+
 - **Ohne KI-Lauf:** Prüfungen laufen im Browser bzw. in der WebView. Dateien, Projektfortschritt und Verlauf bleiben in der lokalen IndexedDB. Der statische FiSi-GUI-Webserver hat keinen Upload-Endpunkt für Prüfungsunterlagen.
 - **Mit KI-Lauf:** Die App sendet die Anfrage direkt an den unter „Deine Dateien“ eingetragenen **HTTPS-Endpunkt**. Sie unterstützt OpenAI-kompatible Chat Completions und die Anthropic Messages API, auch über einen eigenen Proxy. „OpenAI-kompatibel“ bezeichnet das API-Format, nicht den Datenempfänger.
 - **Was der Endpunkt erhält:** den API-Key zur Authentifizierung, das Modell, den Skill-Prompt, dein Anliegen und, wenn vorhanden, die ausgewählte Datei als Text sowie `projektakte.md` als Kontext. Bei Rückfragen wird der bisherige Gesprächskontext erneut gesendet. Der Verbindungstest sendet nur einen kurzen Testprompt mit Modell und Key, keine Projektdateien.

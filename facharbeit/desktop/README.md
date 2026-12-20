@@ -1,6 +1,6 @@
 # Desktop-App (Tauri 2)
 
-Packt die Web-Version (`facharbeit/gui/build/web`, erzeugt von `build_web.py`) in eine App für macOS, Windows und Linux. Ohne KI, alle Prüfungen laufen auf dem Gerät (Pyodide), nichts wird hochgeladen.
+Packt die Web-Version (`facharbeit/gui/build/web`, erzeugt von `build_web.py`) in eine App für macOS, Windows und Linux. Die Prüfungen laufen auf dem Gerät (Pyodide). KI gibt es auf zwei Wegen: über die Claude CLI mit dem lokalen Server (Abschnitt „KI“) oder in der Web-Version über einen selbst eingetragenen Endpunkt. Ohne KI-Lauf wird nichts hochgeladen. Was in welcher Betriebsart möglich ist, steht in der Tabelle [Betriebsarten](../../ARCHITECTURE.md#betriebsarten).
 
 ## Lokal bauen
 
@@ -28,7 +28,7 @@ Die Builds sind **unsigniert**. macOS (Gatekeeper) und Windows (SmartScreen) war
 
 Ist `python3` und die Claude CLI (`claude`) installiert, startet die App beim Öffnen den mitgelieferten lokalen Server (`fisi-gui.py --no-browser --exit-on-eof`) und zeigt die lokale Oberfläche mit allen Claude-Modi. Die KI läuft über den Login und das Abo des Nutzers, die App enthält keinen Schlüssel (#8). Die Läufe lesen die globalen Claude-Einstellungen (`~/.claude/settings.json`) nicht, damit ein `apiKeyHelper`, Hooks oder Plugins dort sie nicht umleiten oder blockieren; angemeldet sein muss man mit `claude` → `/login`. Ob das klappt, zeigt die App unter „Mit Claude“.
 
-Fehlt eins von beiden, oder ist `FISI_DESKTOP_WEB_ONLY=1` gesetzt, zeigt die App die Web-Version ohne KI. Beim Beenden stoppt die App den Server; stürzt sie ab, beendet sich der Server selbst, weil seine Standardeingabe endet.
+Fehlt eins von beiden, oder ist `FISI_DESKTOP_WEB_ONLY=1` gesetzt, zeigt die App die Web-Version. Dort ist KI nur über einen eigenen Endpunkt mit API-Key möglich (ADR 0004); dann gehen die gewählte Datei und die Projektakte an diesen Endpunkt. Beim Beenden stoppt die App den Server; stürzt sie ab, beendet sich der Server selbst, weil seine Standardeingabe endet.
 
 ## iPhone (kostenloser Apple-Account)
 

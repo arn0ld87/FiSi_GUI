@@ -54,6 +54,8 @@ FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/absch
 | **Desktop** | Tauri-Projekt und Build-Workflow für macOS, Windows und Linux vorhanden. [Build-Anleitung](facharbeit/desktop/README.md) und [öffentliche Downloads, sofern veröffentlicht](https://github.com/arn0ld87/FiSi_GUI/releases). |
 | **iPhone** | Anleitung für Installation und Test auf dem eigenen Gerät vorhanden; keine App-Store-Veröffentlichung. |
 
+Was in welcher Variante geht (KI, Führung, Schreiben, Export, Speicherort), steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten).
+
 Web-Build lokal ansehen:
 
 ```bash
@@ -70,7 +72,7 @@ Bewiesen ist nur die Amortisation. Die übrigen Rechnungen und alle Prüfungen v
 
 ## Datenschutz
 
-Ohne KI laufen die Prüfungen lokal auf deinem Rechner bzw. im Browser. Die lokale Oberfläche legt den Verlauf im Projektordner ab. In der Web-Version bleiben Dateien und Verlauf im Browser. **Wenn du Web-KI nutzt, gehen die ausgewählte Datei und die Projektakte an den von dir eingetragenen Anbieter.** Die Web-Version speichert dessen API-Einstellungen im Browser (`localStorage`); sie lassen sich wieder löschen. Für die genaue Anbieterwahl und den Datenfluss siehe [ADR 0004](docs/adr/0004-claude-api-own-endpoint.md).
+Ohne KI laufen die Prüfungen lokal auf deinem Rechner bzw. im Browser. Die lokale Oberfläche legt den Verlauf im Projektordner ab. In der Web-Version bleiben Dateien und Verlauf im Browser. **Wenn du Web-KI nutzt, gehen die ausgewählte Datei und die Projektakte an den von dir eingetragenen Endpunkt.** Mit der Claude CLI (lokale Oberfläche, Desktop-App mit lokalem Server) gehen die Inhalte an den Anbieter, den Claude Code nutzt. Die Web-Version speichert die API-Einstellungen im Browser (`localStorage`); sie lassen sich wieder löschen. Die Übersicht je Variante steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten). Für die genaue Anbieterwahl und den Datenfluss siehe [ADR 0004](docs/adr/0004-claude-api-own-endpoint.md).
 
 ## Technik und CI
 
