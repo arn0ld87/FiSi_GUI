@@ -466,10 +466,11 @@ class Http(unittest.TestCase):
         code, g = self.req("/api/guide")
         self.assertEqual(code, 200)
         self.assertIn("checklisten", g)
-        self.assertEqual(self.req("/api/progress")[1], {"progress": None})
-        self.assertEqual(self.req("/api/progress", {"progress": {"gestartet": True}})[0], 200)
-        self.assertEqual(self.req("/api/progress")[1], {"progress": {"gestartet": True}})
-        self.assertEqual(self.req("/api/progress", {"progress": "kaputt"})[0], 400)
+        project = str(self.state.project_dir)
+        self.assertEqual(self.req("/api/progress")[1], {"progress": None, "project": project})
+        self.assertEqual(self.req("/api/progress", {"progress": {"gestartet": True}, "project": project})[0], 200)
+        self.assertEqual(self.req("/api/progress")[1], {"progress": {"gestartet": True}, "project": project})
+        self.assertEqual(self.req("/api/progress", {"progress": "kaputt", "project": project})[0], 400)
         akte = self.project / "projektakte.md"
         try:
             self.assertEqual(self.req("/api/akte", {"text": "# Akte\n"})[1], {"file": "projektakte.md"})
@@ -477,6 +478,32 @@ class Http(unittest.TestCase):
             self.assertEqual(self.req("/api/akte", {"text": 5})[0], 400)
         finally:
             akte.unlink(missing_ok=True)
+
+    def test_progress_stays_with_its_project(self):
+        a, b = (Path(self.tmp.name) / n for n in ("fortschritt-a", "fortschritt-b"))
+        a.mkdir()
+        b.mkdir()
+        before = self.state.project_dir
+        try:
+            self.assertEqual(self.req("/api/project", {"path": str(a)})[0], 200)
+            _, got = self.req("/api/progress")
+            self.assertEqual(got["project"], str(a.resolve()))
+            self.assertEqual(self.req("/api/progress", {"progress": {"erledigt": {"in-a": True}}, "project": got["project"]})[0], 200)
+            self.assertEqual(self.req("/api/project", {"path": str(b)})[0], 200)
+            self.assertIsNone(self.req("/api/progress")[1]["progress"])
+            # a save that was started for A and arrives after the switch must not land in B
+            code, _ = self.req("/api/progress", {"progress": {"erledigt": {"in-a": True, "spaet": True}}, "project": str(a.resolve())})
+            self.assertEqual(code, 200)
+            self.assertIsNone(self.req("/api/progress")[1]["progress"], "stale save landed in the new project")
+            self.assertFalse((b / runner.HISTORY_DIR / server.PROGRESS_FILE).exists())
+            # a save without the project it was made for is refused
+            self.assertEqual(self.req("/api/progress", {"progress": {"x": True}})[0], 400)
+            _, now = self.req("/api/progress")
+            self.assertEqual(self.req("/api/progress", {"progress": {"erledigt": {"in-b": True}}, "project": now["project"]})[0], 200)
+            self.assertEqual(self.req("/api/project", {"path": str(a)})[0], 200)
+            self.assertEqual(self.req("/api/progress")[1]["progress"], {"erledigt": {"in-a": True}})
+        finally:
+            self.state.project_dir = before
 
     def test_writes_do_not_follow_links_out_of_the_project(self):
         evil = Path(self.tmp.name) / "fremdes-projekt"
@@ -491,8 +518,8 @@ class Http(unittest.TestCase):
         self.state.project_dir = evil.resolve()
         try:
             self.assertEqual(self.req("/api/akte", {"text": "ÜBERSCHRIEBEN"})[0], 400)
-            self.assertEqual(self.req("/api/progress", {"progress": {"x": 1}})[0], 400)
-            self.assertEqual(self.req("/api/progress")[1], {"progress": None})
+            self.assertEqual(self.req("/api/progress", {"progress": {"x": 1}, "project": str(evil.resolve())})[0], 400)
+            self.assertIsNone(self.req("/api/progress")[1]["progress"])
             self.assertEqual(self.req("/api/history/clear", {})[0], 200)
         finally:
             self.state.project_dir = before

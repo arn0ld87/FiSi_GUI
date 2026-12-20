@@ -28,6 +28,7 @@ export function createBackend() {
     return data;
   }
   const q = encodeURIComponent;
+  let progressProject = "";   // the project the last loaded progress belongs to; a save names it, so the server can refuse a stale one
 
   return {
     can: { ai: true, projectFolder: true, guide: true, actions: ["check_antrag", "check_doc", "check_pdf", "wirtschaftlichkeit", "export"] },
@@ -61,8 +62,12 @@ export function createBackend() {
     cancelRun: async id => { await api(`/api/job/${q(id)}/cancel`, {}); },
     // Guide: progress lives in the project folder (.fisi-verlauf/fortschritt.json); the guide writes only projektakte.md.
     guide: () => api("/api/guide"),
-    progress: async () => cleanProgress((await api("/api/progress")).progress),
-    saveProgress: async progress => { await api("/api/progress", { progress }); },
+    progress: async () => {
+      const res = await api("/api/progress");
+      progressProject = res.project || "";
+      return cleanProgress(res.progress);
+    },
+    saveProgress: async progress => { await api("/api/progress", { progress, project: progressProject }); },
     fileText: async path => (await api(`/api/file?path=${q(path)}`)).text || "",
     addFile: async file => ({ path: (await api("/api/akte", { text: file.text })).file, notes: [] }),
   };

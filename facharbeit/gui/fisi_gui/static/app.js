@@ -1157,7 +1157,9 @@ function viewSetup() {
     submit.disabled = true;
     try {
       state.info = offered(await backend.setProject(path.value.trim()));
+      guide?.reset();                                       // progress of the old project must not be shown or saved
       state.markers.clear();
+      state.panes.clear();                                  // old results belong to the old project
       setFile("");
       await refreshFiles();
       await refreshHistory();

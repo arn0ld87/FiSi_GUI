@@ -19,12 +19,17 @@ export function createGuide(ui) {
   let progress = null;
   let paneReady = Promise.resolve();   // the step pane fills itself after mounting
 
+  let epoch = 0;                       // bumped by reset(): a read that was started before it belongs to the old project
   const load = async () => {
     if (!data) data = await backend.guide();
-    if (!progress) progress = await backend.progress();
+    while (!progress) {
+      const started = epoch;
+      const loaded = await backend.progress();
+      if (started === epoch && !progress) progress = loaded;
+    }
   };
   const save = () => backend.saveProgress(progress).catch(e => ui.toast(e.message));
-  const reset = () => { progress = null; };
+  const reset = () => { progress = null; epoch++; };
   const text = async path => (path && state.files.includes(path) ? backend.fileText(path).catch(() => "") : "");
 
   async function context() {
