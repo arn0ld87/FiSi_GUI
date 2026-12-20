@@ -68,8 +68,9 @@ test("Export und Import ergeben dasselbe Projekt", () => {
   const progress = { ...emptyProgress(), gestartet: true, rollen: { antrag: "antrag.md", doku: "" }, erledigt: { abc: true }, schritte: { genehmigt: true } };
   const project = { files: [{ path: "antrag.md", text: "# A\nÄöü" }, { path: "ordner/b.txt", text: "b" }], progress: cleanProgress(progress),
     history: [{ id: "1", art: "script", zeit: "2026-12-16T10:00:00Z", result: { action: "check_doc" } }] };
-  const back = unpackProject(packProject(project), p => p);
+  const { skipped, ...back } = unpackProject(packProject(project), p => p);
   assert.deepEqual(back, project);
+  assert.equal(skipped, 0);
   assert.throws(() => unpackProject("{}", p => p), /keine Projektdatei/);
   assert.throws(() => unpackProject(packProject({ ...project, files: [project.files[0], project.files[0]] }), p => p), /doppelt/);
 });
@@ -151,6 +152,59 @@ test("imported history must carry string output", () => {
                  { art: "script", id: "b", zeit: "z", result: { stdout: "ok", stderr: "" } }];
   const out = unpackProject(JSON.stringify(raw), p => p);
   assert.deepEqual(out.history.map(e => e.id), ["b"]);
+});
+
+const scriptEntry = id => ({ id, art: "script", zeit: "2026-12-16T10:00:00", key: "check_doc", label: "Doku prüfen", datei: "doku.md", exit_code: 0,
+  kurz: "3 Befunde", params: { file: "doku.md" }, result: { action: "check_doc", stdout: "ok", stderr: "" } });
+const claudeEntry = id => ({ id, art: "claude", zeit: "2026-12-16T11:00:00", key: "review", label: "Prüfen lassen", datei: "doku.md", exit_code: 0,
+  kurz: "Antwort liegt vor", session_id: `s-${id}`,
+  messages: [{ role: "user", content: "Prüfe das" }, { role: "assistant", content: "Gern" }],
+  events: [{ kind: "user", text: "Prüfe das" }, { kind: "text", block: "b-1", text: "Gern" }, { kind: "log", text: "Abgebrochen." }, { kind: "error", text: "Fehler" }] });
+const roundTrip = history => unpackProject(packProject({ files: [], history, progress: emptyProgress() }), p => p);
+
+test("Verlauf: zwei Prüfläufe und vier Gespräche überstehen Export und Import unverändert", () => {
+  const history = [scriptEntry("s1"), claudeEntry("c1"), claudeEntry("c2"), scriptEntry("s2"), claudeEntry("c3"), claudeEntry("c4")];
+  const back = roundTrip(history);
+  assert.deepEqual(back.history, history);
+  assert.equal(back.skipped, 0);
+});
+
+test("Verlauf: jede Art wird einzeln geprüft", () => {
+  const noMessages = claudeEntry("c0"); delete noMessages.messages; noMessages.session_id = null;
+  assert.deepEqual(roundTrip([noMessages]).history, [noMessages], "Gespräch ohne Nachrichten (zu groß oder ohne Antwort)");
+  const bad = [
+    { ...claudeEntry("a"), messages: [{ role: "system", content: "x" }] },
+    { ...claudeEntry("b"), messages: "x" },
+    { ...claudeEntry("c"), events: [{ kind: "script", text: "x" }] },
+    { ...claudeEntry("d"), events: [{ kind: "text", text: { x: 1 } }] },
+    { ...claudeEntry("e"), exit_code: "0" },
+    { ...scriptEntry("f"), params: "x" },
+    { ...scriptEntry("g"), exit_code: {} },
+    { ...scriptEntry("h"), result: [] },
+    { id: "i", art: "unbekannt", zeit: "z" },
+    { art: "claude", zeit: "z", events: [] },
+    "text", null, 7,
+  ];
+  const out = roundTrip([scriptEntry("ok"), ...bad]);
+  assert.deepEqual(out.history.map(e => e.id), ["ok"]);
+  assert.equal(out.skipped, bad.length, "alle verworfenen Einträge werden gezählt");
+});
+
+test("Verlauf: fremde Felder, Zugangsdaten und Endpunkt landen nicht in der Sicherung", () => {
+  const dirty = { ...claudeEntry("x"), apiKey: "sk-geheim-123", key2: "sk-geheim-123", settings: { endpoint: "https://api.example.invalid/v1", key: "sk-geheim-123" } };
+  dirty.events = [{ ...dirty.events[0], endpoint: "https://api.example.invalid/v1" }];
+  const text = packProject({ files: [], history: unpackProject(packProject({ files: [], history: [dirty], progress: emptyProgress() }), p => p).history, progress: emptyProgress() });
+  assert.ok(!text.includes("sk-geheim-123"), "API-Key");
+  assert.ok(!text.includes("api.example.invalid"), "Endpunkt");
+  assert.deepEqual(JSON.parse(text).verlauf.map(e => e.id), ["x"]);
+});
+
+test("Verlauf: doppelte Ids zählen nicht als verworfen, schwere Einträge stürzen nicht ab", () => {
+  const out = roundTrip([claudeEntry("d"), claudeEntry("d")]);
+  assert.equal(out.history.length, 1);
+  assert.equal(out.skipped, 0);
+  const raw = JSON.parse(packProject({ files: [], history: [], progress: emptyProgress() }));
+  for (const verlauf of [null, "x", {}, 5]) assert.deepEqual(unpackProject(JSON.stringify({ ...raw, verlauf }), p => p).history, []);
 });
 
 test("Anforderungen aus dem Antrag: saubere Zeilen, kein Absturz, keine Dubletten", () => {

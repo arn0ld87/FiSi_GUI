@@ -1,6 +1,6 @@
 // Backend of the web version: files and history in IndexedDB, checks in Pyodide.
 // Nothing the user enters is ever part of a request, except a Claude run to the endpoint the user set up.
-import { FileExistsError } from "./backend.js";
+import { FileExistsError, SkippedEntriesError } from "./backend.js";
 import * as claude from "./claude-api.js";
 import { cleanProgress, packProject, unpackProject } from "../guide/progress.js";
 import * as store from "./store.js";
@@ -241,13 +241,14 @@ export function createBackend() {
       const all = await store.readAll();
       return packProject({ ...all, progress: cleanProgress(all.progress) });
     },
-    importProject: async (file, replace = false) => {
+    importProject: async (file, replace = false, acceptSkipped = false) => {
       if (file.size > PROJECT_MAX) throw new Error("Die Projektdatei ist zu groß. Nichts wurde geändert.");
       const project = unpackProject(decode(await file.arrayBuffer()), raw => {
         const path = cleanPath(raw);
         if (!SUFFIXES.includes(suffixOf(path))) throw new Error(`Die Projektdatei enthält „${path}“. Dieses Format ist nicht erlaubt. Nichts wurde geändert.`);
         return path;
       });
+      if (project.skipped && !acceptSkipped) throw new SkippedEntriesError(project.skipped);
       const now = await store.readAll();
       const used = now.files.length || now.history.length || cleanProgress(now.progress).gestartet;
       if (used && !replace) throw new FileExistsError("Hier liegt schon ein Projekt. Der Import würde es ganz ersetzen.");
