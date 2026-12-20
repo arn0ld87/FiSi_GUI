@@ -13,6 +13,22 @@ Alle Prüfungen und Rechner laufen auf deinem Gerät, **ohne KI, ohne API-Key un
 >
 > **Kein Befund heißt nicht bestanden.** FiSi GUI zeigt, was geprüft wurde und was offenbleibt. Die fachliche Bewertung bleibt bei dir und beim Prüfungsausschuss. Das Projekt ist kein Angebot der IHK.
 
+## So sieht es aus
+
+Die Bilder zeigen die Web-Version mit dem frei erfundenen Probelauf-Projekt.
+
+![Fahrplan: der nächste Schritt „Antrag prüfen lassen“, darunter Termine und Checkliste, rechts die Vorschau des Projektantrags](docs/readme/screenshot-fahrplan.png)
+
+Der Fahrplan nennt immer den nächsten Schritt, dazu Termine und Checkliste.
+
+![Dokument prüfen: 135 Befunde an der Projektdokumentation, jeder mit Zeilennummer, rechts die Vorschau der Datei](docs/readme/screenshot-dokument-pruefen.png)
+
+Die Prüfung läuft im Browser und nennt jeden Befund mit Zeile.
+
+![Rechner Amortisation: Investition, Einsparung und Zusatzkosten als Regler, darunter Diagramm, Amortisationsdauer und Tabelle](docs/readme/screenshot-rechner.png)
+
+Die Rechner zeigen Formel, Ergebnis und Tabelle zum Übernehmen in die Doku.
+
 ## Loslegen
 
 Es gibt drei Wege. Für den Anfang reicht der erste.
