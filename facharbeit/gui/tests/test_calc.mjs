@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { chartData, de, euro, inputGate, nwaCsv, parseNumber, postenLines, tableText } from "../fisi_gui/static/calc/view.js";
+import { FileExistsError } from "../fisi_gui/static/backend/backend.js";
+import { chartData, de, euro, freeName, inputGate, nwaCsv, parseNumber, postenLines, saveResult, tableText } from "../fisi_gui/static/calc/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, "../../abschlussarbeit/scripts/wirtschaftlichkeit.py");
@@ -78,4 +79,61 @@ test("an invalid field blocks the result until it is valid again", () => {
   assert.equal(gate.check(), false);
   b.isConnected = false;   // row removed
   assert.equal(gate.check(), true);
+});
+
+/** Backend stand-in: like the real one it cleans the path before writing and refuses a taken name unless told to replace. */
+const fakeBackend = files => ({
+  files,
+  listFiles: async () => [...files.keys()],
+  saveFile: async (path, text, replace = true) => {
+    const clean = path.split("/").map(p => p.trim()).filter(Boolean).join("/");
+    if (!replace && files.has(clean)) throw new FileExistsError(`${clean} exists`);
+    files.set(clean, text);
+    return clean;
+  },
+});
+
+test("a typed name that only differs before path cleaning is not replaced", async () => {
+  const b = fakeBackend(new Map([["a.md", "1"], ["b.md", "2"]]));
+  const answers = [{ action: "rename", name: "/b.md" }, { action: "cancel" }];
+  assert.equal(await saveResult(b, "a.md", "x", async () => answers.shift()), null);
+  assert.equal(b.files.get("b.md"), "2");
+});
+
+test("saving a result never replaces an existing file without a choice", async () => {
+  const b = fakeBackend(new Map([["amortisation.md", "own notes"]]));
+  let asked = null;
+  const cancel = await saveResult(b, "amortisation.md", "new", async (name, suggestion) => { asked = { name, suggestion }; return { action: "cancel" }; });
+  assert.equal(cancel, null);
+  assert.deepEqual(asked, { name: "amortisation.md", suggestion: "amortisation-2.md" });
+  assert.equal(b.files.get("amortisation.md"), "own notes");
+  assert.equal(b.files.size, 1);
+
+  const other = await saveResult(b, "amortisation.md", "new", async (_n, suggestion) => ({ action: "rename", name: suggestion }));
+  assert.equal(other, "amortisation-2.md");
+  assert.equal(b.files.get("amortisation.md"), "own notes");
+  assert.equal(b.files.get("amortisation-2.md"), "new");
+
+  const replaced = await saveResult(b, "amortisation.md", "newer", async () => ({ action: "replace" }));
+  assert.equal(replaced, "amortisation.md");
+  assert.equal(b.files.get("amortisation.md"), "newer");
+});
+
+test("without a collision the result is saved without asking", async () => {
+  const b = fakeBackend(new Map());
+  const path = await saveResult(b, "amortisation.md", "text", async () => { throw new Error("must not ask"); });
+  assert.equal(path, "amortisation.md");
+  assert.equal(b.files.get("amortisation.md"), "text");
+});
+
+test("a typed name that is taken is not replaced either", async () => {
+  const b = fakeBackend(new Map([["a.md", "1"], ["b.md", "2"]]));
+  const answers = [{ action: "rename", name: "b.md" }, { action: "cancel" }];
+  assert.equal(await saveResult(b, "a.md", "x", async () => answers.shift()), null);
+  assert.equal(b.files.get("b.md"), "2");
+});
+
+test("free name takes the next unused number", () => {
+  assert.equal(freeName("amortisation.md", ["amortisation.md", "amortisation-2.md"]), "amortisation-3.md");
+  assert.equal(freeName("nwa.md", ["nwa.md"]), "nwa-2.md");
 });
