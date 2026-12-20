@@ -267,6 +267,7 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 .row[aria-selected="true"] { background: var(--side-selected); color: var(--text); }
 .row[aria-selected="true"] .icon { color: var(--accent-text); }
 .row-title { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wrap-titles .row-title { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .row-sub {
   grid-column: 2; font-size: var(--fs-12); color: var(--text-2);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;

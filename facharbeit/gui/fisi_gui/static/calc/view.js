@@ -141,7 +141,7 @@ export function barChart(data, { title, unit = "" }) {
 }
 
 export function createCalc(ui) {
-  const { h, field, input, notice, backend, toast, mdEl, refreshFiles } = ui;
+  const { h, field, input, notice, backend, toast, mdEl, refreshFiles, tabs } = ui;
 
   const markInput = (el, gate, text) => {
     const v = parseNumber(text);
@@ -151,7 +151,8 @@ export function createCalc(ui) {
   };
 
   const slider = (label, value, { min, max, step, unit = "", hint = "" }, onchange, gate) => {
-    const num = input("", { inputmode: "decimal", value: de(value), class: "input calc-num", "aria-invalid": "false" });
+    const name = `${label}${unit ? ` in ${unit}` : ""}`;
+    const num = input("", { inputmode: "decimal", value: de(value), class: "input calc-num", "aria-invalid": "false", "aria-label": name });
     const err = h("p", { class: "field-hint field-error", role: "alert", hidden: true });
     const range = h("input", { type: "range", min, max, step, value, class: "calc-range", "aria-label": `${label} (Regler)` });
     const set = v => { num.value = de(v); range.value = v; err.hidden = true; markInput(num, gate, num.value); onchange(v); };
@@ -378,7 +379,7 @@ export function createCalc(ui) {
   ];
 
   function viewCalc(selected, rowFn, mount) {
-    const list = h("div", { "aria-label": "Rechner" });
+    const list = h("div");
     const detail = h("div", { class: "detail-inner" });
     const open = c => {
       ui.state.selected.calc = c.key;
@@ -391,7 +392,7 @@ export function createCalc(ui) {
         b.tabIndex = on ? 0 : -1;
       });
     };
-    list.append(...CALCS.map(c => rowFn({ id: `c:${c.key}`, title: c.label, sub: c.sub, iconName: "coins", selected: false, onselect: () => open(c) })));
+    list.append(tabs("Rechner", CALCS.map(c => rowFn({ id: `c:${c.key}`, title: c.label, sub: c.sub, iconName: "coins", selected: false, onselect: () => open(c) }))));
     mount(list, detail);
     open(CALCS.find(c => c.key === selected) || CALCS[0]);
   }

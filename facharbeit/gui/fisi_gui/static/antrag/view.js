@@ -13,7 +13,7 @@ const OWN_PATH = "projektantrag-gefuehrt.md";
 const OWN_COPY = /^projektantrag-gefuehrt-(\d+)\.md$/;
 
 export function createAntrag(ui) {
-  const { h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl } = ui;
+  const { h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl, tabs } = ui;
   let data = null;
 
   async function load() {
@@ -73,7 +73,7 @@ export function createAntrag(ui) {
         h("p", { class: "field-hint", text: `Fehlendes holst Du aus „${path}“ von Hand nach.` }),
         h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag().catch(e => toast(e.message)) })));
     } });
-    mount(h("div", { "aria-label": "Felder des Projektantrags" }), h("div", { class: "detail-inner" },
+    mount(h("div"), h("div", { class: "detail-inner" },
       h("p", { class: "lede", text: "Antrag geführt" }),
       notice(`Das geführte Formular kann „${path}“ nicht sicher bearbeiten.`, { error: true }),
       h("p", { text: "Die Datei hat einen Aufbau, den das Formular nicht ganz versteht. Würde es sie speichern, gingen Texte oder Zahlen verloren. Deshalb fasst es sie nicht an: Deine Datei bleibt genau so, wie sie ist." }),
@@ -89,7 +89,7 @@ export function createAntrag(ui) {
     if (loaded.blocked) return viewBlocked(loaded);
     const { path, values, limit, profile } = loaded;
     const detail = h("div", { class: "detail-inner" });
-    const list = h("div", { "aria-label": "Felder des Projektantrags" });
+    const list = h("div");
     const status = h("p", { class: "field-hint", role: "status", text: "" });
     let by = {};
     let checkTotal = null, refreshSum = () => {};
@@ -226,12 +226,14 @@ export function createAntrag(ui) {
       renderFindings();
     }
 
-    list.append(...data.felder.map(f => {
+    const fields = tabs("Felder des Projektantrags", data.felder.map(f => {
       const r = row({ id: `a:${f.nr}`, title: `${f.nr} ${f.titel}`, sub: f.gruppe ? "Abschnitt" : f.zeitplan ? "Tabelle mit Summe" : "",
         meta: [""], iconName: "list", selected: false, onselect: () => show(f) });
       if (f.ebene === 3) r.classList.add("antrag-sub");
       return r;
-    }), h("div", { class: "list-foot" },
+    }));
+    fields.classList.add("wrap-titles");
+    list.append(fields, h("div", { class: "list-foot" },
       h("p", { class: "field-hint", text: `Wird automatisch als „${path}“ gespeichert. Unter „Schreiben“ kannst Du die ganze Datei bearbeiten.` }),
       h("button", { type: "button", class: "btn", text: "Als Markdown herunterladen", onclick: () => {
         const a = h("a", { href: URL.createObjectURL(new Blob([doc().text], { type: "text/markdown" })), download: path });

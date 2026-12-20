@@ -729,12 +729,20 @@ function row({ id, title, sub, meta, iconName, selected, onselect }) {
     meta ? h("span", { class: "row-meta" }, meta.map(t => h("span", { text: t }))) : null);
 }
 
+// A tablist holds tabs and nothing else; headings, notes and buttons sit beside it in the .list container.
+function tabs(label, ...rows) {
+  const all = rows.flat();
+  if (!all.length) return h("div", { hidden: true });   // a tablist without a tab is not valid: no role then
+  return h("div", { role: "tablist", "aria-orientation": "vertical", "aria-label": label }, ...all);
+}
+
 function listKeys(list) {
   list.addEventListener("keydown", ev => {
-    if (ev.key !== "ArrowDown" && ev.key !== "ArrowUp") return;
+    if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(ev.key)) return;
     const rows = [...list.querySelectorAll(".row")];
     const i = rows.indexOf(document.activeElement);
-    const next = rows[i + (ev.key === "ArrowDown" ? 1 : -1)];
+    if (i < 0) return;
+    const next = ev.key === "Home" ? rows[0] : ev.key === "End" ? rows[rows.length - 1] : rows[i + (ev.key === "ArrowDown" ? 1 : -1)];
     if (next) { ev.preventDefault(); next.focus(); next.click(); }
   });
 }
@@ -742,7 +750,7 @@ function listKeys(list) {
 function mount(list, detail) {
   const main = $("#main");
   const nodes = [];
-  if (list) { list.classList.add("list"); list.setAttribute("role", "tablist"); list.setAttribute("aria-orientation", "vertical"); listKeys(list); nodes.push(list); }
+  if (list) { list.classList.add("list"); listKeys(list); nodes.push(list); }
   nodes.push(h("div", { class: "detail", role: list ? "tabpanel" : null }, detail));
   main.replaceChildren(...nodes);
   syncRun();
@@ -805,25 +813,24 @@ function openTool(toolId) {
 }
 
 function viewPhase(p) {
-  const list = h("div", { "aria-label": `Aufgaben in ${p.label}` });
+  const list = h("div");
   const ids = [...(guide ? [`g:${p.key}`] : []), ...p.actions.map(k => `a:${k}`), ...p.modes.map(k => `m:${k}`)];
   const selected = ids.includes(state.selected[p.key]) ? state.selected[p.key] : ids[0];
   state.selected[p.key] = selected;
   if (ids.length === 1) { mount(null, paneFor(selected)); return; }
-  if (guide) list.append(row({ id: `g:${p.key}`, title: "Schritte", sub: "Was in dieser Phase zu tun ist", iconName: "list", selected: selected === `g:${p.key}`, onselect: () => openTool(`g:${p.key}`) }));
+  if (guide) list.append(tabs(`Schritte in ${p.label}`, row({ id: `g:${p.key}`, title: "Schritte", sub: "Was in dieser Phase zu tun ist", iconName: "list", selected: selected === `g:${p.key}`, onselect: () => openTool(`g:${p.key}`) })));
   if (p.actions.length) {
-    list.append(h("h2", { class: "list-heading", text: "Ohne KI" }));
-    for (const k of p.actions) {
+    list.append(h("h2", { class: "list-heading", text: "Ohne KI" }), tabs(`Aufgaben ohne KI in ${p.label}`, p.actions.map(k => {
       const a = action(k);
-      list.append(row({ id: `a:${k}`, title: a.label, sub: a.purpose, iconName: ACTION_ICON[k] || "doc", selected: selected === `a:${k}`, onselect: () => openTool(`a:${k}`) }));
-    }
+      return row({ id: `a:${k}`, title: a.label, sub: a.purpose, iconName: ACTION_ICON[k] || "doc", selected: selected === `a:${k}`, onselect: () => openTool(`a:${k}`) });
+    })));
   }
   if (p.modes.length) list.append(h("h2", { class: "list-heading", text: "Mit Claude" }));
   if (p.modes.length && !state.info.claude) list.append(h("p", { class: "list-note", text: backend.texts.noClaude || "Claude Code fehlt. Prompts lassen sich kopieren." }));
-  for (const k of p.modes) {
+  if (p.modes.length) list.append(tabs(`Aufgaben mit Claude in ${p.label}`, p.modes.map(k => {
     const m = mode(k);
-    list.append(row({ id: `m:${k}`, title: m.label, sub: m.purpose, iconName: MODE_ICON[k] || "chat", selected: selected === `m:${k}`, onselect: () => openTool(`m:${k}`) }));
-  }
+    return row({ id: `m:${k}`, title: m.label, sub: m.purpose, iconName: MODE_ICON[k] || "chat", selected: selected === `m:${k}`, onselect: () => openTool(`m:${k}`) });
+  })));
   mount(list, paneFor(selected));
 }
 
@@ -865,13 +872,13 @@ async function showTemplate(item) {
 }
 
 async function viewTemplates() {
-  mount(h("div", { "aria-label": "Vorlagen" }, h("p", { class: "list-empty", text: "Vorlagen werden geladen …" })), h("div", { class: "detail-inner" }));
+  mount(h("div", {}, h("p", { class: "list-empty", text: "Vorlagen werden geladen …" })), h("div", { class: "detail-inner" }));
   let lib;
   try { lib = await loadLibrary(); } catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
   if (state.view !== "templates") return;
   const items = lib.templates;
   const list = $("#main .list");
-  list.replaceChildren(...items.map(it => row({ id: `t:${it.name}`, title: it.title, sub: it.name, iconName: "stack", onselect: () => showTemplate(it) })));
+  list.replaceChildren(tabs("Vorlagen", items.map(it => row({ id: `t:${it.name}`, title: it.title, sub: it.name, iconName: "stack", onselect: () => showTemplate(it) }))));
   const first = items.find(it => it.name === state.selected.templates) || items.find(it => it.name === "projektakte.md") || items[0];
   if (first) showTemplate(first);
 }
@@ -894,14 +901,14 @@ async function showDoc(kind, item) {
 }
 
 async function viewLibrary() {
-  mount(h("div", { "aria-label": "Nachschlagen" }, h("p", { class: "list-empty", text: "Wird geladen …" })), h("div", { class: "detail-inner" }));
+  mount(h("div", {}, h("p", { class: "list-empty", text: "Wird geladen …" })), h("div", { class: "detail-inner" }));
   let lib;
   try { lib = await loadLibrary(); } catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
   if (state.view !== "library") return;
   const list = $("#main .list");
   const rows = (kind, iconName) => lib[kind].map(it => row({ id: `${kind}:${it.name}`, title: it.title, sub: it.name, iconName, onselect: () => showDoc(kind, it) }));
-  list.replaceChildren(h("h2", { class: "list-heading", text: "Referenzen" }), ...rows("references", "book"),
-    h("h2", { class: "list-heading", text: "Lernbeispiele (fiktiv)" }), ...rows("examples", "doc"));
+  list.replaceChildren(h("h2", { class: "list-heading", text: "Referenzen" }), tabs("Referenzen", rows("references", "book")),
+    h("h2", { class: "list-heading", text: "Lernbeispiele (fiktiv)" }), tabs("Lernbeispiele (fiktiv)", rows("examples", "doc")));
   const [kind, name] = (state.selected.library || "references:ihk-anforderungen.md").split(":");
   const item = (lib[kind] || []).find(it => it.name === name) || lib.references[0];
   if (item) showDoc(lib[kind] && lib[kind].includes(item) ? kind : "references", item);
@@ -933,7 +940,7 @@ async function showEntry(summary) {
 }
 
 async function viewHistory() {
-  mount(h("div", { "aria-label": "Verlauf" }), h("div", { class: "detail-inner" }));
+  mount(h("div"), h("div", { class: "detail-inner" }));
   await refreshHistory();
   if (state.view !== "history") return;
   const list = $("#main .list");
@@ -952,8 +959,8 @@ async function viewHistory() {
       " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
   } }));
   ask();
-  list.replaceChildren(...entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz].filter(Boolean).join(" · "),
-    meta: [fmtTime(e.zeit)], iconName: e.art === "claude" ? "chat" : (ACTION_ICON[e.key] || "doc"), onselect: () => showEntry(e) })), clear);
+  list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz].filter(Boolean).join(" · "),
+    meta: [fmtTime(e.zeit)], iconName: e.art === "claude" ? "chat" : (ACTION_ICON[e.key] || "doc"), onselect: () => showEntry(e) }))), clear);
   showEntry(entries[0]);
 }
 
@@ -1403,9 +1410,9 @@ function bindChrome() {
       await guide.load();
     }
     if (backend.can.write) {
-      calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles });
-      editor = createEditor({ h, field, notice, backend, state, toast, refreshFiles, mount, row });
-      antrag = createAntrag({ h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl });
+      calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles, tabs });
+      editor = createEditor({ h, field, notice, backend, state, toast, refreshFiles, mount, row, tabs });
+      antrag = createAntrag({ h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl, tabs });
     }
   } catch (e) {
     $("#boot").textContent = e.message;
