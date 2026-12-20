@@ -45,6 +45,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Web-Version liest Word (.docx) und PDF: Umwandlung beim Hinzufügen, ganz im Browser. DOCX mit eigenem Umwandler (Standardbibliothek, Pyodide), PDF mit pdf.js 6.5.438 (Download mit Prüfsumme in `build_web.py`). Ein Hinweis nennt, was dabei nicht geprüft wird.
 
 - Bereitstellung der Web-Version vorbereitet (`deploy/web/`): Container mit nginx ohne root, Sicherheits-Header passend zu `build_web.py`, Traefik-Beispiel für `fisi.alex-schneider.dev`. Noch nicht gebaut und nicht ausgerollt.
+- Lizenz: FiSi GUI steht jetzt unter der MIT-Lizenz (`LICENSE` im Stammordner). Nutzen, Verändern und Weitergeben sind erlaubt, der Copyright-Vermerk muss erhalten bleiben.
 
 ### Geändert
 - Checklisten im Fahrplan in einfacher Sprache: Stufen heißen „Pflicht“, „Empfehlung“, „Prüfer achten darauf“ oder „Ablehnungsgrund“, Kürzel wie `[P-A]`, `L-FISI`, `VO § 20` und Dateinamen des Skills werden umschrieben. Der Wortlaut des Skills bleibt die Quelle und steht im Tooltip; ein Test meldet neue Kürzel.
