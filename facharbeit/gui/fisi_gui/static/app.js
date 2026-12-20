@@ -731,7 +731,9 @@ function row({ id, title, sub, meta, iconName, selected, onselect }) {
 
 // A tablist holds tabs and nothing else; headings, notes and buttons sit beside it in the .list container.
 function tabs(label, ...rows) {
-  return h("div", { role: "tablist", "aria-orientation": "vertical", "aria-label": label }, ...rows.flat());
+  const all = rows.flat();
+  if (!all.length) return h("div", { hidden: true });   // a tablist without a tab is not valid: no role then
+  return h("div", { role: "tablist", "aria-orientation": "vertical", "aria-label": label }, ...all);
 }
 
 function listKeys(list) {
