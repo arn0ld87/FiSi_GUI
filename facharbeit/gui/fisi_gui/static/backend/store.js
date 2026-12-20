@@ -103,7 +103,10 @@ function capped(entry) {
   if (entry.art === "claude") {
     const { messages, ...rest } = entry;
     const events = [...(rest.events || [])];
+    const all = events.length;
     while (events.length > 1 && JSON.stringify({ ...rest, events }).length > ENTRY_MAX) events.pop();
+    // Never shorten silently: the reader sees that the end is missing.
+    if (events.length < all) events.push({ kind: "log", text: "Der Rest dieses Gesprächs war zu groß für den Verlauf und fehlt hier." });
     return { ...rest, events };
   }
   return { ...entry, result: { ...entry.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
