@@ -2,6 +2,8 @@
 // The numbers in the chart are read back from the script's own Markdown table, so there is one
 // source of truth for every figure the learner copies into the documentation.
 
+import { FileExistsError } from "../backend/backend.js";
+
 /** German number for the script: no thousands separator, decimal comma. */
 export const de = n => String(n).replace(".", ",");
 
@@ -31,16 +33,19 @@ export function freeName(name, existing) {
 }
 
 /**
- * Saves a result without silently replacing a file of the same name. saveFile always replaces, so the
- * collision is detected from the file list and `choose(name, suggestion)` decides:
+ * Saves a result without silently replacing a file of the same name. The backend decides whether the name
+ * is taken (it cleans the path first, so "/a.md" is "a.md"); then `choose(name, suggestion)` decides:
  * { action: "replace" } | { action: "rename", name } | { action: "cancel" }. Returns the path, or null if cancelled.
  */
 export async function saveResult(backend, name, text, choose) {
   let target = name;
   for (;;) {
-    const existing = await backend.listFiles();
-    if (!existing.includes(target)) return backend.saveFile(target, text);
-    const choice = await choose(target, freeName(target, existing));
+    try {
+      return await backend.saveFile(target, text, false);
+    } catch (e) {
+      if (!(e instanceof FileExistsError)) throw e;
+    }
+    const choice = await choose(target, freeName(target, await backend.listFiles()));
     if (choice.action === "replace") return backend.saveFile(target, text);
     if (choice.action !== "rename" || !choice.name.trim()) return null;
     target = choice.name.trim();

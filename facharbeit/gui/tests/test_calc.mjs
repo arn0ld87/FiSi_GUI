@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { FileExistsError } from "../fisi_gui/static/backend/backend.js";
 import { chartData, de, euro, freeName, inputGate, nwaCsv, parseNumber, postenLines, saveResult, tableText } from "../fisi_gui/static/calc/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -80,11 +81,23 @@ test("an invalid field blocks the result until it is valid again", () => {
   assert.equal(gate.check(), true);
 });
 
-/** Backend stand-in: saveFile replaces like the real one, so only the caller can prevent an overwrite. */
+/** Backend stand-in: like the real one it cleans the path before writing and refuses a taken name unless told to replace. */
 const fakeBackend = files => ({
   files,
   listFiles: async () => [...files.keys()],
-  saveFile: async (path, text) => { files.set(path, text); return path; },
+  saveFile: async (path, text, replace = true) => {
+    const clean = path.split("/").map(p => p.trim()).filter(Boolean).join("/");
+    if (!replace && files.has(clean)) throw new FileExistsError(`${clean} exists`);
+    files.set(clean, text);
+    return clean;
+  },
+});
+
+test("a typed name that only differs before path cleaning is not replaced", async () => {
+  const b = fakeBackend(new Map([["a.md", "1"], ["b.md", "2"]]));
+  const answers = [{ action: "rename", name: "/b.md" }, { action: "cancel" }];
+  assert.equal(await saveResult(b, "a.md", "x", async () => answers.shift()), null);
+  assert.equal(b.files.get("b.md"), "2");
 });
 
 test("saving a result never replaces an existing file without a choice", async () => {

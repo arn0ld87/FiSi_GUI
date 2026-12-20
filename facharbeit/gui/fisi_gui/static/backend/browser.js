@@ -219,11 +219,11 @@ export function createBackend() {
       const params = { file: "entwurf.md" };
       return (await python({ action, params, files: { "entwurf.md": text } })).result;
     },
-    saveFile: async (path, text) => {
+    saveFile: async (path, text, replace = true) => {
       const clean = cleanPath(path);
       if (!SUFFIXES.includes(suffixOf(clean))) throw new Error(`„${clean}“: dieses Format kann die Web-Version nicht speichern.`);
       if (new Blob([text]).size > FILE_MAX) throw new Error(`„${clean}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
-      await store.putFile(clean, text, true);
+      if (!await store.putFile(clean, text, replace)) throw new FileExistsError(`„${clean}“ gibt es schon.`);
       return clean;
     },
     history: store.historySummaries,

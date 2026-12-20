@@ -181,7 +181,7 @@ export function createEditor(ui) {
       if (!name) return;
       const path = /\.(md|txt)$/i.test(name) ? name : `${name}.md`;
       if (files.includes(path)) { toast(`„${path}“ gibt es schon.`); return; }
-      try { await backend.saveFile(path, ""); await refreshFiles(); state.selected.write = path; viewWrite(); } catch (e) { toast(e.message); }
+      try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; viewWrite(); } catch (e) { toast(e.message); }
     };
     list.append(...files.map(f => ui.row({ id: `w:${f}`, title: f, sub: checkFor(f) === "check_antrag" ? "Projektantrag" : "Dokumentation", iconName: "pen", selected: false, onselect: () => select(f) })),
       h("div", { class: "list-foot" }, h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: newFile })));
