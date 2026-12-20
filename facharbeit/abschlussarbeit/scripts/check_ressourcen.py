@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""Prüft vor dem Export, ob alle eingebundenen Bilddateien vorhanden sind (nur Standardbibliothek).
+
+Aufruf: check_ressourcen.py <datei.md>
+Gesucht wird wie bei export.sh: relative Pfade gelten ab dem Ordner der Markdown-Datei
+(pandoc --resource-path). Markdown-Bilder ![..](pfad "Titel") und <img src="..."> zählen;
+http(s):-, data:- und andere URLs, Codeblöcke, Inline-Code und Kommentare bleiben außen vor.
+Exit 0 = alles da, 1 = Dateien fehlen (jede steht in einer eigenen Zeile auf stderr),
+2 = Eingabe nicht lesbar.
+"""
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+from _markdown import LoadError, aus_text, lade
+
+# ![alt](ziel "titel") – Alt-Text darf eine Ebene eckiger Klammern enthalten; Ziel als <…> oder bis zum Leerzeichen.
+MD_BILD_RE = re.compile(r"!\[(?:[^\[\]\\]|\\.|\[[^\[\]]*\])*\]\(\s*(<[^>\n]*>|[^\s)]*)")
+HTML_BILD_RE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+INLINE_CODE_RE = re.compile(r"(`+)(?!`).+?(?<!`)\1(?!`)")
+PROZENT_RE = re.compile(r"(?:%[0-9a-fA-F]{2})+")
+URL_RE = re.compile(r"^(?:[a-zA-Z][a-zA-Z0-9+.\-]+:|//|#)")
+
+
+def entschluesseln(ziel: str) -> str:
+    """%20 & Co. wie pandoc auflösen (ungültiges UTF-8 bleibt stehen)."""
+    return PROZENT_RE.sub(lambda m: bytes.fromhex(m.group(0).replace("%", "")).decode("utf-8", "replace"), ziel)
+
+
+def lokale_ressourcen(text: str) -> list[tuple[int, str]]:
+    """(Zeilennummer, Pfad) jeder lokalen Bilddatei, in Dokumentreihenfolge."""
+    bereinigt = aus_text(text).ohne_kommentare().ohne_code().text
+    # Inline-Code zeilenweise leeren; ein Treffer über Zeilengrenzen hinweg ist selten und bleibt unberührt.
+    bereinigt = "\n".join(INLINE_CODE_RE.sub("", z) for z in bereinigt.split("\n"))
+    treffer: list[tuple[int, str]] = []
+    for m in MD_BILD_RE.finditer(bereinigt):
+        ziel = m.group(1)
+        treffer.append((m.start(), ziel[1:-1] if ziel.startswith("<") else ziel))
+    for m in HTML_BILD_RE.finditer(bereinigt):
+        treffer.append((m.start(), m.group(1) if m.group(1) is not None else m.group(2)))
+    out = []
+    for pos, ziel in sorted(treffer):
+        ziel = ziel.strip()
+        if ziel and not URL_RE.match(ziel):
+            out.append((bereinigt.count("\n", 0, pos) + 1, ziel))
+    return out
+
+
+def fehlende(md: Path) -> list[tuple[int, str]]:
+    ordner = md.resolve().parent
+    gesehen, fehlt = set(), []
+    for nr, ziel in lokale_ressourcen(lade(md).text):
+        if ziel in gesehen:
+            continue
+        gesehen.add(ziel)
+        pfad = Path(entschluesseln(ziel))
+        if not (pfad if pfad.is_absolute() else ordner / pfad).is_file():
+            fehlt.append((nr, ziel))
+    return fehlt
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 2:
+        print("Aufruf: check_ressourcen.py <datei.md>", file=sys.stderr)
+        return 2
+    try:
+        fehlt = fehlende(Path(argv[1]))
+    except LoadError as e:
+        print(e, file=sys.stderr)
+        return 2
+    if not fehlt:
+        return 0
+    print(f"Export abgebrochen: {len(fehlt)} eingebundene Datei(en) fehlen. Nichts geschrieben.", file=sys.stderr)
+    for nr, ziel in fehlt:
+        print(f"Fehlende Datei (Zeile {nr}): {ziel}", file=sys.stderr)
+    print("Datei an den genannten Pfad legen oder die Einbindung im Text entfernen und den Export wiederholen.",
+          file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

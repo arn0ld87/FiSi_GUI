@@ -879,6 +879,55 @@ class AuditBefunde(unittest.TestCase):
                            capture_output=True, env={**os.environ, "FORCE": "1"})
             self.assertNotEqual(out.read_text(encoding="utf-8"), "ALT")
 
+    # --- export.sh: fehlende Bilder (#57) ------------------------------------------------
+    PROBELAUF = ROOT.parent / "probelauf-8021x"
+    ABBILDUNGEN = ["abb1-netzplan", "abb2-anmeldeablauf", "abb3-nps-richtlinie", "abb4-zertifikatvorlage",
+                   "abb5-gpo-kabelnetz", "abb6-switch-port", "abb7-ereignis-6273", "abb8-test-gaeste-vlan"]
+
+    def _probelauf_kopie(self, d, mit_bildern):
+        """Doku des Beispielprojekts ohne Videos und PDFs in einen Temp-Ordner; Bilder auf Wunsch als Platzhalter."""
+        src = Path(d) / "doku.md"
+        shutil.copy(self.PROBELAUF / "projektdokumentation.md", src)
+        (Path(d) / "anlagen").mkdir()
+        if mit_bildern:
+            for n in self.ABBILDUNGEN:
+                (Path(d) / "anlagen" / f"{n}.jpeg").write_bytes(b"\xff\xd8\xff\xd9")
+        return src
+
+    def test_export_nennt_fehlende_bilder_und_schreibt_nichts(self):
+        for fmt in ("pdf", "docx", "html"):
+            with self.subTest(fmt=fmt), tempfile.TemporaryDirectory() as d:
+                src = self._probelauf_kopie(d, mit_bildern=False)
+                out = Path(d) / f"doku.{fmt}"
+                r = export(src, fmt, out)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                for n in self.ABBILDUNGEN:
+                    self.assertEqual(sum(1 for z in r.stderr.splitlines() if f"anlagen/{n}.jpeg" in z), 1, r.stderr)
+                self.assertEqual(sorted(p.name for p in Path(d).iterdir() if p.is_file()), ["doku.md"])
+                self.assertEqual(r.stdout, "")
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_export_mit_vorhandenen_bildern_laeuft_wie_vorher(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = self._probelauf_kopie(d, mit_bildern=True)
+            out = Path(d) / "doku.html"
+            r = export(src, "html", out)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(out.is_file())
+
+    def test_export_bildpruefung_ignoriert_urls_code_und_kommentare(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / "x.md"
+            src.write_text(
+                "# 1 Titel\n\n![a](https://example.org/a.png) ![b](data:image/png;base64,AAAA)\n\n"
+                "`![c](fehlt-inline.png)`\n\n```\n![d](fehlt-block.png)\n```\n\n<!-- ![e](fehlt-kommentar.png) -->\n\n"
+                '![f](fehlt-mit-titel.png "Titel") <img src="fehlt-html.png" alt="g">\n', encoding="utf-8")
+            r = subprocess.run([sys.executable, str(ROOT / "scripts/check_ressourcen.py"), str(src)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, r.stderr)
+            genannt = [z.split(": ", 1)[1] for z in r.stderr.splitlines() if z.startswith("Fehlende Datei")]
+            self.assertEqual(genannt, ["fehlt-mit-titel.png", "fehlt-html.png"])
+
 
 def doc_text(text, *extra):
     with tempfile.TemporaryDirectory() as d:
@@ -1475,7 +1524,7 @@ class TypstExport(unittest.TestCase):
             bin_.mkdir()
             for name in ["pandoc", "pdfinfo", "awk", "grep", "mktemp", "dirname", "basename", "rm", "cat", "sed",
                          "tr", "cp", "mv", "ls", "head", "tail", "wc", "sort", "date", "bash", "sh", "env", "cut",
-                         "uname", "mkdir", "printf", "pwd"]:
+                         "uname", "mkdir", "printf", "pwd", "python3"]:
                 pfad = shutil.which(name)
                 if pfad and not (bin_ / name).exists():
                     (bin_ / name).symlink_to(pfad)

@@ -22,7 +22,8 @@
 #   NUMBER_SECTIONS=1             Pandoc nummeriert die Überschriften (nur wenn das Markdown
 #                                 selbst keine Nummern trägt; die Vorlagen tragen sie)
 #   FORCE=1                       vorhandene Ausgabedatei ersetzen
-# Exit 0 = Datei geschrieben, 2 = nichts geschrieben (Eingabe oder Werkzeug fehlt), 1 = Satzfehler.
+# Bilder, die das Dokument einbindet, müssen vorhanden sein; sonst werden sie einzeln genannt (check_ressourcen.py).
+# Exit 0 = Datei geschrieben, 2 = nichts geschrieben (Eingabe, Bild oder Werkzeug fehlt), 1 = Satzfehler.
 set -euo pipefail
 
 # Schalter gelten nur bei 1/true/yes/ja/on; FORCE=0 ist „aus“.
@@ -41,6 +42,9 @@ skill="$(cd "$(dirname "$0")/.." && pwd -P)"
 [[ -e "$out" ]] && ! an "${FORCE:-}" && ende "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen."
 case "$fmt" in pdf|docx|html) ;; *) ende "Unbekanntes Format: $fmt (pdf|docx|html)" ;; esac
 command -v pandoc >/dev/null || ende "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)."
+# Fehlende Bilder vorab melden: sonst bricht das PDF ohne Namen ab und DOCX/HTML entstehen mit Lücken.
+command -v python3 >/dev/null || ende "python3 nicht gefunden – wird gebraucht, um die eingebundenen Bilder zu prüfen. Nichts geschrieben."
+python3 "$(dirname "$0")/check_ressourcen.py" "$in" || exit 2
 
 tmp="$(mktemp -d -t fisi-export.XXXXXX)"
 typ=""
