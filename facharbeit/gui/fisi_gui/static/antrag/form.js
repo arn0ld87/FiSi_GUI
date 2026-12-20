@@ -100,6 +100,22 @@ export function parse(data, text) {
   return { values, known };
 }
 
+const squash = t => String(t ?? "").replace(/\s+/g, "");
+
+/**
+ * True when reading the text and writing it back keeps everything (up to whitespace). Only then may the
+ * form rewrite the file; otherwise parts of an application it does not understand would be lost.
+ */
+export function isLossless(data, text) {
+  const { values, known } = parse(data, text);
+  return known > 0 && squash(compose(data, values).text) === squash(text);
+}
+
+/** The hour total for display: only when it agrees with the total of check_antrag, else null. */
+export function shownTotal(sum, checkTotal) {
+  return typeof checkTotal === "number" && Number.isFinite(checkTotal) && Math.abs(sum - checkTotal) < 0.005 ? sum : null;
+}
+
 // Findings without a line, by the place check_antrag names.
 const PLACE = { Zeitplanung: "5", "Präsentationsmittel": "7" };
 

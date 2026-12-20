@@ -64,6 +64,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ### Behoben
 - Lokale Version, Projektwechsel: Abgehakte Punkte des Fahrplans aus dem bisherigen Projekt erschienen im neuen Projektordner und wurden dort gespeichert (Gutachten-Befund F03). Nach dem Wechsel kommt der Fortschritt jetzt aus dem neuen Ordner; ein Speichern oder ein Prüfergebnis, das noch zum alten Projekt gehört, wird nicht übernommen und als nicht gespeichert gemeldet.
+- Antrag geführt: Das Formular schrieb fremde Anträge um und verlor dabei Text (z. B. den Hinweis auf das fiktive Projekt) und zeigte falsche Stunden (78,5 statt 40 h im Probelauf). Jetzt speichert es nur, wenn es die Datei ohne Verlust wieder aufbauen kann. Sonst bleibt die Datei unverändert, das Formular erklärt es und bietet eine neue Datei an. Die Summe erscheint nur, wenn die Prüfung dieselbe nennt.
 - Zahlenfelder: `0.325` wurde als `0325` weitergegeben, die Stromkosten rechneten dann mit 325 €/kWh. Auch `14,025` kam als 14025 an. Oberfläche und Skripte lesen Zahlen jetzt nach derselben Regel.
 - Stunden, Seiten und Jahre nehmen die deutsche Schreibweise (`15,5`) an; unmögliche Werte ergeben eine deutsche Meldung statt einer englischen.
 - Befunde zeigen den Hinweis im Wortlaut statt interner Kennungen wie `nicht_uebertragbar`.

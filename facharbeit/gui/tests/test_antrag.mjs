@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import * as form from "../fisi_gui/static/antrag/form.js";
 import { EMPTY, blank, compose, findingsByField, hours, limitFor, parse, sumPlan } from "../fisi_gui/static/antrag/form.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -100,4 +101,41 @@ test("the example is offered only as fictitious and the learner writes the text"
   assert.match(view, /Fiktives Beispiel/);
   assert.match(view, /nicht abschreiben/);
   assert.doesNotMatch(view, /values\[[^\]]+\]\s*=\s*f\.beispiel/);
+});
+
+const SAMPLE = readFileSync(join(here, "../../probelauf-8021x/projektantrag.md"), "utf-8");
+
+test("the sample application is not rebuilt without loss, so the form must not rewrite it", () => {
+  const parsed = parse(data, SAMPLE);
+  assert.ok(parsed.known >= 3, "the form takes it for a known structure");
+  // The bug: rebuilding after a one-field change drops text and writes a placeholder total.
+  parsed.values["1"] = `${parsed.values["1"]} (geändert)`;
+  const rebuilt = compose(data, parsed.values).text;
+  assert.match(rebuilt, /\[\[OFFEN\]\]/);
+  assert.ok(SAMPLE.includes("Probelauf – frei erfundenes Projekt") && !rebuilt.includes("Probelauf – frei erfundenes Projekt"), "the note is lost");
+  assert.equal(form.isLossless?.(data, SAMPLE), false);
+});
+
+test("an application written by the form itself passes the lossless check", () => {
+  const v = blank(data);
+  v["1"] = "Einführung einer zentralen Protokollierung";
+  v["3.2"] = "Zeile 1\n\nZeile 2 mit | Strich";
+  v["5"].rows.forEach(r => { r.stunden = "4"; });
+  const { text } = compose(data, v);
+  assert.equal(form.isLossless?.(data, text), true);
+  assert.equal(form.isLossless?.(data, text.replace(/\n/g, "\r\n")), true);
+  assert.equal(form.isLossless?.(data, text.replace("\n", "\n\nEin fremder Hinweis vor dem ersten Abschnitt.\n")), false);
+  assert.equal(form.isLossless?.(data, "# Mein Antrag\n\nFreier Text.\n"), false);
+});
+
+test("an hour total is shown only when it agrees with the check", () => {
+  const parsed = parse(data, SAMPLE);
+  const wrong = sumPlan(parsed.values["5"].rows).sum;
+  assert.equal(wrong, 78.5, "the form's own sum of the sample is wrong");
+  const report = checkAntrag(SAMPLE);
+  assert.equal(report.gesamt_stunden, 40);
+  assert.equal(form.shownTotal?.(wrong, report.gesamt_stunden), null);
+  assert.equal(form.shownTotal?.(40, 40), 40);
+  assert.equal(form.shownTotal?.(40, null), null);
+  assert.equal(form.shownTotal?.(40, undefined), null);
 });
