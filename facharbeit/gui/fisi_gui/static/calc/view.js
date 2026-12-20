@@ -21,6 +21,32 @@ export function parseNumber(text) {
   return Number.isFinite(v) ? v : null;
 }
 
+/** First "name-2.ext", "name-3.ext", … that is not in `existing`. */
+export function freeName(name, existing) {
+  const dot = name.lastIndexOf(".");
+  const [stem, ext] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
+  let n = 2;
+  while (existing.includes(`${stem}-${n}${ext}`)) n++;
+  return `${stem}-${n}${ext}`;
+}
+
+/**
+ * Saves a result without silently replacing a file of the same name. saveFile always replaces, so the
+ * collision is detected from the file list and `choose(name, suggestion)` decides:
+ * { action: "replace" } | { action: "rename", name } | { action: "cancel" }. Returns the path, or null if cancelled.
+ */
+export async function saveResult(backend, name, text, choose) {
+  let target = name;
+  for (;;) {
+    const existing = await backend.listFiles();
+    if (!existing.includes(target)) return backend.saveFile(target, text);
+    const choice = await choose(target, freeName(target, existing));
+    if (choice.action === "replace") return backend.saveFile(target, text);
+    if (choice.action !== "rename" || !choice.name.trim()) return null;
+    target = choice.name.trim();
+  }
+}
+
 /** Invalid fields of one calculator. check() tells the calculator whether it may run. */
 export function inputGate(onInvalid) {
   const bad = new Map();
@@ -167,11 +193,27 @@ export function createCalc(ui) {
     const copy = h("button", { type: "button", class: "btn", text: "Tabelle kopieren", disabled: true, onclick: async () => {
       try { await navigator.clipboard.writeText(tableText(last)); toast("Tabelle kopiert"); } catch { toast("Kopieren ging nicht. Tabelle markieren und kopieren."); }
     } });
+    const ask = h("div", { class: "calc-ask" });
+    // Name taken: the learner decides, nothing is replaced before that. Escape cancels.
+    const choose = (name, suggestion) => new Promise(resolve => {
+      const done = choice => { ask.replaceChildren(); resolve(choice); };
+      const other = input("", { value: suggestion, class: "input", "aria-label": "Neuer Dateiname" });
+      const note = notice(`„${name}“ gibt es schon. Ersetzen oder unter anderem Namen speichern?`);
+      note.lastChild.append(h("div", { class: "actions" },
+        other,
+        h("button", { type: "button", class: "btn", text: "Unter anderem Namen speichern", onclick: () => done({ action: "rename", name: other.value }) }),
+        h("button", { type: "button", class: "btn", text: "Ersetzen", onclick: () => done({ action: "replace" }) }),
+        h("button", { type: "button", class: "btn", text: "Abbrechen", onclick: () => done({ action: "cancel" }) })));
+      note.addEventListener("keydown", e => { if (e.key === "Escape") done({ action: "cancel" }); });
+      ask.replaceChildren(note);
+      other.focus();
+    });
     const save = h("button", { type: "button", class: "btn", text: `Als „${fileName}“ speichern`, disabled: true, onclick: async () => {
       try {
-        await backend.saveFile(fileName, `${last.trim()}\n\n[[QUELLE: Woher stammen die angenommenen Werte?]]\n`);
+        const path = await saveResult(backend, fileName, `${last.trim()}\n\n[[QUELLE: Woher stammen die angenommenen Werte?]]\n`, choose);
+        if (path === null) { toast("Nicht gespeichert. Die vorhandene Datei bleibt unverändert."); return; }
         await refreshFiles();
-        toast(`Gespeichert unter Deinen Dateien: ${fileName}`);
+        toast(`Gespeichert unter Deinen Dateien: ${path}`);
       } catch (e) { toast(e.message); }
     } });
     const invalid = message => {
@@ -192,7 +234,7 @@ export function createCalc(ui) {
       const data = chartData(sub, r.stdout);
       box.replaceChildren(...(data.length ? [barChart(data, { title, unit })] : []), mdEl(r.stdout));
     };
-    return { box, actions: h("div", { class: "actions" }, copy, save), show, invalid };
+    return { box, actions: h("div", {}, h("div", { class: "actions" }, copy, save), ask), show, invalid };
   }
 
   function amort() {
