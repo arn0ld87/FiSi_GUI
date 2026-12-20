@@ -1,12 +1,11 @@
 // Guided application form: field by field, with what the IHK expects, typical objections of the
 // examiners and a fictitious example. The learner writes; nothing is filled in for them.
 import { AKTE, readAkte } from "../guide/akte.js";
-import { checklistText, STUFE_LAIE } from "../guide/plan.js";
+import { plain, STUFE_LAIE } from "../guide/plan.js";
 import { findingsOf } from "../guide/tasks.js";
 import { PATH, blank, compose, findingsByField, fmtHours, hours, limitFor, parse, sumPlan } from "./form.js";
 
 const PAUSE_MS = 900;
-const plain = t => checklistText(t).replace(/`/g, "");
 
 export function createAntrag(ui) {
   const { h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl } = ui;

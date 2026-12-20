@@ -1,7 +1,7 @@
 // Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { STUFE_LAIE, anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 
 const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
@@ -196,13 +196,16 @@ export function createGuide(ui) {
         if (!progress.abgleich.some(a => a.id === id)) progress.abgleich.push({ id, text: t, stand: "" });
         save(); draw();
       } }, own, h("button", { type: "submit", class: "btn", text: "Hinzufügen" }));
+      let hint = null; // only one message at a time, however often the button is pressed
+      const say = el => { hint?.remove(); hint = el; box.append(el); };
       const fetchBtn = h("button", { type: "button", class: "btn", text: "Anforderungen aus dem Antrag holen", onclick: async () => {
         const antrag = await text(progress.rollen.antrag);
-        if (!antrag) { box.append(notice("Leg zuerst im Schritt „Antrag“ fest, welche Datei Dein Antrag ist.", { error: true })); return; }
+        if (!antrag) { say(notice("Leg zuerst im Schritt „Antrag“ fest, welche Datei Dein Antrag ist.", { error: true })); return; }
         const found = anforderungenAus(antrag);
-        if (!found.length) { box.append(notice("Im Antrag steht unter Überschriften wie Ziel, Anforderungen oder Ergebnis keine Aufzählung.", { sub: "Trag die Anforderungen dann unten selbst ein." })); return; }
-        for (const t of found) { const id = fingerprint(t); if (!progress.abgleich.some(a => a.id === id)) progress.abgleich.push({ id, text: t, stand: "" }); }
+        if (!found.length) { say(notice("Im Antrag steht unter Überschriften wie Ziel, Anforderungen oder Ergebnis keine Aufzählung.", { sub: "Trag die Anforderungen dann unten selbst ein." })); return; }
+        const added = addAnforderungen(progress.abgleich, found);
         save(); draw();
+        if (!added) say(notice("Alle Anforderungen aus dem Antrag stehen schon in der Liste."));
       } });
       box.replaceChildren(h("h3", { text: "Antrag und Dokumentation vergleichen" }),
         h("p", { class: "aside-line", text: "Du entscheidest je Anforderung selbst, ob die Dokumentation sie erfüllt. Das Programm urteilt hier nicht." }),

@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { chapters, compare, findingsOf, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -151,6 +151,63 @@ test("imported history must carry string output", () => {
                  { art: "script", id: "b", zeit: "z", result: { stdout: "ok", stderr: "" } }];
   const out = unpackProject(JSON.stringify(raw), p => p);
   assert.deepEqual(out.history.map(e => e.id), ["b"]);
+});
+
+test("Anforderungen aus dem Antrag: saubere Zeilen, kein Absturz, keine Dubletten", () => {
+  const lines = anforderungenAus(readFileSync(join(probe, "projektantrag.md"), "utf8"));
+  assert.ok(lines.length >= 3, `zu wenige Zeilen: ${lines.length}`);
+  for (const l of lines) {
+    assert.ok(!/\*\*|`|\[\[|^[-*+]\s|^\d+[.)]\s/.test(l), `Markdown-Reste: ${l}`);
+    assert.equal(l, l.trim());
+  }
+  assert.equal(new Set(lines).size, lines.length);
+  assert.ok(lines.some(l => l.startsWith("Nachvollziehbare Entscheidung für Produkt und Verfahren")));
+  // Markdown inside an item is cleaned, a second run over the same text gives the same lines.
+  const md = "## Ziele\n- **Fett:** `code` bleibt lesbar\n- [x] Erledigt\n- Fett: `code` bleibt lesbar\n";
+  assert.deepEqual(anforderungenAus(md), ["Fett: code bleibt lesbar", "Erledigt"]);
+  assert.deepEqual(anforderungenAus(md), anforderungenAus(md));
+});
+
+test("Antrag ohne erkennbare Ziele ergibt eine leere Liste", () => {
+  assert.deepEqual(anforderungenAus("# Antrag\n\n## Thema\n- etwas\n"), []);
+  assert.deepEqual(anforderungenAus(""), []);
+});
+
+test("Zweites Holen aus dem Antrag legt keine Dubletten an und erhält den Stand", () => {
+  const lines = anforderungenAus(readFileSync(join(probe, "projektantrag.md"), "utf8"));
+  const abgleich = [];
+  assert.equal(addAnforderungen(abgleich, lines), lines.length);
+  abgleich[0].stand = "erfuellt";
+  assert.equal(addAnforderungen(abgleich, lines), 0);
+  assert.equal(abgleich.length, lines.length);
+  assert.equal(abgleich[0].stand, "erfuellt");
+});
+
+test("Anforderungen: nur Abschnitte mit passender Überschrift, Tabellenzeilen inklusive", () => {
+  const lines = anforderungenAus(readFileSync(join(probe, "projektantrag.md"), "utf8"));
+  assert.equal(lines.length, 7, lines.join("\n"));
+  assert.equal(lines[0], "A1: Notebooks authentifizieren sich ohne Benutzereingriff (24 von 24 Notebooks im Büro-VLAN ohne Eingabe)");
+  assert.equal(lines[1], "A2: Rückfallverfahren für Geräte ohne 802.1X");
+  assert.ok(lines[2].startsWith("A3: Unbekannte Geräte im Gäste-VLAN"));
+  assert.equal(lines[3], "A4: Rückbau je Switch (unter 15 Minuten)");
+  assert.ok(lines[4].startsWith("Nachvollziehbare Entscheidung") && lines[6].startsWith("Der Ablauf des Piloten"));
+  assert.ok(!lines.some(l => l.includes("[[")));
+  assert.ok(!lines.some(l => /Windows NPS|FreeRADIUS|PacketFence|Verrechnungssatz|Schwachstelle|RADIUS-Protokolle|Nutzen:/.test(l)), "nichts aus 4.4 bis 4.6");
+});
+
+test("Tabellen: Kennung, ohne Kennung, Platzhalterzeile, maskierter Strich, fremder Abschnitt", () => {
+  const t = (rows, head = "## Ziele") => anforderungenAus(`${head}\n\n${rows}\n`);
+  const hdr = "| Nr. | Anforderung | Zielwert |\n|---|---|---|\n";
+  assert.deepEqual(t(`${hdr}| Z1 | Schnell **laden** | unter 2 s |\n| 1.2 | Ohne Ziel |  |`), ["Z1: Schnell laden (unter 2 s)", "1.2: Ohne Ziel"]);
+  assert.deepEqual(t("| Thema | Wert |\n|---|---|\n| Laufzeit | 3 Monate |\n|  | nur Wert |"), ["Laufzeit · 3 Monate", "nur Wert"]);
+  assert.deepEqual(t(`${hdr}| A1 | Offen [[OFFEN: x]] | 1 |\n| A2 | Fest | 2 |\n| A3 | Ziel offen | [[OFFEN: y]] |\n| A4 |  | 4 |`), ["A2: Fest (2)", "A3: Ziel offen"]);
+  assert.deepEqual(t(`${hdr}| A1 | a \\| b | 1 |`), ["A1: a | b (1)"]);
+  assert.deepEqual(t(`${hdr}| A1 | x | 1 |`, "## Ziele\n\n### Kosten"), []);
+  for (const h of ["Muss", "Soll-Kriterien", "Kann-Anforderungen", "4.2.1 Muss", "Pflicht", "Optional", "Wunsch"])
+    assert.deepEqual(anforderungenAus(`## Ziele\n\n### ${h}\n\n- Eins\n`), ["Eins"], h);
+  assert.deepEqual(anforderungenAus("## Ziele\n\n### Alternativen\n\n- Eins\n\n### Muss\n\n- Zwei\n\n### Wirtschaftlichkeit\n- Drei\n"), ["Zwei"]);
+  assert.deepEqual(anforderungenAus("## Thema\n\n### Muss\n\n- Eins\n"), []);
+  assert.deepEqual(t("- Punkt eins\n- Punkt zwei\n\n### Kosten\n\n- Teuer", "## Ziele"), ["Punkt eins", "Punkt zwei"]);
 });
 
 for (const [name, fn] of tests) {

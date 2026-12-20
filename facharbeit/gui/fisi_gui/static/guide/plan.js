@@ -1,5 +1,5 @@
 // The way to the exam as steps. Every phase offers its first open step, the plan the first open one of all.
-import { findingKey, tasksOf } from "./tasks.js";
+import { findingKey, fingerprint, tasksOf } from "./tasks.js";
 
 const DAY = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 
@@ -80,6 +80,9 @@ export function checklistText(text) {
     .replace(/\[P-H\] (\S)/g, "Prüfer achten darauf: $1")
     .replace(/`/g, "");
 }
+
+/** One line of free text (e.g. from the application) for display: skill wording and markdown ticks removed. */
+export const plain = text => checklistText(text).replace(/`/g, "");
 
 const visible = (progress, role) => (progress.laeufe[role]?.befunde || []).filter(b => !(b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]));
 export const openTasks = (progress, role) => tasksOf(visible(progress, role));
@@ -178,20 +181,57 @@ export function plan(ctx) {
   });
 }
 
-/** Lines of the proposal worth comparing: list items and figures under aims, requirements and results. */
+/** Lines of the proposal worth comparing: list items and table rows under aims, requirements and results. */
 export function anforderungenAus(text) {
   const out = [];
-  let wanted = 0;
+  const add = value => { if (value && !value.includes("[[") && !out.includes(value)) out.push(value); };
+  const cells = line => line.trim().replace(/^\|/, "").replace(/\|$/, "").split(/(?<!\\)\|/).map(c => plain(c.replace(/\\\|/g, "|")).trim());
+  const AIMS = /ziel|anforderung|soll|ergebnis|deliverable/i;
+  const PRIORITY = /^(?:[\d.]+\s*)?(?:muss|soll|kann|pflicht|optional|wunsch)\b/i;  // grouping words, not topics
+  let counting = false;   // the heading itself names aims, or is a priority group inside such a section
+  let base = 0;           // level of the last heading that names aims
+  let header = null;      // header cells of the table being read
   for (const line of text.replace(/<!--[\s\S]*?-->/g, "").split(/\r\n|\n|\r/)) {
     const head = line.match(/^(#{1,6})\s+(.+)$/);
     if (head) {
-      if (wanted && head[1].length > wanted) continue;
-      wanted = /ziel|anforderung|soll|ergebnis|deliverable/i.test(head[2]) ? head[1].length : 0;
+      const level = head[1].length;
+      if (AIMS.test(head[2])) { counting = true; base = level; }
+      else if (base && level > base && PRIORITY.test(head[2])) counting = true;
+      else { counting = false; if (level <= base) base = 0; }
+      header = null;
       continue;
     }
-    const item = wanted && line.match(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/);
-    const value = item ? plain(item[1]).trim() : "";
-    if (value && !value.startsWith("[[") && !out.includes(value)) out.push(value);
+    if (!counting) continue;
+    if (/^\s*\|/.test(line)) {
+      if (/^\s*\|[\s:|-]+\|?\s*$/.test(line)) continue;           // separator row
+      const row = cells(line);
+      if (!header) { header = row; continue; }
+      const filled = row.filter(Boolean);
+      if (/^[A-Za-zÄÖÜ]{0,3}\d+(?:\.\d+)*[.)]?$/.test(row[0] || "") && row.length > 1) {
+        const find = re => header.findIndex((h, i) => i > 0 && re.test(h));
+        const di = find(/anforderung|beschreibung|kriterium/i);
+        const ti = find(/zielwert|soll|messgr|ma(?:ß|ss)/i);
+        const desc = row[di > 0 ? di : 1];
+        const target = ti > 0 && ti !== di && row[ti] && !row[ti].includes("[[") ? ` (${row[ti]})` : "";
+        add(desc && `${row[0]}: ${desc}${target}`);
+      } else add(filled.join(" · "));
+      continue;
+    }
+    header = null;
+    const item = line.match(/^\s*(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?(.+)$/);
+    if (item) add(plain(item[1]).trim());
   }
   return out;
+}
+
+/** Adds requirement lines to the comparison list; lines already there (by fingerprint) are skipped. Returns how many were new. */
+export function addAnforderungen(abgleich, texts) {
+  let added = 0;
+  for (const text of texts) {
+    const id = fingerprint(text);
+    if (abgleich.some(a => a.id === id)) continue;
+    abgleich.push({ id, text, stand: "" });
+    added += 1;
+  }
+  return added;
 }
