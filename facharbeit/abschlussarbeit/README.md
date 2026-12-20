@@ -124,7 +124,7 @@ references/              nur bei Bedarf geladen
   export.md              Pandoc-Export
 templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)
 examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag); antrag-lehren.md: verallgemeinerte Lehren aus zwei echten Anträgen
-scripts/                 check_doc.py, check_antrag.py, check_pdf.py (gemeinsam: Dokument _markdown.py, Befund und Ausgabe _bericht.py), wirtschaftlichkeit.py, export.sh, gen_commands.py
+scripts/                 check_doc.py, check_antrag.py, check_pdf.py (gemeinsam: Dokument _markdown.py, Befund und Ausgabe _bericht.py), wirtschaftlichkeit.py, export.sh (prüft vorab mit check_ressourcen.py, ob alle Bilder da sind), gen_commands.py
 commands/                Slash-Commands für die zwölf Modi, erzeugt von `scripts/gen_commands.py`, nicht von Hand ändern
 research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
 evals/evals.json         Testszenarien mit Prüfkriterien (12), evals/trigger.json Trigger-Set
