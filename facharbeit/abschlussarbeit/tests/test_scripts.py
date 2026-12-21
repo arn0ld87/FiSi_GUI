@@ -1465,6 +1465,20 @@ class TypstExport(unittest.TestCase):
         self.assertNotIn("1 1 Einleitung", gesamt)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_pdf_placeholders(self):
+        source = Path(self.tmp.name) / "markers.typ"
+        pdf = source.with_suffix(".pdf")
+        source.write_text(
+            '`XX AXXX XXX1 xx xxx ?? TODO [TODOist]`#pagebreak()'
+            '`[[OFFEN: Ort]] [TODO Ort] TODO: XXX XXXX ??? ????`',
+            encoding="utf-8")
+        subprocess.run([TYPST, "compile", str(source), str(pdf)], check=True)
+        code, result, _ = check_pdf(pdf)
+        findings = [b for b in result["befunde"] if b["regel"] == "platzhalter.offen"]
+        self.assertEqual([(b["stelle"], b["gewicht"]) for b in findings], [("Seite 2", "immer")] * 7)
+        self.assertEqual(code, 1)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_schrift_eingebettet_und_a4(self):
         code, r, p = check_pdf(self.pdf)
         self.assertTrue(r["a4"])
@@ -1483,14 +1497,19 @@ class TypstExport(unittest.TestCase):
     def test_wortbestand(self):
         code, r, p = check_pdf(self.pdf, "--quelle", str(self.md))
         self.assertEqual(r["woerter_fehlen"], {})
+        # The shared template contains placeholders that already trigger exit 1.
+        self.assertIn("platzhalter", kategorien(r))
         mit = Path(self.tmp.name) / "mit-zusatz.md"
-        text = self.md.read_text(encoding="utf-8")
+        pdf = mit.with_suffix(".pdf")
+        text = "Ein vollständiger Satz."
+        mit.write_text(text, encoding="utf-8")
+        self.assertEqual(export(mit, "pdf", pdf).returncode, 0)
         mit.write_text(text + "\n\nZusatzprüfwort steht hier im Fließtext.\n", encoding="utf-8")
-        code, r, p = check_pdf(self.pdf, "--quelle", str(mit))
+        code, r, p = check_pdf(pdf, "--quelle", str(mit))
         self.assertIn("wortbestand", kategorien(r))
         self.assertIn("zusatzprüfwort", " ".join(r["woerter_fehlen"]).lower())
         self.assertEqual(code, 0)
-        code, r, p = check_pdf(self.pdf, "--quelle", str(mit), "--strict")
+        code, r, p = check_pdf(pdf, "--quelle", str(mit), "--strict")
         self.assertEqual(code, 1)
 
 
