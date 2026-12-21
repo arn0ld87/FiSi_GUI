@@ -152,7 +152,7 @@ async function failure(res, provider, s) {
   if (typeof detail !== "string") detail = JSON.stringify(detail);
   // OpenAI answers an unknown model with 404 and a JSON error about the model: name the model, not the address.
   const modelMissing = res.status === 404 && s?.model && (/model/i.test(code) || /\bmodel\b/i.test(detail));
-  const hint = modelMissing ? `Das Modell „${s.model}" gibt es bei diesem Anbieter nicht oder dein Key darf es nicht nutzen. Prüfe den Modellnamen.`
+  const hint = modelMissing ? `Das Modell „${s.model}“ gibt es bei diesem Anbieter nicht oder Dein Key darf es nicht nutzen. Prüfe den Modellnamen.`
     : res.status === 401 || res.status === 403 ? "Endpunkt oder API-Key stimmen nicht."
     : res.status === 404 ? `Unter diesem Endpunkt gibt es keine ${provider.label}. Prüfe Adresse und Schnittstelle.`
     : res.status === 429 ? "Zu viele Anfragen oder kein Guthaben. Später noch einmal versuchen."
