@@ -425,7 +425,10 @@ function renderScriptResult(r, ctx) {
     const befunde = report.befunde;
     const stateKey = r.exit_code === 1 ? (befunde.some(b => b.gewicht === "immer") ? "immer" : "strict") : "ok";
     const title = befunde.length === 0 ? "Kein Befund der geprüften Art" : `${befunde.length} ${befunde.length === 1 ? "Befund" : "Befunde"}`;
-    const grund = befunde.length === 0 ? "Kein Urteil über die Abgabe. Was nicht geprüft wurde, steht im Prüfvermerk."
+    const scope = r.action === "check_antrag"
+      ? "Da hier nur Rechnung, Rahmen und Stichworte geprüft wurden, lass Ziele, Begründungen und Wirtschaftlichkeit über „IHK-Vorgaben prüfen“ mit KI inhaltlich prüfen."
+      : "Kein Urteil über die Abgabe. Was nicht geprüft wurde, steht im Prüfvermerk.";
+    const grund = befunde.length === 0 ? scope
       : report.exit_grund ? report.exit_grund.replace(/^./, c => c.toUpperCase()) + "." : "";
     out.append(resultHead(stateKey, title, grund));
     const facts = factsBlock(report);
@@ -675,7 +678,7 @@ async function poll() {
     if (snap.history_id) job.chat.historyId = snap.history_id;
     if (!snap.done) { setTimeout(poll, 700); return; }
     if (snap.exit_code) job.lastEvent = null;
-    if (snap.exit_code) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
+    if (snap.exit_code && backend.can.aiFiles !== false) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
   } catch (e) {
     job.lastEvent = null;
     job.chat.talk.append(notice(e.message, { error: true }));

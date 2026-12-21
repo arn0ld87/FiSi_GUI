@@ -89,3 +89,19 @@ test("single check: a click before the project file is read still uses its profi
   await expect(form.locator("select[name=beruf]")).toBeEnabled();
   await expect(form.locator("select[name=beruf]")).toHaveValue("fiae");
 });
+
+test("a clean application check explains its limits and points to the AI review", async ({ page }) => {
+  const clean = readFileSync(join(here, "../../../abschlussarbeit/tests/fixtures/antrag-gut-liste.md"), "utf8");
+  await openApp(page);
+  await seed(page, { files: { [PATH]: clean } });
+  await nav(page, "Antrag").click();
+  await page.locator("#file").selectOption(PATH);
+  await page.locator("#row-a-check_antrag").click();
+  await nav(page, "Antrag prüfen").click();
+  const head = page.locator(".result-head");
+  await expect(head).toContainText("Kein Befund der geprüften Art");
+  const hint = await head.locator(".result-sub").innerText();
+  expect(hint).toMatch(/Rechnung, Rahmen und Stichworte/);
+  expect(hint).toMatch(/Ziele, Begründungen und Wirtschaftlichkeit/);
+  expect(hint).toContain("mit KI");
+});
