@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- PDF-Prüfung: `[[NACHWEIS …]]`, `[[QUELLE …]]`, `[[PRÜFEN …]]` und `[[OFFEN]]` ohne Doppelpunkt gelten im PDF jetzt als offener Platzhalter; bisher fiel nur `[[OFFEN: …]]` auf. Schwärzungen wie `XXX` meldet die PDF-Prüfung nicht mehr, passend zur Dokumentprüfung (#93).
 - Platzhalter: `[[TODO]]` und `[[TODO: …]]` in doppelten Klammern zählen jetzt als offene Stelle und werden in der Vorschau markiert. Die Befunde nennen offene Stellen in dieser Schreibweise, erkannt wurde sie bisher nicht.
 - Web-Version: Die Seite sendet jetzt `Cache-Control: private, no-cache, no-transform`. Ohne `private` gab Cloudflare Skripten und Stylesheets vier Stunden Lebensdauer im Browser, der dann nach einem Rollout alte und neue Module mischte (#12).
 - Web-Version: Nach einer vollständigen KI-Antwort erkennt die App mehrere Überschriften für „In die Projektakte übernehmen“. Die Übernahme ist pro Antwort einmal möglich, auch nach dem erneuten Öffnen des Verlaufs oder einer Projektsicherung. Der Text lässt sich vorher bearbeiten und kommt nach Bestätigung als datierter Abschnitt ans Ende der Akte; die KI schreibt weiterhin nichts selbst (#84).

@@ -566,7 +566,7 @@ print(list(check_pdf.placeholders(page)))
 """
         result = subprocess.run([sys.executable, "-c", probe], cwd=ROOT / "scripts",
                                 capture_output=True, text=True, timeout=5, check=True)
-        self.assertEqual(result.stdout.strip(), "['TODO:', 'XXX', '???']")
+        self.assertEqual(result.stdout.strip(), "['TODO:', '???']")
 
     def test_pdf_placeholder_boundaries(self):
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -574,6 +574,16 @@ print(list(check_pdf.placeholders(page)))
         page = "[[OFFEN: missing [TODO fix] [[OFFEN: TODO: XXX]] [TODO next] ??? [TODO: missing"
         self.assertEqual(list(check_pdf.placeholders(page)),
                          ["[TODO fix]", "[[OFFEN: TODO: XXX]]", "[TODO next]", "???", "TODO:"])
+
+    def test_pdf_placeholder_kinds(self):
+        # Every marker of the skill counts in the PDF, with or without text; runs of X are redactions (#83).
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+        page = ("[[OFFEN]] [[NACHWEIS: Screenshot\n MDM]] [[QUELLE: a]] [[PRÜFEN]] [[PRUEFEN: b]] [[TODO: c]] "
+                "Kunde XXX, ID XXXXXXXX [[OFFENBAR]] [[NACHWEISE]]")
+        self.assertEqual(list(check_pdf.placeholders(page)),
+                         ["[[OFFEN]]", "[[NACHWEIS: Screenshot\n MDM]]", "[[QUELLE: a]]", "[[PRÜFEN]]",
+                          "[[PRUEFEN: b]]", "[TODO: c]"])
 
     def test_pdf_wortabgleich_trennung(self):
         sys.path.insert(0, str(ROOT / "scripts"))
@@ -1662,12 +1672,13 @@ class TypstExport(unittest.TestCase):
         pdf = source.with_suffix(".pdf")
         source.write_text(
             '`XX AXXX XXX1 xx xxx ?? TODO [TODOist]`#pagebreak()'
-            '`[[OFFEN: Ort]] [TODO Ort] TODO: XXX XXXX ??? ????`',
+            '`[[OFFEN: Ort]] [TODO Ort] TODO: XXX XXXX ??? ????`\\ '
+            '`[[NACHWEIS: Bild]] [[OFFEN]] [[QUELLE]]`',
             encoding="utf-8")
         subprocess.run([TYPST, "compile", str(source), str(pdf)], check=True)
         code, result, _ = check_pdf(pdf)
         findings = [b for b in result["befunde"] if b["regel"] == "platzhalter.offen"]
-        self.assertEqual([(b["stelle"], b["gewicht"]) for b in findings], [("Seite 2", "immer")] * 7)
+        self.assertEqual([(b["stelle"], b["gewicht"]) for b in findings], [("Seite 2", "immer")] * 8)
         self.assertEqual(code, 1)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)

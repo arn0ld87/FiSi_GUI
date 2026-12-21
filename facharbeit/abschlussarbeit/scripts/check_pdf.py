@@ -23,7 +23,8 @@ from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import LoadError, ersetze_kommentare, lauf_extern, pruefe_groesse, zahl_option  # noqa: E402
 
 # Leave TODO: visible as a standalone marker if the opening bracket never closes.
-PLACEHOLDER_START = re.compile(r"\[\[OFFEN:|\[(?=TODO\b)|\bTODO:|\bX{3,}\b|\?{3,}")
+# Same markers as _markdown.PLACEHOLDER_RE and EINFACH_RE; runs of X are redactions, not open questions.
+PLACEHOLDER_START = re.compile(r"\[\[(?:OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)(?=[\s:\]])|\[(?=TODO\b)|\bTODO:|\?{3,}")
 GRUENDE = {"immer": "offene Platzhalter im PDF",
            "strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
@@ -53,7 +54,7 @@ def placeholders(text):
             bracket = text.find("]", match.end())
             if bracket == -1:
                 bracket = len(text)
-        closing = "]]" if token == "[[OFFEN:" else "]"
+        closing = "]]" if token.startswith("[[") else "]"
         if text.startswith(closing, bracket):
             consumed = bracket + len(closing)
             yield text[match.start():consumed]
