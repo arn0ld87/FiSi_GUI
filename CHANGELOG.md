@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- PDF-Export: Die Spaltenbreiten einer Tabelle hingen davon ab, ob eine Quellzeile länger als 72 Zeichen war. Bei `|---|---|` wurden dann alle Spalten gleich breit, eine Nummernspalte so breit wie eine Textspalte, und Wörter wie „vorhanden“ wurden getrennt. Ein neuer Pandoc-Filter (`assets/table-widths.lua`) leitet die Breiten jetzt aus dem Zellinhalt ab: kurze Spalten bleiben schmal, Fließtext teilt sich den Rest. Bewusst ungleiche Strichzahlen in der Trennzeile gelten weiter. (#92)
 - Release-Text der Desktop-App: Der Hinweis für macOS nannte „Rechtsklick, Öffnen“. Das geht seit macOS 15 nicht mehr. Dort steht jetzt der Weg über die Systemeinstellungen, „Datenschutz & Sicherheit“, „Dennoch öffnen“; der Text des schon veröffentlichten Release 0.2.0 ist von Hand berichtigt.
 - Dokumentation: `README.md` neu aufgebaut. Vorn steht jetzt, was das Programm ist und dass es ohne KI läuft, danach drei Wege zum Start (App herunterladen, aus dem Quelltext, Web-Version bauen), Funktionen, Grenzen und Datenschutz. Neu ist der Hinweis, dass der Export als PDF, DOCX und HTML den lokalen Server braucht (Start aus dem Quelltext oder Desktop-App mit Python und Claude CLI) und in der reinen Web-Version fehlt. Drei Bildschirmfotos der Web-Version mit dem fiktiven Probelauf zeigen Fahrplan, Dokumentprüfung und Amortisationsrechner (`docs/readme/`).
 
