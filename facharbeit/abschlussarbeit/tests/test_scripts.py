@@ -1012,6 +1012,55 @@ class RedteamSkripte(unittest.TestCase):
         for name, tab in richtig.items():
             self.assertEqual(self._summen(tab), [], name)
 
+    def test_nutzwertanalyse_gewichtete_summe(self):
+        # Issue #82: bei einer Gewichtsspalte zählt Gewicht × Punkte; nur PBS (460 statt 455) ist falsch.
+        tab = ("| Kriterium | Gewicht | PBS | Veeam | rsync-Skript |\n|---|---|---|---|---|\n"
+               "| Einbindung in Proxmox | 30 | 5 | 3 | 2 |\n| Standortkopie | 25 | 5 | 4 | 3 |\n"
+               "| Wiederherstellung | 25 | 4 | 4 | 2 |\n| Aufwand im Betrieb | 20 | 4 | 3 | 2 |\n"
+               "| Summe | 100 | @@ | 350 | 225 |\n")
+        f = self._summen(tab.replace("@@", "460"))
+        self.assertEqual([(x["daten"]["spalte"], x["daten"]["angegeben"], x["daten"]["berechnet"]) for x in f],
+                         [("PBS", 460, 455)])
+        self.assertEqual(self._summen(tab.replace("@@", "455")), [])
+        # Prozent- und Dezimalgewichte
+        prozent = tab.replace("| 30 |", "| 30 % |").replace("| 25 |", "| 25 % |").replace("| 20 |", "| 20 % |")
+        self.assertEqual(self._summen(prozent.replace("@@", "455")), [])
+        dezimal = (tab.replace("| 30 |", "| 0,3 |").replace("| 25 |", "| 0,25 |").replace("| 20 |", "| 0,2 |")
+                   .replace("| 100 |", "| 1 |"))
+        self.assertEqual(self._summen(dezimal.replace("@@ | 350 | 225", "4,55 | 3,5 | 2,25")), [])
+        # Gewichtsspalte selbst wird weiter schlicht summiert
+        self.assertEqual(len(self._summen(tab.replace("@@", "455").replace("| Summe | 100 |", "| Summe | 90 |"))), 1)
+        # Gewichte nicht lesbar: keine Abweichung melden statt einer falschen
+        unklar = tab.replace("| 30 |", "| hoch |").replace("@@", "460")
+        self.assertEqual([x["daten"]["spalte"] for x in self._summen(unklar)], ["Gewicht"])
+
+    def test_nutzwert_teilnutzen_wird_nicht_doppelt_gewichtet(self):
+        # Columns that already hold weight × points keep the plain sum check (templates/nutzwertanalyse.md).
+        tab = ("# 1 Test\n\n| Kriterium | Gewicht | A Punkte | A Teilnutzen |\n|---|---|---|---|\n"
+               "| Preis | 60 | 4 | 240 |\n| Aufwand | 40 | 3 | 120 |\n| **Summe** | 100 | 7 | %s |\n\nTabelle 1: Nutzwert\n")
+        _, r = doc_text(tab % "360")
+        self.assertEqual(funde(r, "rechnen.summenzeile"), [], r["befunde"])
+        _, r = doc_text(tab % "370")
+        self.assertEqual(len(funde(r, "rechnen.summenzeile")), 1)
+        self.assertIn("berechnet 360", funde(r, "rechnen.summenzeile")[0]["befund"])
+
+    def test_platzhalter_in_code_mit_doppelten_backticks(self):
+        _, r = doc_text("# 1 Test\n\nDas Muster ``TODO: x`` ist Code, ``a `XXX` b`` auch.\n")
+        self.assertEqual(funde(r, "platzhalter.offen"), [], r["befunde"])
+        _, r = doc_text("# 1 Test\n\n`Code` und danach TODO: echt\n")
+        self.assertEqual(len(funde(r, "platzhalter.offen")), 1)
+
+    def test_offene_platzhalter_schreibweisen(self):
+        # Issue #83: auch [TODO …], TODO: und XXX/??? zählen; Codeblöcke und Prosa-Wörter nicht.
+        _, r = doc_text("# 1 Test\n\nText [[OFFEN: x]] und [TODO y] und TODO: z\n")
+        self.assertEqual(len(funde(r, "platzhalter.offen")), 3, r["befunde"])
+        _, r = doc_text("# 1 Test\n\nHier fehlt XXX noch.\n\nOffen ???\n\nWirklich?? Nein.\n")
+        self.assertEqual(zeilen(r, "platzhalter.offen"), [3, 5])
+        harmlos = ("# 1 Test\n\nDas Muster `TODO: x` steht im Text. XXXL ist eine Größe, Xxx auch, und MAXXX ebenso. "
+                   "Wirklich??\n\n```\n# TODO: im Code ???\nXXX\n```\n\nDas Todo-System und todo bleiben ohne Befund.\n")
+        _, r = doc_text(harmlos)
+        self.assertEqual(funde(r, "platzhalter.offen"), [], r["befunde"])
+
     # --- check_doc.py: Absätze ohne prüfbaren Beleg (Stilprüfung) ------------------------
     def test_absatz_ohne_beleg(self):
         leer = ("Ceph ist ein verteiltes Speichersystem, das von der Virtualisierungsplattform direkt auf den Knoten "

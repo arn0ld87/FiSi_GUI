@@ -133,6 +133,11 @@ def bild_alts(zeile: str) -> list[str]:
     return out
 
 
+GEWICHT_RE = re.compile(r"(?i)^\W*(?:gewicht\w*|faktor)(?=\W|$)")
+# Columns that already hold weight × points (templates/nutzwertanalyse.md: "A Teilnutzen"): plain sum, no second weighting.
+GEWICHTET_RE = re.compile(r"(?i)teilnutz|nutzwert|gewichtet|ergebnis|produkt")
+
+
 def check_tables(dok: Dokument) -> list[Befund]:
     """Rechnet Summen- und Zwischensummenzeilen der Tabellen nach."""
     findings = []
@@ -143,6 +148,8 @@ def check_tables(dok: Dokument) -> list[Befund]:
         # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
         marks = [next((a for c in cells[:2] if (a := summenart(c))), None) for _, cells in data]
         sum_idx = [i for i, m in enumerate(marks) if m and i > 0]
+        # Nutzwertanalyse: Mit Gewichtsspalte zählt Gewicht × Punkte, die Gewichtsspalte selbst wird schlicht summiert.
+        gew = next((c for c, h in enumerate(tab.kopf[1]) if GEWICHT_RE.match(re.sub(r"[*_`]", "", h))), None)
         prev = -1
         for i in sum_idx:
             n, cells = data[i]
@@ -153,11 +160,25 @@ def check_tables(dok: Dokument) -> list[Befund]:
                 total = zahl(cells[col])
                 if total is None:
                     continue
-                vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                kopf = re.sub(r"[*_`]", "", tab.kopf[1][col]) if col < len(tab.kopf[1]) else ""
+                if gew is not None and col != gew and not GEWICHTET_RE.search(kopf):
+                    # Jede Wertzeile braucht ein lesbares Gewicht, sonst nicht prüfbar (lieber kein Befund als ein falscher).
+                    paare = [(zahl(r[gew]) if gew < len(r) else None, zahl(r[col])) for r in basis if col < len(r)]
+                    paare = [(g, v) for g, v in paare if v is not None] if all(g is not None for g, _ in paare) else []
+                    vals = [g * v for g, v in paare]
+                    gewichte = sum(g for g, _ in paare)
+                    # A plain sum of the points is a valid total too (column of raw points with its own sum).
+                    if paare and abs(sum(v for _, v in paare) - total) <= max(0.01, abs(total) * 0.001):
+                        continue
+                else:
+                    vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                    gewichte = None
                 if len(vals) < 2:
                     continue
                 s = sum(vals)
                 # Kostentabellen enthalten gerundete Beträge, deshalb mit Spielraum.
+                if gewichte and abs(s / gewichte - total) <= max(0.01, abs(total) * 0.001):
+                    continue   # Nutzwert als gewichteter Durchschnitt statt als Summe
                 if abs(s - total) > max(0.01, abs(total) * 0.001):
                     colname = tab.kopf[1][col] if col < len(tab.kopf[1]) else f"Spalte {col+1}"
                     findings.append(Befund("rechnen.summenzeile", zeile=n,
@@ -221,8 +242,9 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
 
     # Platzhalter (auch in Code relevant)
-    for p in dok.platzhalter:
-        add("platzhalter.offen", p.zeile, f"[[{p.typ}]] {p.text[:100]}", "strict", typ=p.typ)
+    for p in dok.offene_stellen:
+        marke = f"[[{p.typ}]]" if p.typ in {"OFFEN", "NACHWEIS", "QUELLE", "PRÜFEN"} else p.typ
+        add("platzhalter.offen", p.zeile, f"{marke} {p.text[:100]}", "strict", typ=p.typ)
 
     # Geheimnisse und öffentliche IPs
     geheim: list[tuple[int, str, str]] = []

@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Dokument prüfen: Bei einer Nutzwertanalyse mit Gewichtsspalte rechnet die Summenprüfung jetzt Gewicht mal Punkte; bisher addierte sie ungewichtet und meldete falsche Abweichungen. Als offener Platzhalter zählen jetzt auch `[TODO …]`, `TODO:`, `XXX` und `???` außerhalb von Code, nicht nur `[[OFFEN: …]]` (#82, #83).
 - Export: Hat eine Dokumentation kein Front-Matter oder fehlt darin `pruefnummer:`, sagt `export.sh` beim PDF jetzt, dass Deckblatt und Kopfzeile fehlen werden, und nennt die Vorlage. „Dokument prüfen“ meldet dasselbe als Hinweis (`kopf.ohne_frontmatter`), wenn die Datei nach Titel oder Kapiteln eine Projektdokumentation ist (#91).
 - PDF-Prüfung: `check_pdf.py` meldet offene Platzhalter mit Seitenzahl und liefert auch ohne `--strict` Exit-Code 1. (#93)
 - PDF-Prüfung: Bei vielen ungeschlossenen Platzhaltern durchsucht `check_pdf.py` den restlichen Seitentext nur noch einmal. (#93)
