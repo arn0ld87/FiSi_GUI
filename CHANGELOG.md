@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Fahrplan: Der Prüfungstermin füllt die vorhandene Zeile „Prüfungstermin / Abgabefrist“ der Projektakte. Bei doppelten Einträgen gilt die erste passende Zeile (#89).
 - Web-Version: Endet eine KI-Antwort mit dem Abschnitt „Zum Übernehmen in projektakte.md“, steht darunter „In die Projektakte übernehmen“. Der Text lässt sich vorher bearbeiten und kommt nach Bestätigung als datierter Abschnitt ans Ende der Akte; die KI schreibt weiterhin nichts selbst (#84).
 - Fachgespräch üben: Prüferrolle steht jetzt auf „Gemischt“ statt „Vorschlagen lassen“, und die Rolle des Ausschusses in der Präsentation wird vor dem Start abgefragt (Vorgabe „Keine besondere Rolle“). Beides geht in den Auftrag, damit das Gespräch nicht mit zwei Rückfragen beginnt. Auf schmalen Bildschirmen bricht die Auswahl jetzt um; bisher ragte sie über den Rand und die letzte Option war nicht erreichbar (#85).
 - Web-Version, Verlauf: Jeder KI-Eintrag hält jetzt das Modell und den Host des Endpunkts fest (nie den Key) und zeigt beides im Verlauf an. Sicherung und Import behalten die Angaben; ältere Einträge ohne sie laden wie bisher (#87).
@@ -14,6 +15,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - PDF-Prüfung: Bei vielen ungeschlossenen Platzhaltern durchsucht `check_pdf.py` den restlichen Seitentext nur noch einmal. (#93)
 - Abgabe: Ohne lokalen Export zeigt der Fahrplan, wo Du das Projekt sichern kannst. Die KI-Aufgabe „Abgabe-PDF bauen“ entfällt in dieser Betriebsart (#86).
 - Web-Version, KI-Anbindung: „Speichern und testen“ scheiterte bei aktuellen OpenAI-Modellen mit „Unsupported parameter: max_tokens“, obwohl die Einrichtung stimmte; der Test schickt bei der Schnittstelle „OpenAI-kompatibel“ jetzt kein Limit mehr mit. Ein falscher Modellname (HTTP 404 mit Hinweis auf das Modell) wird als solcher gemeldet und nicht mehr als falsche Adresse (#79, #80).
+- PDF-Export: Bei gleich breiten Tabellenspalten bemisst der Export die Breite jetzt nach dem Inhalt. Eine lange Zeile macht die Nummernspalte dadurch nicht mehr so breit wie die Textspalten. Unterschiedliche Breiten, die Pandoc vorgibt, bleiben erhalten (#92).
 - Release-Text der Desktop-App: Der Hinweis für macOS nannte „Rechtsklick, Öffnen“. Das geht seit macOS 15 nicht mehr. Dort steht jetzt der Weg über die Systemeinstellungen, „Datenschutz & Sicherheit“, „Dennoch öffnen“; der Text des schon veröffentlichten Release 0.2.0 ist von Hand berichtigt.
 - Dokumentation: `README.md` neu aufgebaut. Vorn steht jetzt, was das Programm ist und dass es ohne KI läuft, danach drei Wege zum Start (App herunterladen, aus dem Quelltext, Web-Version bauen), Funktionen, Grenzen und Datenschutz. Neu ist der Hinweis, dass der Export als PDF, DOCX und HTML den lokalen Server braucht (Start aus dem Quelltext oder Desktop-App mit Python und Claude CLI) und in der reinen Web-Version fehlt. Drei Bildschirmfotos der Web-Version mit dem fiktiven Probelauf zeigen Fahrplan, Dokumentprüfung und Amortisationsrechner (`docs/readme/`).
 
