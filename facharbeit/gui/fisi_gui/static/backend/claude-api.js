@@ -195,18 +195,21 @@ export async function testSettings(s) {
 /**
  * System text of one run as blocks (ADR 0006): first the part every mode shares, then the mode with the references it names.
  * @param {{core: string, modes: Object<string, string>, references: Object<string, string>,
- *          references_by_mode: Object<string, string[]>, references_all: string[], always: string[]}} m  contents of ai.json
+ *          references_by_mode: Object<string, string[]>, references_all: string[], always: string[],
+ *          templates?: Object<string, string>, templates_by_mode?: Object<string, string[]>}} m  contents of ai.json
  * @returns {string[]}
  */
 export function systemBlocks(m, mode) {
   if (!Object.hasOwn(m.modes || {}, mode)) throw new Error(`Unbekannter Modus: ${mode}`);
   const refs = m.references_by_mode[mode] || [];
   const given = [...m.always, ...refs];
+  const templates = m.templates_by_mode?.[mode] || [];   // #126
   const list = names => names.map(n => `\`references/${n}\``).join(", ") || "keine";
+  const vorlagen = templates.length ? `, die Vorlagen ${templates.map(n => `\`templates/${n}\``).join(", ")}` : "";
   const head = `===== Beigelegt für diesen Auftrag (Modus ${mode}) =====\n`
-    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\` und die Referenzen ${list(given)}.\n`
-    + `Nicht beigelegt: die übrigen Modi und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
-  return [m.core, [head, m.modes[mode], ...refs.map(n => m.references[n])].join("\n\n")];
+    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\`${vorlagen} und die Referenzen ${list(given)}.\n`
+    + `Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
+  return [m.core, [head, m.modes[mode], ...refs.map(n => m.references[n]), ...templates.map(n => m.templates[n])].join("\n\n")];
 }
 
 /**

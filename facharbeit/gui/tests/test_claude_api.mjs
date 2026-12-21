@@ -71,10 +71,21 @@ test("system text per mode: shared part first, then the mode and only its refere
   assert.doesNotMatch(own, /===== modes\/antrag\.md =====/);
   for (const n of material.references_by_mode.plan) assert.ok(own.includes(`===== references/${n} =====`), n);
   assert.doesNotMatch(own, /===== references\/quellen\.md =====/);
-  assert.match(own, /Nicht beigelegt: die übrigen Modi und die Referenzen .*`references\/quellen\.md`/);
+  assert.match(own, /Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen und die Referenzen .*`references\/quellen\.md`/);
   assert.doesNotMatch(own.split("\n")[2], /integritaet/, "integritaet.md is in the shared part, not missing");
   assert.ok(core.length + own.length < 100_000, `plan: ${core.length + own.length} Zeichen`);
   assert.throws(() => api.systemBlocks(material, "toString"), /Unbekannter Modus/);
+});
+
+test("system text per mode: templates the mode names go with it (#126)", () => {
+  const own = api.systemBlocks(material, "antrag")[1];
+  assert.match(own, /===== templates\/ihk-projektantrag\.md =====/);
+  assert.match(own.split("\n")[1], /Vorlagen `templates\/ihk-projektantrag\.md`/);
+  assert.match(api.systemBlocks(material, "plan")[1], /===== templates\/ihk-projektantrag\.md =====/);
+  const write = api.systemBlocks(material, "write")[1];
+  assert.doesNotMatch(write, /===== templates\//);
+  assert.doesNotMatch(write.split("\n")[1], /Vorlagen/);
+  assert.match(write.split("\n")[2], /die übrigen Vorlagen/);
 });
 
 test("Anthropic: a run streams text, sends file and Projektakte, and can be continued", async () => {
