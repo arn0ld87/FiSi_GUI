@@ -5,7 +5,7 @@ import { openApp, seed } from "./helpers.mjs";
 
 const PROGRESS = {
   gestartet: true, rollen: { antrag: "antrag.md", doku: "doku.md" }, erledigt: {}, schritte: {}, phasen: {},
-  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, abgleich: [],
+  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, weitere: {}, abgleich: [],
 };
 const SCRIPT_RUN = {
   id: "lauf-1", art: "script", zeit: "2026-12-19T10:00:00", key: "check_doc", label: "Dokument prüfen", datei: "doku.md",

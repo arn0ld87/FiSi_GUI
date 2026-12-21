@@ -6,7 +6,7 @@ import { openApp, seed, stored } from "./helpers.mjs";
 
 const PROGRESS = {
   gestartet: true, rollen: { antrag: "antrag.md", doku: "doku.md" }, erledigt: {}, schritte: {}, phasen: {},
-  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, abgleich: [],
+  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, weitere: {}, abgleich: [],
 };
 
 const nav = (page, name) => page.getByRole("button", { name, exact: true });
