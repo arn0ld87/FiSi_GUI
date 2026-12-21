@@ -141,13 +141,19 @@ jobs:
         run: node facharbeit/gui/tests/test_md.mjs
       - name: Scripts in Pyodide match local Python
         run: node facharbeit/gui/tests/test_web.mjs
+      - name: Finding interpretation
+        run: node facharbeit/gui/tests/test_findings.mjs
       - name: Guide logic
         run: node facharbeit/gui/tests/test_guide.mjs
+      - name: History parity
+        run: node facharbeit/gui/tests/test_history.mjs
       # Only the rule no-undef (see eslint.config.mjs); a name used but never imported fails at click time.
       - name: Undefined names in the web UI
         run: npx --yes eslint@10.17.0 --config facharbeit/gui/eslint.config.mjs facharbeit/gui/fisi_gui/static
       - name: Claude API client (web and iPhone)
         run: node facharbeit/gui/tests/test_claude_api.mjs
+      - name: Conversation lifecycle
+        run: node facharbeit/gui/tests/test_conversation.mjs
       - name: Calculators
         run: node facharbeit/gui/tests/test_calc.mjs
       - name: Editor

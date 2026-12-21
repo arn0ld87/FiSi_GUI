@@ -1,8 +1,9 @@
+import { capped, summary } from "../history.js";
 // Project files, run history and progress of the web version, kept in IndexedDB of this browser.
 
 const DB_NAME = "fisi";
 const HISTORY_LIMIT = 200;          // entries kept, as in the local version
-const ENTRY_MAX = 400_000;          // characters per entry; larger results lose their raw output
+
 
 const done = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -92,7 +93,7 @@ export async function saveAnswer(path, id, answer, edit) {
         files.put({ path, text });
         if (cursor) {
           last.akteSaved = true;
-          cursor.update(entry);
+          cursor.update(capped(entry));
         }
       };
     };
@@ -108,43 +109,40 @@ export const removeFile = path => write(["files"], tx => { tx.objectStore("files
 const ALL = ["files", "history", "progress"];
 export const clearAll = () => write(ALL, tx => { for (const name of ALL) tx.objectStore(name).clear(); });
 
-export const getProgress = async () => done((await open()).transaction("progress").objectStore("progress").get("guide"));
-export const putProgress = progress => write(["progress"], tx => { tx.objectStore("progress").put(progress, "guide"); });
+async function readProgress(tx) {
+  const store = tx.objectStore("progress");
+  const [guide, ki] = await Promise.all([done(store.get("guide")), done(store.get("befunde.json"))]);
+  return { ...guide, ki };
+}
+function writeProgress(tx, { ki = [], ...guide }) {
+  const store = tx.objectStore("progress");
+  store.put(guide, "guide");
+  store.put(ki, "befunde.json");
+}
+export const getProgress = async () => readProgress((await open()).transaction("progress"));
+export const putProgress = progress => write(["progress"], tx => writeProgress(tx, progress));
 
 export async function readAll() {
   const tx = (await open()).transaction(ALL);
   const [files, history, progress] = await Promise.all([done(tx.objectStore("files").getAll()),
-    done(tx.objectStore("history").getAll()), done(tx.objectStore("progress").get("guide"))]);
+    done(tx.objectStore("history").getAll()), readProgress(tx)]);
   return { files, history, progress };
 }
 
 /** Replaces the whole project in one step: either everything is there or nothing has changed. */
-export const replaceAll = ({ files, history, progress }) => write(ALL, tx => {
-  for (const name of ALL) tx.objectStore(name).clear();
-  for (const file of files) tx.objectStore("files").add(file);
-  for (const entry of history.slice(-HISTORY_LIMIT)) tx.objectStore("history").add(capped(entry));
-  tx.objectStore("progress").put(progress, "guide");
-});
+export const replaceAll = ({ files, history, progress }) => {
+  const entries = history.slice(-HISTORY_LIMIT).map(capped);
+  return write(ALL, tx => {
+    for (const name of ALL) tx.objectStore(name).clear();
+    for (const file of files) tx.objectStore("files").add(file);
+    for (const entry of entries) tx.objectStore("history").add(entry);
+    writeProgress(tx, progress);
+  });
+};
 
 const two = n => String(n).padStart(2, "0");
 function localTime(d = new Date()) {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
-}
-
-/** Entries above ENTRY_MAX lose their raw output; also applied to imported projects. */
-function capped(entry) {
-  if (JSON.stringify(entry).length <= ENTRY_MAX) return entry;
-  // A Claude conversation keeps what was said, but can no longer be continued after a reload.
-  if (entry.art === "claude") {
-    const { messages, ...rest } = entry;
-    const events = [...(rest.events || [])];
-    const all = events.length;
-    while (events.length > 1 && JSON.stringify({ ...rest, events }).length > ENTRY_MAX) events.pop();
-    // Never shorten silently: the reader sees that the end is missing.
-    if (events.length < all) events.push({ kind: "log", text: "Der Rest dieses Gesprächs war zu groß für den Verlauf und fehlt hier." });
-    return { ...rest, events };
-  }
-  return { ...entry, result: { ...entry.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
 }
 
 /** Adds id and time, stores the entry and drops the oldest ones beyond the limit. */
@@ -162,7 +160,7 @@ export async function addHistory(entry) {
 
 export async function historySummaries() {
   const all = await done((await open()).transaction("history").objectStore("history").getAll());
-  return all.reverse().map(({ id, zeit, art, key, label, datei, exit_code, kurz, model, host }) => ({ id, zeit, art, key, label, datei, exit_code, kurz, model, host }));
+  return all.reverse().map(summary);
 }
 
 export async function getHistory(id) {
@@ -170,9 +168,18 @@ export async function getHistory(id) {
 }
 
 /** Changes fields of one stored entry, for example a Claude conversation that went on. */
-export const updateHistory = (id, patch) => write(["history"], tx => {
-  const req = tx.objectStore("history").index("id").openCursor(id);
-  req.onsuccess = () => { const c = req.result; if (c) c.update(capped({ ...c.value, ...patch })); };
-});
+export async function updateHistory(id, patch) {
+  let saved;
+  await write(["history"], tx => {
+    const req = tx.objectStore("history").index("id").openCursor(id);
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      saved = capped({ ...cursor.value, ...patch });
+      cursor.update(saved);
+    };
+  });
+  return saved;
+}
 
 export const clearHistory = () => write(["history"], tx => { tx.objectStore("history").clear(); });

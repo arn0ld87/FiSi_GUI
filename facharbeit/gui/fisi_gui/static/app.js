@@ -1,3 +1,4 @@
+import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
 import { FileExistsError, SkippedEntriesError, loadBackend, offered } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
@@ -7,8 +8,11 @@ import { createEditor } from "./editor/view.js";
 import { createAntrag } from "./antrag/view.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
 
+import { createConversations } from "./conversation.js";
+
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
+let createConversation;
 /** Guide of the web version; null where the backend has none. */
 let guide = null;
 /** Calculators; only where the backend writes files and calculates live. */
@@ -20,8 +24,8 @@ let antrag = null;
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
   info: null, files: [], file: "", view: "", selected: {}, panes: new Map(),
-  job: null, busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
-  library: null, historyEntries: [],
+  busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
+  library: null,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -111,12 +115,6 @@ const suffix = path => (path.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 const MODE_ICON = { plan: "plan", antrag: "pen", write: "pen", style: "quote", ihk: "scale", techcheck: "search",
   review: "eye", redteam: "alert", check: "list", fachgespraech: "chat", sources: "book", export: "export" };
 const ACTION_ICON = { check_antrag: "sum", check_doc: "doc", check_pdf: "pdf", wirtschaftlichkeit: "coins", export: "export" };
-const WEIGHT = {
-  immer: { label: "zählt immer", icon: "alert" },
-  strict: { label: "zählt bei „streng“", icon: "strict" },
-  hinweis: { label: "Hinweis", icon: "note" },
-};
-const WEIGHT_ORDER = ["immer", "strict", "hinweis"];
 // Wording follows the status legend in references/ihk-anforderungen.md.
 const STUFE = { "V": "verbindlich", "V (soll)": "Soll-Vorgabe", "E": "Empfehlung", "P": "Prüferpraxis",
   "P-A": "Prüferpraxis: Ablehnungsgrund", "P-H": "Prüferpraxis: Hinweis", "A": "andere IHK", "NV": "nicht verifiziert" };
@@ -312,7 +310,7 @@ function updateFileNotes() {
 }
 
 // ------------------------------------------------------------------ results of local checks
-function weightKey(b) { return WEIGHT[b.gewicht] ? b.gewicht : "hinweis"; }
+
 
 function findingRow(b, file, hints) {
   const w = weightKey(b);
@@ -331,12 +329,10 @@ function findingRow(b, file, hints) {
     title: "In der Dateivorschau zeigen", onclick: () => jumpTo(file, b.zeile) }, body);
 }
 
-function findingsBlock(befunde, file, hints = {}) {
-  const counts = Object.fromEntries(WEIGHT_ORDER.map(w => [w, befunde.filter(b => weightKey(b) === w).length]));
-  const sorted = [...befunde].sort((a, b) => WEIGHT_ORDER.indexOf(weightKey(a)) - WEIGHT_ORDER.indexOf(weightKey(b)) || (a.zeile || 1e9) - (b.zeile || 1e9));
+function findingsBlock({ counts, sorted }, file, hints = {}) {
   const list = h("div", { class: "findings" });
   const name = `filter-${Math.random().toString(36).slice(2, 8)}`;
-  const options = [["alle", `Alle ${befunde.length}`], ...WEIGHT_ORDER.filter(w => counts[w]).map(w => [w, `${WEIGHT[w].label} ${counts[w]}`])];
+  const options = [["alle", `Alle ${sorted.length}`], ...WEIGHT_ORDER.filter(w => counts[w]).map(w => [w, `${WEIGHT[w].label} ${counts[w]}`])];
   const draw = which => {
     const rows = sorted.filter(b => which === "alle" || weightKey(b) === which).map(b => findingRow(b, file, hints));
     list.replaceChildren(...rows);
@@ -423,18 +419,18 @@ function renderScriptResult(r, ctx) {
   const report = r.report;
   if (report && Array.isArray(report.befunde)) {
     const befunde = report.befunde;
-    const stateKey = r.exit_code === 1 ? (befunde.some(b => b.gewicht === "immer") ? "immer" : "strict") : "ok";
+    const result = interpret(report, r.exit_code);
     const title = befunde.length === 0 ? "Kein Befund der geprüften Art" : `${befunde.length} ${befunde.length === 1 ? "Befund" : "Befunde"}`;
     const scope = r.action === "check_antrag"
       ? "Da hier nur Rechnung, Rahmen und Stichworte geprüft wurden, lass Ziele, Begründungen und Wirtschaftlichkeit über „IHK-Vorgaben prüfen“ mit KI inhaltlich prüfen."
       : "Kein Urteil über die Abgabe. Was nicht geprüft wurde, steht im Prüfvermerk.";
     const grund = befunde.length === 0 ? scope
       : report.exit_grund ? report.exit_grund.replace(/^./, c => c.toUpperCase()) + "." : "";
-    out.append(resultHead(stateKey, title, grund));
+    out.append(resultHead(result.stateKey, title, grund));
     const facts = factsBlock(report);
     if (facts) out.append(facts);
     for (const w of (report.quelle && report.quelle.warnungen) || []) out.append(notice(w));
-    if (befunde.length) out.append(...findingsBlock(befunde, ctx.file, report.hinweistexte));
+    if (befunde.length) out.append(...findingsBlock(result, ctx.file, report.hinweistexte));
     if (r.action === "check_antrag") out.append(...antragTables(report));
   } else if (r.action === "check_doc" || r.action === "check_antrag" || r.action === "check_pdf") {
     const why = (report && report.fehler) || r.stderr.trim() || r.meaning;
@@ -456,14 +452,7 @@ function renderScriptResult(r, ctx) {
 function rememberMarkers(r, file) {
   const report = r.report;
   if (!file || !report || !Array.isArray(report.befunde)) return;
-  const map = new Map();
-  for (const b of report.befunde) {
-    if (!b.zeile) continue;
-    const w = weightKey(b);
-    const old = map.get(b.zeile);
-    if (!old || WEIGHT_ORDER.indexOf(w) < WEIGHT_ORDER.indexOf(old)) map.set(b.zeile, w);
-  }
-  state.markers.set(file, map);
+  state.markers.set(file, interpret(report).markers);
   if (state.preview.loaded === file) paintMarkers();
 }
 
@@ -471,12 +460,12 @@ function rememberMarkers(r, file) {
 // Before an export: what the last check of the file says, and the choice to check first or to export anyway (#93).
 function exportQuestion(gate, proceed) {
   const n = `${gate.anzahl} ${gate.anzahl === 1 ? "Befund" : "Befunde"}`;
-  const [text, sub] = gate.art === "ungeprueft"
+  const [text, sub] = gate.art === "ki" ? ["Offene KI-Befunde", "Du entscheidest, ob Du trotzdem exportierst."] : gate.art === "ungeprueft"
     ? ["Für diese Datei liegt kein Prüfergebnis vor.", "Offene Platzhalter und Rechenfehler stünden unverändert im Export."]
     : gate.art === "geaendert"
       ? ["Die Datei wurde seit der letzten Prüfung geändert.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
       : [`Die letzte Prüfung zeigt noch ${n}.`, `${gate.ohnePlan ? "" : "Sie stehen als Aufgaben im Fahrplan. "}Der Export übernimmt den Text so, wie er ist.`];
-  return h("div", { class: "form" }, notice(text, { sub }),
+  return h("div", { class: "form" }, notice(text, { sub }), gate.ki ? notice(gate.ki) : null,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn is-primary", text: "Erst prüfen", onclick: () => openTool(`a:${gate.pruefung || "check_doc"}`) }),
       h("button", { type: "button", class: "btn", text: "Trotzdem exportieren", onclick: proceed })));
@@ -641,76 +630,37 @@ function conversation({ modeKey, getPayload, permission }) {
   const composer = h("form", { class: "composer", hidden: true },
     h("label", { class: "turn-who", text: "Weiter im Gespräch" }), text,
     h("div", { class: "actions" }, send, h("span", { class: "actions-note", text: "Strg oder ⌘ + Eingabe sendet." })));
-  const chat = { talk, composer, cancel, session: null, historyId: null, running: false, onstate: () => {} };
-
-  const setRunning = (on, answer) => {
-    chat.running = on;
-    offerAkte(talk, answer, chat.historyId);
-    cancel.hidden = !on;
-    composer.hidden = on || !chat.session || !state.info.claude;
-    send.disabled = on;
-    chat.onstate(on);
-  };
-  chat.start = async (payload, echo) => {
-    if (state.job) { toast(`Es läuft schon eine Anfrage an ${backend.texts.aiName}.`); return; }
-    try {
-      const job = await backend.startRun(payload);
-      renderEvents(talk, [{ kind: "user", text: echo }]);
-      state.job = { id: job, chat, since: 0 };
-      setBusy(1);
-      setRunning(true);
-      poll();
-      return true;
-    } catch (e) {
-      talk.append(notice(e.message, { error: true }));
-      return false;
-    }
-  };
-  chat.finish = answer => setRunning(false, answer);
-  chat.load = entry => {
-    chat.session = entry.session_id || null;
-    chat.historyId = entry.id || null;
-    renderEvents(talk, entry.events || []);
-    setRunning(false, entry.exit_code === 0 ? entry.events?.at(-1) : null);
-  };
+  const chat = { talk, composer, cancel, onstate: () => {} };
+  const flow = createConversation({
+    reset: () => talk.replaceChildren(),
+    blocked: () => toast(`Es läuft schon eine Anfrage an ${backend.texts.aiName}.`),
+    error: e => talk.append(notice(e.message, { error: true })),
+    message: text => talk.append(notice(text)),
+    events(events, live) {
+      renderEvents(talk, events);
+      if (live && talk.isConnected) talk.lastElementChild?.scrollIntoView({ block: "end", behavior: "smooth" });
+    },
+    state(on, session, historyId, answer) {
+      offerAkte(talk, answer, historyId);
+      cancel.hidden = !on;
+      composer.hidden = on || !session || !state.info.claude;
+      send.disabled = on;
+      chat.onstate(on);
+    },
+  });
+  chat.start = flow.start;
+  chat.load = flow.load;
   composer.addEventListener("submit", ev => {
     ev.preventDefault();
     const answer = text.value.trim();
     if (!answer) return;
-    text.value = "";
-    chat.start({ ...(getPayload ? getPayload() : { mode: modeKey, permission }), request: answer,
-      session_id: chat.session, history_id: chat.historyId, followup: true }, answer);
+    flow.followup({ ...(getPayload ? getPayload() : { mode: modeKey, permission }), request: answer }).then(started => {
+      if (started && text.value.trim() === answer) text.value = "";
+    });
   });
   text.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) composer.requestSubmit(); });
-  cancel.addEventListener("click", () => state.job && backend.cancelRun(state.job.id).catch(e => toast(e.message)));
+  cancel.addEventListener("click", flow.cancel);
   return chat;
-}
-
-async function poll() {
-  const job = state.job;
-  if (!job) return;
-  try {
-    const snap = await backend.runStatus(job.id, job.since);
-    job.since = snap.next;
-    renderEvents(job.chat.talk, snap.events);
-    if (snap.events.length) job.lastEvent = snap.events.at(-1);
-    // Follow the output while the run is live and the conversation is on screen.
-    if (snap.events.length && job.chat.talk.isConnected && job.chat.talk.lastElementChild) {
-      job.chat.talk.lastElementChild.scrollIntoView({ block: "end", behavior: "smooth" });
-    }
-    if (snap.session_id) job.chat.session = snap.session_id;
-    if (snap.history_id) job.chat.historyId = snap.history_id;
-    if (!snap.done) { setTimeout(poll, 700); return; }
-    if (snap.exit_code) job.lastEvent = null;
-    if (snap.exit_code && backend.can.aiFiles !== false) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
-  } catch (e) {
-    job.lastEvent = null;
-    job.chat.talk.append(notice(e.message, { error: true }));
-  }
-  state.job = null;
-  setBusy(-1);
-  job.chat.finish(job.lastEvent);
-  refreshHistory();
 }
 
 function notForLine(m) {
@@ -768,9 +718,6 @@ function buildModePane(key) {
   chat.onstate = on => { start.disabled = on || !hasClaude; start.classList.toggle("is-busy", on); };
   form.addEventListener("submit", ev => {
     ev.preventDefault();
-    chat.session = null;
-    chat.historyId = null;
-    chat.talk.replaceChildren();
     const p = payload();
     // The request now stands in the conversation; an emptied field cannot be sent twice or added to by mistake.
     chat.start(p, [p.file ? `Datei: ${p.file}` : "", p.request.trim()].filter(Boolean).join("\n") || "(ohne Anliegen gestartet)")
@@ -778,7 +725,7 @@ function buildModePane(key) {
   });
   return h("div", { class: "detail-inner" },
     h("h2", { text: m.label }), h("p", { class: "lede", text: m.purpose ? m.purpose + "." : "" }), notForLine(m),
-    hasClaude ? null : h("div", { class: "form" }, notice(backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
+    hasClaude ? null : h("div", { class: "form" }, notice(backend.aiEnabled && !backend.aiEnabled() ? "KI ausgeschaltet. Unter „Deine Dateien“ kannst Du sie einschalten." : backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
       { sub: backend.texts.noClaude ? "" : "Du kannst den Prompt kopieren und in Claude einfügen. Die Aufgaben „Ohne KI“ funktionieren ohne Claude Code." })),
     form, promptBox, chat.talk, chat.composer);
 }
@@ -978,23 +925,30 @@ async function viewLibrary() {
 }
 
 // ------------------------------------------------------------------ view: history
+let historyRequest = 0;
 async function refreshHistory() {
-  try { state.historyEntries = await backend.history(); } catch { state.historyEntries = []; }
+  const request = ++historyRequest;
   const count = $("#count-history");
-  if (count) count.textContent = state.historyEntries.length ? String(state.historyEntries.length) : "";
+  try {
+    const entries = await backend.history();
+    if (request === historyRequest && count) count.textContent = entries.length ? String(entries.length) : "";
+    return { entries };
+  } catch (error) {
+    if (request === historyRequest && count) count.textContent = "";
+    return { error };
+  }
 }
 
-async function showEntry(summary) {
-  markSelected(`h:${summary.id}`);
-  let entry;
-  try { entry = await backend.historyEntry(summary.id); }
-  catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
+function renderEntry(entry) {
   const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
     h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), sourceLabel(entry)].filter(Boolean).join(" · ") }));
   if (entry.art === "script" && entry.result) {
-    inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
+    if (entry.reportOmitted) inner.append(notice("Der Prüfbericht war zu groß für den Verlauf. Für die vollständigen Befunde starte die Prüfung erneut."));
+    else inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
   } else {
     const chat = conversation({ modeKey: entry.key, permission: entry.permission || "read" });
+    if (entry.truncated) inner.append(notice("Gespräch gekürzt. Teile des Gesprächs waren zu groß für den Verlauf und fehlen hier."));
+    if (entry.session_id && entry.canResume === false) inner.append(notice("Der vollständige Gesprächskontext fehlt. Starte ein neues Gespräch."));
     chat.load(entry);
     inner.append(chat.talk, chat.cancel, chat.composer);
     if (entry.session_id && !state.info.claude) inner.append(h("p", { class: "aside-line", text: backend.texts.noClaudeResume || "Zum Fortsetzen fehlt Claude Code." }));
@@ -1003,11 +957,27 @@ async function showEntry(summary) {
 }
 
 async function viewHistory() {
-  mount(h("div"), h("div", { class: "detail-inner" }));
-  await refreshHistory();
-  if (state.view !== "history") return;
-  const list = $("#main .list");
-  const entries = state.historyEntries;
+  const list = h("div");
+  mount(list, h("div", { class: "detail-inner" }));
+  const { entries, error } = await refreshHistory();
+  if (!list.isConnected) return;
+  const failed = e => setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true })));
+  if (error) return failed(error);
+
+  // The list belongs to this mount only, even when the user leaves and returns.
+  let selection = 0;
+  async function showEntry(summary) {
+    const ticket = ++selection;
+    markSelected(`h:${summary.id}`);
+    setDetail(h("div", { class: "detail-inner", text: "Eintrag wird geladen …" }));
+    let entry;
+    try { entry = await backend.historyEntry(summary.id); }
+    catch (e) {
+      if (list.isConnected && ticket === selection) failed(e);
+      return;
+    }
+    if (list.isConnected && ticket === selection) renderEntry(entry);
+  }
   if (!entries.length) {
     list.replaceChildren(h("p", { class: "list-empty", text: "Noch kein Lauf in diesem Projekt." }));
     setDetail(h("div", { class: "detail-inner" }, h("h2", { text: "Verlauf" }),
@@ -1018,7 +988,7 @@ async function viewHistory() {
   const clear = h("div", { class: "list-note" });
   const ask = () => clear.replaceChildren(h("button", { type: "button", class: "link", text: "Verlauf leeren …", onclick: () => {
     clear.replaceChildren(h("span", { text: `Alle ${entries.length} Einträge löschen? ` }),
-      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await backend.clearHistory().catch(e => toast(e.message)); viewHistory(); } }),
+      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await backend.clearHistory().catch(e => toast(e.message)); if (list.isConnected) viewHistory(); } }),
       " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
   } }));
   ask();
@@ -1048,10 +1018,36 @@ function confirmButton(label, question, yes, run) {
   return box;
 }
 
-function viewFiles() {
+// Storage has already changed. A failed read must never restore the previous project.
+async function reloadProject(origin) {
+  // Navigation during storage writes may have mounted data from the old project.
+  // Detach it immediately, then reopen only if the user hasn't moved on again.
+  const loading = h("div", { class: "detail-inner", text: "Projekt wird aktualisiert …" });
+  if (!origin.isConnected) mount(null, loading);
+  guide?.reset();
+  state.markers.clear();
+  state.panes.clear();
+  state.files = [];
+  setFile("");
+  paintFiles();
+  const [fileError, history] = await Promise.all([refreshFiles(), refreshHistory()]);
+  if (loading.isConnected) show(state.view);
+  return [fileError && "Dateiliste", history.error && "Verlauf"].filter(Boolean).join(" und ");
+}
+
+function viewFiles(warning = "") {
+  async function finishProjectChange(message) {
+    const missing = await reloadProject(msg);
+    const problem = missing ? `${message}. Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : "";
+    if (!msg.isConnected) return toast(problem || message);
+    viewFiles(problem);
+    if (!problem) toast(message);
+  }
+
   const msg = h("div", { "aria-live": "polite" });
   const list = h("div", { class: "env" });
 
+  if (warning) msg.append(notice(warning, { error: true }));
   const draw = () => list.replaceChildren(...(state.files.length ? state.files.map(f => h("div", { class: "env-row file-row" }, icon("doc"),
     h("button", { type: "button", class: "link file-name", text: f, title: "Ansehen", onclick: () => { setFile(f); setInspector(true); } }),
     h("span", { class: "file-tools" },
@@ -1116,12 +1112,7 @@ function viewFiles() {
   const wipe = confirmButton("Alles löschen …", "Alle Dateien und den ganzen Verlauf aus diesem Browser löschen?", "Alles löschen", async () => {
     try {
       await backend.clearProject();
-      guide?.reset();
-      state.markers.clear();
-      state.panes.clear();                                  // old results show the deleted text
-      await Promise.all([refreshFiles(), refreshHistory()]);
-      viewFiles();
-      toast("Alles gelöscht");
+      await finishProjectChange("Alles gelöscht");
     } catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
   });
 
@@ -1130,12 +1121,7 @@ function viewFiles() {
     const importer = async (file, replace = false, acceptSkipped = false) => {
       try {
         await backend.importProject(file, replace, acceptSkipped);
-        guide.reset();
-        state.markers.clear();
-        state.panes.clear();
-        await Promise.all([refreshFiles(), refreshHistory()]);
-        viewFiles();
-        toast("Projekt geladen");
+        await finishProjectChange("Projekt geladen");
       } catch (e) {
         const asks = e instanceof FileExistsError || e instanceof SkippedEntriesError;
         const note = notice(e.message, { error: !asks });
@@ -1181,7 +1167,7 @@ function claudeSettings() {
   const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
     placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "Schlüssel Deines Anbieters" });
   const model = input("model", { value: saved?.model || "", placeholder: "Modellname beim Anbieter", autocapitalize: "off", spellcheck: "false" });
-  const apply = async () => { state.info = offered(await backend.state(), backend.can); renderChrome(); };
+  const apply = async () => { state.info = offered(await backend.state(), backend.can); state.panes.clear(); renderChrome(); };
   const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
     key: key.value.trim(), model: model.value });   // empty: the backend keeps the stored key, but only for the same server
   const form = h("form", { class: "form", novalidate: true }, format,
@@ -1214,9 +1200,12 @@ function claudeSettings() {
       msg.replaceChildren(notice(e.message, { error: true }));
     } finally { submit.disabled = false; }
   });
+  const enabled = !saved || backend.aiEnabled();
   return [h("h3", { text: "KI" }),
+    saved ? h("button", { type: "button", class: "btn", text: enabled ? "KI ausschalten" : "KI einschalten",
+      onclick: async () => { backend.enableAi(!enabled); await apply(); viewFiles(); } }) : null,
     h("p", { class: "aside-line", text: saved
-      ? `Eingerichtet: ${state.info.claude}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
+      ? `Eingerichtet: ${state.info.claude || "KI ausgeschaltet"}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
       : "Für die Hilfe der KI brauchst Du einen Endpunkt und einen API-Key. Ohne laufen nur die Prüfungen." }),
     form, msg];
 }
@@ -1245,14 +1234,11 @@ function viewSetup() {
     submit.disabled = true;
     try {
       state.info = offered(await backend.setProject(path.value.trim()), backend.can);
-      guide?.reset();                                       // progress of the old project must not be shown or saved
-      state.markers.clear();
-      state.panes.clear();                                  // old results belong to the old project
-      setFile("");
-      await refreshFiles();
-      await refreshHistory();
       renderChrome();
-      msg.replaceChildren(notice(`Projektordner: ${state.info.project_dir}`, { sub: `${state.files.length} Dokumente gefunden.` }));
+      const missing = await reloadProject(msg);
+      msg.replaceChildren(notice(`Projektordner: ${state.info.project_dir}`, {
+        error: Boolean(missing), sub: missing ? `Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : `${state.files.length} Dokumente gefunden.`,
+      }));
     } catch (e) {
       msg.replaceChildren(notice(e.message, { error: true }));
     } finally { submit.disabled = false; }
@@ -1301,7 +1287,9 @@ function loadPreview() {
   return state.preview.pending;
 }
 
+let previewRequest = 0;
 async function showPreview(path) {
+  const request = ++previewRequest;
   const body = $("#insp-body");
   $("#insp-name").textContent = path || "Dateivorschau";
   $("#insp-meta").textContent = "";
@@ -1313,7 +1301,7 @@ async function showPreview(path) {
   body.replaceChildren(h("div", { class: "insp-empty", text: "Datei wird geladen …" }));
   try {
     const f = await backend.readFile(path);
-    if (state.file !== path) return;
+    if (request !== previewRequest || state.file !== path) return;
     const kb = f.size < 1024 ? `${f.size} Byte` : `${fmtNum(Math.round(f.size / 102.4) / 10)} KB`;
     if (f.text === null) {
       $("#insp-meta").textContent = kb;
@@ -1329,6 +1317,7 @@ async function showPreview(path) {
     body.replaceChildren(h("div", { class: "source" }, frag));
     paintMarkers();
   } catch (e) {
+    if (request !== previewRequest || state.file !== path) return;
     body.replaceChildren(h("div", { class: "insp-empty" }, notice(e.message, { error: true })));
   }
 }
@@ -1356,9 +1345,22 @@ function setFile(path) {
   if ($("#app").dataset.inspector === "open") loadPreview();
 }
 
+let fileRequest = 0;
 async function refreshFiles() {
-  try { state.files = await backend.listFiles(); }
-  catch (e) { toast(e.message); return; }
+  const request = ++fileRequest;
+  try {
+    const files = await backend.listFiles();
+    if (request !== fileRequest) return;
+    state.files = files;
+    paintFiles();
+  } catch (e) {
+    if (request !== fileRequest) return;
+    toast(e.message);
+    return e;
+  }
+}
+
+function paintFiles() {
   const sel = $("#file");
   sel.replaceChildren(h("option", { value: "", text: state.files.length ? "Datei wählen …" : backend.texts.noFiles }),
     ...state.files.map(f => h("option", { value: f, text: f })));
@@ -1441,7 +1443,7 @@ function show(view) {
 
 function bindChrome() {
   $("#file").addEventListener("change", ev => { setFile(ev.target.value); guide?.handPicked(); });
-  $("#reload-files").addEventListener("click", async () => { await refreshFiles(); toast("Dateiliste neu geladen"); });
+  $("#reload-files").addEventListener("click", async () => { if (!await refreshFiles()) toast("Dateiliste neu geladen"); });
   $("#add-file").addEventListener("click", () => go("setup"));
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));
   $("#close-inspector").addEventListener("click", () => setInspector(false));
@@ -1466,6 +1468,10 @@ function bindChrome() {
 (async function init() {
   try {
     backend = await loadBackend();
+    createConversation = createConversations(backend, {
+      epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
+      review: async (data, view) => { if (guide) view.message(await guide.recordReview(data)); },
+    });
     state.info = offered(await backend.state(), backend.can);
     if (backend.can.guide) {
       guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,

@@ -112,6 +112,7 @@ function createPython() {
 
 /** @returns {import("./backend.js").Backend} */
 export function createBackend() {
+  const offline = !!document.querySelector('meta[name="fisi-offline"]');
   const python = createPython();
 
   const needFile = async path => {
@@ -134,7 +135,7 @@ export function createBackend() {
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${encodeURIComponent(kind)}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: true, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: !offline, exportAdvice: !offline, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
@@ -152,17 +153,20 @@ export function createBackend() {
       historyWhere: "Jede Prüfung und jedes KI-Gespräch wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
     },
     state: async () => {
-      const ai = claude.getSettings();
-      return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
+      const ai = !offline && claude.getSettings();
+      return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai && claude.aiEnabled() ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
     },
-    aiSettings: claude.getSettings,
-    saveAiSettings: claude.saveSettings,
-    clearAiSettings: claude.clearSettings,
-    testAiSettings: claude.testSettings,
-    prompt: runs.prompt,
-    startRun: runs.startRun,
-    runStatus: runs.runStatus,
-    cancelRun: runs.cancelRun,
+    ...(!offline && {
+      aiSettings: claude.getSettings,
+      aiEnabled: claude.aiEnabled, enableAi: claude.enableAi,
+      saveAiSettings: claude.saveSettings,
+      clearAiSettings: claude.clearSettings,
+      testAiSettings: claude.testSettings,
+      prompt: runs.prompt,
+      startRun: runs.startRun,
+      runStatus: runs.runStatus,
+      cancelRun: runs.cancelRun,
+    }),
     listFiles: store.listFiles,
     readFile: async path => {
       const { text } = await needFile(path);
@@ -193,7 +197,7 @@ export function createBackend() {
       return { path, notes: [] };
     },
     removeFile: store.removeFile,
-    clearProject: store.clearAll,
+    clearProject: async () => { await store.clearAll(); runs.clearSessions(); },
     library: async () => (await getStatic("library.json")).json(),
     libraryDoc,
     copyTemplate: async (name, target) => {
@@ -231,7 +235,7 @@ export function createBackend() {
       if (!await store.putFile(clean, text, replace)) throw new FileExistsError(`„${clean}“ gibt es schon.`);
       return clean;
     },
-    saveAkteAnswer: (id, answer, block) => store.saveAnswer(AKTE, id, answer, current => {
+    saveAkteAnswer: (id, answer, block) => store.saveAnswer(AKTE, id, runs.receipt(id, answer), current => {
       const text = appendBlock(current, block, new Date().toISOString().slice(0, 10));
       if (new Blob([text]).size > FILE_MAX) throw new Error(`„${AKTE}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
       return text;
@@ -240,9 +244,9 @@ export function createBackend() {
     historyEntry: async id => {
       const entry = await store.getHistory(id);
       if (!entry) throw new Error("Eintrag nicht gefunden.");
-      return entry;
+      return { ...entry, canResume: runs.canResume(entry) };
     },
-    clearHistory: store.clearHistory,
+    clearHistory: async () => { await store.clearHistory(); runs.clearSessions(); },
     guide: async () => (await getStatic("guide.json")).json(),
     antragFields: async () => (await getStatic("antrag.json")).json(),
     progress: async () => cleanProgress(await store.getProgress()),
@@ -263,6 +267,7 @@ export function createBackend() {
       const used = now.files.length || now.history.length || cleanProgress(now.progress).gestartet;
       if (used && !replace) throw new FileExistsError("Hier liegt schon ein Projekt. Der Import würde es ganz ersetzen.");
       await store.replaceAll(project);
+      runs.clearSessions();
     },
   };
 }

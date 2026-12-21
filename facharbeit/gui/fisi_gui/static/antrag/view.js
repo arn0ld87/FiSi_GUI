@@ -5,7 +5,7 @@ import { freeName } from "../calc/view.js";
 import { AKTE, readAkte } from "../guide/akte.js";
 import { plain, STUFE_LAIE } from "../guide/plan.js";
 import { practiceApplies, profileFor } from "../guide/profil.js";
-import { findingsOf } from "../guide/tasks.js";
+import { findingsOf, statusText } from "../findings.js";
 import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./form.js";
 
 const PAUSE_MS = 900;
@@ -117,8 +117,7 @@ export function createAntrag(ui) {
         refreshSum();
         const found = r.report ? findingsOf(r.report, text) : [];
         by = findingsByField(found, lines);
-        status.textContent = (found.length ? `${found.length} Befunde im ganzen Antrag. Kein Befund heißt nie „bestanden“.`
-          : "Keine Befunde. Das heißt nicht „bestanden“.") + (r.report?.profil ? ` Geprüft als: ${r.report.profil}.` : "");
+        status.textContent = statusText(found.length, r.report?.profil, true);
         counts();
         renderFindings();
       } catch (e) { if (mine === seq) status.textContent = e.message; }

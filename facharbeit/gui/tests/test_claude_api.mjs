@@ -1,3 +1,4 @@
+import { capped } from "../fisi_gui/static/history.js";
 // Claude through the Messages API (web and iPhone): settings, streaming, follow-ups, errors.
 // Uses a fake fetch, no network and no cost. node gui/tests/test_claude_api.mjs
 import assert from "node:assert/strict";
@@ -31,7 +32,7 @@ function setup(files = {}) {
   const runs = api.createApiRuns({
     material: async () => material,
     fileText: async p => files[p] ?? null,
-    history: { add: async e => { const full = { id: `h${stored.length}`, ...e }; stored.push(full); return full; },
+    history: { add: async e => { const full = capped({ id: `h${stored.length}`, ...e }); stored.push(full); return full; },
       update: async (id, patch) => Object.assign(stored.find(e => e.id === id), patch),
       get: async id => stored.find(e => e.id === id) },
   });
@@ -412,4 +413,40 @@ test("continuing a legacy conversation keeps the original first answer's source 
     session_id: "s0", history_id: "h0" }));
   assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.model, e.host]),
     [["original", "old.example"], ["new", "new.example"]]);
+});
+
+test("resume requires a matching session with complete context", async () => {
+  const { runs, stored } = setup();
+  globalThis.fetch = async () => answer("Hallo");
+  const done = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  const entry = stored[0];
+  const saved = entry.messages;
+  delete entry.messages;
+  assert.equal(runs.canResume(entry), true);
+  runs.clearSessions();
+  assert.equal(runs.canResume(entry), false);
+  await assert.rejects(runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: done.session_id, history_id: done.history_id }), /nicht fortsetzen/);
+  entry.messages = saved;
+  assert.equal(runs.canResume(entry), true);
+  await assert.rejects(runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: "other", history_id: done.history_id }), /nicht fortsetzen/);
+});
+
+test("only the original live answer gets its shortened project-file receipt", async () => {
+  const { runs, stored } = setup();
+  const text = "ä".repeat(220000) + "\n## Zum Übernehmen in projektakte.md\n- ANGABE: Test";
+  globalThis.fetch = async () => sse([
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } },
+    { type: "content_block_stop", index: 0 }, { type: "message_stop" },
+  ]);
+  const done = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  const live = done.all.at(-1);
+  assert.equal(live.text.length, text.length);
+  assert.equal(stored[0].truncated, true);
+  assert.equal(runs.receipt(done.history_id, live).text.length, stored[0].events.at(-1).text.length);
+  assert.equal(runs.receipt("other", live), live);
+  const copy = { ...live };
+  assert.equal(runs.receipt(done.history_id, copy), copy);
 });

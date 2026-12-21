@@ -1,0 +1,1760 @@
+{
+  "exit_code": 1,
+  "befunde": [
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 17,
+      "stelle": "",
+      "befund": "[[OFFEN]] Projektantrag (Webversion) + Screenshot Genehmigungsstatus einfügen",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 19,
+      "stelle": "",
+      "befund": "[[OFFEN]] Nachweisblatt mit bestätigtem Zeitnachweis einfügen",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 91,
+      "stelle": "",
+      "befund": "[[OFFEN]] CA01 neu angelegt (VM auf einem der beiden Virtualisierungshosts) oder vorhandener Server?",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 92,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft-Lizenzbedingungen bzw. Produktdokumentation zu NPS und AD CS als Serverrollen",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 92,
+      "stelle": "",
+      "befund": "[[OFFEN]] Windows-11-Version und Edition",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 93,
+      "stelle": "",
+      "befund": "[[OFFEN]] Stunden der IT-Verantwortlichen, falls erfasst",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 105,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 105,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 106,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 106,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 107,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 107,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 108,
+      "stelle": "",
+      "befund": "[[OFFEN]] Verteilung der Switches auf die Wartungsfenster 06.03. und 13.03.2027",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 108,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 110,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 111,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 124,
+      "stelle": "",
+      "befund": "[[OFFEN]] geprüft je Modell?",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 125,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 126,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 130,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Inventarliste bzw. Export der Portbelegung Plagwitz als Anlage",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 132,
+      "stelle": "",
+      "befund": "[[OFFEN]] Anzahl belegter Access-Ports in Plagwitz, Lage der Besprechungsraumdosen",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 136,
+      "stelle": "",
+      "befund": "[[PRÜFEN]] Ursache des Vorfalls belegen, z. B. Portkonfiguration zum Zeitpunkt der Begehung",
+      "hinweise": [],
+      "daten": {
+        "typ": "PRÜFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 137,
+      "stelle": "",
+      "befund": "[[QUELLE]] Beleg zur Fälschbarkeit von MAC-Adressen, z. B. BSI IT-Grundschutz-Baustein NET.3.1 oder Fachliterat",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 150,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Ticketauswertung mit Zeitraum und Filterkriterien",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 172,
+      "stelle": "",
+      "befund": "[[OFFEN]] erwartete Anzahl solcher Vorgänge je Monat als Begründung für die 0,5 h",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 184,
+      "stelle": "",
+      "befund": "[[PRÜFEN]] Ob die eingesparte Zeit für Nordlicht frei werdende Kapazität ist oder entgangener Umsatz, hängt dav",
+      "hinweise": [],
+      "daten": {
+        "typ": "PRÜFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 184,
+      "stelle": "",
+      "befund": "[[OFFEN]] Abrechnungsform der Pflegetätigkeiten beim Kunden",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 201,
+      "stelle": "",
+      "befund": "[[OFFEN]] Wer hat diese Kriterien festgelegt und warum gerade 10 s?",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 211,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, Network Policy Server Overview",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 212,
+      "stelle": "",
+      "befund": "[[QUELLE]] FreeRADIUS-Dokumentation, Active-Directory-Integration",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 213,
+      "stelle": "",
+      "befund": "[[QUELLE]] PacketFence-Administrationshandbuch",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 217,
+      "stelle": "",
+      "befund": "[[QUELLE]] RFC 5216, EAP-TLS",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 217,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft-Dokumentation zu PEAP",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 239,
+      "stelle": "",
+      "befund": "[[OFFEN]] eigene Begründung für 8 bzw. 6 Punkte",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 242,
+      "stelle": "",
+      "befund": "[[OFFEN]] Begründung für AD-Integration, Betriebsaufwand und vorhandenes Wissen – z. B. welche Windows-Kenntni",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 249,
+      "stelle": "",
+      "befund": "[[QUELLE]] FreeRADIUS-Dokumentation, EAP-TLS-Modul",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 251,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Entscheidungsvorlage mit Freigabevermerk und Datum",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 255,
+      "stelle": "",
+      "befund": "[[QUELLE]] Fachliteratur oder Herstellerhinweis zur Schwäche von MSCHAPv2",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 256,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, PEAP – Prüfung des Serverzertifikats",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 257,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, Credential Guard – Überlegungen und bekannte Probleme",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 257,
+      "stelle": "",
+      "befund": "[[PRÜFEN]] Edition und Version der Notebooks des Kunden; ist Credential Guard dort aktiv?",
+      "hinweise": [],
+      "daten": {
+        "typ": "PRÜFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 271,
+      "stelle": "",
+      "befund": "[[QUELLE]] IEEE 802.1X-2020, Rollen Supplicant, Authenticator, Authentication Server",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 271,
+      "stelle": "",
+      "befund": "[[QUELLE]] RFC 3580, Abschnitt zur VLAN-Zuweisung – Abschnittsnummer prüfen",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 271,
+      "stelle": "",
+      "befund": "[[QUELLE]] RFC 2868, Werte von Tunnel-Type und Tunnel-Medium-Type",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 283,
+      "stelle": "",
+      "befund": "[[OFFEN]] je Modell geprüft?",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 283,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, NPS – MAC-Adressautorisierung",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 283,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, Fine-Grained Password Policies",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 283,
+      "stelle": "",
+      "befund": "[[QUELLE]] Aruba Access Security Guide, MAC-Authentifizierung",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 285,
+      "stelle": "",
+      "befund": "[[PRÜFEN]] Welche Verbindungen erlaubt die Firewall aus VLAN 20 in VLAN 10? Wenn Drucker Scans auf Freigaben im",
+      "hinweise": [],
+      "daten": {
+        "typ": "PRÜFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 285,
+      "stelle": "",
+      "befund": "[[OFFEN]] Netzbedarf der Konferenzraumsysteme, z. B. Cloud-Dienste",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 287,
+      "stelle": "",
+      "befund": "[[OFFEN]] Umsetzung am Port, z. B. VLAN 30 statisch getaggt oder per RADIUS-Attribut zugewiesen; Konfiguration",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 287,
+      "stelle": "",
+      "befund": "[[QUELLE]] Aruba Access Security Guide für 2930F, Firmware WC.16.11",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 287,
+      "stelle": "",
+      "befund": "[[OFFEN]] Hängen Notebooks hinter Telefonen? Dann authentifizieren sich zwei Geräte an einem Port, und der Por",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 289,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Auszug der Firewall-Regeln für VLAN 40, geschwärzt",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 289,
+      "stelle": "",
+      "befund": "[[OFFEN]] Wer liefert in VLAN 40 DHCP und DNS? Liegt DHCP auf einem DC, braucht es eine Relay-Freigabe zum DC,",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 291,
+      "stelle": "",
+      "befund": "[[OFFEN]] Verfahren des Abgleichs, z. B. Export auf DC02 und Import auf DC01 mit `Export-NpsConfiguration`/`Im",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 291,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, NPS-Konfiguration exportieren und importieren",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 293,
+      "stelle": "",
+      "befund": "[[OFFEN]] Reauthentifizierungsintervall an den Switches",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 295,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Umstellungs- und Rückbauplan als Anlage",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 297,
+      "stelle": "",
+      "befund": "[[OFFEN]] mit der Kanzleileitung vereinbarter Umfang und Aufbewahrungsdauer der Protokolle",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 305,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, AD CS – Planung und bewährte Methoden",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 305,
+      "stelle": "",
+      "befund": "[[OFFEN]] Name der CA, Schlüssellänge, Gültigkeit des CA-Zertifikats",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 307,
+      "stelle": "",
+      "befund": "[[QUELLE]] Fachbeitrag zu Fehlkonfigurationen von AD-CS-Zertifikatvorlagen",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 307,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, automatische Registrierung von Zertifikaten",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 309,
+      "stelle": "",
+      "befund": "[[OFFEN]] Vorlage des NPS-Serverzertifikats, z. B. „RAS- und IAS-Server“ mit EKU Serverauthentifizierung, best",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 311,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, NPS – Zertifikatsperrprüfung bei EAP-TLS",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 311,
+      "stelle": "",
+      "befund": "[[OFFEN]] Server, auf dem der HTTP-Verteilungspunkt liegt; Überwachung des Ablaufdatums der Sperrliste",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 315,
+      "stelle": "",
+      "befund": "[[OFFEN]] eigene Begründung bestätigen oder ergänzen",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 317,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Screenshot der Zertifikatsverwaltung eines Notebooks bzw. Liste der ausgestellten Zertifikate – 24 v",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 325,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, NPS im Active Directory registrieren",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 325,
+      "stelle": "",
+      "befund": "[[OFFEN]] gemeinsamer geheimer Schlüssel je Switch oder gemeinsam? – Wert nicht in die Doku",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 327,
+      "stelle": "",
+      "befund": "[[OFFEN]] Reihenfolge der Richtlinien und weitere Bedingungen, z. B. NAS-Port-Type",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 327,
+      "stelle": "",
+      "befund": "[[OFFEN]] Verfahren bestätigen, siehe Abschnitt 4.3",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 329,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Screenshot der Netzwerkrichtlinien und NPS-Ereignisse einer erfolgreichen Anmeldung",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 337,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, Richtlinien für kabelgebundene Netzwerke (IEEE 802.3)",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 347,
+      "stelle": "",
+      "befund": "[[OFFEN]] welcher Switch an welchem Samstag",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 355,
+      "stelle": "",
+      "befund": "[[QUELLE]] Aruba Access Security Guide, Zusammenspiel von 802.1X und MAC-Authentifizierung",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 355,
+      "stelle": "",
+      "befund": "[[OFFEN]] eingestellte Zeitgeber und Reihenfolge von 802.1X und MAB am Aruba 2930F",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 357,
+      "stelle": "",
+      "befund": "[[OFFEN]] Konfigurationsauszug eines Ports (herstellerspezifisch, ohne Schlüssel) als Anlage A4; Ports, die be",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 359,
+      "stelle": "",
+      "befund": "[[OFFEN]] Vier-Augen-Prüfung der Switch-Konfiguration durch den Teamleiter Netzwerk – ja/nein",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 367,
+      "stelle": "",
+      "befund": "[[OFFEN]] Rollenverteilung so bestätigen",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 373,
+      "stelle": "",
+      "befund": "[[OFFEN]] welches Gerät, welches Betriebssystem",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 380,
+      "stelle": "",
+      "befund": "[[OFFEN]] Testfall für die 2 Konferenzraumsysteme fehlt",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 401,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Testprotokoll mit Datum, Gerät, Port, zugewiesenem VLAN und NPS-Ereignis je Testfall (Anlage A1)",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 405,
+      "stelle": "",
+      "befund": "[[OFFEN]] Ziele der Verbindungsversuche (welche Adressen in VLAN 10, 20, 30) und Werkzeug",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 406,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn, NPS-Ereignis 6273",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 406,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] NPS-Ereignis 6273 und Nachtest T5 mit Datum",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 407,
+      "stelle": "",
+      "befund": "[[OFFEN]] Wie wurde der Ausfall herbeigeführt (Dienst gestoppt, Netzwerk getrennt) und wie die 12 s gemessen?",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 407,
+      "stelle": "",
+      "befund": "[[QUELLE]] Aruba Access Security Guide, RADIUS-Timeout und Wiederholungen",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 407,
+      "stelle": "",
+      "befund": "[[OFFEN]] eingestellte Werte",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 408,
+      "stelle": "",
+      "befund": "[[OFFEN]] welcher, wie viele Ports",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 409,
+      "stelle": "",
+      "befund": "[[OFFEN]] Messverfahren, z. B. Zeit vom Einstecken bis zum Ereignis „Zugriff gewährt“ im NPS-Protokoll; Streuu",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 437,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Abnahmeprotokoll, Anlage A5",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 437,
+      "stelle": "",
+      "befund": "[[PRÜFEN]] Laut Antrag sollte die Kanzleileitung abnehmen – war sie beteiligt oder wurde die Abnahme delegiert?",
+      "hinweise": [],
+      "daten": {
+        "typ": "PRÜFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 437,
+      "stelle": "",
+      "befund": "[[OFFEN]] Vorbehalte im Abnahmeprotokoll, z. B. zum Telefon aus T5 oder zu den Konferenzraumsystemen",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 441,
+      "stelle": "",
+      "befund": "[[OFFEN]] Datum und Dauer der Einweisung",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 461,
+      "stelle": "",
+      "befund": "[[NACHWEIS]] Zeitnachweis bzw. Projekttagebuch mit den tatsächlichen Stunden je Phase",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 462,
+      "stelle": "",
+      "befund": "[[OFFEN]] Wofür wurde die 1 h verwendet? Tätigkeit zuordnen; falls ungenutzt, beträgt der Ist-Aufwand 39 h",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 484,
+      "stelle": "",
+      "befund": "[[OFFEN]] eigene Erfahrungen, z. B. dass ein Abgleich der Inventarliste mit den tatsächlich angeschlossenen MA",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 494,
+      "stelle": "",
+      "befund": "[[OFFEN]] weitere Punkte, z. B. WLAN mit demselben NPS",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 498,
+      "stelle": "",
+      "befund": "[[QUELLE]] IEEE 802.1X-2020 – Port-Based Network Access Control; Fundstelle der Rollenbeschreibung",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 499,
+      "stelle": "",
+      "befund": "[[QUELLE]] RFC 3580 – IEEE 802.1X RADIUS Usage Guidelines; Abschnitt zur VLAN-Zuweisung, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 500,
+      "stelle": "",
+      "befund": "[[QUELLE]] RFC 5216 – The EAP-TLS Authentication Protocol; Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 501,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – Network Policy Server (NPS); URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 502,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – NPS MAC-Adressautorisierung; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 503,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – Active Directory-Zertifikatdienste, Planung; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 504,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – Credential Guard, bekannte Probleme mit MSCHAPv2; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 505,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – Richtlinien für kabelgebundene Netzwerke (IEEE 802.3); URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 506,
+      "stelle": "",
+      "befund": "[[QUELLE]] FreeRADIUS-Dokumentation; URL, Version, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 507,
+      "stelle": "",
+      "befund": "[[QUELLE]] PacketFence-Administrationshandbuch; URL, Version, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 508,
+      "stelle": "",
+      "befund": "[[QUELLE]] Beleg zur Fälschbarkeit von MAC-Adressen, z. B. BSI IT-Grundschutz",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 509,
+      "stelle": "",
+      "befund": "[[QUELLE]] RFC 2868 – RADIUS Attributes for Tunnel Protocol Support; Werte von Tunnel-Type und Tunnel-Medium-Ty",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 510,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – Fine-Grained Password Policies; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 511,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – NPS-Zertifikatsperrprüfung bei EAP-TLS; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 512,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – automatische Registrierung von Zertifikaten; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 513,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – NPS-Konfiguration exportieren/importieren (Export-NpsConfiguration); URL, Abrufdat",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 514,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – NPS-Ereignis 6273; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 515,
+      "stelle": "",
+      "befund": "[[QUELLE]] Microsoft Learn – PEAP, Prüfung des Serverzertifikats; URL, Abrufdatum",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 516,
+      "stelle": "",
+      "befund": "[[QUELLE]] Beleg zur Schwäche von MSCHAPv2; Fundstelle",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 517,
+      "stelle": "",
+      "befund": "[[QUELLE]] Fachbeitrag zu Fehlkonfigurationen von AD-CS-Zertifikatvorlagen; Fundstelle",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 518,
+      "stelle": "",
+      "befund": "[[QUELLE]] Aruba Access Security Guide für 2930F, Firmware WC.16.11 (802.1X, MAC-Authentifizierung, Voice-VLAN,",
+      "hinweise": [],
+      "daten": {
+        "typ": "QUELLE"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 522,
+      "stelle": "",
+      "befund": "[[OFFEN]] wird auf Wunsch des Prüflings ergänzt (Werkzeug, Modell, Zeitraum, Zweck); Einsatz ist in der Projek",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 556,
+      "stelle": "",
+      "befund": "[[NACHWEIS]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 559,
+      "stelle": "",
+      "befund": "[[OFFEN]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 560,
+      "stelle": "",
+      "befund": "[[NACHWEIS]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 561,
+      "stelle": "",
+      "befund": "[[NACHWEIS]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 562,
+      "stelle": "",
+      "befund": "[[NACHWEIS]]",
+      "hinweise": [],
+      "daten": {
+        "typ": "NACHWEIS"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 566,
+      "stelle": "",
+      "befund": "[[OFFEN]] Kurzinformation für die Beschäftigten in Plagwitz (was sich am Arbeitsplatz ändert, was bei „kein Ne",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "platzhalter.offen",
+      "kategorie": "platzhalter",
+      "stufe": "",
+      "gewicht": "strict",
+      "zeile": 570,
+      "stelle": "",
+      "befund": "[[OFFEN]] Geräteaufnahme (Zertifikat, MAB-Eintrag), Fehlersuche über NPS-Ereignisse, Rückbau eines Switches; V",
+      "hinweise": [],
+      "daten": {
+        "typ": "OFFEN"
+      }
+    },
+    {
+      "regel": "beleg.absatz",
+      "kategorie": "beleg",
+      "stufe": "",
+      "gewicht": "hinweis",
+      "zeile": 97,
+      "stelle": "",
+      "befund": "44 Wörter – „Ich arbeitete nach einem Phasenmodell (Analyse, Konzept, Detailplanung, Umsetzun…“",
+      "hinweise": [],
+      "daten": {
+        "woerter": 44
+      }
+    },
+    {
+      "regel": "floskel.treffer",
+      "kategorie": "floskel",
+      "stufe": "",
+      "gewicht": "hinweis",
+      "zeile": 136,
+      "stelle": "",
+      "befund": "„offenbar“ – Vermutung – Beobachtung belegen oder als [[PRÜFEN: …]] markieren",
+      "hinweise": [],
+      "daten": {
+        "treffer": "offenbar"
+      }
+    },
+    {
+      "regel": "floskel.treffer",
+      "kategorie": "floskel",
+      "stufe": "",
+      "gewicht": "hinweis",
+      "zeile": 182,
+      "stelle": "",
+      "befund": "„wirtschaftlichkeit.py“ – Prüfhilfe im Fließtext – Rechenweg zeigen; Werkzeuge gehören in die KI-Kennzeichnung",
+      "hinweise": [],
+      "daten": {
+        "treffer": "wirtschaftlichkeit.py"
+      }
+    },
+    {
+      "regel": "floskel.treffer",
+      "kategorie": "floskel",
+      "stufe": "",
+      "gewicht": "hinweis",
+      "zeile": 235,
+      "stelle": "",
+      "befund": "„wirtschaftlichkeit.py“ – Prüfhilfe im Fließtext – Rechenweg zeigen; Werkzeuge gehören in die KI-Kennzeichnung",
+      "hinweise": [],
+      "daten": {
+        "treffer": "wirtschaftlichkeit.py"
+      }
+    },
+    {
+      "regel": "floskel.treffer",
+      "kategorie": "floskel",
+      "stufe": "",
+      "gewicht": "hinweis",
+      "zeile": 237,
+      "stelle": "",
+      "befund": "„soweit sie aus dem projekt hervorgeh“ – Fremdperspektive – die eigene Begründung nennen oder die Lücke als [[OFFEN: …]] markieren",
+      "hinweise": [],
+      "daten": {
+        "treffer": "soweit sie aus dem projekt hervorgeh"
+      }
+    },
+    {
+      "regel": "floskel.treffer",
+      "kategorie": "floskel",
+      "stufe": "",
+      "gewicht": "hinweis",
+      "zeile": 249,
+      "stelle": "",
+      "befund": "„wirtschaftlichkeit.py“ – Prüfhilfe im Fließtext – Rechenweg zeigen; Werkzeuge gehören in die KI-Kennzeichnung",
+      "hinweise": [],
+      "daten": {
+        "treffer": "wirtschaftlichkeit.py"
+      }
+    }
+  ]
+}
