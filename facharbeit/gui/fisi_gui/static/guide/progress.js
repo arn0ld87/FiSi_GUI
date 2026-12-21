@@ -1,5 +1,6 @@
 // Progress of the guide and the project as one file. Facts are not kept here, they belong to projektakte.md.
 
+import { restoreFindings } from "./ai-findings.js";
 const FORMAT = "fisi-projekt";
 const VERSION = 1;
 export const ROLES = ["antrag", "doku"];
@@ -37,7 +38,7 @@ export function cleanProgress(raw) {
   const p = isObject(raw) ? raw : {};
   const rollen = isObject(p.rollen) ? p.rollen : {};
   const laeufe = isObject(p.laeufe) ? p.laeufe : {};
-  return { gestartet: p.gestartet === true, rollen: { antrag: str(rollen.antrag), doku: str(rollen.doku) },
+  return { ki: restoreFindings(p.ki), gestartet: p.gestartet === true, rollen: { antrag: str(rollen.antrag), doku: str(rollen.doku) },
     erledigt: flags(p.erledigt), schritte: flags(p.schritte), phasen: flags(p.phasen), ausgeblendet: flags(p.ausgeblendet),
     laeufe: { antrag: run(laeufe.antrag), doku: run(laeufe.doku) }, weitere: others(p.weitere),
     abgleich: (Array.isArray(p.abgleich) ? p.abgleich : []).filter(isObject)
@@ -45,8 +46,8 @@ export function cleanProgress(raw) {
 }
 
 /** @param {{files: {path: string, text: string}[], progress: Object, history: Object[]}} project */
-export const packProject = ({ files, progress, history }) =>
-  JSON.stringify({ format: FORMAT, version: VERSION, dateien: files, fortschritt: progress, verlauf: history }, null, 1);
+export const packProject = ({ files, progress: { ki, ...progress }, history }) =>
+  JSON.stringify({ format: FORMAT, version: VERSION, dateien: files, fortschritt: progress, "befunde.json": ki || [], verlauf: history }, null, 1);
 
 // History entries by kind ("art"). Only the fields below are kept, so nothing else (a key, an endpoint) can ride along in a backup.
 const optional = (e, key, ok) => e[key] === undefined || ok(e[key]);
@@ -87,5 +88,5 @@ export function unpackProject(text, checkPath) {
   if (new Set(files.map(f => f.path)).size !== files.length) throw new Error("Die Projektdatei enthält einen Dateinamen doppelt. Nichts wurde geändert.");
   const list = Array.isArray(raw.verlauf) ? raw.verlauf : [];
   const history = list.map(cleanEntry).filter(Boolean);
-  return { files, progress: cleanProgress(raw.fortschritt), history: [...new Map(history.map(e => [e.id, e])).values()], skipped: list.length - history.length };
+  return { files, progress: cleanProgress({ ...raw.fortschritt, ki: raw["befunde.json"] }), history: [...new Map(history.map(e => [e.id, e])).values()], skipped: list.length - history.length };
 }

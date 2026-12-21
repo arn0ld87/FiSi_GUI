@@ -134,7 +134,7 @@ export function createBackend() {
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${encodeURIComponent(kind)}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: true, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: true, exportAdvice: true, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
@@ -153,9 +153,10 @@ export function createBackend() {
     },
     state: async () => {
       const ai = claude.getSettings();
-      return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
+      return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai && claude.aiEnabled() ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
     },
     aiSettings: claude.getSettings,
+    aiEnabled: claude.aiEnabled, enableAi: claude.enableAi,
     saveAiSettings: claude.saveSettings,
     clearAiSettings: claude.clearSettings,
     testAiSettings: claude.testSettings,

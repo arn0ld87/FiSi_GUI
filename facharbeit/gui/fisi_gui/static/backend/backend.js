@@ -107,7 +107,9 @@ export class SkippedEntriesError extends Error {
 // The catalogue reduced to what this backend can run; phases left without a tool disappear.
 export function offered(info, can) {
   const actions = info.actions.filter(a => can.actions.includes(a.key));
-  const modes = can.ai ? info.modes.filter(m => m.key !== "export" || can.actions.includes("export")) : [];
+  const modes = can.ai ? info.modes.filter(m => m.key !== "export" || can.actions.includes("export") || can.exportAdvice)
+    .map(m => m.key === "export" && can.exportAdvice ? { ...m, label: "Abgabe-PDF vorbereiten",
+      purpose: "Die KI erklärt die Schritte zur Abgabe. Diese Web-Version erstellt kein PDF", without_input: "", input: "Frage zum PDF-Export" } : m) : [];
   const known = (keys, list) => keys.filter(k => list.some(x => x.key === k));
   const phases = info.phases.map(p => ({ ...p, actions: known(p.actions, actions), modes: known(p.modes, modes) }))
     .filter(p => p.actions.length || p.modes.length || can.guide);

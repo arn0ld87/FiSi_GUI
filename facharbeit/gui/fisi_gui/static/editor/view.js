@@ -187,6 +187,11 @@ export function createEditor(ui) {
       h("div", { class: "fields" }, field("Prüfen", actionSel)),
       host, h("div", { class: "actions" }, saved, status)];
     detail.replaceChildren(...open.nodes);
+    if (state.finding?.file === path) {
+      const line = view.state.doc.line(Math.min(state.finding.line, view.state.doc.lines));
+      view.dispatch({ selection: { anchor: line.from, head: line.to }, scrollIntoView: true });
+      delete state.finding;
+    }
     view.focus();
     return true;
   }

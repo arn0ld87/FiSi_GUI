@@ -1,5 +1,6 @@
 // Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
+import { locate, mergeFindings, reviews } from "./ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./akte.js";
 import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, termine, unplannedRun } from "./plan.js";
 import { fileForPhase } from "./preselect.js";
@@ -84,8 +85,10 @@ export function createGuide(ui) {
   }
 
   function exportHint(key) {
-    if (key !== "abgabe" || backend.can.actions.includes("export")) return [];
-    return [notice("Diese Version kann kein PDF erstellen.", {
+    if (key !== "abgabe") return [];
+    const warnings = warning() ? [notice(warning())] : [];
+    if (backend.can.actions.includes("export")) return warnings;
+    return [...warnings, notice("Diese Version kann kein PDF erstellen.", {
       sub: "Sichere Dein Projekt unter „Deine Dateien“ mit „Projekt herunterladen“. Für den PDF-Export brauchst Du die lokale Version oder die Desktop-App mit lokalem Server."
     })];
   }
@@ -313,8 +316,10 @@ export function createGuide(ui) {
     const current = phases.find(p => !p.erledigt);
     const inner = h("div", { class: "detail-inner" }, h("h2", { text: "Dein Fahrplan" }),
       h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }));
+    if (progress.ki.length) inner.append(await reviewTasks());
+    if (state.view !== "plan") return;
     inner.append(current ? stepCard(current.next, current.label, current.key)
-      : notice("Im Fahrplan ist nichts mehr offen.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
+      : notice("Alle Phasenschritte sind erledigt.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
     if (current) inner.append(...exportHint(current.key), ...claudeBlock(current.key));
     inner.append(...datesBlock(ctx));
     if (current) inner.append(...checklistBlock(current.key));
@@ -325,6 +330,57 @@ export function createGuide(ui) {
         icon(p.erledigt ? "check" : p === current ? "chev" : "none"), h("span", { class: "phase-name", text: p.label }), h("span", { class: "phase-status", text: status })));
     })));
     ui.mount(null, inner);
+  }
+
+  async function recordReview({ rows, file, mode }) {
+    const started = epoch;
+    await load();
+    if (started !== epoch) return "Das Projekt wurde gewechselt.";
+    if (!rows) return "Die KI-Antwort enthält keine lesbare Aufgabenliste. Die Antwort bleibt im Verlauf.";
+    if (!rows.length) return "Keine neuen KI-Befunde.";
+    progress.ki = mergeFindings(progress.ki, rows, file, mode);
+    await backend.saveProgress(progress);
+    if (state.view === "plan") ui.rerender();
+    return "KI-Befunde im Fahrplan aktualisiert.";
+  }
+
+  const warning = file => {
+    const n = progress.ki.filter(b => b.status === "offen" && (!file || b.datei === file)).length;
+    return n ? `Offene KI-Befunde im Fahrplan: ${n}.` : "";
+  };
+
+  async function reviewTasks() {
+    const box = h("section", { class: "tasks" }, h("h3", { text: warning() || "Keine offenen KI-Befunde" }));
+    const documents = new Map();
+    for (const b of progress.ki) {
+      if (!documents.has(b.datei)) documents.set(b.datei, await text(b.datei));
+      const target = locate(documents.get(b.datei), b);
+      const change = (label, status) => h("button", { class: "btn", type: "button", text: label, onclick: async () => {
+        b.status = status;
+        await save();
+        ui.rerender();
+      } });
+      const open = b.status === "offen";
+      box.append(h("details", { class: "task" },
+        h("summary", { text: `KI-Befund · ${reviews.get(b.modus)} · Priorität ${b.prioritaet} · ${b.status} — ${b.befund}` }),
+        h("div", { class: "task-body" },
+        h("p", { text: [b.datei, b.kapitel, target.exact ? "Zeile " + target.line : ""].filter(Boolean).join(" · ") }),
+        target.exact ? null : notice("Textstelle nicht mehr eindeutig auffindbar"),
+        b.zitat ? h("blockquote", { text: b.zitat }) : null,
+        h("p", { text: b.hinweis }),
+        h("div", { class: "actions" },
+          state.files.includes(b.datei) ? h("button", { class: "btn", type: "button",
+            text: target.exact ? "Zur Textstelle" : target.line ? "Zum Kapitel" : "Datei öffnen", onclick: () => {
+              const line = target.line || 1;
+              if (!backend.can.write || !TEXT_SUFFIX.test(b.datei)) return ui.jumpTo(b.datei, line);
+              state.selected.write = b.datei;
+              state.finding = { file: b.datei, line };
+              ui.go("write");
+            } }) : notice("Datei nicht mehr vorhanden."),
+          open ? change("Erledigt", "erledigt") : change("Wieder öffnen", "offen"),
+          open ? change("Verwerfen", "verworfen") : null))));
+    }
+    return box;
   }
 
   async function showPhase(key) {
@@ -414,14 +470,17 @@ export function createGuide(ui) {
     const content = await text(file);
     const gate = exportGate(progress, file, fingerprint(content));
     // "Check first" opens the check that fits the file: the application has its own.
-    return gate && { ...gate, pruefung: exportCheckFor(progress, file, content) };
+    const ki = warning(file);
+    return (gate || ki) && { art: "ki", ...gate, ki, pruefung: exportCheckFor(progress, file, content) };
   }
 
   async function exportProject() {
+    await load();
+    if (warning() && !window.confirm(warning() + " Projekt trotzdem herunterladen?")) return;
     const url = URL.createObjectURL(new Blob([await backend.exportProject()], { type: "application/json" }));
     h("a", { href: url, download: `fisi-projekt-${new Date().toISOString().slice(0, 10)}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  return { viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportCheck, exportProject, reset, load };
+  return { get epoch() { return epoch; }, recordReview, viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportCheck, exportProject, reset, load };
 }
