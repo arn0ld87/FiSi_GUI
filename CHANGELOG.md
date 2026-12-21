@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- PDF-Prüfung: Bei vielen ungeschlossenen Platzhaltern durchsucht `check_pdf.py` den restlichen Seitentext nur noch einmal. (#93)
 - PDF-Prüfung: `check_pdf.py` meldet offene Platzhalter mit Seitenzahl und liefert auch ohne `--strict` Exit-Code 1. (#93)
 - Web-Version, KI-Anbindung: „Speichern und testen“ scheiterte bei aktuellen OpenAI-Modellen mit „Unsupported parameter: max_tokens“, obwohl die Einrichtung stimmte; der Test schickt bei der Schnittstelle „OpenAI-kompatibel“ jetzt kein Limit mehr mit. Ein falscher Modellname (HTTP 404 mit Hinweis auf das Modell) wird als solcher gemeldet und nicht mehr als falsche Adresse (#79, #80).
 - Release-Text der Desktop-App: Der Hinweis für macOS nannte „Rechtsklick, Öffnen“. Das geht seit macOS 15 nicht mehr. Dort steht jetzt der Weg über die Systemeinstellungen, „Datenschutz & Sicherheit“, „Dennoch öffnen“; der Text des schon veröffentlichten Release 0.2.0 ist von Hand berichtigt.

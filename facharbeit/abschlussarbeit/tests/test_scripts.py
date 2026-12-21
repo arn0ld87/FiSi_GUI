@@ -548,6 +548,24 @@ class Wirtschaftlichkeit(unittest.TestCase):
         for satz in ["Der Standort hat 38 Endgeräte.", "Betroffen sind 5 Switches.", "Die Firma hat 18 Beschäftigte."]:
             self.assertNotIn("inhalt.mengengeruest", regeln(antrag_text(satz)[1]), satz)
 
+    def test_pdf_unterminated_placeholders(self):
+        # Run separately so a quadratic regression cannot stall the suite.
+        probe = """
+import check_pdf
+page = ("[[OFFEN: [TODO " * 40000) + "TODO: XXX ???"
+print(list(check_pdf.placeholders(page)))
+"""
+        result = subprocess.run([sys.executable, "-c", probe], cwd=ROOT / "scripts",
+                                capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual(result.stdout.strip(), "['TODO:', 'XXX', '???']")
+
+    def test_pdf_placeholder_boundaries(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+        page = "[[OFFEN: missing [TODO fix] [[OFFEN: TODO: XXX]] [TODO next] ??? [TODO: missing"
+        self.assertEqual(list(check_pdf.placeholders(page)),
+                         ["[TODO fix]", "[[OFFEN: TODO: XXX]]", "[TODO next]", "???", "TODO:"])
+
     def test_pdf_wortabgleich_trennung(self):
         sys.path.insert(0, str(ROOT / "scripts"))
         import check_pdf
