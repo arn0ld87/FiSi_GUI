@@ -468,6 +468,20 @@ function rememberMarkers(r, file) {
 }
 
 // ------------------------------------------------------------------ panes: local action
+// Before an export: what the last check of the file says, and the choice to check first or to export anyway (#93).
+function exportQuestion(gate, proceed) {
+  const n = `${gate.anzahl} ${gate.anzahl === 1 ? "Befund" : "Befunde"}`;
+  const [text, sub] = gate.art === "ungeprueft"
+    ? ["Für diese Datei liegt kein Prüfergebnis vor.", "Offene Platzhalter und Rechenfehler stünden unverändert im Export."]
+    : gate.art === "geaendert"
+      ? ["Die Datei wurde seit der letzten Prüfung geändert.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
+      : [`Die letzte Prüfung zeigt noch ${n}.`, "Sie stehen als Aufgaben im Fahrplan. Der Export übernimmt den Text so, wie er ist."];
+  return h("div", { class: "form" }, notice(text, { sub }),
+    h("div", { class: "actions" },
+      h("button", { type: "button", class: "btn is-primary", text: "Erst prüfen", onclick: () => openTool("a:check_doc") }),
+      h("button", { type: "button", class: "btn", text: "Trotzdem exportieren", onclick: proceed })));
+}
+
 function buildActionPane(key) {
   const a = action(key);
   const result = h("div");
@@ -477,6 +491,7 @@ function buildActionPane(key) {
   const submit = h("button", { type: "submit", class: "btn is-primary", text: labels[key] || "Ausführen" });
   const form = h("form", { class: "form", novalidate: true }, actionFields(key), h("div", { class: "actions" }, submit, fileNote));
   form.addEventListener("change", updateFileNotes);
+  let confirmed = false;   // export only: the learner has read what the last check says and exports anyway
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
     await Promise.all([...form.elements].map(el => el.preset));   // a preset still loading (profile of the project file)
@@ -490,6 +505,15 @@ function buildActionPane(key) {
       }
       params.file = state.file;
     }
+    if (key === "export" && guide && !confirmed) {
+      const gate = await guide.exportCheck(params.file).catch(e => { console.error("guide", e); return null; });
+      if (gate) {
+        result.replaceChildren(exportQuestion(gate, () => { confirmed = true; form.requestSubmit(); }));
+        result.firstChild.scrollIntoView({ block: "nearest" });
+        return;
+      }
+    }
+    confirmed = false;
     submit.disabled = true;
     submit.classList.add("is-busy");
     setBusy(1);

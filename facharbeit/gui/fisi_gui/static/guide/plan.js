@@ -86,6 +86,20 @@ export const plain = text => checklistText(text).replace(/`/g, "");
 
 const visible = (progress, role) => (progress.laeufe[role]?.befunde || []).filter(b => !(b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]));
 export const openTasks = (progress, role) => tasksOf(visible(progress, role));
+
+/**
+ * What the learner should know before `file` is exported (#93).
+ * @param {string} hash  fingerprint of the file as it is now
+ * @returns {null|{art: "ungeprueft"}|{art: "geaendert"|"offen", anzahl: number, zeit: string}}  null: checked, unchanged, nothing open
+ */
+export function exportGate(progress, file, hash) {
+  const role = Object.keys(progress.laeufe).find(r => progress.laeufe[r]?.datei === file);
+  if (!role) return { art: "ungeprueft" };
+  const { zeit, hash: checked } = progress.laeufe[role];
+  const anzahl = visible(progress, role).length;
+  if (checked !== hash) return { art: "geaendert", anzahl, zeit };
+  return anzahl ? { art: "offen", anzahl, zeit } : null;
+}
 // Filling gaps belongs to writing, everything else to checking.
 export const isGap = task => task.kind === "platzhalter" || task.kind === "leeres_feld";
 

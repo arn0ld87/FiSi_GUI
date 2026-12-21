@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_pdf.py` (#93)** meldet jetzt alle Platzhalter des Skills im PDF-Text: `[[OFFEN]]` auch ohne Doppelpunkt, dazu `[[NACHWEIS …]]`, `[[QUELLE …]]` und `[[PRÜFEN …]]`. Bisher zählte nur `[[OFFEN: …]]`. X-Folgen wie `XXX` gelten wie in `check_doc.py` als mögliche Schwärzung und sind kein Befund mehr.
 - **`check_antrag.py` und `check_doc.py`** erkennen auch `[[TODO]]` und `[[TODO: …]]` in doppelten Klammern. So nennen die Befunde eine offene Stelle selbst; im Dokument blieb diese Schreibweise bisher unerkannt.
 - **`check_antrag.py` (#81)** Die Stichwortprüfung ignoriert Überschriften, Platzhalter und Tabellenzeilen mit offenen Angaben. Vorbelegte Tätigkeiten der Zeitplan-Tabelle zählen auch mit ausgefüllter Stundenangabe nicht als Beleg.
 - **`check_antrag.py` und `check_doc.py`** erkennen `[TODO …]` auch in Code sowie `TODO:` und `???` außerhalb von Code. X-Folgen wie `XXX` zählen als mögliche Schwärzungen. Der Antrag meldet im JSON-Feld `platzhalter` zusätzlich die Zeilennummer `zeile`. Die Regeln für den Exit-Code bleiben unverändert (#83).
