@@ -188,6 +188,7 @@ export function createApiRuns({ material, fileText, history }) {
     if (!m.commands[key]) throw new Error(`Unbekannter Modus: ${key}`);
     const args = [];
     if (req.file) args.push(`Datei: ${req.file}`);
+    if (key === "fachgespraech" && m.ausschuss?.[req.ausschuss]) args.push(`Rolle des Ausschusses: ${m.ausschuss[req.ausschuss]}`);
     if (key === "fachgespraech" && m.rollen[req.rolle]) args.push(`Prüferrolle: ${m.rollen[req.rolle]}`);
     if (String(req.request || "").trim()) args.push(String(req.request).trim());
     const argText = args.join("\n") || "(kein Anliegen angegeben – frag nach, was fehlt)";

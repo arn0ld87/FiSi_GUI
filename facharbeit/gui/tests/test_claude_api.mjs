@@ -216,3 +216,12 @@ test("the connection test refuses redirects too", async () => {
     await assert.rejects(api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" }), /leitet .* weiter/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("Fachgespräch: committee role and examiner role are in the web prompt, so the mode does not ask", async () => {
+  const { runs } = setup();
+  const p = await runs.prompt({ mode: "fachgespraech", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });
+  assert.match(p, /Rolle des Ausschusses: Kunde/);
+  assert.match(p, /Prüferrolle: gemischt/);
+  const none = await runs.prompt({ mode: "review", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });
+  assert.doesNotMatch(none, /Rolle des Ausschusses/);
+});

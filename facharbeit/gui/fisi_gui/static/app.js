@@ -682,8 +682,10 @@ function buildModePane(key) {
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
          h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." })]),
     ...(key === "fachgespraech"
-      ? [segmented("rolle", [["vorschlagen", "Vorschlagen lassen"], ["fachlich", "Fachlich-technisch"], ["wirtschaftlich", "Wirtschaftlich"],
-          ["kritisch", "Kritisch nachhakend"], ["gemischt", "Gemischt"]], "vorschlagen", "Prüferrolle"),
+      ? [segmented("ausschuss", [["keine", "Keine besondere Rolle"], ["kunde", "Kunde"], ["geschaeftsleitung", "Geschäftsleitung"],
+          ["projektteam", "Projektteam / IT-Betrieb"]], "keine", "Rolle des Ausschusses in Deiner Präsentation"),
+         segmented("rolle", [["gemischt", "Gemischt"], ["fachlich", "Fachlich-technisch"], ["wirtschaftlich", "Wirtschaftlich"],
+          ["kritisch", "Kritisch nachhakend"], ["vorschlagen", "Vorschlagen lassen"]], "gemischt", "Prüferrolle"),
          h("p", { class: "field-hint", text: "Nur Texteingabe. Am Ende gibt es Punkte und eine Note als unverbindliche Übungseinschätzung: keine Prognose, kein Bestehen." })]
       : []),
     more(field("Modell", model, { hint: "Leer lassen, wenn Du nichts Bestimmtes brauchst." })));
