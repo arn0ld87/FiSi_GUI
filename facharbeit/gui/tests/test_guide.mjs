@@ -101,6 +101,13 @@ test("Jede Phase hat einen nächsten Schritt oder ist ohne offene Schritte", () 
   assert.ok(!/bestanden|abgabefertig/.test(words), "keine Zusage über das Ergebnis");
 });
 
+test("application TODO findings keep their reported lines and chapter", () => {
+  const text = "## A\n[TODO Preis]\n## B\n???\n";
+  const report = { befunde: [], platzhalter: [{ typ: "TODO", text: "Preis", zeile: 2 }, { typ: "TODO", text: "", zeile: 4 }] };
+  assert.deepEqual(findingsOf(report, text).map(b => [b.regel, b.zeile, b.abschnitt]), [
+    ["platzhalter.offen", 2, "A"], ["platzhalter.offen", 4, "B"],
+  ]);
+});
 test("empty placeholders each keep their own line", () => {
   const text = "# A\n[[OFFEN]]\n\n## B\n[[OFFEN]] und [[OFFEN]]\n## C\n[[OFFEN]]\n";
   const report = { befunde: [], platzhalter: [{ typ: "OFFEN", text: "" }, { typ: "OFFEN", text: "" }, { typ: "OFFEN", text: "" }, { typ: "OFFEN", text: "" }] };
