@@ -14,7 +14,11 @@ export function extractBlock(answer) {
   if (start < 0) return null;
   const level = (lines[start].match(ATX) || [])[1]?.length || 6;
   let end = lines.length;
+  let fenced = false;
   for (let i = start + 1; i < lines.length; i++) {
+    // Headings and rules inside a code fence belong to the block.
+    if (FENCE.test(lines[i])) { fenced = !fenced; continue; }
+    if (fenced) continue;
     const m = lines[i].match(ATX);
     if ((m && m[1].length <= level) || /^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i])) { end = i; break; }
   }

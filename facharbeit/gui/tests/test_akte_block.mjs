@@ -22,6 +22,10 @@ test("accepts the file name in backticks, as real answers write it", () => {
   assert.equal(extractBlock("Text.\n\n## Zum Übernehmen in `projektakte.md`\n\n" + LINES + "\n"), LINES);
   assert.equal(extractBlock("**Zum Übernehmen in `projektakte.md`:**\n" + LINES), LINES);
 });
+test("a heading inside a code fence does not end the block", () => {
+  const inner = "- ANGABE: A\n## KI-Einsatz\n- Stil geprüft";
+  assert.equal(extractBlock("## Zum Übernehmen in projektakte.md\n```markdown\n" + inner + "\n```\n\n## Nächster Schritt\nWeiter."), inner);
+});
 test("a rule ends a block without a heading level", () => {
   assert.equal(extractBlock(`**Zum Übernehmen in projektakte.md**\n${LINES}\n\n---\nFußnote`), LINES);
 });
