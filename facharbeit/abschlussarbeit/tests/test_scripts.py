@@ -227,6 +227,15 @@ class Markdown(unittest.TestCase):
 class CheckAntrag(unittest.TestCase):
     """Befunde, Stufen und Fehlerbehandlung von check_antrag.py (Heuristik, siehe Exit-Code-Vertrag)."""
 
+    def test_antrag_simple_placeholders(self):
+        _, report = antrag_text("Gesamt: 40 Stunden\n[[OFFEN: x]] und [TODO y] und TODO: z\n"
+                                "<!-- [TODO ignored] -->\n")
+        self.assertEqual(report["platzhalter"], [
+            {"typ": "OFFEN", "text": "x", "zeile": 2},
+            {"typ": "TODO", "text": "y", "zeile": 2},
+            {"typ": "TODO", "text": "z", "zeile": 2},
+        ])
+
     def test_listenformat_fehler(self):
         code, r = antrag(FIX / "antrag-listenformat-fehler.md")
         text = befund_text(r)
@@ -1011,6 +1020,34 @@ class AuditBefunde(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(out.is_file())
 
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_pdf_column_widths_follow_content(self):
+        # A long row should not widen the number column (#92).
+        def positions(table):
+            with tempfile.TemporaryDirectory() as d:
+                src = Path(d) / "doku.md"
+                src.write_text("# 1 Titel\n\n" + table + "\n", encoding="utf-8")
+                pdf = Path(d) / "doku.pdf"
+                r = export(src, "pdf", pdf)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                bbox = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True).stdout
+                return {m.group(2): float(m.group(1)) for m in
+                        re.finditer(r'xMin="([\d.]+)"[^>]*>(Nr\.|Test|Erwartet|Ergebnis)<', bbox)}
+        short = "| Nr. | Test | Erwartet | Ergebnis |\n|---|---|---|---|\n| 1 | Ping | ok | bestanden |\n"
+        long_table = short + "| 2 | DHCP-Lease erhalten | Adresse aus Pool | bestanden, Anmerkung zur Konfiguration |\n"
+        self.assertGreater(max(len(z) for z in long_table.splitlines()), 72)
+        padded = short.replace("Ping", "Ping" + " " * 60)
+        self.assertEqual(positions(short), positions(padded))
+        x = positions(long_table)
+        self.assertEqual(sorted(x), ["Ergebnis", "Erwartet", "Nr.", "Test"])
+        # The number column should be narrower than half the test column.
+        self.assertLess(x["Test"] - x["Nr."], 0.5 * (x["Erwartet"] - x["Test"]), x)
+        explicit = positions(long_table.replace("|---|---|---|---|", "|--------|----|----|----|"))
+        self.assertGreater(explicit["Test"] - explicit["Nr."], explicit["Erwartet"] - explicit["Test"])
+        # A long identifier must not squeeze the other columns down to single letters.
+        token = positions(long_table + "| 3 | " + "a" * 250 + " | ok | ok |\n")
+        self.assertGreater(token["Ergebnis"] - token["Erwartet"], 60)
+
     def test_export_bildpruefung_ignoriert_urls_code_und_kommentare(self):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "x.md"
@@ -1128,12 +1165,30 @@ class RedteamSkripte(unittest.TestCase):
         _, r = doc_text("# 1 Test\n\n`Code` und danach TODO: echt\n")
         self.assertEqual(len(funde(r, "platzhalter.offen")), 1)
 
+    def test_markers_after_page_break_keep_their_lines(self):
+        _, report = doc_text("Text\f???\n[TODO Betrag]\n")
+        self.assertEqual(zeilen(report, "platzhalter.offen"), [2, 3])
+
+    def test_todo_in_code_and_links(self):
+        text = ("# 1 Test\n\n[TODO](https://example.org)\n- [ ] Aufgabe\n"
+                "```\nTODO: ??? [TODO: Ort]\n```\n"
+                "`TODO: ???` und `[TODO]`\n[TODO Preis ???] und [[OFFEN: ???]]\n")
+        code, r = doc_text(text, "--strict")
+        self.assertEqual(code, 1)
+        self.assertEqual([(b["zeile"], b["befund"].strip()) for b in funde(r, "platzhalter.offen")], [
+            (6, "[[TODO]] Ort"), (8, "[[TODO]]"),
+            (9, "[[TODO]] Preis ???"), (9, "[[OFFEN]] ???"),
+        ])
+
     def test_offene_platzhalter_schreibweisen(self):
-        # Issue #83: auch [TODO …], TODO: und XXX/??? zählen; Codeblöcke und Prosa-Wörter nicht.
+        # Issue #83: X runs may redact customer data.
         _, r = doc_text("# 1 Test\n\nText [[OFFEN: x]] und [TODO y] und TODO: z\n")
         self.assertEqual(len(funde(r, "platzhalter.offen")), 3, r["befunde"])
-        _, r = doc_text("# 1 Test\n\nHier fehlt XXX noch.\n\nOffen ???\n\nWirklich?? Nein.\n")
-        self.assertEqual(zeilen(r, "platzhalter.offen"), [3, 5])
+        _, r = doc_text("# 1 Test\n\nFirma XXX, ID XXXXXXXX.\n\nOffen ???\n\nWirklich?? Nein.\n")
+        self.assertEqual(zeilen(r, "platzhalter.offen"), [5])
+        self.assertEqual(funde(r, "platzhalter.offen")[0]["daten"]["typ"], "TODO")
+        _, r = antrag_text("Gesamt: 40 Stunden\nFirma XXX, ID XXXXXXXX.\nOffen ????\n")
+        self.assertEqual(r["platzhalter"], [{"typ": "TODO", "text": "", "zeile": 3}])
         harmlos = ("# 1 Test\n\nDas Muster `TODO: x` steht im Text. XXXL ist eine Größe, Xxx auch, und MAXXX ebenso. "
                    "Wirklich??\n\n```\n# TODO: im Code ???\nXXX\n```\n\nDas Todo-System und todo bleiben ohne Befund.\n")
         _, r = doc_text(harmlos)

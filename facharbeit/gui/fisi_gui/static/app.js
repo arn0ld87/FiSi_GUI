@@ -1,4 +1,4 @@
-import { FileExistsError, SkippedEntriesError, loadBackend } from "./backend/backend.js";
+import { FileExistsError, SkippedEntriesError, loadBackend, offered } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
 import { projectProfile } from "./guide/profil.js";
@@ -143,16 +143,6 @@ const TOOLS = [
   ["pdfinfo", "pdfinfo", "Antrag und Nachweisblatt in die Abgabe-PDF einbinden."],
   ["mmdc", "mermaid-cli", "Mermaid-Diagramme beim Export zeichnen."],
 ];
-
-// The catalogue reduced to what this backend can run; phases left without a tool disappear.
-function offered(info) {
-  const actions = info.actions.filter(a => backend.can.actions.includes(a.key));
-  const modes = backend.can.ai ? info.modes : [];
-  const known = (keys, list) => keys.filter(k => list.some(x => x.key === k));
-  const phases = info.phases.map(p => ({ ...p, actions: known(p.actions, actions), modes: known(p.modes, modes) }))
-    .filter(p => p.actions.length || p.modes.length || backend.can.guide);
-  return { ...info, actions, modes, phases };
-}
 
 const mode = key => state.info.modes.find(m => m.key === key);
 const action = key => state.info.actions.find(a => a.key === key);
@@ -1167,7 +1157,7 @@ function claudeSettings() {
   const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
     placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "sk-ant-…" });
   const model = input("model", { value: saved?.model || "", placeholder: "z. B. claude-opus-5-5", autocapitalize: "off", spellcheck: "false" });
-  const apply = async () => { state.info = offered(await backend.state()); renderChrome(); };
+  const apply = async () => { state.info = offered(await backend.state(), backend.can); renderChrome(); };
   const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
     key: key.value.trim(), model: model.value });   // empty: the backend keeps the stored key, but only for the same server
   const form = h("form", { class: "form", novalidate: true }, format,
@@ -1230,7 +1220,7 @@ function viewSetup() {
     ev.preventDefault();
     submit.disabled = true;
     try {
-      state.info = offered(await backend.setProject(path.value.trim()));
+      state.info = offered(await backend.setProject(path.value.trim()), backend.can);
       guide?.reset();                                       // progress of the old project must not be shown or saved
       state.markers.clear();
       state.panes.clear();                                  // old results belong to the old project
@@ -1452,7 +1442,7 @@ function bindChrome() {
 (async function init() {
   try {
     backend = await loadBackend();
-    state.info = offered(await backend.state());
+    state.info = offered(await backend.state(), backend.can);
     if (backend.can.guide) {
       guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,
         openTool, go, claudeStatusLine, rerender: () => go(state.view) });
