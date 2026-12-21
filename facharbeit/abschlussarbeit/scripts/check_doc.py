@@ -210,8 +210,9 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
 
     # Platzhalter (auch in Code relevant)
-    for p in dok.platzhalter:
-        add("platzhalter.offen", p.zeile, f"[[{p.typ}]] {p.text[:100]}", "strict", typ=p.typ)
+    for p in dok.offene_stellen:
+        marke = f"[[{p.typ}]]" if p.typ in {"OFFEN", "NACHWEIS", "QUELLE", "PRÜFEN"} else p.typ
+        add("platzhalter.offen", p.zeile, f"{marke} {p.text[:100]}", "strict", typ=p.typ)
 
     # Geheimnisse und öffentliche IPs
     geheim: list[tuple[int, str, str]] = []

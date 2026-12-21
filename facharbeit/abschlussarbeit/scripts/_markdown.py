@@ -102,6 +102,11 @@ def ersetze_kommentare(text: str, ersatz) -> str:
 # und backtrackt bei „[[OFFEN“ plus vielen Leerzeichen kubisch; er wird in Python abgetrennt.
 PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)([^\]]{0,1000})\]\]")
 TRENNER_RE = re.compile(r"\s*:?\s*")
+# Übliche Anfängerschreibweisen offener Stellen: „[TODO …]“, „TODO: …“, „XXX“, „???“. Nur großgeschrieben,
+# „XXX“ nur als eigenes Wort („XXXL“ nicht). Gesucht wird zeilenweise, Länge begrenzt (linear).
+EINFACH_RE = re.compile(r"(?<!\[)\[TODO\b(?P<a>[^\]\n]{0,1000})\]|(?<![\w\[])TODO\s*:(?P<b>[^\n]{0,200})"
+                        r"|(?<!\w)(?P<x>X{3,})(?!\w)|(?P<q>\?{3,})")
+INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
 # Nur Leerraum, „:“, „-“ und „|“, mindestens ein Zeichen (ohne verschachtelte Wiederholungen: linear).
 TRENNZEILE_RE = re.compile(r"[\s:\-|]+")
 EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
@@ -235,6 +240,20 @@ class Dokument:
         return [Platzhalter(self.zeile_von(m.start()), m.group(1).replace("PRUEFEN", "PRÜFEN"),
                             m.group(2)[TRENNER_RE.match(m.group(2)).end():].strip())
                 for m in PLACEHOLDER_RE.finditer(self.text)]
+
+    @cached_property
+    def offene_stellen(self) -> list[Platzhalter]:
+        """platzhalter plus einfache Schreibweisen (TODO, XXX, ???); nicht in Codeblöcken und Inline-Code."""
+        extra = []
+        for z in self.zeilen:
+            if z.code:
+                continue
+            text = INLINE_CODE_RE.sub(lambda m: " " * len(m.group()), z.text)
+            for m in EINFACH_RE.finditer(text):
+                typ = "TODO" if m.group("a") is not None or m.group("b") is not None else ("XXX" if m.group("x") else "???")
+                rest = (m.group("a") or m.group("b") or "").strip().lstrip(":").strip()
+                extra.append(Platzhalter(z.nr, typ, rest))
+        return sorted([*self.platzhalter, *extra], key=lambda p: p.zeile)
 
     def _mit_text(self, text: str) -> "Dokument":
         return replace(self, text=text)

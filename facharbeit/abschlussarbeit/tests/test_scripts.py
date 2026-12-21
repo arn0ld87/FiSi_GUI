@@ -1016,6 +1016,17 @@ class RedteamSkripte(unittest.TestCase):
         unklar = tab.replace("| 30 |", "| hoch |").replace("@@", "460")
         self.assertEqual([x["daten"]["spalte"] for x in self._summen(unklar)], ["Gewicht"])
 
+    def test_offene_platzhalter_schreibweisen(self):
+        # Issue #83: auch [TODO …], TODO: und XXX/??? zählen; Codeblöcke und Prosa-Wörter nicht.
+        _, r = doc_text("# 1 Test\n\nText [[OFFEN: x]] und [TODO y] und TODO: z\n")
+        self.assertEqual(len(funde(r, "platzhalter.offen")), 3, r["befunde"])
+        _, r = doc_text("# 1 Test\n\nHier fehlt XXX noch.\n\nOffen ???\n\nWirklich?? Nein.\n")
+        self.assertEqual(zeilen(r, "platzhalter.offen"), [3, 5])
+        harmlos = ("# 1 Test\n\nDas Muster `TODO: x` steht im Text. XXXL ist eine Größe, Xxx auch, und MAXXX ebenso. "
+                   "Wirklich??\n\n```\n# TODO: im Code ???\nXXX\n```\n\nDas Todo-System und todo bleiben ohne Befund.\n")
+        _, r = doc_text(harmlos)
+        self.assertEqual(funde(r, "platzhalter.offen"), [], r["befunde"])
+
     # --- check_doc.py: Absätze ohne prüfbaren Beleg (Stilprüfung) ------------------------
     def test_absatz_ohne_beleg(self):
         leer = ("Ceph ist ein verteiltes Speichersystem, das von der Virtualisierungsplattform direkt auf den Knoten "
