@@ -352,6 +352,40 @@ class HistoryStore(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.base = Path(tmp.name).resolve()
 
+    def test_history_limits(self):
+        from fisi_gui.history import capped, encode, summary
+        base = {"art": "claude", "id": "1", "zeit": "now"}
+        last = {"kind": "text", "text": "Ende"}
+        for case in json.loads(Path(__file__).with_name("history.json").read_text(encoding="utf-8")):
+            first = {"kind": "user", "text": ""}
+            entry = {**base, "events": [first, last]}
+            n, rest = divmod(case["bytes"] - len(encode(entry).encode()), len(encode(case["char"]).encode()) - 2)
+            first["text"] = case["char"] * n + "x" * rest
+            self.assertEqual(len(encode(entry).encode()), case["bytes"])
+            saved = capped(entry)
+            self.assertEqual(saved, {**base, "truncated": True, "events": [last]} if case["cut"] else entry)
+            self.assertEqual(summary(saved), base)
+            self.assertEqual(capped(saved), saved)
+
+    def test_cli_result_keeps_visible_answer(self):
+        from fisi_gui.history import capped, encode, size
+        self.assertEqual(encode([1.0, 0.000001, 1e-7, -0.0]), "[1,0.000001,1e-7,0]")
+        text = "a" * 450000 + "Ende"
+        entry = capped({"art": "claude", "events": [{"kind": "text", "text": text},
+                                                    {"kind": "result", "text": text, "cost_usd": 1.0}]})
+        self.assertEqual(size(entry), 400000)
+        self.assertTrue(entry["events"][0]["text"].endswith("Ende"))
+        self.assertEqual(entry["events"][1]["text"], "")
+
+    def test_followup_limit(self):
+        history = runner.History(self.base)
+        entry = history.add({"art": "claude", "events": [{"kind": "user", "text": "alt"}]})
+        self.assertTrue(history.extend(entry["id"], [{"kind": "text", "text": "😀" * 110000 + "Ende"}]))
+        saved = history.get(entry["id"])
+        self.assertTrue(saved["truncated"])
+        self.assertTrue(saved["events"][0]["text"].endswith("Ende"))
+        self.assertLessEqual(len((self.base / runner.HISTORY_DIR / runner.HISTORY_FILE).read_bytes()), 400001)
+
     def test_parallel_runs_are_all_stored(self):
         state = server.AppState(SKILL, self.base, "tok")
         start = threading.Barrier(8)
@@ -383,11 +417,20 @@ class HistoryStore(unittest.TestCase):
 
     def test_large_entry_stays_readable(self):
         history = runner.History(self.base)
+        report = {"befunde": [{"regel": "x.y", "befund": "ä" * 1000}] * 100}
+        entry = history.add({"label": "groß", "result": {"exit_code": 1, "stdout": "x" * 500_000, "report": report}})
+        stored = history.get(entry["id"])
+        self.assertEqual(stored["result"]["report"], report)
+        self.assertEqual(stored["result"]["stdout"], "")
+
+    def test_oversized_report_is_marked(self):
+        history = runner.History(self.base)
         report = {"befunde": [{"regel": "x.y", "befund": "ä" * 1000}] * 900}
         entry = history.add({"label": "groß", "result": {"exit_code": 1, "stdout": "x" * 500_000, "report": report}})
         stored = history.get(entry["id"])
-        self.assertIsNotNone(stored)
-        self.assertEqual(stored["result"]["report"], report)
+        self.assertTrue(stored["reportOmitted"])
+        self.assertNotIn("report", stored["result"])
+        self.assertLessEqual(history.path.stat().st_size, 400001)
         self.assertEqual(stored["result"]["stdout"], "")
 
     def test_linked_history_folder_is_left_alone(self):

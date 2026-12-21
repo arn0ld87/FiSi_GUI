@@ -22,6 +22,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
+from . import history
+
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
                      build_script_env, history_entry, profiles, resolve_in, script_summary, skill_version)
@@ -159,7 +161,7 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
 HISTORY_DIR = ".fisi-verlauf"
 HISTORY_FILE = "verlauf.jsonl"
 HISTORY_LIMIT = 200       # entries kept
-HISTORY_ENTRY_MAX = 400_000  # bytes per entry; larger results are stored without their raw output
+
 
 
 def own_file(project_dir: Path, name: str) -> Path:
@@ -216,20 +218,13 @@ class History:
 
     def add(self, entry: dict) -> dict:
         entry = {"id": uuid.uuid4().hex[:12], "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), **entry}
-        line = json.dumps(entry, ensure_ascii=False)
-        if len(line.encode()) > HISTORY_ENTRY_MAX:
-            slim = dict(entry)
-            result = dict(slim.get("result") or {})
-            result.update(stdout="", stderr="(Rohausgabe zu groß für den Verlauf)")
-            slim["result"] = result
-            slim["events"] = [e for e in slim.get("events", []) if e.get("kind") != "tool"][-40:]
-            line = json.dumps(slim, ensure_ascii=False)
-            entry = slim
+        entry = history.capped(entry)
+        line = history.encode(entry)
         with self._lock:
             entries = self._read()[-(HISTORY_LIMIT - 1):]
             try:
                 self.path.parent.mkdir(exist_ok=True)
-                self._write([json.dumps(old, ensure_ascii=False) for old in entries] + [line])
+                self._write([history.encode(old) for old in entries] + [line])
             except OSError:
                 pass  # a read-only project folder must not break the run itself
         return entry
@@ -238,22 +233,22 @@ class History:
         """Append the events of a follow-up turn to a stored conversation."""
         with self._lock:
             entries = self._read()
-            for entry in entries:
+            for index, entry in enumerate(entries):
                 if entry.get("id") == entry_id:
                     entry["events"] = (entry.get("events") or []) + events
                     entry.update(fields)
+                    entries[index] = history.capped(entry)
                     break
             else:
                 return False
             try:
-                self._write([json.dumps(entry, ensure_ascii=False) for entry in entries])
+                self._write([history.encode(entry) for entry in entries])
             except OSError:
                 return False
         return True
 
     def summaries(self) -> list[dict]:
-        keys = ("id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz")
-        return [{k: e.get(k) for k in keys} for e in reversed(self._read())]
+        return [history.summary(e) for e in reversed(self._read())]
 
     def get(self, entry_id: str) -> dict | None:
         return next((e for e in self._read() if e.get("id") == entry_id), None)
