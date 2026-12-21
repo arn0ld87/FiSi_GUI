@@ -6,9 +6,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, plan, termine } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportGate, plan, termine } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
-import { chapters, compare, findingsOf, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
+import { chapters, compare, findingKey, findingsOf, fingerprint, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..");
@@ -311,6 +311,30 @@ test("Anforderungen: Geschwister-Gruppen wie Muss, Soll, Kann zählen alle", () 
   assert.deepEqual(anforderungenAus("## Ziele\n\n### Muss-Anforderungen\n- m1\n\n### Kann\n- k1\n"), ["m1", "k1"]);
   // a nested aims heading or a topic in between does not end the enclosing section either
   assert.deepEqual(anforderungenAus("## Projektziel\n\n### Qualitative Ziele\n- q1\n\n### Alternativen\n- a1\n\n### Kann\n- k1\n\n## Zeitplan\n\n### Muss\n- x\n"), ["q1", "k1"]);
+});
+
+test("export asks before writing a file with open findings (#93)", () => {
+  const text = "# 1 Test\n\nText [[OFFEN: Ort]]\n";
+  const hash = fingerprint(text);
+  const fehler = { regel: "rechnen.summe", befund: "Summe 10, berechnet 12", zeile: 3, stelle: "", gewicht: "strict", stufe: "" };
+  const hinweis = { regel: "stil.passiv", befund: "Passiv", zeile: 4, stelle: "", gewicht: "hinweis", stufe: "" };
+  const progress = emptyProgress();
+  // never checked: neither a run of this file nor of any other
+  assert.deepEqual(exportGate(progress, "doku.md", hash), { art: "ungeprueft" });
+  progress.laeufe.doku = { datei: "doku.md", hash, zeit: "2026-12-21T08:00:00.000Z", befunde: [fehler, hinweis] };
+  assert.deepEqual(exportGate(progress, "anderes.md", hash), { art: "ungeprueft" });
+  assert.deepEqual(exportGate(progress, "doku.md", hash), { art: "offen", anzahl: 2, zeit: "2026-12-21T08:00:00.000Z" });
+  // a hint the learner has hidden is no longer open
+  progress.ausgeblendet[findingKey(hinweis)] = true;
+  assert.equal(exportGate(progress, "doku.md", hash).anzahl, 1);
+  // the file changed after the check: the old result says nothing about it
+  assert.deepEqual(exportGate(progress, "doku.md", fingerprint(text + "mehr\n")), { art: "geaendert", anzahl: 1, zeit: "2026-12-21T08:00:00.000Z" });
+  // checked, unchanged, nothing open: no question
+  progress.laeufe.doku.befunde = [];
+  assert.equal(exportGate(progress, "doku.md", hash), null);
+  // the application counts as well when it is the file to export
+  progress.laeufe.antrag = { datei: "antrag.md", hash, zeit: "2026-12-21T09:00:00.000Z", befunde: [fehler] };
+  assert.equal(exportGate(progress, "antrag.md", hash).art, "offen");
 });
 
 for (const [name, fn] of tests) {

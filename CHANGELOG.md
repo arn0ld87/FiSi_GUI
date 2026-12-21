@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Export (lokale Version und Desktop-App): Vor dem Export zeigt die Oberfläche, was die letzte Prüfung der Datei sagt: wie viele Befunde noch offen sind, ob die Datei seither geändert wurde oder ob kein Prüfergebnis vorliegt. Exportiert wird dann erst nach „Trotzdem exportieren“; „Erst prüfen“ führt zur Dokumentprüfung. Ohne offene Befunde läuft der Export wie bisher (#93).
 - PDF-Prüfung: `[[NACHWEIS …]]`, `[[QUELLE …]]`, `[[PRÜFEN …]]` und `[[OFFEN]]` ohne Doppelpunkt gelten im PDF jetzt als offener Platzhalter; bisher fiel nur `[[OFFEN: …]]` auf. Schwärzungen wie `XXX` meldet die PDF-Prüfung nicht mehr, passend zur Dokumentprüfung (#93).
 - Platzhalter: `[[TODO]]` und `[[TODO: …]]` in doppelten Klammern zählen jetzt als offene Stelle und werden in der Vorschau markiert. Die Befunde nennen offene Stellen in dieser Schreibweise, erkannt wurde sie bisher nicht.
 - Web-Version: Die Seite sendet jetzt `Cache-Control: private, no-cache, no-transform`. Ohne `private` gab Cloudflare Skripten und Stylesheets vier Stunden Lebensdauer im Browser, der dann nach einem Rollout alte und neue Module mischte (#12).

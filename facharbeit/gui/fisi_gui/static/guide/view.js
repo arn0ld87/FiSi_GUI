@@ -1,7 +1,7 @@
 // Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportGate, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
 import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 
@@ -404,11 +404,17 @@ export function createGuide(ui) {
     return box;
   }
 
+  /** Before an export: what the last check of this file says. null: nothing to ask. */
+  async function exportCheck(file) {
+    await load();
+    return exportGate(progress, file, fingerprint(await text(file)));
+  }
+
   async function exportProject() {
     const url = URL.createObjectURL(new Blob([await backend.exportProject()], { type: "application/json" }));
     h("a", { href: url, download: `fisi-projekt-${new Date().toISOString().slice(0, 10)}.json` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  return { viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportProject, reset, load };
+  return { viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportCheck, exportProject, reset, load };
 }
