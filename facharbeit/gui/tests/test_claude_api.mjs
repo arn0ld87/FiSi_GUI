@@ -239,3 +239,29 @@ test("the connection test refuses redirects too", async () => {
     await assert.rejects(api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" }), /leitet .* weiter/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("OpenAI-compatible connection test sends no token limit (#79)", async () => {
+  const realFetch = globalThis.fetch;
+  let sent = null;
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ model: "m" }), { status: 200 }); };
+  try {
+    await api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" });
+    assert.equal(sent.model, "m");
+    assert.ok(!("max_tokens" in sent) && !("max_completion_tokens" in sent));
+    await api.testSettings({ format: "anthropic", endpoint: "https://router.example", key: "test-key", model: "m" });
+    assert.ok(sent.max_tokens > 0, "Anthropic requires max_tokens");
+  } finally { globalThis.fetch = realFetch; }
+});
+
+test("a 404 about the model names the model, a plain 404 keeps the address hint (#80)", async () => {
+  const realFetch = globalThis.fetch;
+  const s = { format: "openai", endpoint: "https://api.openai.com/v1", key: "test-key", model: "gpt-nope" };
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "The model `gpt-nope` does not exist or you do not have access to it.", code: "model_not_found" } }), { status: 404 });
+    await assert.rejects(api.testSettings(s), e => /Modell/.test(e.message) && e.message.includes("gpt-nope") && !/keine Chat-Completions/.test(e.message));
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "nope", code: "model_not_found" } }), { status: 404 });
+    await assert.rejects(api.testSettings(s), e => /Modell/.test(e.message) && e.message.includes("gpt-nope"));
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "not found" } }), { status: 404 });
+    await assert.rejects(api.testSettings(s), /keine Chat-Completions.*404/);
+  } finally { globalThis.fetch = realFetch; }
+});
