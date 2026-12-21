@@ -10,7 +10,7 @@ function fmt(s) {
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
     .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>");
   if (!text.includes("]")) return text;
-  return text.replace(/\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN)(?::([^\]]{0,1000}))?\]\]|(?<!\[)\[(TODO(?=[\s:\]])[^\]\n]{0,1000})\](?!\()/g,
+  return text.replace(/\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|TODO)(?::([^\]]{0,1000}))?\]\]|(?<!\[)\[(TODO(?=[\s:\]])[^\]\n]{0,1000})\](?!\()/g,
     (_, kind, rest, todo) => `<mark class="marker">${todo || kind}${rest ? ":" + rest : ""}</mark>`);
 }
 
