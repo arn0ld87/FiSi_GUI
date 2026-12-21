@@ -125,7 +125,7 @@ export function createBackend() {
     material: async () => (aiMaterial ??= await (await getStatic("ai.json")).json()),
     fileText: async path => (await store.getFile(path))?.text ?? null,
     history: {
-      add: async entry => store.addHistory({ ...entry, label: (await appState()).modes.find(m => m.key === entry.key)?.label || "Claude" }),
+      add: async entry => store.addHistory({ ...entry, label: (await appState()).modes.find(m => m.key === entry.key)?.label || "KI" }),
       update: store.updateHistory,
       get: store.getHistory,
     },
@@ -140,13 +140,15 @@ export function createBackend() {
       setupSub: "Dateien hinzufügen, herunterladen und löschen",
       noFiles: "Noch keine Datei hinzugefügt",
       runsWhere: "Läuft in Deinem Browser. Deine Datei verlässt dieses Gerät nicht.",
-      noClaude: "Claude ist noch nicht eingerichtet: Endpunkt und API-Key unter „Deine Dateien“. Prompts lassen sich kopieren.",
-      noClaudeResume: "Zum Fortsetzen muss Claude unter „Deine Dateien“ eingerichtet sein.",
+      aiName: "KI",
+      aiSubject: "Die KI",
+      noClaude: "Die KI ist noch nicht eingerichtet: Endpunkt und API-Key unter „Deine Dateien“. Prompts lassen sich kopieren.",
+      noClaudeResume: "Zum Fortsetzen muss die KI unter „Deine Dateien“ eingerichtet sein.",
       templateLede: "Vorlage zum Ausfüllen. Du arbeitest immer in einer Kopie, die Vorlage selbst bleibt unverändert.",
       templateHint: "Unter diesem Namen erscheint die Kopie bei Deinen Dateien.",
       templateCopy: "Als eigene Datei anlegen",
       templateDone: "Unter „Deine Dateien“ kannst Du sie herunterladen, in einem Texteditor ausfüllen und wieder hinzufügen.",
-      historyWhere: "Jede Prüfung wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
+      historyWhere: "Jede Prüfung und jedes KI-Gespräch wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
     },
     state: async () => {
       const ai = claude.getSettings();
