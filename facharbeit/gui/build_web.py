@@ -189,7 +189,7 @@ class Preview(SimpleHTTPRequestHandler):
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description="Web-Version der FISI-Oberfläche als statische Dateien schreiben")
+    ap = argparse.ArgumentParser(description="Web-Version von FISI-GUI als statische Dateien schreiben")
     ap.add_argument("--out", type=Path, default=BUILD / "web", help="Zielordner (Standard: build/web)")
     ap.add_argument("--pyodide", type=Path, help=f"Ordner mit Pyodide {PYODIDE_VERSION} statt Download")
     ap.add_argument("--pdfjs", type=Path, help=f"Ordner mit pdf.js {PDFJS_VERSION} statt Download")

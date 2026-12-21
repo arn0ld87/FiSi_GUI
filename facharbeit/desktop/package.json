@@ -2,7 +2,7 @@
   "name": "fisi-desktop",
   "private": true,
   "version": "0.3.0",
-  "description": "Desktop app of the FISI Skill Tool: the web version packed with Tauri 2",
+  "description": "Desktop app of FISI-GUI: the web version packed with Tauri 2",
   "scripts": {
     "tauri": "tauri"
   },

@@ -1,4 +1,4 @@
-# Web version of FiSi_GUI as a static site behind nginx.
+# Web version of FISI-GUI as a static site behind nginx.
 # Build from the repository root:  docker build -f deploy/web/Dockerfile -t fisi-web .
 # The context is limited by deploy/web/Dockerfile.dockerignore to the GUI and the skill.
 

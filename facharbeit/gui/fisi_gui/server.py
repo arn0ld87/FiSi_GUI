@@ -363,7 +363,7 @@ def main(argv: list[str] | None = None) -> int:
     state = AppState(skill, project, secrets.token_urlsafe(24))
     httpd = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state))
     url = f"http://127.0.0.1:{httpd.server_address[1]}/#t={state.token}"
-    print(f"FISI-Oberfläche läuft: {url}\nSkill: {skill}\nProjekt: {project}\nBeenden mit Strg+C.")
+    print(f"FISI-GUI läuft: {url}\nSkill: {skill}\nProjekt: {project}\nBeenden mit Strg+C.")
     if not args.no_browser:
         threading.Timer(0.3, webbrowser.open, args=(url,)).start()
     # A closed terminal or a plain kill must also reach the cleanup below.

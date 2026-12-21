@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "FISI Skill Tool",
+  "productName": "FISI-GUI",
   "version": "0.3.0",
   "identifier": "dev.alex-schneider.fisi",
   "build": {
@@ -12,7 +12,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "FISI Skill Tool",
+        "title": "FISI-GUI",
         "width": 1280,
         "height": 860,
         "minWidth": 380,

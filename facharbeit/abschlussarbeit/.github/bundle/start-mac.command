@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Startet die FISI-Oberfläche (macOS, per Doppelklick).
+# Startet die FISI-GUI (macOS, per Doppelklick).
 # Aufruf: ./start-mac.command [Projektordner] [weitere Optionen für die Oberfläche]
 #   Ohne Projektordner wird "mein-projekt" neben dieser Datei benutzt (und angelegt).
 #   Weitere Optionen gehen unverändert an gui/fisi-gui.py, z. B. --port 8765 oder --no-browser.
@@ -38,5 +38,5 @@ extra=()
 [[ "${FISI_NO_BROWSER:-}" =~ ^(1|true|yes|ja|on)$ ]] && extra+=(--no-browser)
 
 export PYTHONUNBUFFERED=1   # Adresse sofort ausgeben, auch wenn die Ausgabe umgeleitet wird
-echo "Starte die FISI-Oberfläche. Dieses Fenster offen lassen. Beenden mit Strg+C."
+echo "Starte die FISI-GUI. Dieses Fenster offen lassen. Beenden mit Strg+C."
 exec "$py" gui/fisi-gui.py --project "$project" ${extra[@]+"${extra[@]}"} "$@"

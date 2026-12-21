@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the FISI GUI: python3 gui/fisi-gui.py [--project DIR]"""
+"""Start the FISI-GUI: python3 gui/fisi-gui.py [--project DIR]"""
 import sys
 from pathlib import Path
 

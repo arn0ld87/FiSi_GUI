@@ -151,7 +151,7 @@ mod local {
 
         std::thread::spawn(move || {
             let mut lines = BufReader::new(stdout).lines();
-            // First line: "FISI-Oberfläche läuft: http://127.0.0.1:PORT/#t=TOKEN"
+            // First line: "FISI-GUI läuft: http://127.0.0.1:PORT/#t=TOKEN"
             let url = lines.next().and_then(|l| l.ok()).and_then(|l| {
                 let start = l.find("http://127.0.0.1:")?;
                 Url::parse(l[start..].trim()).ok()

@@ -118,7 +118,7 @@ macOS schützt dich vor Dateien aus dem Internet (dieser Schutz heißt Gatekeepe
 Öffne das Terminal, tippe `chmod +x ` (mit Leerzeichen am Ende), ziehe die Datei `start-mac.command` in das Terminal-Fenster und drücke Enter. Danach geht der Doppelklick.
 
 **Der Browser öffnet sich nicht**
-Im Terminal-Fenster steht eine Zeile wie `FISI-Oberfläche läuft: http://127.0.0.1:50123/#t=...`. Kopiere die ganze Adresse ab `http` in die Adresszeile deines Browsers. Der Teil hinter `#t=` gehört dazu, ohne ihn verweigert die Oberfläche den Zugriff.
+Im Terminal-Fenster steht eine Zeile wie `FISI-GUI läuft: http://127.0.0.1:50123/#t=...`. Kopiere die ganze Adresse ab `http` in die Adresszeile deines Browsers. Der Teil hinter `#t=` gehört dazu, ohne ihn verweigert die Oberfläche den Zugriff.
 
 **Die Seite zeigt nach einem Neustart einen Fehler**
 Bei jedem Start gilt eine neue Adresse. Alte Browser-Tabs funktionieren dann nicht mehr. Nimm die Adresse aus dem aktuellen Terminal-Fenster.

@@ -50,7 +50,7 @@ jobs:
           tauriScript: npx tauri
           args: ${{ matrix.args }}
           tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-          releaseName: "FISI Skill Tool ${{ github.ref_name }} (unsigniert)"
+          releaseName: "FISI-GUI ${{ github.ref_name }} (unsigniert)"
           releaseBody: |
             Unsignierte Testversion. Beim ersten Start warnen macOS und Windows.
             macOS: App einmal starten, dann unter Systemeinstellungen, „Datenschutz & Sicherheit“ auf „Dennoch öffnen“ klicken (bis macOS 14 reicht Rechtsklick auf die App, „Öffnen“). Windows: „Weitere Informationen“, „Trotzdem ausführen“.

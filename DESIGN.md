@@ -1,5 +1,5 @@
 ---
-name: FISI Abschlussarbeit – Systemwerk
+name: FISI-GUI – Systemwerk
 description: Oberfläche im Designsystem „Systemwerk" von alex-schneider.dev – dunkel, technisch, eckig; prüft, ohne zu bescheinigen.
 source: arn0ld87/alexle135.de, src/styles/systemwerk.css und src/styles/v2-theme.css
 ---

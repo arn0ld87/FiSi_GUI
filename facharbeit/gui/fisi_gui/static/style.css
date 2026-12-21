@@ -1,4 +1,4 @@
-/* FISI Abschlussarbeit in the "Systemwerk" look of alex-schneider.dev:
+/* FISI-GUI in the "Systemwerk" look of alex-schneider.dev:
    dark, technical, square. Ice blue (--accent) marks action, link and focus only,
    never decoration. Tokens first, then shell, controls, views.
    Fonts: Archivo and Geist Mono (SIL OFL 1.1, licences in fonts/). */
@@ -134,7 +134,7 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
   border-right: 1px solid var(--line);
 }
 .brand { padding: 18px var(--s-4) var(--s-3); display: flex; align-items: center; gap: var(--s-2); }
-.brand-mark { width: 22px; height: 22px; flex: none; display: block; outline: 1px solid var(--line); }
+.brand-mark { width: 22px; height: 22px; flex: none; display: block; }
 .brand-name { font-size: var(--fs-15); font-weight: 600; font-stretch: var(--stretch-title); letter-spacing: -0.015em; }
 .brand-version { font-size: var(--fs-11); color: var(--side-muted); }
 .side-nav { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--s-2) var(--s-3); }
@@ -173,6 +173,9 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 .project-text { display: grid; min-width: 0; }
 .project-label { font-size: var(--fs-11); color: var(--side-muted); }
 .project-name { font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-legal { display: flex; gap: var(--s-3); margin: 0 var(--s-4) var(--s-2); font-size: var(--fs-11); }
+.side-legal a { display: inline-block; padding-block: 4px; color: var(--side-muted); }
+.side-legal a:hover { color: var(--side-text); }
 .scrim { display: none; }
 
 .toolbar {
