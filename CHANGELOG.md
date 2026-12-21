@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version, KI-Anbindung: Das Feld für den Schlüssel zeigte als Beispiel `sk-ant-…`, obwohl „OpenAI-kompatibel“ vorbelegt ist. Dort steht jetzt ein neutraler Hinweis.
+
 ## [0.3.0] – 2026-12-21
 
 - Export (lokale Version und Desktop-App): Vor dem Export zeigt die Oberfläche, was die letzte Prüfung der Datei sagt: wie viele Befunde noch offen sind, ob die Datei seither geändert wurde oder ob kein Prüfergebnis vorliegt. Exportiert wird dann erst nach „Trotzdem exportieren“; „Erst prüfen“ führt zur Dokumentprüfung. Ohne offene Befunde läuft der Export wie bisher (#93).

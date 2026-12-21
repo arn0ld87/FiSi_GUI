@@ -1179,7 +1179,7 @@ function claudeSettings() {
   const endpoint = input("endpoint", { value: saved?.endpoint || "", type: "url", inputmode: "url",
     placeholder: "https://mein-server.example/v1", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
   const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
-    placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "sk-ant-…" });
+    placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "Schlüssel Deines Anbieters" });
   const model = input("model", { value: saved?.model || "", placeholder: "Modellname beim Anbieter", autocapitalize: "off", spellcheck: "false" });
   const apply = async () => { state.info = offered(await backend.state(), backend.can); renderChrome(); };
   const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
