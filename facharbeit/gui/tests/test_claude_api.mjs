@@ -240,6 +240,15 @@ test("the connection test refuses redirects too", async () => {
   } finally { globalThis.fetch = realFetch; }
 });
 
+test("Fachgespräch: committee role and examiner role are in the web prompt, so the mode does not ask", async () => {
+  const { runs } = setup();
+  const p = await runs.prompt({ mode: "fachgespraech", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });
+  assert.match(p, /Rolle des Ausschusses: Kunde/);
+  assert.match(p, /Prüferrolle: gemischt/);
+  const none = await runs.prompt({ mode: "review", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });
+  assert.doesNotMatch(none, /Rolle des Ausschusses/);
+});
+
 test("OpenAI-compatible connection test sends no token limit (#79)", async () => {
   const realFetch = globalThis.fetch;
   let sent = null;

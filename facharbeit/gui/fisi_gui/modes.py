@@ -120,6 +120,9 @@ def command_template(skill_dir: Path, key: str) -> str:
 # "vorschlagen" leaves the choice to the mode, which then proposes roles that fit the documentation.
 PRUEFERROLLEN = {"vorschlagen": "", "fachlich": "fachlich-technisch", "wirtschaftlich": "wirtschaftlich",
                  "kritisch": "kritisch nachhakend", "gemischt": "gemischt"}
+# Role the committee plays in the presentation (modes/fachgespraech.md, step 2). A named role means the mode does not ask.
+AUSSCHUSSROLLEN = {"keine": "keine besondere Rolle", "kunde": "Kunde", "geschaeftsleitung": "Geschäftsleitung",
+                   "projektteam": "Projektteam / IT-Betrieb"}
 
 
 API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über die Claude-API, nicht in Claude Code.
@@ -136,14 +139,16 @@ def api_material(skill_dir: Path) -> dict:
         for path in sorted((skill_dir / sub).glob(pattern)):
             parts.append(f"===== {sub}/{path.name} =====\n{path.read_text(encoding='utf-8')}")
     return {"system": "\n\n".join(parts), "commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
-            "rollen": PRUEFERROLLEN}
+            "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
 
 
-def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "") -> str:
+def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "", ausschuss: str = "") -> str:
     """Fill $ARGUMENTS of the command wrapper with file, examiner role and request."""
     parts = []
     if file:
         parts.append(f"Datei: {file}")
+    if key == "fachgespraech" and AUSSCHUSSROLLEN.get(ausschuss):
+        parts.append(f"Rolle des Ausschusses: {AUSSCHUSSROLLEN[ausschuss]}")
     if key == "fachgespraech" and PRUEFERROLLEN.get(rolle):
         parts.append(f"Prüferrolle: {PRUEFERROLLEN[rolle]}")
     if request.strip():

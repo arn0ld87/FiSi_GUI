@@ -38,7 +38,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/progress` | `{"progress": {…}}` | `{"ok": true}`; speichert den Fahrplan-Fortschritt im Projektordner |
 | `/api/akte` | `{"text": "<Markdown>"}` | `{"file": "projektakte.md"}`; die einzige Datei, die der Fahrplan schreibt (max. 200 000 Zeichen) |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
-| `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "rolle"?}` | `{"job": "<id>"}` |
+| `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "rolle"?, "ausschuss"?}` | `{"job": "<id>"}` |
 | `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
 
 ### Aktionen von `/api/script`
@@ -72,7 +72,7 @@ Exit 0 heißt nie „bestanden". Jedes Ergebnis trägt zusätzlich, was **nicht*
 
 ### Ereignisse eines Claude-Laufs
 
-Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Abgelehnte API-Anfragen (z. B. 401) kommen als Ereignis `error`, Wiederholungsversuche der CLI (`api_retry`) als `log`, damit ein hängender Lauf erkennbar ist. Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`. `rolle` gilt nur für `mode: fachgespraech`: `vorschlagen` (Standard), `fachlich`, `wirtschaftlich`, `kritisch`, `gemischt`; andere Werte ergeben 400.
+Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Abgelehnte API-Anfragen (z. B. 401) kommen als Ereignis `error`, Wiederholungsversuche der CLI (`api_retry`) als `log`, damit ein hängender Lauf erkennbar ist. Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`. `rolle` gilt nur für `mode: fachgespraech`: `vorschlagen` (Standard der API; die Oberfläche schickt `gemischt`), `fachlich`, `wirtschaftlich`, `kritisch`, `gemischt`; andere Werte ergeben 400. `ausschuss` gilt ebenfalls nur dort und nennt die Rolle des Ausschusses in der Präsentation: `keine`, `kunde`, `geschaeftsleitung`, `projektteam`; fehlt der Wert, fragt der Modus selbst nach, andere Werte ergeben 400.
 
 ## 2. Kern-Schnittstelle
 

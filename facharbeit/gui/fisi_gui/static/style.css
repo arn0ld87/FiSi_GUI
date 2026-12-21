@@ -295,7 +295,8 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 /* ------------------------------------------------------------------ controls */
 .form { margin-top: var(--s-5); display: grid; gap: var(--s-4); }
 .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--s-3) var(--s-4); }
-.field { display: grid; gap: var(--s-1); align-content: start; min-width: 0; }
+/* minmax(0, 1fr): a wide child (segmented control) must wrap instead of widening the column on narrow screens. */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-1); align-content: start; min-width: 0; }
 .field.is-wide { grid-column: 1 / -1; }
 .field > label, .field > .label { font-size: var(--fs-12); font-weight: 550; }
 .field-hint { font-size: var(--fs-11); color: var(--text-2); }
