@@ -3,6 +3,7 @@ import { cleanEntry } from "../history.js";
 
 import { restoreFindings } from "./ai-findings.js";
 const FORMAT = "fisi-projekt";
+import { normalize } from "../findings.js";
 const VERSION = 1;
 export const ROLES = ["antrag", "doku"];
 export const STAENDE = ["", "erfuellt", "teilweise", "fehlt"];
@@ -13,9 +14,7 @@ export const emptyProgress = () => ({ gestartet: false, rollen: { antrag: "", do
 const isObject = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const flags = v => Object.fromEntries(Object.entries(isObject(v) ? v : {}).filter(([k, on]) => on === true && k !== "__proto__" && k.length < 4000).map(([k]) => [k, true]));
-const finding = b => (isObject(b) ? { regel: str(b.regel), befund: str(b.befund), zeile: Number.isInteger(b.zeile) && b.zeile > 0 ? b.zeile : null,
-  stelle: str(b.stelle), gewicht: str(b.gewicht), stufe: str(b.stufe), abschnitt: str(b.abschnitt) } : null);
-const findings = v => (Array.isArray(v) ? v.map(finding).filter(Boolean) : []);
+const findings = v => normalize(v, 2000);
 const run = v => (isObject(v) ? { datei: str(v.datei), hash: str(v.hash), zeit: str(v.zeit), befunde: findings(v.befunde),
   vorher: v.vorher === null || v.vorher === undefined ? null : findings(v.vorher) } : null);
 // Last check of a file that has no role in the plan: enough to answer the question before an export.

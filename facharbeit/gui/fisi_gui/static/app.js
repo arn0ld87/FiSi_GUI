@@ -1,3 +1,4 @@
+import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
 import { FileExistsError, SkippedEntriesError, loadBackend, offered } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
@@ -111,12 +112,6 @@ const suffix = path => (path.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 const MODE_ICON = { plan: "plan", antrag: "pen", write: "pen", style: "quote", ihk: "scale", techcheck: "search",
   review: "eye", redteam: "alert", check: "list", fachgespraech: "chat", sources: "book", export: "export" };
 const ACTION_ICON = { check_antrag: "sum", check_doc: "doc", check_pdf: "pdf", wirtschaftlichkeit: "coins", export: "export" };
-const WEIGHT = {
-  immer: { label: "zählt immer", icon: "alert" },
-  strict: { label: "zählt bei „streng“", icon: "strict" },
-  hinweis: { label: "Hinweis", icon: "note" },
-};
-const WEIGHT_ORDER = ["immer", "strict", "hinweis"];
 // Wording follows the status legend in references/ihk-anforderungen.md.
 const STUFE = { "V": "verbindlich", "V (soll)": "Soll-Vorgabe", "E": "Empfehlung", "P": "Prüferpraxis",
   "P-A": "Prüferpraxis: Ablehnungsgrund", "P-H": "Prüferpraxis: Hinweis", "A": "andere IHK", "NV": "nicht verifiziert" };
@@ -312,7 +307,7 @@ function updateFileNotes() {
 }
 
 // ------------------------------------------------------------------ results of local checks
-function weightKey(b) { return WEIGHT[b.gewicht] ? b.gewicht : "hinweis"; }
+
 
 function findingRow(b, file, hints) {
   const w = weightKey(b);
@@ -331,12 +326,10 @@ function findingRow(b, file, hints) {
     title: "In der Dateivorschau zeigen", onclick: () => jumpTo(file, b.zeile) }, body);
 }
 
-function findingsBlock(befunde, file, hints = {}) {
-  const counts = Object.fromEntries(WEIGHT_ORDER.map(w => [w, befunde.filter(b => weightKey(b) === w).length]));
-  const sorted = [...befunde].sort((a, b) => WEIGHT_ORDER.indexOf(weightKey(a)) - WEIGHT_ORDER.indexOf(weightKey(b)) || (a.zeile || 1e9) - (b.zeile || 1e9));
+function findingsBlock({ counts, sorted }, file, hints = {}) {
   const list = h("div", { class: "findings" });
   const name = `filter-${Math.random().toString(36).slice(2, 8)}`;
-  const options = [["alle", `Alle ${befunde.length}`], ...WEIGHT_ORDER.filter(w => counts[w]).map(w => [w, `${WEIGHT[w].label} ${counts[w]}`])];
+  const options = [["alle", `Alle ${sorted.length}`], ...WEIGHT_ORDER.filter(w => counts[w]).map(w => [w, `${WEIGHT[w].label} ${counts[w]}`])];
   const draw = which => {
     const rows = sorted.filter(b => which === "alle" || weightKey(b) === which).map(b => findingRow(b, file, hints));
     list.replaceChildren(...rows);
@@ -423,18 +416,18 @@ function renderScriptResult(r, ctx) {
   const report = r.report;
   if (report && Array.isArray(report.befunde)) {
     const befunde = report.befunde;
-    const stateKey = r.exit_code === 1 ? (befunde.some(b => b.gewicht === "immer") ? "immer" : "strict") : "ok";
+    const result = interpret(report, r.exit_code);
     const title = befunde.length === 0 ? "Kein Befund der geprüften Art" : `${befunde.length} ${befunde.length === 1 ? "Befund" : "Befunde"}`;
     const scope = r.action === "check_antrag"
       ? "Da hier nur Rechnung, Rahmen und Stichworte geprüft wurden, lass Ziele, Begründungen und Wirtschaftlichkeit über „IHK-Vorgaben prüfen“ mit KI inhaltlich prüfen."
       : "Kein Urteil über die Abgabe. Was nicht geprüft wurde, steht im Prüfvermerk.";
     const grund = befunde.length === 0 ? scope
       : report.exit_grund ? report.exit_grund.replace(/^./, c => c.toUpperCase()) + "." : "";
-    out.append(resultHead(stateKey, title, grund));
+    out.append(resultHead(result.stateKey, title, grund));
     const facts = factsBlock(report);
     if (facts) out.append(facts);
     for (const w of (report.quelle && report.quelle.warnungen) || []) out.append(notice(w));
-    if (befunde.length) out.append(...findingsBlock(befunde, ctx.file, report.hinweistexte));
+    if (befunde.length) out.append(...findingsBlock(result, ctx.file, report.hinweistexte));
     if (r.action === "check_antrag") out.append(...antragTables(report));
   } else if (r.action === "check_doc" || r.action === "check_antrag" || r.action === "check_pdf") {
     const why = (report && report.fehler) || r.stderr.trim() || r.meaning;
@@ -456,14 +449,7 @@ function renderScriptResult(r, ctx) {
 function rememberMarkers(r, file) {
   const report = r.report;
   if (!file || !report || !Array.isArray(report.befunde)) return;
-  const map = new Map();
-  for (const b of report.befunde) {
-    if (!b.zeile) continue;
-    const w = weightKey(b);
-    const old = map.get(b.zeile);
-    if (!old || WEIGHT_ORDER.indexOf(w) < WEIGHT_ORDER.indexOf(old)) map.set(b.zeile, w);
-  }
-  state.markers.set(file, map);
+  state.markers.set(file, interpret(report).markers);
   if (state.preview.loaded === file) paintMarkers();
 }
 

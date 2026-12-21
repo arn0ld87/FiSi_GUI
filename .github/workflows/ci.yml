@@ -141,6 +141,8 @@ jobs:
         run: node facharbeit/gui/tests/test_md.mjs
       - name: Scripts in Pyodide match local Python
         run: node facharbeit/gui/tests/test_web.mjs
+      - name: Finding interpretation
+        run: node facharbeit/gui/tests/test_findings.mjs
       - name: Guide logic
         run: node facharbeit/gui/tests/test_guide.mjs
       - name: History parity
