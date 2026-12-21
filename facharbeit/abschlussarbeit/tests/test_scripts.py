@@ -694,8 +694,50 @@ class AuditBefunde(unittest.TestCase):
         _, r = antrag_text("# Antrag\n\nEs handelt sich um ein internes Projekt.\n\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n")
         self.assertTrue(r["abdeckung"]["intern_extern"])
 
+    # --- Issue #81: Vorbelegung des geführten Formulars zählt nicht als Aussage des Prüflings ---
+    FORM_PLAN = ("| Phase | Tätigkeiten | Stunden |\n|---|---|---|\n"
+                 "| Detailplanung | Architektur, Mengengerüst, Testplan | 4 |\n"
+                 "| Test und Qualitätssicherung | Testfälle, Testprotokoll, Fehlerbehebung | 6 |\n"
+                 "| Übergabe | Einweisung, Kunden-/Administratordokumentation, Abnahme | 4 |\n"
+                 "| **Summe** | | **14** |\n")
+
+    def _form_antrag(self, ziele="Ziel: 5 min.", wirtschaft="Kosten 200 Euro.", plan=None):
+        return ("# Antrag\n\n## 4. Projektziel\n\n### 4.2 Quantitative Ziele (Ausgangswert → Zielwert)\n\n" + ziele +
+                "\n\n### 4.5 Wirtschaftlichkeit\n\n" + wirtschaft + "\n\n## 5. Projektphasen mit Zeitplanung\n\n" +
+                (plan or self.FORM_PLAN))
+
+    def test_vorbelegte_tabellenzellen_sind_kein_beleg(self):
+        _, r = antrag_text(self._form_antrag())
+        self.assertFalse(r["abdeckung"]["testdoku"], "„Testfälle, Testprotokoll“ stammt aus dem Formular")
+        self.assertFalse(r["abdeckung"]["kundendoku"], "„Kunden-/Administratordokumentation“ stammt aus dem Formular")
+        self.assertIn("inhalt.testdoku", regeln(r))
+        self.assertIn("inhalt.kundendoku", regeln(r))
+        # Eigener Text oder geänderte Zelle zählt weiter.
+        _, r = antrag_text(self._form_antrag().replace("Testfälle, Testprotokoll, Fehlerbehebung",
+                                                       "Testprotokoll mit Screenshots anlegen"))
+        self.assertTrue(r["abdeckung"]["testdoku"])
+        _, r = antrag_text(self._form_antrag(wirtschaft="Kosten 200 Euro. Ich schreibe ein Runbook.") + "\n")
+        self.assertTrue(r["abdeckung"]["kundendoku"])
+
+    def test_quantitative_ziele_ohne_zahl(self):
+        _, r = antrag_text(self._form_antrag(ziele="Die Sicherung soll schneller und zuverlässiger werden."))
+        f = funde(r, "inhalt.ziele_ohne_zahl")
+        self.assertEqual([(x["stufe"], x["gewicht"]) for x in f], [("P-H", "strict")], befund_text(r))
+        _, r = antrag_text(self._form_antrag(ziele="Wiederherstellung von 4 h auf unter 1 h."))
+        self.assertFalse(funde(r, "inhalt.ziele_ohne_zahl"))
+        _, r = antrag_text(self._form_antrag(ziele="[[OFFEN]]"))
+        self.assertFalse(funde(r, "inhalt.ziele_ohne_zahl"), "leere Felder meldet leeres_feld")
+
+    def test_wirtschaftlichkeit_ohne_betrag_oder_vergleich(self):
+        text = "PBS ist Open Source und kostet nichts. Dadurch lohnt sich das Projekt sofort."
+        _, r = antrag_text(self._form_antrag(wirtschaft=text))
+        self.assertEqual([x["gewicht"] for x in funde(r, "inhalt.wirtschaftlichkeit_ohne_betrag")], ["strict"])
+        for ok in ("Die Lizenz kostet 1.200 Euro im Jahr.", "Die Lösung ist günstiger als die Alternative."):
+            _, r = antrag_text(self._form_antrag(wirtschaft=ok))
+            self.assertFalse(funde(r, "inhalt.wirtschaftlichkeit_ohne_betrag"), ok)
+
     # --- Redteam 02.12.2026: Rückschritte aus Welle 1 (N1–N3) --------------------------
-    PM_KOPF = "# Antrag\n\n## Zeitplan\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n\n## Präsentationsmittel\n"
+    PM_KOPF ="# Antrag\n\n## Zeitplan\nAnalyse – 10 Stunden\nGesamt: 10 Stunden\n\n## Präsentationsmittel\n"
 
     def _pm(self, satz):
         _, r = antrag_text(self.PM_KOPF + satz + "\n")
