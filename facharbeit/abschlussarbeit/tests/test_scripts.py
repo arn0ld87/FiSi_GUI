@@ -985,6 +985,34 @@ class AuditBefunde(unittest.TestCase):
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(out.is_file())
 
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_pdf_column_widths_follow_content(self):
+        # A long row should not widen the number column (#92).
+        def positions(table):
+            with tempfile.TemporaryDirectory() as d:
+                src = Path(d) / "doku.md"
+                src.write_text("# 1 Titel\n\n" + table + "\n", encoding="utf-8")
+                pdf = Path(d) / "doku.pdf"
+                r = export(src, "pdf", pdf)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                bbox = subprocess.run(["pdftotext", "-bbox", str(pdf), "-"], capture_output=True, text=True).stdout
+                return {m.group(2): float(m.group(1)) for m in
+                        re.finditer(r'xMin="([\d.]+)"[^>]*>(Nr\.|Test|Erwartet|Ergebnis)<', bbox)}
+        short = "| Nr. | Test | Erwartet | Ergebnis |\n|---|---|---|---|\n| 1 | Ping | ok | bestanden |\n"
+        long_table = short + "| 2 | DHCP-Lease erhalten | Adresse aus Pool | bestanden, Anmerkung zur Konfiguration |\n"
+        self.assertGreater(max(len(z) for z in long_table.splitlines()), 72)
+        padded = short.replace("Ping", "Ping" + " " * 60)
+        self.assertEqual(positions(short), positions(padded))
+        x = positions(long_table)
+        self.assertEqual(sorted(x), ["Ergebnis", "Erwartet", "Nr.", "Test"])
+        # The number column should be narrower than half the test column.
+        self.assertLess(x["Test"] - x["Nr."], 0.5 * (x["Erwartet"] - x["Test"]), x)
+        explicit = positions(long_table.replace("|---|---|---|---|", "|--------|----|----|----|"))
+        self.assertGreater(explicit["Test"] - explicit["Nr."], explicit["Erwartet"] - explicit["Test"])
+        # A long identifier must not squeeze the other columns down to single letters.
+        token = positions(long_table + "| 3 | " + "a" * 250 + " | ok | ok |\n")
+        self.assertGreater(token["Ergebnis"] - token["Erwartet"], 60)
+
     def test_export_bildpruefung_ignoriert_urls_code_und_kommentare(self):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / "x.md"

@@ -1,4 +1,5 @@
 // Tests of the guide logic (web version). Run: node facharbeit/gui/tests/test_guide.mjs
+import { offered } from "../fisi_gui/static/backend/backend.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -22,6 +23,32 @@ const runDoc = (text, name) => {
   try { return checkDoc(tmp); } catch (e) { return JSON.parse(e.stdout.toString()); }
 };
 const docReport = file => { try { return checkDoc(file); } catch (e) { return JSON.parse(e.stdout.toString()); } };
+test("Projektakte: Prüfungstermin / Abgabefrist uses the existing row", () => {
+  const template = readFileSync(join(root, "abschlussarbeit", "templates", "projektakte.md"), "utf8");
+  const label = "| Prüfungstermin / Abgabefrist |";
+  const filled = template.replace(label + " | |", label + " Sommer 2027 | ANGABE |");
+  assert.notEqual(filled, template);
+  assert.equal(writeFeld(template, "pruefung", "Sommer 2027"), filled);
+  assert.equal(readAkte(filled).pruefung.wert, "Sommer 2027");
+  for (const key of ["betrieb", "thema"]) {
+    const updated = writeFeld(template, key, "Netzwerke");
+    assert.equal(updated.split("\n").length, template.split("\n").length);
+    assert.equal(readAkte(updated)[key].wert, "Netzwerke");
+  }
+  const legacy = "## Rahmen\n| Prüfungsterminplan | A | |\n" + label + " B | |\n| Prüfungstermin | C | |\n";
+  assert.equal(readAkte(legacy).pruefung.wert, "B");
+  assert.equal(writeFeld(legacy, "pruefung", "D"), legacy.replace(" B | |", " D | ANGABE |"));
+});
+
+
+test("Abgabe: the export mode requires the export action", () => {
+  const phase = { key: "abgabe", actions: ["export"], modes: ["export", "review"] };
+  const info = { actions: [{ key: "export" }], modes: [{ key: "export" }, { key: "review" }], phases: [phase] };
+  const web = offered(info, { ai: true, guide: true, actions: [] });
+  assert.deepEqual(web.modes, [{ key: "review" }]);
+  assert.deepEqual(web.phases, [{ key: "abgabe", actions: [], modes: ["review"] }]);
+  assert.deepEqual(offered(info, { ai: true, guide: true, actions: ["export"] }), info);
+});
 
 test("Probelauf: alle Befunde landen in genau einer Aufgabe", () => {
   const file = join(probe, "projektdokumentation.md");

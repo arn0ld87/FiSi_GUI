@@ -102,3 +102,13 @@ export class SkippedEntriesError extends Error {
     this.count = count;
   }
 }
+
+// The catalogue reduced to what this backend can run; phases left without a tool disappear.
+export function offered(info, can) {
+  const actions = info.actions.filter(a => can.actions.includes(a.key));
+  const modes = can.ai ? info.modes.filter(m => m.key !== "export" || can.actions.includes("export")) : [];
+  const known = (keys, list) => keys.filter(k => list.some(x => x.key === k));
+  const phases = info.phases.map(p => ({ ...p, actions: known(p.actions, actions), modes: known(p.modes, modes) }))
+    .filter(p => p.actions.length || p.modes.length || can.guide);
+  return { ...info, actions, modes, phases };
+}
