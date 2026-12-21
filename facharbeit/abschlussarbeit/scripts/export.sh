@@ -79,7 +79,7 @@ case "$fmt" in
   pdf)
     typst="${TYPST:-typst}"
     command -v "$typst" >/dev/null || ende "typst nicht gefunden – installieren (https://typst.app, z. B. brew install typst) oder TYPST=/pfad/zu/typst setzen. Nichts geschrieben."
-    args=("${common[@]}" --to=typst --template="$skill/assets/pandoc-fisi.typ" --wrap=none)
+    args=("${common[@]}" --to=typst --template="$skill/assets/pandoc-fisi.typ" --wrap=none --lua-filter="$skill/assets/table-widths.lua")
     # Nur Gesetztes geht an die Vorlage; alles andere bestimmt assets/fisi.typ.
     [[ -n "${FONT:-}" ]] && args+=(-V mainfont="$FONT")
     for paar in fontsize=FONTSIZE rand=MARGIN zeilenvorschub=ZEILENVORSCHUB tabellenzeile=TABELLENZEILE; do
