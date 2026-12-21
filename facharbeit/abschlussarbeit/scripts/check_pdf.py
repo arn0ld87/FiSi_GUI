@@ -8,7 +8,7 @@ Die Grenzwerte stehen in references/ihk-anforderungen.md §4 und werden hier nic
 ohne --max-mb, --min-pages, --max-pages meldet das Skript nur die Messwerte.
 
 Exit-Code (Vertrag in scripts/_bericht.py): 0 = keine Befunde der geprüften Art (nie „abgabefertig“),
-1 = Befund (nur mit --strict), 2 = nichts geprüft (Datei fehlt, keine PDF, pdfinfo/pdftotext fehlt).
+1 = Platzhalter oder Befund mit --strict, 2 = nichts geprüft (Datei fehlt, keine PDF, pdfinfo/pdftotext fehlt).
 Braucht poppler (pdfinfo, pdftotext, pdffonts).
 """
 import argparse
@@ -22,7 +22,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import LoadError, ersetze_kommentare, lauf_extern, pruefe_groesse, zahl_option  # noqa: E402
 
-GRUENDE = {"strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
+PLACEHOLDER = re.compile(r"\[\[OFFEN:[^\]]*\]\]|\[TODO\b[^\]]*\]|\bTODO:|\bX{3,}\b|\?{3,}")
+GRUENDE = {"immer": "offene Platzhalter im PDF",
+           "strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
            "Teile stehen in references/ihk-anforderungen.md §4.")
 
@@ -248,7 +250,7 @@ def main():
     ap.add_argument("--max-mb", type=float, help="Dateigröße, ab der ein Befund gemeldet wird")
     ap.add_argument("--min-pages", help="Mindestumfang des Textteils (braucht --quelle)")
     ap.add_argument("--max-pages", help="Höchstumfang des Textteils (braucht --quelle)")
-    ap.add_argument("--strict", action="store_true", help="Exit 1 bei Befunden")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden mit Gewicht strict")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     global ALS_JSON
@@ -333,6 +335,11 @@ def main():
         nichts(f"pdftotext konnte {pdf.name} nicht lesen: {gelesen.stderr.strip()[:300] or 'unbekannter Fehler'}")
     text = gelesen.stdout
     seiten = text.split("\f")[:seitenzahl]
+    for page, content in enumerate(seiten, 1):
+        for match in PLACEHOLDER.finditer(content):
+            marker = " ".join(match.group().split())
+            befunde.append(Befund("platzhalter.offen", f"Offener Platzhalter: {marker}",
+                                  stelle=f"Seite {page}", gewicht="immer"))
     teile = teile_aus_fusszeilen(seiten)
     for i, t in enumerate(teile, 1):
         if t["summe_laut_fuss"] != t["seiten"]:
