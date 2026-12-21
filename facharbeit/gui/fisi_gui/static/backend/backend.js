@@ -49,6 +49,15 @@
  */
 
 /**
+ * Session ids travel on the snapshot. Text events with the same block replace earlier snapshots.
+ * @typedef {{kind:"user"|"tool"|"log"|"error", text:string} |
+ *   {kind:"text", text:string, block?:string, partial?:boolean, model?:string, host?:string, akteSaved?:boolean} |
+ *   {kind:"result", text:string, is_error:boolean, duration_ms?:number|null, cost_usd?:number|null, denials?:string[]}} RunEvent
+ * @typedef {{events:RunEvent[], next:number, done:boolean, session_id?:string|null, history_id?:string|null,
+ *   exit_code?:number|null, review?:Object}} RunSnapshot
+ */
+
+/**
  * Every method rejects with an Error whose message can be shown to the user.
  * @typedef {Object} Backend
  * @property {Capabilities} can
@@ -80,7 +89,7 @@
  * @property {(file: File, replace?: boolean, acceptSkipped?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing; throws SkippedEntriesError if entries would be dropped and acceptSkipped is not set
  * @property {(request: Object) => Promise<string>} [prompt]                   only with can.ai
  * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
- * @property {(id: string, since: number) => Promise<Object>} [runStatus]      only with can.ai
+ * @property {(id: string, since: number) => Promise<RunSnapshot>} [runStatus]      only with can.ai
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
  * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string}>} [claudeStatus]
  *           local version only; login check without a paid request

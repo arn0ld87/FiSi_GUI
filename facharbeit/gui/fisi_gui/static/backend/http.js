@@ -60,7 +60,12 @@ export function createBackend() {
     prompt: async request => (await api("/api/prompt", request)).prompt,
     startRun: async request => (await api("/api/claude", request)).job,
     claudeStatus: () => api("/api/claude/status"),
-    runStatus: (id, since) => api(`/api/job/${q(id)}?since=${since}`),
+    async runStatus(id, since) {
+      const snap = await api(`/api/job/${q(id)}?since=${since}`);
+      snap.events = snap.events.filter(event => event.kind !== "session");
+      if (snap.done && snap.exit_code) snap.events.push({ kind: "log", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` });
+      return snap;
+    },
     cancelRun: async id => { await api(`/api/job/${q(id)}/cancel`, {}); },
     // Guide: progress lives in the project folder (.fisi-verlauf/fortschritt.json); the guide writes only projektakte.md.
     guide: () => api("/api/guide"),
