@@ -548,6 +548,24 @@ class Wirtschaftlichkeit(unittest.TestCase):
         for satz in ["Der Standort hat 38 Endgeräte.", "Betroffen sind 5 Switches.", "Die Firma hat 18 Beschäftigte."]:
             self.assertNotIn("inhalt.mengengeruest", regeln(antrag_text(satz)[1]), satz)
 
+    def test_pdf_unterminated_placeholders(self):
+        # Run separately so a quadratic regression cannot stall the suite.
+        probe = """
+import check_pdf
+page = ("[[OFFEN: [TODO " * 40000) + "TODO: XXX ???"
+print(list(check_pdf.placeholders(page)))
+"""
+        result = subprocess.run([sys.executable, "-c", probe], cwd=ROOT / "scripts",
+                                capture_output=True, text=True, timeout=5, check=True)
+        self.assertEqual(result.stdout.strip(), "['TODO:', 'XXX', '???']")
+
+    def test_pdf_placeholder_boundaries(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+        page = "[[OFFEN: missing [TODO fix] [[OFFEN: TODO: XXX]] [TODO next] ??? [TODO: missing"
+        self.assertEqual(list(check_pdf.placeholders(page)),
+                         ["[TODO fix]", "[[OFFEN: TODO: XXX]]", "[TODO next]", "???", "TODO:"])
+
     def test_pdf_wortabgleich_trennung(self):
         sys.path.insert(0, str(ROOT / "scripts"))
         import check_pdf
@@ -1037,6 +1055,55 @@ class RedteamSkripte(unittest.TestCase):
         for name, tab in richtig.items():
             self.assertEqual(self._summen(tab), [], name)
 
+    def test_nutzwertanalyse_gewichtete_summe(self):
+        # Issue #82: bei einer Gewichtsspalte zählt Gewicht × Punkte; nur PBS (460 statt 455) ist falsch.
+        tab = ("| Kriterium | Gewicht | PBS | Veeam | rsync-Skript |\n|---|---|---|---|---|\n"
+               "| Einbindung in Proxmox | 30 | 5 | 3 | 2 |\n| Standortkopie | 25 | 5 | 4 | 3 |\n"
+               "| Wiederherstellung | 25 | 4 | 4 | 2 |\n| Aufwand im Betrieb | 20 | 4 | 3 | 2 |\n"
+               "| Summe | 100 | @@ | 350 | 225 |\n")
+        f = self._summen(tab.replace("@@", "460"))
+        self.assertEqual([(x["daten"]["spalte"], x["daten"]["angegeben"], x["daten"]["berechnet"]) for x in f],
+                         [("PBS", 460, 455)])
+        self.assertEqual(self._summen(tab.replace("@@", "455")), [])
+        # Prozent- und Dezimalgewichte
+        prozent = tab.replace("| 30 |", "| 30 % |").replace("| 25 |", "| 25 % |").replace("| 20 |", "| 20 % |")
+        self.assertEqual(self._summen(prozent.replace("@@", "455")), [])
+        dezimal = (tab.replace("| 30 |", "| 0,3 |").replace("| 25 |", "| 0,25 |").replace("| 20 |", "| 0,2 |")
+                   .replace("| 100 |", "| 1 |"))
+        self.assertEqual(self._summen(dezimal.replace("@@ | 350 | 225", "4,55 | 3,5 | 2,25")), [])
+        # Gewichtsspalte selbst wird weiter schlicht summiert
+        self.assertEqual(len(self._summen(tab.replace("@@", "455").replace("| Summe | 100 |", "| Summe | 90 |"))), 1)
+        # Gewichte nicht lesbar: keine Abweichung melden statt einer falschen
+        unklar = tab.replace("| 30 |", "| hoch |").replace("@@", "460")
+        self.assertEqual([x["daten"]["spalte"] for x in self._summen(unklar)], ["Gewicht"])
+
+    def test_nutzwert_teilnutzen_wird_nicht_doppelt_gewichtet(self):
+        # Columns that already hold weight × points keep the plain sum check (templates/nutzwertanalyse.md).
+        tab = ("# 1 Test\n\n| Kriterium | Gewicht | A Punkte | A Teilnutzen |\n|---|---|---|---|\n"
+               "| Preis | 60 | 4 | 240 |\n| Aufwand | 40 | 3 | 120 |\n| **Summe** | 100 | 7 | %s |\n\nTabelle 1: Nutzwert\n")
+        _, r = doc_text(tab % "360")
+        self.assertEqual(funde(r, "rechnen.summenzeile"), [], r["befunde"])
+        _, r = doc_text(tab % "370")
+        self.assertEqual(len(funde(r, "rechnen.summenzeile")), 1)
+        self.assertIn("berechnet 360", funde(r, "rechnen.summenzeile")[0]["befund"])
+
+    def test_platzhalter_in_code_mit_doppelten_backticks(self):
+        _, r = doc_text("# 1 Test\n\nDas Muster ``TODO: x`` ist Code, ``a `XXX` b`` auch.\n")
+        self.assertEqual(funde(r, "platzhalter.offen"), [], r["befunde"])
+        _, r = doc_text("# 1 Test\n\n`Code` und danach TODO: echt\n")
+        self.assertEqual(len(funde(r, "platzhalter.offen")), 1)
+
+    def test_offene_platzhalter_schreibweisen(self):
+        # Issue #83: auch [TODO …], TODO: und XXX/??? zählen; Codeblöcke und Prosa-Wörter nicht.
+        _, r = doc_text("# 1 Test\n\nText [[OFFEN: x]] und [TODO y] und TODO: z\n")
+        self.assertEqual(len(funde(r, "platzhalter.offen")), 3, r["befunde"])
+        _, r = doc_text("# 1 Test\n\nHier fehlt XXX noch.\n\nOffen ???\n\nWirklich?? Nein.\n")
+        self.assertEqual(zeilen(r, "platzhalter.offen"), [3, 5])
+        harmlos = ("# 1 Test\n\nDas Muster `TODO: x` steht im Text. XXXL ist eine Größe, Xxx auch, und MAXXX ebenso. "
+                   "Wirklich??\n\n```\n# TODO: im Code ???\nXXX\n```\n\nDas Todo-System und todo bleiben ohne Befund.\n")
+        _, r = doc_text(harmlos)
+        self.assertEqual(funde(r, "platzhalter.offen"), [], r["befunde"])
+
     # --- check_doc.py: Absätze ohne prüfbaren Beleg (Stilprüfung) ------------------------
     def test_absatz_ohne_beleg(self):
         leer = ("Ceph ist ein verteiltes Speichersystem, das von der Virtualisierungsplattform direkt auf den Knoten "
@@ -1055,6 +1122,41 @@ class RedteamSkripte(unittest.TestCase):
         self.assertGreaterEqual(kandidaten[0]["daten"]["woerter"], 40)
         self.assertEqual(kandidaten[0]["gewicht"], "hinweis")
         self.assertEqual(r["exit_code"], 0, "Kandidaten sind Hinweise und ändern den Exit-Code nicht")
+
+    # --- check_doc.py: Projektdokumentation ohne Front-Matter (#91) ----------------------
+    def test_doku_ohne_frontmatter_bekommt_hinweis(self):
+        kapitel = ("# 1 Einleitung\n\n## 1.1 Projektumfeld\n\nText.\n\n# 2 Projektplanung\n\n## 2.1 Projektphasen\n\n"
+                   "# 3 Analysephase\n\n## 3.1 Ist-Analyse\n\n# 4 Entwurfsphase\n")
+        code, r = doc_text(kapitel)
+        treffer = funde(r, "kopf.ohne_frontmatter")
+        self.assertEqual(len(treffer), 1, r["befunde"])
+        self.assertEqual(treffer[0]["gewicht"], "hinweis")
+        self.assertIn("ihk-projektdokumentation.md", treffer[0]["befund"])
+        self.assertEqual(code, 0, "ein Hinweis ändert den Exit-Code nicht")
+        # Mit Front-Matter (auch ohne pruefnummer) kein Befund dieser Regel.
+        _, r = doc_text('---\ntitle: "Test"\n---\n\n' + kapitel)
+        self.assertEqual(funde(r, "kopf."), [])
+
+    def test_kein_frontmatter_hinweis_fuer_andere_texte(self):
+        # Notizen, Projektakte und Facharbeit sind keine Projektdokumentation.
+        for text in ("# 1 Einleitung\n\nKurze Notiz.\n\n# 2 Fazit\n",
+                     "# Projektakte\n\n## Projektumfeld\n\n## Projektplanung\n"):
+            _, r = doc_text(text)
+            self.assertEqual(funde(r, "kopf."), [], text)
+        for name in ("projektakte.md", "facharbeit-schule.md", "ihk-projektantrag.md"):
+            _, r = doc(ROOT / "templates" / name)
+            self.assertEqual(funde(r, "kopf."), [], name)
+
+    def test_eigene_doku_ohne_kopf_wird_erkannt(self):
+        # A self-written documentation uses its own chapter names; the title or three typical chapters suffice.
+        _, r = doc_text("# Projektdokumentation\n\nPrüfling: Max Beispiel\n\n## 1. Einleitung\n\nText.\n\n## 2. Umsetzung\n\nText.\n")
+        self.assertEqual(len(funde(r, "kopf.ohne_frontmatter")), 1)
+        _, r = doc_text("# Mein Projekt\n\n## 1.1 Projektumfeld\n\nA.\n\n## 1.2 Projektziel\n\nB.\n\n## 2 Projektplanung\n\nC.\n")
+        self.assertEqual(len(funde(r, "kopf.ohne_frontmatter")), 1)
+
+    def test_vorlage_doku_ohne_kopf_hinweis(self):
+        _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
+        self.assertEqual(funde(r, "kopf."), [])
 
     # --- leere Eingabe (S16) -------------------------------------------------------------
     def test_leere_datei_ist_exit2(self):
@@ -1471,6 +1573,29 @@ class TypstExport(unittest.TestCase):
         findings = [b for b in result["befunde"] if b["regel"] == "platzhalter.offen"]
         self.assertEqual([(b["stelle"], b["gewicht"]) for b in findings], [("Seite 2", "immer")] * 7)
         self.assertEqual(code, 1)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_hinweis_ohne_frontmatter_oder_pruefnummer(self):
+        """#91: Ohne Front-Matter oder „pruefnummer:“ nennt der PDF-Export die Vorlage; Exit-Code bleibt 0."""
+        self.assertNotIn("Deckblatt", self.r.stderr, "die Vorlage trägt pruefnummer: kein Hinweis")
+        faelle = {"ohne.md": "# 1 Test\n\nText.\n",
+                  "ohne-pruefnummer.md": '---\ntitle: "T"\n---\n\n# 1 Test\n\nText.\n',
+                  "mit.md": '---\ntitle: "T"\npruefnummer: "1"\n---\n\n# 1 Test\n\nText.\n'}
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in faelle.items():
+                md = Path(d) / name
+                md.write_text(text, encoding="utf-8")
+                r = export(md, "pdf", Path(d) / (name + ".pdf"))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                if name == "mit.md":
+                    self.assertNotIn("ihk-projektdokumentation.md", r.stderr)
+                else:
+                    self.assertIn("Deckblatt", r.stderr, name)
+                    self.assertIn("templates/ihk-projektdokumentation.md", r.stderr, name)
+            # Mit ausdrücklichem DECKBLATT=1 oder DECKBLATT=0 gibt es nichts zu raten.
+            for wert in ("1", "0"):
+                r = export(Path(d) / "ohne.md", "pdf", Path(d) / f"d{wert}.pdf", DECKBLATT=wert)
+                self.assertNotIn("ihk-projektdokumentation.md", r.stderr, wert)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_schrift_eingebettet_und_a4(self):

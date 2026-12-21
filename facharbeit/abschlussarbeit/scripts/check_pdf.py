@@ -22,7 +22,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import LoadError, ersetze_kommentare, lauf_extern, pruefe_groesse, zahl_option  # noqa: E402
 
-PLACEHOLDER = re.compile(r"\[\[OFFEN:[^\]]*\]\]|\[TODO\b[^\]]*\]|\bTODO:|\bX{3,}\b|\?{3,}")
+# Leave TODO: visible as a standalone marker if the opening bracket never closes.
+PLACEHOLDER_START = re.compile(r"\[\[OFFEN:|\[(?=TODO\b)|\bTODO:|\bX{3,}\b|\?{3,}")
 GRUENDE = {"immer": "offene Platzhalter im PDF",
            "strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
@@ -32,6 +33,30 @@ A4 = (595.276, 841.89)
 FUSS = re.compile(r"Seite\s+(\d+)\s+von\s+(\d+)")
 MAX_SEITEN = 500   # Obergrenze für die Seitenformat-Prüfung je Seite (pdfinfo -f/-l)
 ALS_JSON = False   # von main() gesetzt, damit ein Abbruch in lauf() im gewählten Format meldet
+
+
+def placeholders(text):
+    """Yield non-overlapping markers in a single forward pass over a PDF page."""
+    consumed = 0
+    bracket = -1
+    for match in PLACEHOLDER_START.finditer(text):
+        if match.start() < consumed:
+            continue
+        token = match.group()
+        if not token.startswith("["):
+            yield token
+            continue
+
+        # All openers before the next closing bracket share the same candidate.
+        # Cache a missing bracket too, so malformed prefixes never rescan the tail.
+        if bracket < match.end():
+            bracket = text.find("]", match.end())
+            if bracket == -1:
+                bracket = len(text)
+        closing = "]]" if token == "[[OFFEN:" else "]"
+        if text.startswith(closing, bracket):
+            consumed = bracket + len(closing)
+            yield text[match.start():consumed]
 
 
 def lauf(*cmd):
@@ -336,8 +361,8 @@ def main():
     text = gelesen.stdout
     seiten = text.split("\f")[:seitenzahl]
     for page, content in enumerate(seiten, 1):
-        for match in PLACEHOLDER.finditer(content):
-            marker = " ".join(match.group().split())
+        for placeholder in placeholders(content):
+            marker = " ".join(placeholder.split())
             befunde.append(Befund("platzhalter.offen", f"Offener Platzhalter: {marker}",
                                   stelle=f"Seite {page}", gewicht="immer"))
     teile = teile_aus_fusszeilen(seiten)
