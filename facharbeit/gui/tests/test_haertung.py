@@ -3,6 +3,7 @@
 import http.client
 import json
 import os
+import re
 import socket
 import stat
 import subprocess
@@ -214,6 +215,18 @@ class Http(unittest.TestCase):
         self.assertIn("frame-ancestors 'none'", r.getheader("Content-Security-Policy"))
         self.assertNotIn("Python", r.getheader("Server"))
         con.close()
+
+
+class WebDeployment(unittest.TestCase):
+    """The static site gets its headers from nginx; they must be the ones the web build serves locally."""
+
+    def test_nginx_sends_the_headers_of_the_web_build(self):
+        import build_web
+        conf = (GUI.parent.parent / "deploy" / "web" / "nginx.conf").read_text(encoding="utf-8")
+        sent = dict(re.findall(r'^\s*add_header\s+([\w-]+)\s+"([^"]*)"\s+always;', conf, re.M))
+        for name, value in build_web.HEADERS.items():
+            self.assertEqual(sent.get(name), value, name)
+        self.assertIn("no-transform", sent["Cache-Control"], "a CDN in front must not rewrite the page")
 
 
 @unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")

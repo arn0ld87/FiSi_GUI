@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unveröffentlicht]
 
 - Web-Version: Nach einer vollständigen KI-Antwort erkennt die App mehrere Überschriften für „In die Projektakte übernehmen“. Die Übernahme ist pro Antwort einmal möglich, auch nach dem erneuten Öffnen des Verlaufs oder einer Projektsicherung. Der Text lässt sich vorher bearbeiten und kommt nach Bestätigung als datierter Abschnitt ans Ende der Akte; die KI schreibt weiterhin nichts selbst (#84).
+- Web-Version: läuft jetzt unter `https://fisi.alex-schneider.dev`. Die Seite sendet `Cache-Control: no-transform`, damit ein vorgeschalteter Proxy sie nicht verändert; Cloudflare fügte sonst ein eigenes Skript ein. `deploy/web/compose.yml` trägt die Namen des Produktionshosts (#12).
 - Web-Version: Der Verbindungstest erkennt HTML-Seiten und unpassende API-Antworten. Leere oder abgerissene KI-Antworten erscheinen als Fehler im Verlauf und gehen nicht als abgeschlossene Antwort in Rückfragen ein (B06).
 - Fahrplan: Der Prüfungstermin füllt die vorhandene Zeile „Prüfungstermin / Abgabefrist“ der Projektakte. Bei doppelten Einträgen gilt die erste passende Zeile (#89).
 - Web-Version: Endet eine KI-Antwort mit dem Abschnitt „Zum Übernehmen in projektakte.md“, steht darunter „In die Projektakte übernehmen“. Der Text lässt sich vorher bearbeiten und kommt nach Bestätigung als datierter Abschnitt ans Ende der Akte; die KI schreibt weiterhin nichts selbst (#84).
