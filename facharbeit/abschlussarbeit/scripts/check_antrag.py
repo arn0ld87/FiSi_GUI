@@ -48,7 +48,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import Dokument, LoadError, aus_text, lade, summenart, zahl, zahl_option  # noqa: E402
+from _markdown import PLACEHOLDER_RE, Dokument, LoadError, aus_text, lade, summenart, zahl, zahl_option  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
 KAT_CALC = {"rechnen", "rahmen"}  # Feststellungen dieser Kategorien zählen auch ohne --strict
@@ -182,8 +182,8 @@ TOPICS = [
 ]
 
 
-# Tätigkeitstexte, die das geführte Formular in die Zeitplan-Tabelle vorbelegt (templates/ihk-projektantrag.md,
-# Abschnitt 5). Sie stammen nicht vom Prüfling und zählen nicht als Beleg für die Stichwörter.
+# Activity texts the guided form and the template prefill in the schedule table (templates/ihk-projektantrag.md,
+# section 5). They are not the candidate's words: entering hours next to them is no evidence for a keyword (#81).
 VORBELEGT = frozenset(x.lower() for x in (
     "Ist-Aufnahme, Anforderungen, Abnahmekriterien",
     "Alternativen, Nutzwertanalyse, Wirtschaftlichkeit, Entscheidung",
@@ -199,23 +199,33 @@ ZAHL_RE = re.compile(r"\d")
 # An announced analysis satisfies the Leipzig catalogue (antragspruefung-leipzig.md: "Wirtschaftlichkeit nicht angekündigt").
 VERGLEICH_RE = re.compile(r"vergleich|gegenüber|günstiger|teurer|\bstatt\b|kosten-nutzen|amortisation|wirtschaftlichkeitsbetrachtung",
                           re.IGNORECASE)
-PLATZHALTER_RE = re.compile(r"\[\[.*?\]\]", re.DOTALL)
-
 
 def ohne_vorbelegung(text: str) -> str:
-    """Tabellenzellen, die genau dem vorbelegten Formulartext entsprechen, werden geleert (Zeilen bleiben)."""
-    def zeile(z: str) -> str:
-        if not z.lstrip().startswith("|"):
-            return z
-        zellen = re.split(r"(?<!\\)\|", z)
-        return "|".join("" if " ".join(c.split()).lower() in VORBELEGT else c for c in zellen)
-    return "\n".join(zeile(z) for z in text.split("\n"))
+    """Only submitted text is evidence: no headings, no placeholders, no open rows, no prefilled activity cells."""
+    lines = []
+    # Collapse multiline prompts before deciding whether a table row is complete.
+    for line in PLACEHOLDER_RE.sub("[[OFFEN]]", text).splitlines():
+        line = line.strip()
+        if re.match(r"^#{1,6}\s", line):
+            continue
+        if "[[OFFEN]]" in line and (line.startswith("|") or line.count("|") >= 2):
+            continue
+        # The template also mentions alternatives and scope outside its placeholders.
+        if line.startswith("Die Summe darf den Stundenrahmen aus `references/ihk-anforderungen.md`"):
+            continue
+        if line == "Nicht Bestandteil ist: [[OFFEN]]":
+            continue
+        if line.startswith("|"):
+            cells = re.split(r"(?<!\\)\|", line)
+            line = "|".join("" if " ".join(c.split()).lower() in VORBELEGT else c for c in cells)
+        lines.append(line.replace("[[OFFEN]]", " "))
+    return "\n".join(lines)
 
 
 def feld_text(text: str, titel: str) -> str:
     """Inhalt des Felds, dessen Überschrift `titel` enthält, bis zur nächsten Überschrift; Platzhalter entfernt."""
     m = re.search(r"^#{1,6}[^\n]*" + titel + r"[^\n]*\n(.*?)(?=^#{1,6}\s|\Z)", text, re.I | re.S | re.M)
-    return PLATZHALTER_RE.sub("", m.group(1)).strip() if m else ""
+    return PLACEHOLDER_RE.sub("", m.group(1)).strip() if m else ""
 
 
 def fmt(x: float) -> str:
@@ -513,7 +523,21 @@ class Antrag:
     @property
     def abdeckung(self) -> dict[str, bool]:
         klein = ohne_vorbelegung(self.dok.text).lower()
-        return {key: bool(re.search(pat, klein)) for key, _, pat, _ in TOPICS}
+        found = {key: bool(re.search(pat, klein)) for key, _, pat, _ in TOPICS}
+        # A filled scope section need not repeat the word "Abgrenzung".
+        scope = feld_text(self.dok.text, "abgrenzung")
+        if re.sub(r"(?im)^(?:Zum Projekt gehört|Nicht Bestandteil ist):[ \t]*", "", scope).strip():
+            found["abgrenzung"] = True
+        # A list of equipment answers the presentation field without repeating its name.
+        if feld_text(self.dok.text, "präsentationsmittel"):
+            found["praesentationsmittel"] = True
+        # The interface list answers under fixed labels ("- Personell: …") without repeating the word.
+        if not found["schnittstellen"]:
+            for line in feld_text(self.dok.text, "schnittstellen").splitlines():
+                if re.sub(r"^\s*[-*]?\s*[^:\n]{0,40}:", "", line).strip():
+                    found["schnittstellen"] = True
+                    break
+        return found
 
 
 def lies_antrag(dok: Dokument) -> Antrag:
