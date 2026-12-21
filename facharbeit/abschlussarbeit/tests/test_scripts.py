@@ -1444,6 +1444,29 @@ class TypstExport(unittest.TestCase):
         self.assertNotIn("1 1 Einleitung", gesamt)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_hinweis_ohne_frontmatter_oder_pruefnummer(self):
+        """#91: Ohne Front-Matter oder „pruefnummer:“ nennt der PDF-Export die Vorlage; Exit-Code bleibt 0."""
+        self.assertNotIn("Deckblatt", self.r.stderr, "die Vorlage trägt pruefnummer: kein Hinweis")
+        faelle = {"ohne.md": "# 1 Test\n\nText.\n",
+                  "ohne-pruefnummer.md": '---\ntitle: "T"\n---\n\n# 1 Test\n\nText.\n',
+                  "mit.md": '---\ntitle: "T"\npruefnummer: "1"\n---\n\n# 1 Test\n\nText.\n'}
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in faelle.items():
+                md = Path(d) / name
+                md.write_text(text, encoding="utf-8")
+                r = export(md, "pdf", Path(d) / (name + ".pdf"))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                if name == "mit.md":
+                    self.assertNotIn("ihk-projektdokumentation.md", r.stderr)
+                else:
+                    self.assertIn("Deckblatt", r.stderr, name)
+                    self.assertIn("templates/ihk-projektdokumentation.md", r.stderr, name)
+            # Mit ausdrücklichem DECKBLATT=1 oder DECKBLATT=0 gibt es nichts zu raten.
+            for wert in ("1", "0"):
+                r = export(Path(d) / "ohne.md", "pdf", Path(d) / f"d{wert}.pdf", DECKBLATT=wert)
+                self.assertNotIn("ihk-projektdokumentation.md", r.stderr, wert)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_schrift_eingebettet_und_a4(self):
         code, r, p = check_pdf(self.pdf)
         self.assertTrue(r["a4"])
