@@ -1013,6 +1013,34 @@ class RedteamSkripte(unittest.TestCase):
         self.assertEqual(kandidaten[0]["gewicht"], "hinweis")
         self.assertEqual(r["exit_code"], 0, "Kandidaten sind Hinweise und ändern den Exit-Code nicht")
 
+    # --- check_doc.py: Projektdokumentation ohne Front-Matter (#91) ----------------------
+    def test_doku_ohne_frontmatter_bekommt_hinweis(self):
+        kapitel = ("# 1 Einleitung\n\n## 1.1 Projektumfeld\n\nText.\n\n# 2 Projektplanung\n\n## 2.1 Projektphasen\n\n"
+                   "# 3 Analysephase\n\n## 3.1 Ist-Analyse\n\n# 4 Entwurfsphase\n")
+        code, r = doc_text(kapitel)
+        treffer = funde(r, "kopf.ohne_frontmatter")
+        self.assertEqual(len(treffer), 1, r["befunde"])
+        self.assertEqual(treffer[0]["gewicht"], "hinweis")
+        self.assertIn("ihk-projektdokumentation.md", treffer[0]["befund"])
+        self.assertEqual(code, 0, "ein Hinweis ändert den Exit-Code nicht")
+        # Mit Front-Matter (auch ohne pruefnummer) kein Befund dieser Regel.
+        _, r = doc_text('---\ntitle: "Test"\n---\n\n' + kapitel)
+        self.assertEqual(funde(r, "kopf."), [])
+
+    def test_kein_frontmatter_hinweis_fuer_andere_texte(self):
+        # Notizen, Projektakte und Facharbeit sind keine Projektdokumentation.
+        for text in ("# 1 Einleitung\n\nKurze Notiz.\n\n# 2 Fazit\n",
+                     "# Projektakte\n\n## Projektumfeld\n\n## Projektplanung\n"):
+            _, r = doc_text(text)
+            self.assertEqual(funde(r, "kopf."), [], text)
+        for name in ("projektakte.md", "facharbeit-schule.md", "ihk-projektantrag.md"):
+            _, r = doc(ROOT / "templates" / name)
+            self.assertEqual(funde(r, "kopf."), [], name)
+
+    def test_vorlage_doku_ohne_kopf_hinweis(self):
+        _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
+        self.assertEqual(funde(r, "kopf."), [])
+
     # --- leere Eingabe (S16) -------------------------------------------------------------
     def test_leere_datei_ist_exit2(self):
         for inhalt in ("", "\n\n  \n"):
