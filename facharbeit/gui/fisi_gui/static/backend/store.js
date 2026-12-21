@@ -93,7 +93,7 @@ export async function saveAnswer(path, id, answer, edit) {
         files.put({ path, text });
         if (cursor) {
           last.akteSaved = true;
-          cursor.update(entry);
+          cursor.update(capped(entry));
         }
       };
     };
@@ -168,9 +168,18 @@ export async function getHistory(id) {
 }
 
 /** Changes fields of one stored entry, for example a Claude conversation that went on. */
-export const updateHistory = (id, patch) => write(["history"], tx => {
-  const req = tx.objectStore("history").index("id").openCursor(id);
-  req.onsuccess = () => { const c = req.result; if (c) c.update(capped({ ...c.value, ...patch })); };
-});
+export async function updateHistory(id, patch) {
+  let saved;
+  await write(["history"], tx => {
+    const req = tx.objectStore("history").index("id").openCursor(id);
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      saved = capped({ ...cursor.value, ...patch });
+      cursor.update(saved);
+    };
+  });
+  return saved;
+}
 
 export const clearHistory = () => write(["history"], tx => { tx.objectStore("history").clear(); });

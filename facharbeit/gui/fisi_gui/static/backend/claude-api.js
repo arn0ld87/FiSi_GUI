@@ -222,6 +222,8 @@ export function systemBlocks(m, mode) {
  *           history: { add: Function, update: Function, get: Function } }} deps
  */
 export function createApiRuns({ material, fileText, history }) {
+  // Only the original live event may present the matching shortened receipt to saveAnswer.
+  const receipts = new WeakMap();
   const jobs = new Map();
   const sessions = new Map();    // session id -> messages of the conversation so far
 
@@ -347,13 +349,19 @@ export function createApiRuns({ material, fileText, history }) {
     const kurz = failed ? "Fehler" : "Antwort liegt vor";
     const convo = answer ? sessions.get(job.session_id) : messages.slice(0, -1);
     try {
+      let stored;
       if (info.entry) {
-        await history.update(info.entry.id, { ...source, events: [...previousEvents(info.entry), ...events], exit_code: job.exit_code, kurz,
+        stored = await history.update(info.entry.id, { ...source, events: [...previousEvents(info.entry), ...events], exit_code: job.exit_code, kurz,
           messages: convo, session_id: job.session_id });
       } else {
-        const stored = await history.add({ art: "claude", key: info.mode, label: "", ...source, datei: info.file, exit_code: job.exit_code,
+        stored = await history.add({ art: "claude", key: info.mode, label: "", ...source, datei: info.file, exit_code: job.exit_code,
           kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, events });
         job.history_id = stored?.id || null;
+      }
+      const live = job.events.at(-1);
+      const last = stored?.events?.at(-1);
+      if (stored?.truncated && live?.kind === "text" && last?.kind === "text" && live.block === last.block) {
+        receipts.set(live, { id: stored.id, text: live.text, last });
       }
     } catch (e) { console.error("history", e); }
     job.done = true;
@@ -361,6 +369,10 @@ export function createApiRuns({ material, fileText, history }) {
 
   return {
     // The composer also needs a session id to route its follow-up.
+    receipt(id, answer) {
+      const saved = receipts.get(answer);
+      return saved && saved.id === id && saved.text === answer.text && saved.last.block === answer.block ? saved.last : answer;
+    },
     canResume: entry => Boolean(entry.session_id && context(entry)),
     clearSessions: () => sessions.clear(),
     prompt,

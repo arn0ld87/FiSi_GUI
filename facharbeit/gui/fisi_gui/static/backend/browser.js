@@ -232,7 +232,7 @@ export function createBackend() {
       if (!await store.putFile(clean, text, replace)) throw new FileExistsError(`„${clean}“ gibt es schon.`);
       return clean;
     },
-    saveAkteAnswer: (id, answer, block) => store.saveAnswer(AKTE, id, answer, current => {
+    saveAkteAnswer: (id, answer, block) => store.saveAnswer(AKTE, id, runs.receipt(id, answer), current => {
       const text = appendBlock(current, block, new Date().toISOString().slice(0, 10));
       if (new Blob([text]).size > FILE_MAX) throw new Error(`„${AKTE}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
       return text;
