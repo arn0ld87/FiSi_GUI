@@ -113,3 +113,30 @@ test("replacing the project discards a pending preview of the same path", async 
   await page.evaluate(() => window.finishRead());
   expect(await page.locator("#insp-body").textContent()).toContain("Neuer Inhalt");
 });
+
+test("a project cleared in the background refreshes the newly opened history", async ({ page }) => {
+  await controlledBackend(page);
+  await page.evaluate(() => {
+    const backend = window.testBackend;
+    const history = backend.history;
+    const clear = backend.clearProject;
+    backend.history = async () => [{ id: "old", label: "Altes Projekt", art: "claude", key: "plan" }];
+    backend.historyEntry = () => new Promise(resolve => {
+      window.finishRead = () => resolve({ label: "Veraltet", art: "claude", key: "plan", events: [] });
+    });
+    backend.clearProject = async () => {
+      await new Promise(resolve => { window.finishClear = resolve; });
+      backend.history = history;
+      await clear();
+    };
+  });
+  await page.getByRole("button", { name: /^Deine Dateien/ }).click();
+  await page.getByRole("button", { name: "Alles löschen …" }).click();
+  await page.getByRole("button", { name: "Alles löschen", exact: true }).click();
+  await page.getByRole("button", { name: /^Verlauf/ }).click();
+  await expect(page.getByRole("tab", { name: /Altes Projekt/ })).toBeVisible();
+  await page.evaluate(() => window.finishClear());
+  await expect(page.getByText("Noch kein Lauf in diesem Projekt.")).toBeVisible();
+  await page.evaluate(() => window.finishRead());
+  expect(await page.locator("#main .detail h2").textContent()).toBe("Verlauf");
+});

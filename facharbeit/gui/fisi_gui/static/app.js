@@ -1019,7 +1019,11 @@ function confirmButton(label, question, yes, run) {
 }
 
 // Storage has already changed. A failed read must never restore the previous project.
-async function reloadProject() {
+async function reloadProject(origin) {
+  // Navigation during storage writes may have mounted data from the old project.
+  // Detach it immediately, then reopen only if the user hasn't moved on again.
+  const loading = h("div", { class: "detail-inner", text: "Projekt wird aktualisiert …" });
+  if (!origin.isConnected) mount(null, loading);
   guide?.reset();
   state.markers.clear();
   state.panes.clear();
@@ -1027,12 +1031,13 @@ async function reloadProject() {
   setFile("");
   paintFiles();
   const [fileError, history] = await Promise.all([refreshFiles(), refreshHistory()]);
+  if (loading.isConnected) show(state.view);
   return [fileError && "Dateiliste", history.error && "Verlauf"].filter(Boolean).join(" und ");
 }
 
 function viewFiles(warning = "") {
   async function finishProjectChange(message) {
-    const missing = await reloadProject();
+    const missing = await reloadProject(msg);
     const problem = missing ? `${message}. Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : "";
     if (!msg.isConnected) return toast(problem || message);
     viewFiles(problem);
@@ -1230,7 +1235,7 @@ function viewSetup() {
     try {
       state.info = offered(await backend.setProject(path.value.trim()), backend.can);
       renderChrome();
-      const missing = await reloadProject();
+      const missing = await reloadProject(msg);
       msg.replaceChildren(notice(`Projektordner: ${state.info.project_dir}`, {
         error: Boolean(missing), sub: missing ? `Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : `${state.files.length} Dokumente gefunden.`,
       }));
