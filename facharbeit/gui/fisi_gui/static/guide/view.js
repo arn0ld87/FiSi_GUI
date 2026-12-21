@@ -386,13 +386,17 @@ export function createGuide(ui) {
     if (!["check_antrag", "check_doc"].includes(key) || !file || !r.report || !Array.isArray(r.report.befunde)) return null;
     await load();
     let role = Object.keys(progress.rollen).find(k => progress.rollen[k] === file);
-    if (!role) {
-      role = key === "check_antrag" ? "antrag" : "doku";
-      if (progress.rollen[role]) return null;           // a different file: not part of the plan
-      progress.rollen[role] = file;
-    }
     const content = await text(file);
     const befunde = findingsOf(r.report, content);
+    if (!role) {
+      role = key === "check_antrag" ? "antrag" : "doku";
+      if (progress.rollen[role]) {                      // a different file: not part of the plan, but the export asks about it (#93)
+        progress.weitere = { ...progress.weitere, [file]: { hash: fingerprint(content), zeit: new Date().toISOString(), anzahl: befunde.length } };
+        await save();
+        return null;
+      }
+      progress.rollen[role] = file;
+    }
     const old = progress.laeufe[role];
     progress.laeufe[role] = { datei: file, hash: fingerprint(content), zeit: new Date().toISOString(), befunde,
       vorher: old && old.datei === file ? old.befunde : null };
@@ -407,7 +411,9 @@ export function createGuide(ui) {
   /** Before an export: what the last check of this file says. null: nothing to ask. */
   async function exportCheck(file) {
     await load();
-    return exportGate(progress, file, fingerprint(await text(file)));
+    const gate = exportGate(progress, file, fingerprint(await text(file)));
+    // "Check first" opens the check that fits the file: the application has its own.
+    return gate && { ...gate, pruefung: progress.rollen.antrag === file ? "check_antrag" : "check_doc" };
   }
 
   async function exportProject() {

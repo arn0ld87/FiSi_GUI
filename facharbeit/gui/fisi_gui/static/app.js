@@ -475,10 +475,10 @@ function exportQuestion(gate, proceed) {
     ? ["Für diese Datei liegt kein Prüfergebnis vor.", "Offene Platzhalter und Rechenfehler stünden unverändert im Export."]
     : gate.art === "geaendert"
       ? ["Die Datei wurde seit der letzten Prüfung geändert.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
-      : [`Die letzte Prüfung zeigt noch ${n}.`, "Sie stehen als Aufgaben im Fahrplan. Der Export übernimmt den Text so, wie er ist."];
+      : [`Die letzte Prüfung zeigt noch ${n}.`, `${gate.ohnePlan ? "" : "Sie stehen als Aufgaben im Fahrplan. "}Der Export übernimmt den Text so, wie er ist.`];
   return h("div", { class: "form" }, notice(text, { sub }),
     h("div", { class: "actions" },
-      h("button", { type: "button", class: "btn is-primary", text: "Erst prüfen", onclick: () => openTool("a:check_doc") }),
+      h("button", { type: "button", class: "btn is-primary", text: "Erst prüfen", onclick: () => openTool(`a:${gate.pruefung || "check_doc"}`) }),
       h("button", { type: "button", class: "btn", text: "Trotzdem exportieren", onclick: proceed })));
 }
 

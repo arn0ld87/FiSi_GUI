@@ -335,6 +335,17 @@ test("export asks before writing a file with open findings (#93)", () => {
   // the application counts as well when it is the file to export
   progress.laeufe.antrag = { datei: "antrag.md", hash, zeit: "2026-12-21T09:00:00.000Z", befunde: [fehler] };
   assert.equal(exportGate(progress, "antrag.md", hash).art, "offen");
+  // a checked file without a role in the plan: its result counts, but it is not in the plan
+  progress.weitere["anhang.md"] = { hash, zeit: "2026-12-21T10:00:00.000Z", anzahl: 3 };
+  assert.deepEqual(exportGate(progress, "anhang.md", hash), { art: "offen", anzahl: 3, zeit: "2026-12-21T10:00:00.000Z", ohnePlan: true });
+  assert.equal(exportGate(progress, "anhang.md", fingerprint(text + "mehr\n")).art, "geaendert");
+  progress.weitere["anhang.md"].anzahl = 0;
+  assert.equal(exportGate(progress, "anhang.md", hash), null);
+  assert.deepEqual(exportGate(progress, "toString", hash), { art: "ungeprueft" });
+  // a backup keeps these results and drops damaged ones
+  const kept = cleanProgress({ weitere: { "anhang.md": { hash, zeit: "2026-12-21T10:00:00.000Z", anzahl: 3 }, "kaputt.md": { hash: 1 }, "x.md": "nein" } }).weitere;
+  assert.deepEqual(kept, { "anhang.md": { hash, zeit: "2026-12-21T10:00:00.000Z", anzahl: 3 } });
+  assert.deepEqual(cleanProgress({}).weitere, {});
 });
 
 for (const [name, fn] of tests) {

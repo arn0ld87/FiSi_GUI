@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Export (lokale Version und Desktop-App): Die Rückfrage vor dem Export kennt jetzt auch Dateien, die geprüft wurden, aber im Fahrplan keine Rolle haben. Bisher galten sie als „kein Prüfergebnis“. „Erst prüfen“ öffnet beim Projektantrag „Antrag nachrechnen“ statt „Dokument prüfen“.
 - Web-Version, KI-Anbindung: Das Feld für den Schlüssel zeigte als Beispiel `sk-ant-…`, obwohl „OpenAI-kompatibel“ vorbelegt ist. Dort steht jetzt ein neutraler Hinweis.
 
 ## [0.3.0] – 2026-12-21

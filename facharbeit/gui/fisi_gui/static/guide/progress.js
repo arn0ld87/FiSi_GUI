@@ -6,7 +6,7 @@ export const ROLES = ["antrag", "doku"];
 export const STAENDE = ["", "erfuellt", "teilweise", "fehlt"];
 
 export const emptyProgress = () => ({ gestartet: false, rollen: { antrag: "", doku: "" }, erledigt: {}, schritte: {}, phasen: {},
-  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, abgleich: [] });
+  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, weitere: {}, abgleich: [] });
 
 const isObject = v => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -16,6 +16,13 @@ const finding = b => (isObject(b) ? { regel: str(b.regel), befund: str(b.befund)
 const findings = v => (Array.isArray(v) ? v.map(finding).filter(Boolean) : []);
 const run = v => (isObject(v) ? { datei: str(v.datei), hash: str(v.hash), zeit: str(v.zeit), befunde: findings(v.befunde),
   vorher: v.vorher === null || v.vorher === undefined ? null : findings(v.vorher) } : null);
+// Last check of a file that has no role in the plan: enough to answer the question before an export.
+const MAX_WEITERE = 50;
+const count = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+const others = v => Object.fromEntries(Object.entries(isObject(v) ? v : {})
+  .filter(([k, o]) => k && k !== "__proto__" && k.length < 4000 && isObject(o) && str(o.hash) && str(o.zeit))
+  .map(([k, o]) => [k, { hash: str(o.hash), zeit: str(o.zeit), anzahl: count(o.anzahl) }])
+  .sort((a, b) => (a[1].zeit < b[1].zeit ? 1 : -1)).slice(0, MAX_WEITERE));
 
 /** Accepts anything and returns a complete progress object; unknown parts are dropped. */
 export function cleanProgress(raw) {
@@ -24,7 +31,7 @@ export function cleanProgress(raw) {
   const laeufe = isObject(p.laeufe) ? p.laeufe : {};
   return { gestartet: p.gestartet === true, rollen: { antrag: str(rollen.antrag), doku: str(rollen.doku) },
     erledigt: flags(p.erledigt), schritte: flags(p.schritte), phasen: flags(p.phasen), ausgeblendet: flags(p.ausgeblendet),
-    laeufe: { antrag: run(laeufe.antrag), doku: run(laeufe.doku) },
+    laeufe: { antrag: run(laeufe.antrag), doku: run(laeufe.doku) }, weitere: others(p.weitere),
     abgleich: (Array.isArray(p.abgleich) ? p.abgleich : []).filter(isObject)
       .map(a => ({ id: str(a.id, 100), text: str(a.text), stand: STAENDE.includes(a.stand) ? a.stand : "" })).filter(a => a.id && a.text) };
 }

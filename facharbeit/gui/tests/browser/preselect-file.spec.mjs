@@ -4,7 +4,7 @@ import { openApp, seed } from "./helpers.mjs";
 
 const progress = rollen => ({
   gestartet: true, rollen, erledigt: {}, schritte: {}, phasen: {},
-  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, abgleich: [],
+  ausgeblendet: {}, laeufe: { antrag: null, doku: null }, weitere: {}, abgleich: [],
 });
 const nav = (page, name) => page.getByRole("button", { name, exact: true });
 const topFile = page => page.locator("#file");
