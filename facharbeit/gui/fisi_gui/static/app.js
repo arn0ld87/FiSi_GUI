@@ -7,8 +7,11 @@ import { createEditor } from "./editor/view.js";
 import { createAntrag } from "./antrag/view.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
 
+import { createConversations } from "./conversation.js";
+
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
+let createConversation;
 /** Guide of the web version; null where the backend has none. */
 let guide = null;
 /** Calculators; only where the backend writes files and calculates live. */
@@ -20,7 +23,7 @@ let antrag = null;
 const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
   info: null, files: [], file: "", view: "", selected: {}, panes: new Map(),
-  job: null, busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
+  busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
   library: null, historyEntries: [],
 };
 
@@ -641,81 +644,37 @@ function conversation({ modeKey, getPayload, permission }) {
   const composer = h("form", { class: "composer", hidden: true },
     h("label", { class: "turn-who", text: "Weiter im Gespräch" }), text,
     h("div", { class: "actions" }, send, h("span", { class: "actions-note", text: "Strg oder ⌘ + Eingabe sendet." })));
-  const chat = { talk, composer, cancel, session: null, historyId: null, running: false, onstate: () => {} };
-
-  const setRunning = (on, answer) => {
-    chat.running = on;
-    offerAkte(talk, answer, chat.historyId);
-    cancel.hidden = !on;
-    composer.hidden = on || !chat.session || !state.info.claude;
-    send.disabled = on;
-    chat.onstate(on);
-  };
-  chat.start = async (payload, echo) => {
-    if (state.job) { toast(`Es läuft schon eine Anfrage an ${backend.texts.aiName}.`); return; }
-    try {
-      const job = await backend.startRun(payload);
-      renderEvents(talk, [{ kind: "user", text: echo }]);
-      state.job = { id: job, chat, since: 0, project: guide?.epoch };
-      setBusy(1);
-      setRunning(true);
-      poll();
-      return true;
-    } catch (e) {
-      talk.append(notice(e.message, { error: true }));
-      return false;
-    }
-  };
-  chat.finish = answer => setRunning(false, answer);
-  chat.load = entry => {
-    chat.session = entry.canResume === false ? null : entry.session_id || null;
-    chat.historyId = entry.id || null;
-    renderEvents(talk, entry.events || []);
-    setRunning(false, entry.exit_code === 0 ? entry.events?.at(-1) : null);
-  };
+  const chat = { talk, composer, cancel, onstate: () => {} };
+  const flow = createConversation({
+    reset: () => talk.replaceChildren(),
+    blocked: () => toast(`Es läuft schon eine Anfrage an ${backend.texts.aiName}.`),
+    error: e => talk.append(notice(e.message, { error: true })),
+    message: text => talk.append(notice(text)),
+    events(events, live) {
+      renderEvents(talk, events);
+      if (live && talk.isConnected) talk.lastElementChild?.scrollIntoView({ block: "end", behavior: "smooth" });
+    },
+    state(on, session, historyId, answer) {
+      offerAkte(talk, answer, historyId);
+      cancel.hidden = !on;
+      composer.hidden = on || !session || !state.info.claude;
+      send.disabled = on;
+      chat.onstate(on);
+    },
+  });
+  chat.start = flow.start;
+  chat.load = flow.load;
   composer.addEventListener("submit", ev => {
     ev.preventDefault();
     const answer = text.value.trim();
     if (!answer) return;
-    chat.start({ ...(getPayload ? getPayload() : { mode: modeKey, permission }), request: answer,
-      session_id: chat.session, history_id: chat.historyId, followup: true }, answer).then(started => {
+    flow.followup({ ...(getPayload ? getPayload() : { mode: modeKey, permission }), request: answer }).then(started => {
       if (started && text.value.trim() === answer) text.value = "";
     });
   });
   text.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) composer.requestSubmit(); });
-  cancel.addEventListener("click", () => state.job && backend.cancelRun(state.job.id).catch(e => toast(e.message)));
+  cancel.addEventListener("click", flow.cancel);
   return chat;
-}
-
-async function poll() {
-  const job = state.job;
-  if (!job) return;
-  try {
-    const snap = await backend.runStatus(job.id, job.since);
-    job.since = snap.next;
-    renderEvents(job.chat.talk, snap.events);
-    if (snap.events.length) job.lastEvent = snap.events.at(-1);
-    // Follow the output while the run is live and the conversation is on screen.
-    if (snap.events.length && job.chat.talk.isConnected && job.chat.talk.lastElementChild) {
-      job.chat.talk.lastElementChild.scrollIntoView({ block: "end", behavior: "smooth" });
-    }
-    if (snap.session_id) job.chat.session = snap.session_id;
-    if (snap.history_id) job.chat.historyId = snap.history_id;
-    if (!snap.done) { setTimeout(poll, 700); return; }
-    if (snap.review && guide && job.project === guide.epoch) {
-      const message = await guide.recordReview(snap.review);
-      job.chat.talk.append(notice(message));
-    }
-    if (snap.exit_code) job.lastEvent = null;
-    if (snap.exit_code && backend.can.aiFiles !== false) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
-  } catch (e) {
-    job.lastEvent = null;
-    job.chat.talk.append(notice(e.message, { error: true }));
-  }
-  state.job = null;
-  setBusy(-1);
-  job.chat.finish(job.lastEvent);
-  refreshHistory();
 }
 
 function notForLine(m) {
@@ -773,9 +732,6 @@ function buildModePane(key) {
   chat.onstate = on => { start.disabled = on || !hasClaude; start.classList.toggle("is-busy", on); };
   form.addEventListener("submit", ev => {
     ev.preventDefault();
-    chat.session = null;
-    chat.historyId = null;
-    chat.talk.replaceChildren();
     const p = payload();
     // The request now stands in the conversation; an emptied field cannot be sent twice or added to by mistake.
     chat.start(p, [p.file ? `Datei: ${p.file}` : "", p.request.trim()].filter(Boolean).join("\n") || "(ohne Anliegen gestartet)")
@@ -1477,6 +1433,10 @@ function bindChrome() {
 (async function init() {
   try {
     backend = await loadBackend();
+    createConversation = createConversations(backend, {
+      epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
+      review: async (data, view) => { if (guide) view.message(await guide.recordReview(data)); },
+    });
     state.info = offered(await backend.state(), backend.can);
     if (backend.can.guide) {
       guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,

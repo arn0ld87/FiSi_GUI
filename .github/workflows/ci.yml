@@ -150,6 +150,8 @@ jobs:
         run: npx --yes eslint@10.17.0 --config facharbeit/gui/eslint.config.mjs facharbeit/gui/fisi_gui/static
       - name: Claude API client (web and iPhone)
         run: node facharbeit/gui/tests/test_claude_api.mjs
+      - name: Conversation lifecycle
+        run: node facharbeit/gui/tests/test_conversation.mjs
       - name: Calculators
         run: node facharbeit/gui/tests/test_calc.mjs
       - name: Editor
