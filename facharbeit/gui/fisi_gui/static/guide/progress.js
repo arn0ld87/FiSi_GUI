@@ -19,9 +19,17 @@ const run = v => (isObject(v) ? { datei: str(v.datei), hash: str(v.hash), zeit: 
 // Last check of a file that has no role in the plan: enough to answer the question before an export.
 const MAX_WEITERE = 50;
 const count = v => (Number.isInteger(v) && v >= 0 ? v : 0);
+const MAX_HINWEISE = 500;
+const other = o => {
+  const run = { hash: str(o.hash), zeit: str(o.zeit), anzahl: count(o.anzahl) };
+  const hinweise = (Array.isArray(o.hinweise) ? o.hinweise : []).filter(k => typeof k === "string" && k && k.length < 4000).slice(0, MAX_HINWEISE);
+  if (hinweise.length) run.hinweise = hinweise;
+  if (["check_antrag", "check_doc"].includes(o.pruefung)) run.pruefung = o.pruefung;
+  return run;
+};
 const others = v => Object.fromEntries(Object.entries(isObject(v) ? v : {})
   .filter(([k, o]) => k && k !== "__proto__" && k.length < 4000 && isObject(o) && str(o.hash) && str(o.zeit))
-  .map(([k, o]) => [k, { hash: str(o.hash), zeit: str(o.zeit), anzahl: count(o.anzahl) }])
+  .map(([k, o]) => [k, other(o)])
   .sort((a, b) => (a[1].zeit < b[1].zeit ? 1 : -1)).slice(0, MAX_WEITERE));
 
 /** Accepts anything and returns a complete progress object; unknown parts are dropped. */

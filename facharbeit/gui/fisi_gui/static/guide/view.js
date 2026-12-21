@@ -1,7 +1,7 @@
 // Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportGate, isGap, isoToDay, openTasks, plan, termine } from "./plan.js";
+import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, termine, unplannedRun } from "./plan.js";
 import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 
@@ -391,7 +391,7 @@ export function createGuide(ui) {
     if (!role) {
       role = key === "check_antrag" ? "antrag" : "doku";
       if (progress.rollen[role]) {                      // a different file: not part of the plan, but the export asks about it (#93)
-        progress.weitere = { ...progress.weitere, [file]: { hash: fingerprint(content), zeit: new Date().toISOString(), anzahl: befunde.length } };
+        progress.weitere = { ...progress.weitere, [file]: unplannedRun(befunde, content, key) };
         await save();
         return null;
       }
@@ -411,9 +411,10 @@ export function createGuide(ui) {
   /** Before an export: what the last check of this file says. null: nothing to ask. */
   async function exportCheck(file) {
     await load();
-    const gate = exportGate(progress, file, fingerprint(await text(file)));
+    const content = await text(file);
+    const gate = exportGate(progress, file, fingerprint(content));
     // "Check first" opens the check that fits the file: the application has its own.
-    return gate && { ...gate, pruefung: progress.rollen.antrag === file ? "check_antrag" : "check_doc" };
+    return gate && { ...gate, pruefung: exportCheckFor(progress, file, content) };
   }
 
   async function exportProject() {

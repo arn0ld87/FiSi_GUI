@@ -96,16 +96,46 @@ export const openTasks = (progress, role) => tasksOf(visible(progress, role));
 export function exportGate(progress, file, hash) {
   const role = Object.keys(progress.laeufe).find(r => progress.laeufe[r]?.datei === file);
   if (!role) {
-    const other = Object.hasOwn(progress.weitere || {}, file) ? progress.weitere[file] : null;
+    const other = unplanned(progress, file);
     if (!other) return { art: "ungeprueft" };
-    const rest = { anzahl: other.anzahl, zeit: other.zeit, ohnePlan: true };
+    const hidden = (other.hinweise || []).filter(k => progress.ausgeblendet[k]).length;
+    const rest = { anzahl: Math.max(0, other.anzahl - hidden), zeit: other.zeit, ohnePlan: true };
     if (other.hash !== hash) return { art: "geaendert", ...rest };
-    return other.anzahl ? { art: "offen", ...rest } : null;
+    return rest.anzahl ? { art: "offen", ...rest } : null;
   }
   const { zeit, hash: checked } = progress.laeufe[role];
   const anzahl = visible(progress, role).length;
   if (checked !== hash) return { art: "geaendert", anzahl, zeit };
   return anzahl ? { art: "offen", anzahl, zeit } : null;
+}
+
+const unplanned = (progress, file) => (Object.hasOwn(progress.weitere || {}, file) ? progress.weitere[file] : null);
+const CHECKS = ["check_antrag", "check_doc"];
+
+/**
+ * The last check of a file that has no role in the plan. Hints are kept by key, so hiding one in the plan
+ * also takes it out of the count before an export.
+ */
+export function unplannedRun(befunde, content, pruefung, zeit = new Date().toISOString()) {
+  const run = { hash: fingerprint(content), zeit, anzahl: befunde.length };
+  const hinweise = befunde.filter(b => b.gewicht === "hinweis").map(findingKey);
+  if (hinweise.length) run.hinweise = hinweise;
+  if (CHECKS.includes(pruefung)) run.pruefung = pruefung;
+  return run;
+}
+
+/**
+ * Which check "Check first" opens before an export: the one the file had last, else the one of its role,
+ * else the application check when the file looks like one (name, or its first heading of level 1).
+ */
+export function exportCheckFor(progress, file, content) {
+  if (progress.rollen.antrag === file) return "check_antrag";
+  if (progress.rollen.doku === file) return "check_doc";
+  const last = unplanned(progress, file)?.pruefung;
+  if (CHECKS.includes(last)) return last;
+  const name = file.split("/").pop();
+  const title = /^# +(.*)$/m.exec(content)?.[1] || "";
+  return /antrag/i.test(name) || /^projektantrag\b/i.test(title) ? "check_antrag" : "check_doc";
 }
 // Filling gaps belongs to writing, everything else to checking.
 export const isGap = task => task.kind === "platzhalter" || task.kind === "leeres_feld";
