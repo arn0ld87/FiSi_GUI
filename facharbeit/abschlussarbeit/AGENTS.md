@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Pflegeanleitung für Agenten, die an diesem Repository arbeiten. `CLAUDE.md` verweist nur hierher.
+Pflegeanleitung für Agenten, die an diesem Skill arbeiten.
 
 ## Was das ist
 
-Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Leipzig). `~/.claude/skills/abschlussarbeit` ist ein Symlink auf dieses Verzeichnis: **Jede Änderung hier ist sofort live** in allen Sitzungen, die den Skill laden. Sprache aller Inhalte: Deutsch.
+Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Leipzig). Zeigt `~/.claude/skills/abschlussarbeit` auf dieses Verzeichnis, ist jede Änderung sofort live in allen Sitzungen, die den Skill laden. Zeigt es auf eine andere Kopie, wirkt sie dort erst nach dem Übertragen. Sprache aller Inhalte: Deutsch.
 
 ## Befehle
 
@@ -30,7 +30,7 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 - `commands/fisi-*.md` und die Modustabellen in `SKILL.md` und `README.md` (zwischen `<!-- MODI -->` und `<!-- /MODI -->`) erzeugt `python3 scripts/gen_commands.py` aus den Köpfen der Modusdateien; nichts davon von Hand ändern. Nach jeder Änderung an einer Kopfzeile in `modes/` neu erzeugen (ein Test prüft die Gleichheit). Ein neuer Modus braucht einen Platz in `REIHENFOLGE` dort.
 - `references/ihk-anforderungen.md` ist die einzige Quelle für IHK-Zahlen und -Fristen, jeweils mit Status V / V (soll) / P / E / A / NV. `references/antragspruefung-leipzig.md` enthält den Leipziger Beanstandungskatalog (P-A/P-H). Rohquellen dazu liegen in `research/`; neue Vorgaben kommen nur mit Fundstelle und Status hinein.
 - `profiles/profile.json` ist die einzige Quelle für Berufs- und Kammerprofile (Stundenrahmen und Paragrafen je Fachrichtung aus der FIAusbV; je Kammer, für welche Berufe Prüferpraxis belegt ist). `check_antrag.py` liest sie; neue Kammern nach `profiles/README.md`.
-- `.github/`: CI (`workflows/ci.yml`), Release bei Tag `v*` (`workflows/release.yml`). Actions nur mit Commit-Hash, Rechte `contents: read`; `RedteamRepo.test_workflows_gehaertet` prüft das. `.github/install-export-tools.sh` installiert Pandoc und Typst in festen Versionen mit SHA-256-Prüfung, damit die PDF-Tests auch in der CI laufen; Version und Prüfsumme immer zusammen ändern. `.github/bundle/` baut das Komplettpaket für Endnutzer (Skill, Oberfläche aus `GUI_DIR`, Startdateien, `LIESMICH.md`); die Oberfläche selbst liegt nicht in diesem Repository. `.github/` gehört nicht ins Skill-Paket.
+- `.github/`: Die aktive CI liegt im Root des Repositorys (`../../.github/workflows/`). Die Workflows in diesem Ordner laufen nur, wenn er selbst Repository-Root ist. Actions nur mit Commit-Hash, Rechte `contents: read`; `RedteamRepo.test_workflows_gehaertet` prüft das. `.github/install-export-tools.sh` installiert Pandoc und Typst in festen Versionen mit SHA-256-Prüfung, damit die PDF-Tests auch in der CI laufen; Version und Prüfsumme immer zusammen ändern. `.github/bundle/` baut das Komplettpaket für Endnutzer (Skill, Oberfläche aus `GUI_DIR`, Startdateien, `LIESMICH.md`); die Oberfläche liegt im selben Repository unter `../gui`. `.github/` gehört nicht ins Skill-Paket.
 - `scripts/`: `_markdown.py` ist die gemeinsame Sicht der Skripte auf ein Dokument (Laden und Formatkonvertierung, Zeilen, Tabellen, Platzhalter, deutsche Zahlen); `check_antrag.py`, `check_doc.py` und `wirtschaftlichkeit.py` nutzen sie. `_bericht.py` hält den gemeinsamen Befund, die Ausgabe und den **Exit-Code-Vertrag** (in den Tests festgeschrieben): 0 = kein Befund, der zählt, nie „bestanden“; 1 = Befund mit Gewicht `immer`, mit `--strict` auch `strict`; 2 = nichts geprüft (Datei fehlt, Format oder Konverter fehlt, PDF ohne Textebene). `--json` liefert bei allen drei Prüfskripten `datei`, `exit_code`, `exit_grund`, `profil`, `quelle`, die Kennzahlen des Skripts und `befunde` (je Befund `regel`, `kategorie`, `stufe`, `gewicht`, `zeile`, `stelle`, `befund`, `hinweise`); `hinweistexte` nennt den Wortlaut zu den Kennungen in `hinweise`, wenn welche vorkommen. Tests erkennen Befunde an der Regel-ID, nicht am Wortlaut. `export.sh` setzt PDF über `assets/pandoc-fisi.typ` und `assets/fisi.typ` (Gestaltung, Regeln in `references/gestaltung.md`); `check_pdf.py` folgt demselben Exit-Code-Vertrag.
 - `templates/` (ausfüllbare Vorlagen) und `examples/` (vier ausdrücklich **fiktive** Lernbeispiele) dienen als Muster; `tests/test_scripts.py` prüft, dass die Beispiele keine Summenfehler oder Geheimnisse enthalten.
 - `evals/evals.json` (Szenarien mit Prüfkriterien) und `evals/trigger.json` (Trigger-Set). Die Ergebnisse der Läufe liegen in `tests/runs/<szenario>/`, die Auswertung in `tests/TESTBERICHT.md`.
@@ -45,4 +45,4 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 
 - Der Skill-Ordner enthält keine Projekte. Probeläufe und Arbeitsmaterial des Nutzers liegen außerhalb, in einem eigenen Projektordner neben dem Skill.
 - Das Paket entsteht nur über `scripts/dist.sh`, nie über ein von Hand getipptes `zip`.
-- Arbeitsbranch statt `main`: `~/.claude/skills/abschlussarbeit` zeigt auf dieses Verzeichnis, der ausgecheckte Stand ist also sofort in allen Sitzungen wirksam.
+- Arbeitsbranch statt `main`: Ist der Skill aus diesem Verzeichnis eingebunden, wirkt der ausgecheckte Stand sofort in allen Sitzungen.
