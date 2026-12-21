@@ -90,11 +90,18 @@ export const openTasks = (progress, role) => tasksOf(visible(progress, role));
 /**
  * What the learner should know before `file` is exported (#93).
  * @param {string} hash  fingerprint of the file as it is now
- * @returns {null|{art: "ungeprueft"}|{art: "geaendert"|"offen", anzahl: number, zeit: string}}  null: checked, unchanged, nothing open
+ * @returns {null|{art: "ungeprueft"}|{art: "geaendert"|"offen", anzahl: number, zeit: string, ohnePlan?: true}}  null: checked, unchanged, nothing open.
+ *   `ohnePlan`: the file has no role in the plan, so its findings are not listed there as tasks.
  */
 export function exportGate(progress, file, hash) {
   const role = Object.keys(progress.laeufe).find(r => progress.laeufe[r]?.datei === file);
-  if (!role) return { art: "ungeprueft" };
+  if (!role) {
+    const other = Object.hasOwn(progress.weitere || {}, file) ? progress.weitere[file] : null;
+    if (!other) return { art: "ungeprueft" };
+    const rest = { anzahl: other.anzahl, zeit: other.zeit, ohnePlan: true };
+    if (other.hash !== hash) return { art: "geaendert", ...rest };
+    return other.anzahl ? { art: "offen", ...rest } : null;
+  }
   const { zeit, hash: checked } = progress.laeufe[role];
   const anzahl = visible(progress, role).length;
   if (checked !== hash) return { art: "geaendert", anzahl, zeit };

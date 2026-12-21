@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Export (lokale Version und Desktop-App): Die Rückfrage vor dem Export kennt jetzt auch Dateien, die geprüft wurden, aber im Fahrplan keine Rolle haben. Bisher galten sie als „kein Prüfergebnis“. „Erst prüfen“ öffnet beim Projektantrag „Antrag nachrechnen“ statt „Dokument prüfen“.
+
 ## [0.3.0] – 2026-12-21
 
 - Export (lokale Version und Desktop-App): Vor dem Export zeigt die Oberfläche, was die letzte Prüfung der Datei sagt: wie viele Befunde noch offen sind, ob die Datei seither geändert wurde oder ob kein Prüfergebnis vorliegt. Exportiert wird dann erst nach „Trotzdem exportieren“; „Erst prüfen“ führt zur Dokumentprüfung. Ohne offene Befunde läuft der Export wie bisher (#93).
