@@ -929,7 +929,7 @@ async function showEntry(summary) {
   try { entry = await backend.historyEntry(summary.id); }
   catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
   const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
-    h("p", { class: "lede", text: [entry.datei, fmtTime(entry.zeit)].filter(Boolean).join(" · ") }));
+    h("p", { class: "lede", text: [entry.datei, fmtTime(entry.zeit), entry.model && entry.host ? `${entry.model} (${entry.host})` : entry.model || entry.host].filter(Boolean).join(" · ") }));
   if (entry.art === "script" && entry.result) {
     inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
   } else {
@@ -961,7 +961,7 @@ async function viewHistory() {
       " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
   } }));
   ask();
-  list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz].filter(Boolean).join(" · "),
+  list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz, e.model && e.host ? `${e.model} (${e.host})` : e.model || e.host].filter(Boolean).join(" · "),
     meta: [fmtTime(e.zeit)], iconName: e.art === "claude" ? "chat" : (ACTION_ICON[e.key] || "doc"), onselect: () => showEntry(e) }))), clear);
   showEntry(entries[0]);
 }

@@ -127,7 +127,7 @@ export async function addHistory(entry) {
 
 export async function historySummaries() {
   const all = await done((await open()).transaction("history").objectStore("history").getAll());
-  return all.reverse().map(({ id, zeit, art, key, label, datei, exit_code, kurz }) => ({ id, zeit, art, key, label, datei, exit_code, kurz }));
+  return all.reverse().map(({ id, zeit, art, key, label, datei, exit_code, kurz, model, host }) => ({ id, zeit, art, key, label, datei, exit_code, kurz, model, host }));
 }
 
 export async function getHistory(id) {
