@@ -1037,6 +1037,13 @@ class RedteamSkripte(unittest.TestCase):
             _, r = doc(ROOT / "templates" / name)
             self.assertEqual(funde(r, "kopf."), [], name)
 
+    def test_eigene_doku_ohne_kopf_wird_erkannt(self):
+        # A self-written documentation uses its own chapter names; the title or three typical chapters suffice.
+        _, r = doc_text("# Projektdokumentation\n\nPrüfling: Max Beispiel\n\n## 1. Einleitung\n\nText.\n\n## 2. Umsetzung\n\nText.\n")
+        self.assertEqual(len(funde(r, "kopf.ohne_frontmatter")), 1)
+        _, r = doc_text("# Mein Projekt\n\n## 1.1 Projektumfeld\n\nA.\n\n## 1.2 Projektziel\n\nB.\n\n## 2 Projektplanung\n\nC.\n")
+        self.assertEqual(len(funde(r, "kopf.ohne_frontmatter")), 1)
+
     def test_vorlage_doku_ohne_kopf_hinweis(self):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
         self.assertEqual(funde(r, "kopf."), [])

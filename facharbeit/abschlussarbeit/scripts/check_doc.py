@@ -169,11 +169,12 @@ def check_tables(dok: Dokument) -> list[Befund]:
 
 # Chapter titles of the IHK project documentation (templates/ihk-projektdokumentation.md).
 # check_doc has no document type, so a text counts as a project documentation only when its
-# headings carry at least KOPF_MIN_KAPITEL of these distinct titles.
+# headings name it ("Projektdokumentation") or carry at least KOPF_MIN_KAPITEL of these distinct titles.
+# Self-written files rarely use the template's chapter names, so the threshold is low.
 KOPF_KAPITEL = ("projektumfeld", "projektziel", "projektabgrenzung", "projektplanung", "projektphasen",
                 "analysephase", "ist-analyse", "wirtschaftlichkeitsanalyse", "entwurfsphase",
                 "nutzwertanalyse", "soll-konzept", "testkonzept", "soll-ist-vergleich")
-KOPF_MIN_KAPITEL = 4
+KOPF_MIN_KAPITEL = 3
 
 
 def check_kopf(dok: Dokument) -> list[Befund]:
@@ -182,7 +183,7 @@ def check_kopf(dok: Dokument) -> list[Befund]:
         return []
     titel = " ".join(m.group(1).lower() for z in dok.zeilen
                      if not z.code and (m := re.match(r"^#{1,6}\s+(.*)$", z.text)))
-    if sum(1 for k in KOPF_KAPITEL if k in titel) < KOPF_MIN_KAPITEL:
+    if "projektdokumentation" not in titel and sum(1 for k in KOPF_KAPITEL if k in titel) < KOPF_MIN_KAPITEL:
         return []
     return [Befund("kopf.ohne_frontmatter",
                    "Kein Front-Matter am Dateianfang: Der PDF-Export hat dann kein Deckblatt und eine leere Kopfzeile. "
