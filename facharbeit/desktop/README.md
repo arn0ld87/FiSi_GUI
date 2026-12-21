@@ -44,3 +44,39 @@ npx tauri ios build --debug # danach in Xcode: Signing → Personal Team wählen
 ```
 
 Auf dem iPhone einmalig: Einstellungen → Allgemein → VPN & Geräteverwaltung → Entwickler-App → vertrauen. Mit dem kostenlosen Account läuft die Installation nach 7 Tagen ab und muss neu aufgespielt werden. Für den Simulator braucht Xcode zusätzlich die passende Simulator-Laufzeit (mehrere GB).
+
+## iPhone ohne KI (#6)
+
+Das iOS-Ziel verwendet denselben Browser-Kern. Der Build in `gui/build/ios` enthält Pyodide,
+Worker und Prüfskripte. Die Oberfläche bietet keine API-Einstellungen an. Die Content Security
+Policy der App erlaubt keine externen HTTPS-Endpunkte.
+
+Auf einem Apple-Silicon-Mac mit Xcode, iOS-Simulator, XcodeGen, CocoaPods, Node, Python und
+Rustup im Ordner `facharbeit/desktop` ausführen. Für die ersten Downloads ist Netz nötig.
+
+```sh
+npm ci
+rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+npm run tauri ios init -- --ci
+xcrun simctl list devices available
+export SIMULATOR_UDID="<UDID des gewünschten iPhones im Simulator>"
+FISI_IOS_PROBE=1 ./ios-sim.sh
+./ios-sim.sh
+```
+
+Der erste Lauf ersetzt die Oberfläche durch einen Vergleich mit lokalem Python. Er prüft
+`probelauf-8021x/projektantrag.md` und vergleicht den Bericht bis auf das Feld `datei`.
+Vor dem zweiten Lauf das Ergebnis ablesen. Der zweite Lauf installiert die normale App.
+Ohne SIMULATOR_UDID baut das Skript nur das Paket.
+
+Am 21.12.2026 auf einem simulierten iPhone 17e mit iOS 27.2 und Xcode 27.3 stimmte der
+Bericht überein. Vom Worker-Start über das Laden von Python bis zum Ergebnis vergingen
+2.989 ms. Nach dem Lauf meldete ps für den App-Prozess 192.080 KiB RSS und für den
+WebContent-Prozess des Simulators 288.128 KiB RSS. Das sind Momentaufnahmen mit potenziell
+gemeinsam genutztem Speicher. Auf einem echten Gerät können die Werte abweichen.
+
+Für das eigene iPhone in Xcode unter Accounts die eigene Apple-ID einrichten. Für den
+Gerätebuild die Rustup-Toolchain wie in `ios-sim.sh` in den PATH aufnehmen und
+`npm run tauri ios build -- --open` verwenden. Im generierten iOS-Target unter
+Signing & Capabilities das Personal Team auswählen und bei Bedarf eine eindeutige
+Bundle-ID in der iOS-Konfiguration setzen. Persönliche Signierdaten bleiben lokal.
