@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportGate, plan, termine } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportCheckFor, exportGate, plan, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { chapters, compare, findingKey, findingsOf, fingerprint, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -346,6 +346,47 @@ test("export asks before writing a file with open findings (#93)", () => {
   const kept = cleanProgress({ weitere: { "anhang.md": { hash, zeit: "2026-12-21T10:00:00.000Z", anzahl: 3 }, "kaputt.md": { hash: 1 }, "x.md": "nein" } }).weitere;
   assert.deepEqual(kept, { "anhang.md": { hash, zeit: "2026-12-21T10:00:00.000Z", anzahl: 3 } });
   assert.deepEqual(cleanProgress({}).weitere, {});
+});
+
+test("export of a file without a role leaves out hidden hints and opens the fitting check", () => {
+  const text = "# Projektantrag – betriebliche Projektarbeit FISI\n\nText\n";
+  const hash = fingerprint(text);
+  const fehler = { regel: "rechnen.summe", befund: "Summe 10, berechnet 12", zeile: 3, stelle: "", gewicht: "strict", stufe: "" };
+  const hinweis = { regel: "stil.passiv", befund: "Passiv", zeile: 4, stelle: "", gewicht: "hinweis", stufe: "" };
+  const progress = emptyProgress();
+  progress.rollen = { antrag: "antrag.md", doku: "doku.md" };
+  progress.weitere["zweit.md"] = unplannedRun([fehler, hinweis, hinweis], text, "check_antrag", "2026-12-21T10:00:00.000Z");
+  assert.deepEqual(progress.weitere["zweit.md"], { hash, zeit: "2026-12-21T10:00:00.000Z", anzahl: 3,
+    hinweise: [findingKey(hinweis), findingKey(hinweis)], pruefung: "check_antrag" });
+  assert.equal(exportGate(progress, "zweit.md", hash).anzahl, 3);
+  // a hint hidden in the plan is no longer open here either; every copy of it goes
+  progress.ausgeblendet[findingKey(hinweis)] = true;
+  assert.deepEqual(exportGate(progress, "zweit.md", hash), { art: "offen", anzahl: 1, zeit: "2026-12-21T10:00:00.000Z", ohnePlan: true });
+  progress.weitere["zweit.md"] = unplannedRun([hinweis], text, "check_doc", "2026-12-21T11:00:00.000Z");
+  assert.equal(exportGate(progress, "zweit.md", hash), null);
+  // a backup keeps hints and check, drops what does not belong there, and old entries stay as they were
+  const kept = cleanProgress({ weitere: {
+    "a.md": { hash, zeit: "z", anzahl: 2, hinweise: ["x|y|z", 7], pruefung: "check_antrag" },
+    "b.md": { hash, zeit: "z", anzahl: 1, pruefung: "rm -rf" },
+    "c.md": { hash, zeit: "z", anzahl: 1 } } }).weitere;
+  assert.deepEqual(kept["a.md"], { hash, zeit: "z", anzahl: 2, hinweise: ["x|y|z"], pruefung: "check_antrag" });
+  assert.deepEqual(kept["b.md"], { hash, zeit: "z", anzahl: 1 });
+  assert.deepEqual(kept["c.md"], { hash, zeit: "z", anzahl: 1 });
+
+  // "Check first": the check the file had last, else its role, else what it looks like
+  const rollen = { antrag: "", doku: "" };
+  const p = { ...emptyProgress(), rollen };
+  assert.equal(exportCheckFor(p, "Abschluss/Projektantrag.md", "# 1 Einleitung\n"), "check_antrag");
+  assert.equal(exportCheckFor(p, "entwurf.md", text), "check_antrag");
+  assert.equal(exportCheckFor(p, "entwurf.md", "Vorwort\n\n# Projektantrag\n"), "check_antrag");
+  assert.equal(exportCheckFor(p, "doku.md", "# 1 Einleitung\n\nDer Projektantrag wurde genehmigt.\n"), "check_doc");
+  assert.equal(exportCheckFor(p, "doku.md", "## Projektantrag\n"), "check_doc");
+  p.rollen = { antrag: "entwurf.md", doku: "antrag-doku.md" };
+  assert.equal(exportCheckFor(p, "entwurf.md", "# 1 Einleitung\n"), "check_antrag");
+  assert.equal(exportCheckFor(p, "antrag-doku.md", text), "check_doc");
+  p.weitere = { "alt-antrag.md": { hash, zeit: "z", anzahl: 0, pruefung: "check_doc" } };
+  assert.equal(exportCheckFor(p, "alt-antrag.md", text), "check_doc");
+  assert.equal(exportCheckFor(p, "toString", ""), "check_doc");
 });
 
 for (const [name, fn] of tests) {
