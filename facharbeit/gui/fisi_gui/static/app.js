@@ -5,6 +5,7 @@ import { projectProfile } from "./guide/profil.js";
 import { createCalc } from "./calc/view.js";
 import { createEditor } from "./editor/view.js";
 import { createAntrag } from "./antrag/view.js";
+import { AKTE, appendBlock, extractBlock } from "./runs/akte.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
@@ -550,8 +551,12 @@ function renderEvents(talk, events) {
       steps = null;
       // A streamed answer arrives as growing snapshots of the same block: replace, do not append.
       const shown = ev.block && [...talk.querySelectorAll(".turn[data-block]")].find(t => t.dataset.block === ev.block);
-      if (shown) shown.lastChild.replaceWith(mdEl(ev.text));
-      else talk.append(h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text)));
+      if (shown) { shown.lastChild.replaceWith(mdEl(ev.text)); shown.answerText = ev.text; }
+      else {
+        const turn = h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text));
+        turn.answerText = ev.text;
+        talk.append(turn);
+      }
     } else if (ev.kind === "tool") {
       const s = stepList();
       s.ul.append(h("li", { text: ev.text }));
@@ -575,6 +580,44 @@ function renderEvents(talk, events) {
   if (steps) openSteps.set(talk, steps); else openSteps.delete(talk);
 }
 
+// Below a finished answer with a take-over block: shows it for editing and appends it to projektakte.md after confirmation.
+// Only where the app can write files itself (web version); the AI writes nothing.
+function offerAkte(talk, running) {
+  talk.querySelectorAll(".akte-offer").forEach(el => el.remove());
+  if (running || !backend.can.write || !backend.saveFile) return;
+  const turns = talk.querySelectorAll(".turn");
+  const last = turns[turns.length - 1];
+  const block = last && !last.classList.contains("is-user") ? extractBlock(last.answerText) : null;
+  if (!block) return;
+  const box = h("div", { class: "akte-offer" });
+  const button = h("button", { type: "button", class: "btn", text: "In die Projektakte übernehmen", onclick: () => {
+    const edit = h("textarea", { class: "textarea", rows: "10", "aria-label": "Text für die Projektakte" });
+    edit.value = block;
+    const msg = h("div");
+    const ok = h("button", { type: "button", class: "btn is-primary", text: "Jetzt übernehmen", onclick: async () => {
+      if (!edit.value.trim()) { msg.replaceChildren(notice("Der Text ist leer.", { error: true })); return; }
+      ok.disabled = true;
+      try {
+        // Read the file again right before writing: it may have changed since the answer arrived.
+        const exists = (await backend.listFiles()).includes(AKTE);
+        const current = exists ? await backend.fileText(AKTE) : "";
+        await backend.saveFile(AKTE, appendBlock(current, edit.value, new Date().toISOString().slice(0, 10)), exists);
+        await refreshFiles();
+        toast("In die Projektakte übernommen");
+        box.replaceChildren(notice("In die Projektakte übernommen.", { sub: `Die Datei ${AKTE} steht unter „Deine Dateien“.` }));
+      } catch (e) {
+        ok.disabled = false;
+        msg.replaceChildren(notice(e instanceof FileExistsError ? "Die Projektakte ist gerade neu angelegt worden. Bitte noch einmal auf „Jetzt übernehmen“ klicken." : e.message, { error: true }));
+      }
+    } });
+    box.replaceChildren(h("div", { class: "form" },
+      h("p", { class: "field-hint", text: `Das hängt Claude nicht selbst an. Du prüfst den Text und er kommt ans Ende von ${AKTE}. Es wird nichts überschrieben.` }),
+      edit, h("div", { class: "actions" }, ok, h("button", { type: "button", class: "btn", text: "Abbrechen", onclick: () => box.replaceChildren(h("div", { class: "actions" }, button)) })), msg));
+  } });
+  box.append(h("div", { class: "actions" }, button));
+  talk.append(box);
+}
+
 // One conversation: start, follow up, cancel. Used by mode panes and by the history.
 function conversation({ modeKey, getPayload, permission }) {
   const talk = h("div", { class: "talk", "aria-live": "polite" });
@@ -588,6 +631,7 @@ function conversation({ modeKey, getPayload, permission }) {
 
   const setRunning = on => {
     chat.running = on;
+    offerAkte(talk, on);
     cancel.hidden = !on;
     composer.hidden = on || !chat.session || !state.info.claude;
     send.disabled = on;

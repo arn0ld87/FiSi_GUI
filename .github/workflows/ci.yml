@@ -162,6 +162,8 @@ jobs:
         run: node facharbeit/gui/tests/test_preselect.mjs
       - name: PDF text (pdf.js against pdftotext)
         run: node facharbeit/gui/tests/test_pdf.mjs
+      - name: Take-over block for the project file
+        run: node facharbeit/gui/tests/test_akte_block.mjs
 
   browser:
     name: Browser flows (Playwright, Chromium)

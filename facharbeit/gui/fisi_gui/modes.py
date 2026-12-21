@@ -129,7 +129,8 @@ API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über 
 - Du hast keinen Dateizugriff und kannst nichts ausführen. Der Skill `abschlussarbeit` steht vollständig unten. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten.
 - Dateien des Nutzers stehen in seiner Nachricht unter „===== Datei: …“. Fehlt eine genannte Datei dort, sag das und rate nicht.
 - Skripte aus `scripts/` kannst Du nicht starten. Verweise stattdessen auf die Prüfungen der App: „Antrag nachrechnen“, „Dokument prüfen“ und „Wirtschaftlichkeit rechnen“.
-- Du kannst keine Dateien schreiben. Gib Text zum Übernehmen als Markdown aus und sag, in welche Datei er gehört."""
+- Du kannst keine Dateien schreiben. Gib Text zum Übernehmen als Markdown aus und sag, in welche Datei er gehört.
+- Neue Fakten für die Projektakte (Zeilen mit ANGABE, OFFEN, KI-Einsatz) stehen am Ende Deiner Antwort unter der Überschrift „Zum Übernehmen in projektakte.md“. Die App bietet dem Nutzer dort „In die Projektakte übernehmen“ an."""
 
 
 def api_material(skill_dir: Path) -> dict:
