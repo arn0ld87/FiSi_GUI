@@ -188,11 +188,37 @@ def check_tables(dok: Dokument) -> list[Befund]:
     return findings
 
 
+# Chapter titles of the IHK project documentation (templates/ihk-projektdokumentation.md).
+# check_doc has no document type, so a text counts as a project documentation only when its
+# headings name it ("Projektdokumentation") or carry at least KOPF_MIN_KAPITEL of these distinct titles.
+# Self-written files rarely use the template's chapter names, so the threshold is low.
+KOPF_KAPITEL = ("projektumfeld", "projektziel", "projektabgrenzung", "projektplanung", "projektphasen",
+                "analysephase", "ist-analyse", "wirtschaftlichkeitsanalyse", "entwurfsphase",
+                "nutzwertanalyse", "soll-konzept", "testkonzept", "soll-ist-vergleich")
+KOPF_MIN_KAPITEL = 3
+
+
+def check_kopf(dok: Dokument) -> list[Befund]:
+    """Hint for a project documentation without YAML front matter (no cover page, empty header)."""
+    # Converted input (DOCX, ODT, HTML, the browser's Word import) never has YAML; that says nothing about its cover page.
+    if dok.konvertiert or any(z.kopf for z in dok.zeilen):
+        return []
+    titel = " ".join(m.group(1).lower() for z in dok.zeilen
+                     if not z.code and (m := re.match(r"^#{1,6}\s+(.*)$", z.text)))
+    if "projektdokumentation" not in titel and sum(1 for k in KOPF_KAPITEL if k in titel) < KOPF_MIN_KAPITEL:
+        return []
+    return [Befund("kopf.ohne_frontmatter",
+                   "Kein Front-Matter am Dateianfang: Der PDF-Export hat dann kein Deckblatt und eine leere Kopfzeile. "
+                   "Den Kopf aus templates/ihk-projektdokumentation.md übernehmen (Angaben wie „pruefnummer:“).",
+                   zeile=1, gewicht="hinweis", daten={})]
+
+
 GRUPPEN = {
     "platzhalter": "Offene Platzhalter",
     "geheimnis": "Mögliche Geheimnisse / sensible Daten",
     "beleg": "Behauptungen und Absätze ohne prüfbaren Beleg (Heuristik: Was ist die Aussage, was der Beleg?)",
     "rechnen": "Rechenfehler in Summenzeilen",
+    "kopf": "Kopf der Dokumentation (Front-Matter)",
     "gliederung": "Gliederung",
     "abbildung": "Abbildungen",
     "tabelle": "Tabellen",
@@ -280,6 +306,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
         block = []
 
     befunde += check_tables(dok)
+    befunde += check_kopf(dok)
 
     # Überschriften
     headings = [(n, len(m.group(1)), m.group(2).strip()) for n, l in prose if (m := re.match(r"^(#{1,6})\s+(.*)$", l))]

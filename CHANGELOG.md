@@ -5,6 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unveröffentlicht]
 
 - Dokument prüfen: Bei einer Nutzwertanalyse mit Gewichtsspalte rechnet die Summenprüfung jetzt Gewicht mal Punkte; bisher addierte sie ungewichtet und meldete falsche Abweichungen. Als offener Platzhalter zählen jetzt auch `[TODO …]`, `TODO:`, `XXX` und `???` außerhalb von Code, nicht nur `[[OFFEN: …]]` (#82, #83).
+- Export: Hat eine Dokumentation kein Front-Matter oder fehlt darin `pruefnummer:`, sagt `export.sh` beim PDF jetzt, dass Deckblatt und Kopfzeile fehlen werden, und nennt die Vorlage. „Dokument prüfen“ meldet dasselbe als Hinweis (`kopf.ohne_frontmatter`), wenn die Datei nach Titel oder Kapiteln eine Projektdokumentation ist (#91).
 - PDF-Prüfung: `check_pdf.py` meldet offene Platzhalter mit Seitenzahl und liefert auch ohne `--strict` Exit-Code 1. (#93)
 - Web-Version, KI-Anbindung: „Speichern und testen“ scheiterte bei aktuellen OpenAI-Modellen mit „Unsupported parameter: max_tokens“, obwohl die Einrichtung stimmte; der Test schickt bei der Schnittstelle „OpenAI-kompatibel“ jetzt kein Limit mehr mit. Ein falscher Modellname (HTTP 404 mit Hinweis auf das Modell) wird als solcher gemeldet und nicht mehr als falsche Adresse (#79, #80).
 - Release-Text der Desktop-App: Der Hinweis für macOS nannte „Rechtsklick, Öffnen“. Das geht seit macOS 15 nicht mehr. Dort steht jetzt der Weg über die Systemeinstellungen, „Datenschutz & Sicherheit“, „Dennoch öffnen“; der Text des schon veröffentlichten Release 0.2.0 ist von Hand berichtigt.
