@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Antrag nachrechnen: Die vorbelegten Tätigkeiten der Zeitplan-Tabelle zählen nicht mehr als Beleg für Stichworte wie Test- oder Kundendokumentation. „Streng prüfen“ meldet jetzt quantitative Ziele ohne Zahl und eine Wirtschaftlichkeit ohne Betrag oder Vergleich (#81).
 - Release-Text der Desktop-App: Der Hinweis für macOS nannte „Rechtsklick, Öffnen“. Das geht seit macOS 15 nicht mehr. Dort steht jetzt der Weg über die Systemeinstellungen, „Datenschutz & Sicherheit“, „Dennoch öffnen“; der Text des schon veröffentlichten Release 0.2.0 ist von Hand berichtigt.
 - Dokumentation: `README.md` neu aufgebaut. Vorn steht jetzt, was das Programm ist und dass es ohne KI läuft, danach drei Wege zum Start (App herunterladen, aus dem Quelltext, Web-Version bauen), Funktionen, Grenzen und Datenschutz. Neu ist der Hinweis, dass der Export als PDF, DOCX und HTML den lokalen Server braucht (Start aus dem Quelltext oder Desktop-App mit Python und Claude CLI) und in der reinen Web-Version fehlt. Drei Bildschirmfotos der Web-Version mit dem fiktiven Probelauf zeigen Fahrplan, Dokumentprüfung und Amortisationsrechner (`docs/readme/`).
 
