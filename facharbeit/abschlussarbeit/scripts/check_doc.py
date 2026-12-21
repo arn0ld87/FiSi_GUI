@@ -133,6 +133,9 @@ def bild_alts(zeile: str) -> list[str]:
     return out
 
 
+GEWICHT_RE = re.compile(r"(?i)^\W*(?:gewicht\w*|faktor)(?=\W|$)")
+
+
 def check_tables(dok: Dokument) -> list[Befund]:
     """Rechnet Summen- und Zwischensummenzeilen der Tabellen nach."""
     findings = []
@@ -143,6 +146,8 @@ def check_tables(dok: Dokument) -> list[Befund]:
         # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
         marks = [next((a for c in cells[:2] if (a := summenart(c))), None) for _, cells in data]
         sum_idx = [i for i, m in enumerate(marks) if m and i > 0]
+        # Nutzwertanalyse: Mit Gewichtsspalte zählt Gewicht × Punkte, die Gewichtsspalte selbst wird schlicht summiert.
+        gew = next((c for c, h in enumerate(tab.kopf[1]) if GEWICHT_RE.match(re.sub(r"[*_`]", "", h))), None)
         prev = -1
         for i in sum_idx:
             n, cells = data[i]
@@ -153,11 +158,21 @@ def check_tables(dok: Dokument) -> list[Befund]:
                 total = zahl(cells[col])
                 if total is None:
                     continue
-                vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                if gew is not None and col != gew:
+                    # Jede Wertzeile braucht ein lesbares Gewicht, sonst nicht prüfbar (lieber kein Befund als ein falscher).
+                    paare = [(zahl(r[gew]) if gew < len(r) else None, zahl(r[col])) for r in basis if col < len(r)]
+                    paare = [(g, v) for g, v in paare if v is not None] if all(g is not None for g, _ in paare) else []
+                    vals = [g * v for g, v in paare]
+                    gewichte = sum(g for g, _ in paare)
+                else:
+                    vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                    gewichte = None
                 if len(vals) < 2:
                     continue
                 s = sum(vals)
                 # Kostentabellen enthalten gerundete Beträge, deshalb mit Spielraum.
+                if gewichte and abs(s / gewichte - total) <= max(0.01, abs(total) * 0.001):
+                    continue   # Nutzwert als gewichteter Durchschnitt statt als Summe
                 if abs(s - total) > max(0.01, abs(total) * 0.001):
                     colname = tab.kopf[1][col] if col < len(tab.kopf[1]) else f"Spalte {col+1}"
                     findings.append(Befund("rechnen.summenzeile", zeile=n,

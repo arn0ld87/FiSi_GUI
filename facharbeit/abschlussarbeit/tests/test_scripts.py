@@ -994,6 +994,28 @@ class RedteamSkripte(unittest.TestCase):
         for name, tab in richtig.items():
             self.assertEqual(self._summen(tab), [], name)
 
+    def test_nutzwertanalyse_gewichtete_summe(self):
+        # Issue #82: bei einer Gewichtsspalte zählt Gewicht × Punkte; nur PBS (460 statt 455) ist falsch.
+        tab = ("| Kriterium | Gewicht | PBS | Veeam | rsync-Skript |\n|---|---|---|---|---|\n"
+               "| Einbindung in Proxmox | 30 | 5 | 3 | 2 |\n| Standortkopie | 25 | 5 | 4 | 3 |\n"
+               "| Wiederherstellung | 25 | 4 | 4 | 2 |\n| Aufwand im Betrieb | 20 | 4 | 3 | 2 |\n"
+               "| Summe | 100 | @@ | 350 | 225 |\n")
+        f = self._summen(tab.replace("@@", "460"))
+        self.assertEqual([(x["daten"]["spalte"], x["daten"]["angegeben"], x["daten"]["berechnet"]) for x in f],
+                         [("PBS", 460, 455)])
+        self.assertEqual(self._summen(tab.replace("@@", "455")), [])
+        # Prozent- und Dezimalgewichte
+        prozent = tab.replace("| 30 |", "| 30 % |").replace("| 25 |", "| 25 % |").replace("| 20 |", "| 20 % |")
+        self.assertEqual(self._summen(prozent.replace("@@", "455")), [])
+        dezimal = (tab.replace("| 30 |", "| 0,3 |").replace("| 25 |", "| 0,25 |").replace("| 20 |", "| 0,2 |")
+                   .replace("| 100 |", "| 1 |"))
+        self.assertEqual(self._summen(dezimal.replace("@@ | 350 | 225", "4,55 | 3,5 | 2,25")), [])
+        # Gewichtsspalte selbst wird weiter schlicht summiert
+        self.assertEqual(len(self._summen(tab.replace("@@", "455").replace("| Summe | 100 |", "| Summe | 90 |"))), 1)
+        # Gewichte nicht lesbar: keine Abweichung melden statt einer falschen
+        unklar = tab.replace("| 30 |", "| hoch |").replace("@@", "460")
+        self.assertEqual([x["daten"]["spalte"] for x in self._summen(unklar)], ["Gewicht"])
+
     # --- check_doc.py: Absätze ohne prüfbaren Beleg (Stilprüfung) ------------------------
     def test_absatz_ohne_beleg(self):
         leer = ("Ceph ist ein verteiltes Speichersystem, das von der Virtualisierungsplattform direkt auf den Knoten "
