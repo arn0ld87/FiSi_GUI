@@ -128,7 +128,7 @@ const OPENAI = {
   url: s => `${s.endpoint}/chat/completions`,
   headers: s => ({ "content-type": "application/json", authorization: `Bearer ${s.key}` }),
   body: (s, system, messages) => ({ model: s.model, stream: true, messages: [{ role: "system", content: system }, ...messages] }),
-  testBody: s => ({ model: s.model, max_tokens: 16, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
+  testBody: s => ({ model: s.model, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
   async read(res, ontext) {
     let stop = "";
     await readSse(res, ev => {
@@ -145,11 +145,15 @@ const OPENAI = {
 
 const PROVIDERS = { anthropic: ANTHROPIC, openai: OPENAI };
 
-async function failure(res, provider) {
+async function failure(res, provider, s) {
   let detail = "";
-  try { const j = await res.json(); detail = j?.error?.message || j?.message || j?.detail || ""; } catch { /* no JSON */ }
+  let code = "";
+  try { const j = await res.json(); detail = j?.error?.message || j?.message || j?.detail || ""; code = String(j?.error?.code ?? ""); } catch { /* no JSON */ }
   if (typeof detail !== "string") detail = JSON.stringify(detail);
-  const hint = res.status === 401 || res.status === 403 ? "Endpunkt oder API-Key stimmen nicht."
+  // OpenAI answers an unknown model with 404 and a JSON error about the model: name the model, not the address.
+  const modelMissing = res.status === 404 && s?.model && (/model/i.test(code) || /\bmodel\b/i.test(detail));
+  const hint = modelMissing ? `Das Modell „${s.model}“ gibt es bei diesem Anbieter nicht oder Dein Key darf es nicht nutzen. Prüfe den Modellnamen.`
+    : res.status === 401 || res.status === 403 ? "Endpunkt oder API-Key stimmen nicht."
     : res.status === 404 ? `Unter diesem Endpunkt gibt es keine ${provider.label}. Prüfe Adresse und Schnittstelle.`
     : res.status === 429 ? "Zu viele Anfragen oder kein Guthaben. Später noch einmal versuchen."
     : res.status >= 500 ? "Der Server des Endpunkts hat einen Fehler gemeldet." : "Die Anfrage wurde abgelehnt.";
@@ -168,7 +172,7 @@ export async function testSettings(s) {
   try {
     res = await fetch(P.url(s), { ...POST, headers: P.headers(s), body: JSON.stringify(P.testBody(s)) });
   } catch { throw unreachable(s); }
-  if (!res.ok) throw await failure(res, P);
+  if (!res.ok) throw await failure(res, P, s);
   const j = await res.json().catch(() => null);
   return { model: j?.model || s.model };
 }
@@ -245,7 +249,7 @@ export function createApiRuns({ material, fileText, history }) {
         res = await fetch(P.url(s), { ...POST, headers: P.headers(s),
           body: JSON.stringify(P.body(s, system, messages)), signal: job.controller.signal });
       } catch (e) { if (e.name === "AbortError") throw e; throw unreachable(s); }
-      if (!res.ok) throw await failure(res, P);
+      if (!res.ok) throw await failure(res, P, s);
       const stop = await P.read(res, (i, t, final) => {
         texts[i] = (texts[i] || "") + t;
         const now = Date.now();
