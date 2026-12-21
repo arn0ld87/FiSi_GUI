@@ -1,4 +1,4 @@
-import { FileExistsError, SkippedEntriesError, loadBackend } from "./backend/backend.js";
+import { FileExistsError, SkippedEntriesError, loadBackend, offered } from "./backend/backend.js";
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
 import { projectProfile } from "./guide/profil.js";
@@ -143,16 +143,6 @@ const TOOLS = [
   ["pdfinfo", "pdfinfo", "Antrag und Nachweisblatt in die Abgabe-PDF einbinden."],
   ["mmdc", "mermaid-cli", "Mermaid-Diagramme beim Export zeichnen."],
 ];
-
-// The catalogue reduced to what this backend can run; phases left without a tool disappear.
-function offered(info) {
-  const actions = info.actions.filter(a => backend.can.actions.includes(a.key));
-  const modes = backend.can.ai ? info.modes : [];
-  const known = (keys, list) => keys.filter(k => list.some(x => x.key === k));
-  const phases = info.phases.map(p => ({ ...p, actions: known(p.actions, actions), modes: known(p.modes, modes) }))
-    .filter(p => p.actions.length || p.modes.length || backend.can.guide);
-  return { ...info, actions, modes, phases };
-}
 
 const mode = key => state.info.modes.find(m => m.key === key);
 const action = key => state.info.actions.find(a => a.key === key);
@@ -307,7 +297,7 @@ const needsFile = (key, params) => key !== "wirtschaftlichkeit" || params.sub ==
 
 function fileNoteText(key, sub) {
   if (key === "wirtschaftlichkeit" && sub !== "nwa") return "Diese Rechnung braucht keine Datei.";
-  if (key.startsWith("m:")) return state.file ? `Datei: ${state.file}` : "Ohne Datei: Claude fragt nach, was fehlt.";
+  if (key.startsWith("m:")) return state.file ? `Datei: ${state.file}` : `Ohne Datei: ${backend.texts.aiSubject} fragt nach, was fehlt.`;
   if (!state.file) return "Oben in der Leiste eine Datei wählen.";
   return `Datei: ${state.file}`;
 }
@@ -532,6 +522,8 @@ function buildActionPane(key) {
 // ------------------------------------------------------------------ panes: Claude mode
 const openSteps = new WeakMap();   // talk element -> the group of working steps still being filled
 
+const sourceLabel = e => e.model && e.host ? `${e.model} (${e.host})` : e.model || e.host;
+
 function renderEvents(talk, events) {
   let steps = openSteps.get(talk) || null;
   const stepList = () => {
@@ -551,9 +543,10 @@ function renderEvents(talk, events) {
       steps = null;
       // A streamed answer arrives as growing snapshots of the same block: replace, do not append.
       const shown = ev.block && [...talk.querySelectorAll(".turn[data-block]")].find(t => t.dataset.block === ev.block);
-      if (shown) shown.lastChild.replaceWith(mdEl(ev.text));
+      const speaker = sourceLabel(ev) || backend.texts.aiName;
+      if (shown) { shown.firstChild.textContent = speaker; shown.lastChild.replaceWith(mdEl(ev.text)); }
       else {
-        const turn = h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text));
+        const turn = h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: speaker }), mdEl(ev.text));
         talk.append(turn);
       }
     } else if (ev.kind === "tool") {
@@ -563,7 +556,7 @@ function renderEvents(talk, events) {
       s.summary.textContent = `${s.n} ${s.n === 1 ? "Arbeitsschritt" : "Arbeitsschritte"}`;
     } else if (ev.kind === "result") {
       steps = null;
-      if (ev.is_error) talk.append(notice(ev.text || "Claude meldet einen Fehler.", { error: true }));
+      if (ev.is_error) talk.append(notice(ev.text || `${backend.texts.aiSubject} meldet einen Fehler.`, { error: true }));
       const bits = [];
       if (ev.duration_ms) bits.push(`${Math.round(ev.duration_ms / 1000)} s`);
       if (typeof ev.cost_usd === "number") bits.push(`${ev.cost_usd.toFixed(3)} USD`);
@@ -605,7 +598,7 @@ function offerAkte(talk, answer, historyId) {
       }
     } });
     box.replaceChildren(h("div", { class: "form" },
-      h("p", { class: "field-hint", text: `Das hängt Claude nicht selbst an. Du prüfst den Text und er kommt ans Ende von ${AKTE}. Es wird nichts überschrieben.` }),
+      h("p", { class: "field-hint", text: `Die KI fügt nichts selbst ein. Du prüfst den Text und er kommt ans Ende von ${AKTE}. Es wird nichts überschrieben.` }),
       edit, h("div", { class: "actions" }, ok, h("button", { type: "button", class: "btn", text: "Abbrechen", onclick: () => box.replaceChildren(h("div", { class: "actions" }, button)) })), msg));
   } });
   box.append(h("div", { class: "actions" }, button));
@@ -632,7 +625,7 @@ function conversation({ modeKey, getPayload, permission }) {
     chat.onstate(on);
   };
   chat.start = async (payload, echo) => {
-    if (state.job) { toast("Es läuft schon eine Anfrage an Claude."); return; }
+    if (state.job) { toast(`Es läuft schon eine Anfrage an ${backend.texts.aiName}.`); return; }
     try {
       const job = await backend.startRun(payload);
       renderEvents(talk, [{ kind: "user", text: echo }]);
@@ -710,14 +703,14 @@ function buildModePane(key) {
   const m = mode(key);
   const hasClaude = Boolean(state.info.claude);
   const request = h("textarea", { class: "textarea", name: "request", rows: "4",
-    placeholder: m.without_input ? `Leer lassen: Claude wird ${m.without_input.replace(/^./, c => c.toLowerCase())}` : "" });
+    placeholder: m.without_input ? `Leer lassen: ${backend.texts.aiSubject} wird ${m.without_input.replace(/^./, c => c.toLowerCase())}` : "" });
   const model = input("model", { placeholder: backend.can.aiFiles === false ? "Wie unter „Deine Dateien“ eingestellt" : "Standard von Claude Code" });
   const start = h("button", { type: "submit", class: "btn is-primary", text: m.chat ? "Gespräch starten" : "Starten", disabled: !hasClaude });
   const promptBox = h("pre", { class: "code", hidden: true });
   const form = h("form", { class: "form", novalidate: true },
     field("Dein Anliegen", request, { wide: true, hint: m.input ? `Der Modus erwartet: ${m.input.replace(/[<>\[\]]/g, "")}. Die Datei wählst Du oben in der Leiste.` : "" }),
     ...(backend.can.aiFiles === false
-      ? [h("p", { class: "field-hint", text: "Claude antwortet hier nur und ändert keine Dateien. Vorschläge übernimmst Du selbst, zum Beispiel unter „Schreiben“." })]
+      ? [h("p", { class: "field-hint", text: "Die KI antwortet hier nur und ändert keine Dateien. Vorschläge übernimmst Du selbst, zum Beispiel unter „Schreiben“." })]
       : state.info.claude_unsafe
       ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." })]
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
@@ -758,8 +751,8 @@ function buildModePane(key) {
   });
   return h("div", { class: "detail-inner" },
     h("h2", { text: m.label }), h("p", { class: "lede", text: m.purpose ? m.purpose + "." : "" }), notForLine(m),
-    hasClaude ? null : h("div", { class: "form" }, notice("Claude Code wurde auf diesem Rechner nicht gefunden.",
-      { sub: "Du kannst den Prompt kopieren und in Claude einfügen. Die Aufgaben „Ohne KI“ funktionieren ohne Claude Code." })),
+    hasClaude ? null : h("div", { class: "form" }, notice(backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
+      { sub: backend.texts.noClaude ? "" : "Du kannst den Prompt kopieren und in Claude einfügen. Die Aufgaben „Ohne KI“ funktionieren ohne Claude Code." })),
     form, promptBox, chat.talk, chat.composer);
 }
 
@@ -868,9 +861,9 @@ function viewPhase(p) {
       return row({ id: `a:${k}`, title: a.label, sub: a.purpose, iconName: ACTION_ICON[k] || "doc", selected: selected === `a:${k}`, onselect: () => openTool(`a:${k}`) });
     })));
   }
-  if (p.modes.length) list.append(h("h2", { class: "list-heading", text: "Mit Claude" }));
+  if (p.modes.length) list.append(h("h2", { class: "list-heading", text: `Mit ${backend.texts.aiName}` }));
   if (p.modes.length && !state.info.claude) list.append(h("p", { class: "list-note", text: backend.texts.noClaude || "Claude Code fehlt. Prompts lassen sich kopieren." }));
-  if (p.modes.length) list.append(tabs(`Aufgaben mit Claude in ${p.label}`, p.modes.map(k => {
+  if (p.modes.length) list.append(tabs(`Aufgaben mit ${backend.texts.aiName} in ${p.label}`, p.modes.map(k => {
     const m = mode(k);
     return row({ id: `m:${k}`, title: m.label, sub: m.purpose, iconName: MODE_ICON[k] || "chat", selected: selected === `m:${k}`, onselect: () => openTool(`m:${k}`) });
   })));
@@ -970,7 +963,7 @@ async function showEntry(summary) {
   try { entry = await backend.historyEntry(summary.id); }
   catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
   const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
-    h("p", { class: "lede", text: [entry.datei, fmtTime(entry.zeit), entry.model && entry.host ? `${entry.model} (${entry.host})` : entry.model || entry.host].filter(Boolean).join(" · ") }));
+    h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), sourceLabel(entry)].filter(Boolean).join(" · ") }));
   if (entry.art === "script" && entry.result) {
     inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
   } else {
@@ -1002,7 +995,7 @@ async function viewHistory() {
       " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
   } }));
   ask();
-  list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz, e.model && e.host ? `${e.model} (${e.host})` : e.model || e.host].filter(Boolean).join(" · "),
+  list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz, sourceLabel(e)].filter(Boolean).join(" · "),
     meta: [fmtTime(e.zeit)], iconName: e.art === "claude" ? "chat" : (ACTION_ICON[e.key] || "doc"), onselect: () => showEntry(e) }))), clear);
   showEntry(entries[0]);
 }
@@ -1151,7 +1144,7 @@ function viewFiles() {
     h("p", { class: "aside-line", text: `Regelstand: abschlussarbeit ${state.info.skill_version || ""}` })));
 }
 
-// Endpoint, key and model for Claude through the Messages API (web and iPhone). Stored only on this device.
+// Endpoint, key and model for an API provider (web and iPhone). Stored only on this device.
 function claudeSettings() {
   const saved = backend.aiSettings();
   const msg = h("div", { "aria-live": "polite" });
@@ -1160,8 +1153,8 @@ function claudeSettings() {
     placeholder: "https://mein-server.example/v1", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
   const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
     placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "sk-ant-…" });
-  const model = input("model", { value: saved?.model || "", placeholder: "z. B. claude-opus-5-5", autocapitalize: "off", spellcheck: "false" });
-  const apply = async () => { state.info = offered(await backend.state()); renderChrome(); };
+  const model = input("model", { value: saved?.model || "", placeholder: "Modellname beim Anbieter", autocapitalize: "off", spellcheck: "false" });
+  const apply = async () => { state.info = offered(await backend.state(), backend.can); renderChrome(); };
   const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
     key: key.value.trim(), model: model.value });   // empty: the backend keeps the stored key, but only for the same server
   const form = h("form", { class: "form", novalidate: true }, format,
@@ -1173,7 +1166,7 @@ function claudeSettings() {
     h("div", { class: "actions" },
       h("button", { type: "submit", class: "btn is-primary", text: "Speichern und testen" }),
       ...(saved ? [h("button", { type: "button", class: "btn", text: "Zugang löschen", onclick: async () => {
-        backend.clearAiSettings(); await apply(); viewFiles(); toast("Claude-Zugang gelöscht");
+        backend.clearAiSettings(); await apply(); viewFiles(); toast("KI-Zugang gelöscht");
       } })] : [])));
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
@@ -1186,7 +1179,7 @@ function claudeSettings() {
       await apply();
       try {
         const r = await backend.testAiSettings(s);
-        msg.replaceChildren(notice(`Gespeichert und getestet: ${r.model} antwortet.`, { sub: "Unter „Weg zur Prüfung“ steht an jedem Schritt jetzt „Mit Claude“." }));
+        msg.replaceChildren(notice(`Gespeichert und getestet: ${r.model} antwortet.`, { sub: "Unter „Weg zur Prüfung“ steht an jedem Schritt jetzt „Mit KI“." }));
       } catch (e) {
         msg.replaceChildren(notice(`Gespeichert, aber der Test schlug fehl: ${e.message}`, { error: true }));
       }
@@ -1194,10 +1187,10 @@ function claudeSettings() {
       msg.replaceChildren(notice(e.message, { error: true }));
     } finally { submit.disabled = false; }
   });
-  return [h("h3", { text: "Claude" }),
+  return [h("h3", { text: "KI" }),
     h("p", { class: "aside-line", text: saved
       ? `Eingerichtet: ${state.info.claude}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
-      : "Für die Hilfe von Claude brauchst Du einen Endpunkt und einen API-Key. Ohne laufen nur die Prüfungen." }),
+      : "Für die Hilfe der KI brauchst Du einen Endpunkt und einen API-Key. Ohne laufen nur die Prüfungen." }),
     form, msg];
 }
 
@@ -1224,7 +1217,7 @@ function viewSetup() {
     ev.preventDefault();
     submit.disabled = true;
     try {
-      state.info = offered(await backend.setProject(path.value.trim()));
+      state.info = offered(await backend.setProject(path.value.trim()), backend.can);
       guide?.reset();                                       // progress of the old project must not be shown or saved
       state.markers.clear();
       state.panes.clear();                                  // old results belong to the old project
@@ -1446,7 +1439,7 @@ function bindChrome() {
 (async function init() {
   try {
     backend = await loadBackend();
-    state.info = offered(await backend.state());
+    state.info = offered(await backend.state(), backend.can);
     if (backend.can.guide) {
       guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,
         openTool, go, claudeStatusLine, rerender: () => go(state.view) });

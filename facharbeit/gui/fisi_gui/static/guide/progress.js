@@ -39,7 +39,7 @@ const isText = v => typeof v === "string";
 const isCode = v => Number.isInteger(v);
 const EVENT_KINDS = ["user", "text", "error", "log"];
 const ROLES_AI = ["user", "assistant"];
-const textEvent = ev => isObject(ev) && EVENT_KINDS.includes(ev.kind) && isText(ev.text) && optional(ev, "block", isText)
+const textEvent = ev => isObject(ev) && EVENT_KINDS.includes(ev.kind) && isText(ev.text) && ["block", "model", "host"].every(k => optional(ev, k, isText))
   && optional(ev, "akteSaved", value => typeof value === "boolean");
 const message = m => isObject(m) && ROLES_AI.includes(m.role) && isText(m.content);
 const copy = (e, keys) => Object.fromEntries(keys.filter(k => e[k] !== undefined).map(k => [k, e[k]]));
@@ -53,7 +53,7 @@ const ENTRY_KINDS = {
   // Conversation with Claude: what was said (events) and what a follow-up needs (messages, session_id).
   claude: e => baseOk(e) && Array.isArray(e.events) && e.events.every(textEvent) && optional(e, "messages", m => Array.isArray(m) && m.every(message))
     && optional(e, "session_id", v => v === null || isText(v))
-    && { ...copy(e, [...BASE, "model", "host", "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "block", "text", "akteSaved"])) },
+    && { ...copy(e, [...BASE, "model", "host", "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "block", "text", "model", "host", "akteSaved"])) },
 };
 
 /** @returns {Object|null} the cleaned entry, or null if its kind is unknown or it is damaged */
