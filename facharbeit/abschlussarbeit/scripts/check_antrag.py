@@ -196,7 +196,9 @@ VORBELEGT = frozenset(x.lower() for x in (
 ZIELE_RE = r"quantitative ziele"
 WIRTSCHAFT_RE = r"wirtschaftlichkeit"
 ZAHL_RE = re.compile(r"\d")
-VERGLEICH_RE = re.compile(r"vergleich|gegenüber|günstiger|teurer|\bstatt\b", re.IGNORECASE)
+# An announced analysis satisfies the Leipzig catalogue (antragspruefung-leipzig.md: "Wirtschaftlichkeit nicht angekündigt").
+VERGLEICH_RE = re.compile(r"vergleich|gegenüber|günstiger|teurer|\bstatt\b|kosten-nutzen|amortisation|wirtschaftlichkeitsbetrachtung",
+                          re.IGNORECASE)
 PLATZHALTER_RE = re.compile(r"\[\[.*?\]\]", re.DOTALL)
 
 
@@ -584,19 +586,22 @@ def regel_themen(a: Antrag, p: Profil):
 
 
 def regel_feldqualitaet(a: Antrag, p: Profil):
-    """Grobe Muster in Feldern, die das Stichwort-Raster nicht prüft (ausgefüllt, aber ohne Zahl)."""
+    """Grobe Muster in Feldern, die das Stichwort-Raster nicht prüft (ausgefüllt, aber ohne Zahl).
+
+    Nicht im Leipziger Katalog belegt, daher Stufe E (Empfehlung): kein Einfluss auf den Exit-Code.
+    """
     ziele = feld_text(a.dok.text, ZIELE_RE)
     if ziele and not ZAHL_RE.search(ziele):
         yield Befund("inhalt.ziele_ohne_zahl",
                      "Die quantitativen Ziele nennen keine Zahl. Ein messbares Ziel braucht Ausgangswert und Zielwert "
-                     "(z. B. „von 30 min auf unter 5 min“).", stelle="Quantitative Ziele", stufe="P-H",
-                     herkunft="prueferpraxis")
+                     "(z. B. „von 30 min auf unter 5 min“).", stelle="Quantitative Ziele", stufe="E",
+                     herkunft="heuristik")
     wirtschaft = feld_text(a.dok.text, WIRTSCHAFT_RE)
     if wirtschaft and not ZAHL_RE.search(wirtschaft) and not VERGLEICH_RE.search(wirtschaft):
         yield Befund("inhalt.wirtschaftlichkeit_ohne_betrag",
                      "Die Wirtschaftlichkeit nennt weder einen Betrag noch einen Vergleich. Kosten und Nutzen mit Zahlen "
                      "belegen (z. B. Projektkosten in Euro, eingesparte Stunden).", stelle="Wirtschaftlichkeit",
-                     stufe="P-H", herkunft="prueferpraxis")
+                     stufe="E", herkunft="heuristik")
 
 
 def regel_praesentation(a: Antrag, p: Profil):

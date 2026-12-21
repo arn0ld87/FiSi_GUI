@@ -722,7 +722,7 @@ class AuditBefunde(unittest.TestCase):
     def test_quantitative_ziele_ohne_zahl(self):
         _, r = antrag_text(self._form_antrag(ziele="Die Sicherung soll schneller und zuverlässiger werden."))
         f = funde(r, "inhalt.ziele_ohne_zahl")
-        self.assertEqual([(x["stufe"], x["gewicht"]) for x in f], [("P-H", "strict")], befund_text(r))
+        self.assertEqual([(x["stufe"], x["gewicht"]) for x in f], [("E", "hinweis")], befund_text(r))
         _, r = antrag_text(self._form_antrag(ziele="Wiederherstellung von 4 h auf unter 1 h."))
         self.assertFalse(funde(r, "inhalt.ziele_ohne_zahl"))
         _, r = antrag_text(self._form_antrag(ziele="[[OFFEN]]"))
@@ -731,8 +731,9 @@ class AuditBefunde(unittest.TestCase):
     def test_wirtschaftlichkeit_ohne_betrag_oder_vergleich(self):
         text = "PBS ist Open Source und kostet nichts. Dadurch lohnt sich das Projekt sofort."
         _, r = antrag_text(self._form_antrag(wirtschaft=text))
-        self.assertEqual([x["gewicht"] for x in funde(r, "inhalt.wirtschaftlichkeit_ohne_betrag")], ["strict"])
-        for ok in ("Die Lizenz kostet 1.200 Euro im Jahr.", "Die Lösung ist günstiger als die Alternative."):
+        self.assertEqual([x["gewicht"] for x in funde(r, "inhalt.wirtschaftlichkeit_ohne_betrag")], ["hinweis"])
+        for ok in ("Die Lizenz kostet 1.200 Euro im Jahr.", "Die Lösung ist günstiger als die Alternative.",
+                   "Eine Kosten-Nutzen-Betrachtung mit Projektkosten und laufenden Kosten wird durchgeführt."):
             _, r = antrag_text(self._form_antrag(wirtschaft=ok))
             self.assertFalse(funde(r, "inhalt.wirtschaftlichkeit_ohne_betrag"), ok)
 
