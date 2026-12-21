@@ -1,4 +1,4 @@
-# FISI-Oberfläche für den Skill `abschlussarbeit`
+# FISI-GUI für den Skill `abschlussarbeit`
 
 Lokales Python-Programm, das eine Web-Oberfläche im Browser öffnet. Es macht alle zwölf Modi des Skills (`/fisi-plan` bis `/fisi-export`) und alle lokalen Prüfskripte mit ihren Optionen bedienbar, geordnet nach dem Weg zur Prüfung: Antrag, Dokumentation, Prüfen, Abgabe, Fachgespräch.
 

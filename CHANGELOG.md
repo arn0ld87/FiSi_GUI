@@ -4,6 +4,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Logo und Icons: Seitenleiste, Favicon und die Icons der Desktop-App zeigen jetzt die Bildmarke von alex-schneider.dev (Bogen mit orangem Keil) statt des bisherigen „A“.
+- Seitenleiste: Links zu Impressum und Datenschutzerklärung auf alex-schneider.dev.
+- Name: Das Programm heißt überall FISI-GUI. Bisher hieß es in der Oberfläche „FISI Abschlussarbeit“, als Desktop-App „FISI Skill Tool“ und in der Doku „FISI-Oberfläche“. Die Desktop-App behält ihre Kennung `dev.alex-schneider.fisi`, gespeicherte Daten bleiben erhalten.
+
 - Export (lokale Version und Desktop-App): Die Rückfrage vor dem Export kennt jetzt auch Dateien, die geprüft wurden, aber im Fahrplan keine Rolle haben. Bisher galten sie als „kein Prüfergebnis“. „Erst prüfen“ öffnet beim Projektantrag „Antrag nachrechnen“ statt „Dokument prüfen“.
 - Web-Version, KI-Anbindung: Das Feld für den Schlüssel zeigte als Beispiel `sk-ant-…`, obwohl „OpenAI-kompatibel“ vorbelegt ist. Dort steht jetzt ein neutraler Hinweis.
 

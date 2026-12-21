@@ -1,4 +1,4 @@
-# Konzept: die FISI-Oberfläche voll interaktiv
+# Konzept: FISI-GUI voll interaktiv
 
 Stand 2026-12-16. Das ist ein Konzept mit Stufen als Verlauf der Planung; was heute je Betriebsart gilt (KI, Führung, Schreiben, Export), steht in der Tabelle [Betriebsarten](../../../ARCHITECTURE.md#betriebsarten). Ziel: Ein Prüfling ohne Vorwissen kommt mit dem Programm durch das ganze Abschlussprojekt, von der Themenwahl bis zum Fachgespräch. Das Programm läuft auf alex-schneider.dev, als App für Mac, Windows und Linux und später auf dem iPhone. KI-Läufe nutzen den eigenen API-Schlüssel des Prüflings (BYOK).
 

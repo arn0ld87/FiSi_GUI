@@ -1420,7 +1420,7 @@ function show(view) {
   $("#toggle-sidebar").setAttribute("aria-expanded", "false");
   $("#view-title").textContent = p ? p.label : material.label;
   $("#view-sub").textContent = p ? p.hint : material.sub;
-  document.title = `${p ? p.label : material.label} · FISI Abschlussarbeit`;
+  document.title = `${p ? p.label : material.label} · FISI-GUI`;
   $("#tb-file").hidden = !p;
   history.replaceState(null, "", `?view=${encodeURIComponent(view)}`);
   markNav();

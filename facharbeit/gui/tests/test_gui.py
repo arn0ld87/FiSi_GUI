@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the FISI GUI. Run: python3 gui/tests/test_gui.py"""
+"""Tests for the FISI-GUI. Run: python3 gui/tests/test_gui.py"""
 import json
 import os
 import stat
