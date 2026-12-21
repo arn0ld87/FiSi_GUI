@@ -134,6 +134,8 @@ def bild_alts(zeile: str) -> list[str]:
 
 
 GEWICHT_RE = re.compile(r"(?i)^\W*(?:gewicht\w*|faktor)(?=\W|$)")
+# Columns that already hold weight × points (templates/nutzwertanalyse.md: "A Teilnutzen"): plain sum, no second weighting.
+GEWICHTET_RE = re.compile(r"(?i)teilnutz|nutzwert|gewichtet|ergebnis|produkt")
 
 
 def check_tables(dok: Dokument) -> list[Befund]:
@@ -158,12 +160,16 @@ def check_tables(dok: Dokument) -> list[Befund]:
                 total = zahl(cells[col])
                 if total is None:
                     continue
-                if gew is not None and col != gew:
+                kopf = re.sub(r"[*_`]", "", tab.kopf[1][col]) if col < len(tab.kopf[1]) else ""
+                if gew is not None and col != gew and not GEWICHTET_RE.search(kopf):
                     # Jede Wertzeile braucht ein lesbares Gewicht, sonst nicht prüfbar (lieber kein Befund als ein falscher).
                     paare = [(zahl(r[gew]) if gew < len(r) else None, zahl(r[col])) for r in basis if col < len(r)]
                     paare = [(g, v) for g, v in paare if v is not None] if all(g is not None for g, _ in paare) else []
                     vals = [g * v for g, v in paare]
                     gewichte = sum(g for g, _ in paare)
+                    # A plain sum of the points is a valid total too (column of raw points with its own sum).
+                    if paare and abs(sum(v for _, v in paare) - total) <= max(0.01, abs(total) * 0.001):
+                        continue
                 else:
                     vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
                     gewichte = None

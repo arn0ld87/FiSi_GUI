@@ -1016,6 +1016,22 @@ class RedteamSkripte(unittest.TestCase):
         unklar = tab.replace("| 30 |", "| hoch |").replace("@@", "460")
         self.assertEqual([x["daten"]["spalte"] for x in self._summen(unklar)], ["Gewicht"])
 
+    def test_nutzwert_teilnutzen_wird_nicht_doppelt_gewichtet(self):
+        # Columns that already hold weight × points keep the plain sum check (templates/nutzwertanalyse.md).
+        tab = ("# 1 Test\n\n| Kriterium | Gewicht | A Punkte | A Teilnutzen |\n|---|---|---|---|\n"
+               "| Preis | 60 | 4 | 240 |\n| Aufwand | 40 | 3 | 120 |\n| **Summe** | 100 | 7 | %s |\n\nTabelle 1: Nutzwert\n")
+        _, r = doc_text(tab % "360")
+        self.assertEqual(funde(r, "rechnen.summenzeile"), [], r["befunde"])
+        _, r = doc_text(tab % "370")
+        self.assertEqual(len(funde(r, "rechnen.summenzeile")), 1)
+        self.assertIn("berechnet 360", funde(r, "rechnen.summenzeile")[0]["befund"])
+
+    def test_platzhalter_in_code_mit_doppelten_backticks(self):
+        _, r = doc_text("# 1 Test\n\nDas Muster ``TODO: x`` ist Code, ``a `XXX` b`` auch.\n")
+        self.assertEqual(funde(r, "platzhalter.offen"), [], r["befunde"])
+        _, r = doc_text("# 1 Test\n\n`Code` und danach TODO: echt\n")
+        self.assertEqual(len(funde(r, "platzhalter.offen")), 1)
+
     def test_offene_platzhalter_schreibweisen(self):
         # Issue #83: auch [TODO …], TODO: und XXX/??? zählen; Codeblöcke und Prosa-Wörter nicht.
         _, r = doc_text("# 1 Test\n\nText [[OFFEN: x]] und [TODO y] und TODO: z\n")

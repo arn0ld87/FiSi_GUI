@@ -106,7 +106,8 @@ TRENNER_RE = re.compile(r"\s*:?\s*")
 # „XXX“ nur als eigenes Wort („XXXL“ nicht). Gesucht wird zeilenweise, Länge begrenzt (linear).
 EINFACH_RE = re.compile(r"(?<!\[)\[TODO\b(?P<a>[^\]\n]{0,1000})\]|(?<![\w\[])TODO\s*:(?P<b>[^\n]{0,200})"
                         r"|(?<!\w)(?P<x>X{3,})(?!\w)|(?P<q>\?{3,})")
-INLINE_CODE_RE = re.compile(r"`[^`\n]*`")
+# A code span closes with a backtick run of the same length as the one that opened it (``a `b` c``).
+INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)")
 # Nur Leerraum, „:“, „-“ und „|“, mindestens ein Zeichen (ohne verschachtelte Wiederholungen: linear).
 TRENNZEILE_RE = re.compile(r"[\s:\-|]+")
 EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
