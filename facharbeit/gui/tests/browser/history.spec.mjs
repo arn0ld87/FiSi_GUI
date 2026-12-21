@@ -30,3 +30,86 @@ with TemporaryDirectory() as folder:
   await expect(page.getByText(/^Der vollständige Gesprächskontext fehlt/)).toBeVisible();
   await expect(page.locator(".composer")).toBeHidden();
 });
+
+// Keep the real browser backend, but control the order of its responses.
+async function controlledBackend(page) {
+  await page.route("**/backend/browser.js", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      import { createBackend as original } from "./browser.js?original";
+      export function createBackend() {
+        return window.testBackend = original();
+      }`,
+  }));
+  await openApp(page);
+  await expect(page.getByRole("button", { name: /^Verlauf/ })).toBeVisible();
+}
+
+for (const reject of [false, true]) {
+  test(`late history ${reject ? "error" : "result"} cannot replace a newer selection`, async ({ page }) => {
+    await controlledBackend(page);
+    await page.evaluate(reject => {
+      const entries = ["Alpha", "Beta"].map(id => ({ id, label: id, art: "claude", key: "plan", events: [] }));
+      window.testBackend.history = async () => entries;
+      window.testBackend.historyEntry = id => id === "Beta" ? Promise.resolve(entries[1]) :
+        new Promise((resolve, fail) => {
+          window.finishRead = () => reject ? fail(new Error("Veraltet")) : resolve(entries[0]);
+        });
+    }, reject);
+    await page.getByRole("button", { name: /^Verlauf/ }).click();
+    await page.getByRole("tab", { name: /Beta/ }).click();
+    const title = page.locator("#main .detail h2");
+    await expect(title).toHaveText("Beta");
+    await page.evaluate(() => window.finishRead());
+    expect(await title.textContent()).toBe("Beta");
+    await page.getByRole("tab", { name: /Alpha/ }).click();
+    await page.getByRole("button", { name: /^Deine Dateien/ }).click();
+    await expect(title).toHaveText("Deine Dateien");
+    await page.evaluate(() => window.finishRead());
+    expect(await title.textContent()).toBe("Deine Dateien");
+  });
+}
+
+test("failed history read is distinct from an empty project, including after clearing", async ({ page }) => {
+  await controlledBackend(page);
+  await page.evaluate(() => {
+    window.testBackend.history = async () => { throw new Error("Lesefehler"); };
+  });
+  await page.getByRole("button", { name: /^Verlauf/ }).click();
+  await expect(page.locator("#main [role=alert]")).toContainText("Lesefehler");
+  await page.getByRole("button", { name: /^Deine Dateien/ }).click();
+  await page.getByRole("button", { name: "Alles löschen …" }).click();
+  await page.getByRole("button", { name: "Alles löschen", exact: true }).click();
+  await expect(page.locator("#main [role=alert]")).toContainText("Alles gelöscht. Laden fehlgeschlagen: Verlauf");
+});
+
+test("replacing the project discards a pending preview of the same path", async ({ page }) => {
+  await controlledBackend(page);
+  const backup = await page.evaluate(async () => {
+    const backend = window.testBackend;
+    await backend.saveFile("text.md", "Neuer Inhalt");
+    const backup = await backend.exportProject();
+    await backend.saveFile("text.md", "Alter Inhalt");
+    return backup;
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /^Deine Dateien/ }).click();
+  await page.evaluate(() => {
+    const backend = window.testBackend;
+    const read = backend.readFile;
+    backend.readFile = async path => {
+      backend.readFile = read;
+      const old = await read(path);
+      return new Promise(resolve => { window.finishRead = () => resolve(old); });
+    };
+  });
+  await page.locator(".file-name").click();
+  await page.waitForFunction(() => Boolean(window.finishRead));
+  await page.locator("#project-input").setInputFiles({ name: "projekt.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+  await page.getByRole("button", { name: "Vorhandenes Projekt ersetzen" }).click();
+  await expect(page.getByText("Projekt geladen")).toBeVisible();
+  await page.locator(".file-name").click();
+  await expect(page.locator("#insp-body")).toContainText("Neuer Inhalt");
+  await page.evaluate(() => window.finishRead());
+  expect(await page.locator("#insp-body").textContent()).toContain("Neuer Inhalt");
+});
