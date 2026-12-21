@@ -227,6 +227,8 @@ class WebDeployment(unittest.TestCase):
         for name, value in build_web.HEADERS.items():
             self.assertEqual(sent.get(name), value, name)
         self.assertIn("no-transform", sent["Cache-Control"], "a CDN in front must not rewrite the page")
+        self.assertIn("private", sent["Cache-Control"], "a CDN in front must not lengthen the cache lifetime")
+        self.assertIn("no-cache", sent["Cache-Control"])
 
 
 @unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")
