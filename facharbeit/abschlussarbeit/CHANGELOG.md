@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_antrag.py` und `check_doc.py`** erkennen auch `[[TODO]]` und `[[TODO: …]]` in doppelten Klammern. So nennen die Befunde eine offene Stelle selbst; im Dokument blieb diese Schreibweise bisher unerkannt.
 - **`check_antrag.py` (#81)** Die Stichwortprüfung ignoriert Überschriften, Platzhalter und Tabellenzeilen mit offenen Angaben. Vorbelegte Tätigkeiten der Zeitplan-Tabelle zählen auch mit ausgefüllter Stundenangabe nicht als Beleg.
 - **`check_antrag.py` und `check_doc.py`** erkennen `[TODO …]` auch in Code sowie `TODO:` und `???` außerhalb von Code. X-Folgen wie `XXX` zählen als mögliche Schwärzungen. Der Antrag meldet im JSON-Feld `platzhalter` zusätzlich die Zeilennummer `zeile`. Die Regeln für den Exit-Code bleiben unverändert (#83).
 - **`export.sh` – fehlende Bilder:** Vor jedem Lauf prüft `check_ressourcen.py` (nur Standardbibliothek), ob alle eingebundenen lokalen Bilder da sind (`![..](pfad)` und `<img src>`, auch mit Klammern im Pfad; ohne URLs, Code und Kommentare). Fehlt eines, steht jede Datei mit Zeile und Pfad auf stderr, es entsteht keine Ausgabedatei, Exit 2. `export.sh` braucht damit `python3`. Verweise im Referenzstil (`![Text][marke]`) werden noch nicht geprüft.

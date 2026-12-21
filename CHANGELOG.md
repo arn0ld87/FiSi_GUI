@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Platzhalter: `[[TODO]]` und `[[TODO: …]]` in doppelten Klammern zählen jetzt als offene Stelle und werden in der Vorschau markiert. Die Befunde nennen offene Stellen in dieser Schreibweise, erkannt wurde sie bisher nicht.
 - Web-Version: Die Seite sendet jetzt `Cache-Control: private, no-cache, no-transform`. Ohne `private` gab Cloudflare Skripten und Stylesheets vier Stunden Lebensdauer im Browser, der dann nach einem Rollout alte und neue Module mischte (#12).
 - Web-Version: Nach einer vollständigen KI-Antwort erkennt die App mehrere Überschriften für „In die Projektakte übernehmen“. Die Übernahme ist pro Antwort einmal möglich, auch nach dem erneuten Öffnen des Verlaufs oder einer Projektsicherung. Der Text lässt sich vorher bearbeiten und kommt nach Bestätigung als datierter Abschnitt ans Ende der Akte; die KI schreibt weiterhin nichts selbst (#84).
 - Web-Version: läuft jetzt unter `https://fisi.alex-schneider.dev`. Die Seite sendet `Cache-Control: no-transform`, damit ein vorgeschalteter Proxy sie nicht verändert; Cloudflare fügte sonst ein eigenes Skript ein. `deploy/web/compose.yml` trägt die Namen des Produktionshosts (#12).

@@ -65,6 +65,8 @@ test("bracketed TODO markers use the same highlighting as OFFEN", () => {
   assert.equal(md("[TODO Preis <offen>]"), '<p><mark class="marker">TODO Preis &lt;offen&gt;</mark></p>');
   assert.equal(md("[TODO: Ort] [TODO]"), '<p><mark class="marker">TODO: Ort</mark> <mark class="marker">TODO</mark></p>');
   assert.ok(!md("[TODO](https://example.org) [TODOist] `[TODO]`").includes("<mark"));
+  assert.equal(md("[[TODO: Ort]] [[TODO]]"), '<p><mark class="marker">TODO: Ort</mark> <mark class="marker">TODO</mark></p>');
+  assert.ok(!md("[[TODOS]]").includes("<mark"));
 });
 
 test("normal formatting", () => {

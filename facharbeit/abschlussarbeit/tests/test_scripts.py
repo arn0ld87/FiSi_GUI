@@ -1180,6 +1180,12 @@ class RedteamSkripte(unittest.TestCase):
             (9, "[[TODO]] Preis ???"), (9, "[[OFFEN]] ???"),
         ])
 
+    def test_todo_in_double_brackets(self):
+        # Findings are reported as "[[TODO]] …"; the same spelling in a document must count too.
+        _, r = doc_text("# 1 Test\n\n[[TODO: Ort]]\n[[TODO]]\n`[[TODO Preis]]`\n[[TODOS]] [[TODO-Liste]]\n")
+        self.assertEqual([(b["zeile"], b["befund"]) for b in funde(r, "platzhalter.offen")],
+                         [(3, "[[TODO]] Ort"), (4, "[[TODO]]"), (5, "[[TODO]] Preis")])
+
     def test_offene_platzhalter_schreibweisen(self):
         # Issue #83: X runs may redact customer data.
         _, r = doc_text("# 1 Test\n\nText [[OFFEN: x]] und [TODO y] und TODO: z\n")

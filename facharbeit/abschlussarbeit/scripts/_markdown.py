@@ -101,7 +101,7 @@ def ersetze_kommentare(text: str, ersatz) -> str:
 # Der Trenner nach dem Typ („\s*:?\s*“) steht nicht im Muster: Neben dem Textteil wäre er mehrdeutig
 # und backtrackt bei „[[OFFEN“ plus vielen Leerzeichen kubisch; er wird in Python abgetrennt.
 PLACEHOLDER_RE = re.compile(
-    r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)([^\]]{0,1000})\]\]"
+    r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN|TODO(?=[\s:\]]))([^\]]{0,1000})\]\]"
     r"|(?<!\[)\[TODO(?=[\s:\]])([^\]\n]{0,1000})\](?!\()"
 )
 TRENNER_RE = re.compile(r"\s*:?\s*")
