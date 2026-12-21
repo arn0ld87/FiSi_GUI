@@ -663,3 +663,10 @@ button.finding .finding-line { color: var(--accent-text); }
   .antrag-plan td { padding: 0; width: auto !important; }
   .antrag-plan td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
 }
+
+/* Keep touch targets usable in the offline iPhone shell. */
+html:has(meta[name="fisi-offline"]) :is(button, select, input:not([type="checkbox"], [type="radio"])) {
+  min-height: 44px;
+  min-width: 44px;
+}
+html:has(meta[name="fisi-offline"]) :is(input, select, textarea) { font-size: 16px; }

@@ -112,6 +112,7 @@ function createPython() {
 
 /** @returns {import("./backend.js").Backend} */
 export function createBackend() {
+  const offline = !!document.querySelector('meta[name="fisi-offline"]');
   const python = createPython();
 
   const needFile = async path => {
@@ -134,7 +135,7 @@ export function createBackend() {
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${encodeURIComponent(kind)}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: true, exportAdvice: true, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: !offline, exportAdvice: !offline, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
@@ -152,18 +153,20 @@ export function createBackend() {
       historyWhere: "Jede Prüfung und jedes KI-Gespräch wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
     },
     state: async () => {
-      const ai = claude.getSettings();
+      const ai = !offline && claude.getSettings();
       return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai && claude.aiEnabled() ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
     },
-    aiSettings: claude.getSettings,
-    aiEnabled: claude.aiEnabled, enableAi: claude.enableAi,
-    saveAiSettings: claude.saveSettings,
-    clearAiSettings: claude.clearSettings,
-    testAiSettings: claude.testSettings,
-    prompt: runs.prompt,
-    startRun: runs.startRun,
-    runStatus: runs.runStatus,
-    cancelRun: runs.cancelRun,
+    ...(!offline && {
+      aiSettings: claude.getSettings,
+      aiEnabled: claude.aiEnabled, enableAi: claude.enableAi,
+      saveAiSettings: claude.saveSettings,
+      clearAiSettings: claude.clearSettings,
+      testAiSettings: claude.testSettings,
+      prompt: runs.prompt,
+      startRun: runs.startRun,
+      runStatus: runs.runStatus,
+      cancelRun: runs.cancelRun,
+    }),
     listFiles: store.listFiles,
     readFile: async path => {
       const { text } = await needFile(path);
