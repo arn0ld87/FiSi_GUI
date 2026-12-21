@@ -133,6 +133,11 @@ def bild_alts(zeile: str) -> list[str]:
     return out
 
 
+GEWICHT_RE = re.compile(r"(?i)^\W*(?:gewicht\w*|faktor)(?=\W|$)")
+# Columns that already hold weight × points (templates/nutzwertanalyse.md: "A Teilnutzen"): plain sum, no second weighting.
+GEWICHTET_RE = re.compile(r"(?i)teilnutz|nutzwert|gewichtet|ergebnis|produkt")
+
+
 def check_tables(dok: Dokument) -> list[Befund]:
     """Rechnet Summen- und Zwischensummenzeilen der Tabellen nach."""
     findings = []
@@ -143,6 +148,8 @@ def check_tables(dok: Dokument) -> list[Befund]:
         # Beschriftung steht in der ersten Spalte, bei Tabellen mit Nr.-Spalte in der zweiten
         marks = [next((a for c in cells[:2] if (a := summenart(c))), None) for _, cells in data]
         sum_idx = [i for i, m in enumerate(marks) if m and i > 0]
+        # Nutzwertanalyse: Mit Gewichtsspalte zählt Gewicht × Punkte, die Gewichtsspalte selbst wird schlicht summiert.
+        gew = next((c for c, h in enumerate(tab.kopf[1]) if GEWICHT_RE.match(re.sub(r"[*_`]", "", h))), None)
         prev = -1
         for i in sum_idx:
             n, cells = data[i]
@@ -153,11 +160,25 @@ def check_tables(dok: Dokument) -> list[Befund]:
                 total = zahl(cells[col])
                 if total is None:
                     continue
-                vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                kopf = re.sub(r"[*_`]", "", tab.kopf[1][col]) if col < len(tab.kopf[1]) else ""
+                if gew is not None and col != gew and not GEWICHTET_RE.search(kopf):
+                    # Jede Wertzeile braucht ein lesbares Gewicht, sonst nicht prüfbar (lieber kein Befund als ein falscher).
+                    paare = [(zahl(r[gew]) if gew < len(r) else None, zahl(r[col])) for r in basis if col < len(r)]
+                    paare = [(g, v) for g, v in paare if v is not None] if all(g is not None for g, _ in paare) else []
+                    vals = [g * v for g, v in paare]
+                    gewichte = sum(g for g, _ in paare)
+                    # A plain sum of the points is a valid total too (column of raw points with its own sum).
+                    if paare and abs(sum(v for _, v in paare) - total) <= max(0.01, abs(total) * 0.001):
+                        continue
+                else:
+                    vals = [v for r in basis if col < len(r) and (v := zahl(r[col])) is not None]
+                    gewichte = None
                 if len(vals) < 2:
                     continue
                 s = sum(vals)
                 # Kostentabellen enthalten gerundete Beträge, deshalb mit Spielraum.
+                if gewichte and abs(s / gewichte - total) <= max(0.01, abs(total) * 0.001):
+                    continue   # Nutzwert als gewichteter Durchschnitt statt als Summe
                 if abs(s - total) > max(0.01, abs(total) * 0.001):
                     colname = tab.kopf[1][col] if col < len(tab.kopf[1]) else f"Spalte {col+1}"
                     findings.append(Befund("rechnen.summenzeile", zeile=n,
@@ -167,11 +188,37 @@ def check_tables(dok: Dokument) -> list[Befund]:
     return findings
 
 
+# Chapter titles of the IHK project documentation (templates/ihk-projektdokumentation.md).
+# check_doc has no document type, so a text counts as a project documentation only when its
+# headings name it ("Projektdokumentation") or carry at least KOPF_MIN_KAPITEL of these distinct titles.
+# Self-written files rarely use the template's chapter names, so the threshold is low.
+KOPF_KAPITEL = ("projektumfeld", "projektziel", "projektabgrenzung", "projektplanung", "projektphasen",
+                "analysephase", "ist-analyse", "wirtschaftlichkeitsanalyse", "entwurfsphase",
+                "nutzwertanalyse", "soll-konzept", "testkonzept", "soll-ist-vergleich")
+KOPF_MIN_KAPITEL = 3
+
+
+def check_kopf(dok: Dokument) -> list[Befund]:
+    """Hint for a project documentation without YAML front matter (no cover page, empty header)."""
+    # Converted input (DOCX, ODT, HTML, the browser's Word import) never has YAML; that says nothing about its cover page.
+    if dok.konvertiert or any(z.kopf for z in dok.zeilen):
+        return []
+    titel = " ".join(m.group(1).lower() for z in dok.zeilen
+                     if not z.code and (m := re.match(r"^#{1,6}\s+(.*)$", z.text)))
+    if "projektdokumentation" not in titel and sum(1 for k in KOPF_KAPITEL if k in titel) < KOPF_MIN_KAPITEL:
+        return []
+    return [Befund("kopf.ohne_frontmatter",
+                   "Kein Front-Matter am Dateianfang: Der PDF-Export hat dann kein Deckblatt und eine leere Kopfzeile. "
+                   "Den Kopf aus templates/ihk-projektdokumentation.md übernehmen (Angaben wie „pruefnummer:“).",
+                   zeile=1, gewicht="hinweis", daten={})]
+
+
 GRUPPEN = {
     "platzhalter": "Offene Platzhalter",
     "geheimnis": "Mögliche Geheimnisse / sensible Daten",
     "beleg": "Behauptungen und Absätze ohne prüfbaren Beleg (Heuristik: Was ist die Aussage, was der Beleg?)",
     "rechnen": "Rechenfehler in Summenzeilen",
+    "kopf": "Kopf der Dokumentation (Front-Matter)",
     "gliederung": "Gliederung",
     "abbildung": "Abbildungen",
     "tabelle": "Tabellen",
@@ -195,8 +242,9 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
 
     # Platzhalter (auch in Code relevant)
-    for p in dok.platzhalter:
-        add("platzhalter.offen", p.zeile, f"[[{p.typ}]] {p.text[:100]}", "strict", typ=p.typ)
+    for p in dok.offene_stellen:
+        marke = f"[[{p.typ}]]" if p.typ in {"OFFEN", "NACHWEIS", "QUELLE", "PRÜFEN"} else p.typ
+        add("platzhalter.offen", p.zeile, f"{marke} {p.text[:100]}", "strict", typ=p.typ)
 
     # Geheimnisse und öffentliche IPs
     geheim: list[tuple[int, str, str]] = []
@@ -258,6 +306,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
         block = []
 
     befunde += check_tables(dok)
+    befunde += check_kopf(dok)
 
     # Überschriften
     headings = [(n, len(m.group(1)), m.group(2).strip()) for n, l in prose if (m := re.match(r"^(#{1,6})\s+(.*)$", l))]
