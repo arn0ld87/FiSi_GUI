@@ -2,17 +2,34 @@
 // No DOM access: the view reads and writes through the backend.
 export { AKTE } from "../guide/akte.js";
 
-const HEADING = /^\s{0,3}(#{1,6}\s+)?(\*\*|__)?\s*Zum\s+(Übernehmen|Uebernehmen)\s+in\s+(die\s+)?`?projektakte(\.md)?`?\s*:?\s*(\*\*|__)?\s*:?\s*$/i;
 const ATX = /^\s{0,3}(#{1,6})\s/;
 const FENCE = /^\s*(```|~~~)/;
+const CANONICAL = /^zum (übernehmen|uebernehmen) in (die )?projektakte(\.md)?$/i;
+const ALTERNATIVES = [
+  /^für (die )?projektakte(\.md)?( zum übernehmen( \(abschnitt [^()]+\))?)?$/i,
+  /^projektakte [–—-] einträge zum übernehmen$/i,
+  /^projektakte ergänzen$/i,
+];
+
+// Only an explicit heading or a bold label qualifies for the shorter phrases.
+function heading(line) {
+  const marker = line.match(ATX);
+  const title = line.replace(ATX, "").trim();
+  const bold = title.match(/^(\*\*|__)(.+?)\1(:?)(?:\s+(.*))?$/);
+  if (bold?.[4] && !bold[2].endsWith(":") && !bold[3]) return null;
+  const label = (bold ? bold[2] : title).replaceAll("`", "").replace(/:$/, "").trim().replace(/\s+/g, " ");
+  if (!CANONICAL.test(label) && !((marker || bold) && ALTERNATIVES.some(re => re.test(label)))) return null;
+  return { level: marker?.[1].length || 6, inline: bold?.[4] || "" };
+}
 
 /** @returns {string|null} lines under the last such heading; null without a heading or without content */
 export function extractBlock(answer) {
   const lines = String(answer ?? "").normalize("NFC").split(/\r?\n/);
-  let start = -1;
-  for (let i = lines.length - 1; i >= 0; i--) if (HEADING.test(lines[i])) { start = i; break; }
-  if (start < 0) return null;
-  const level = (lines[start].match(ATX) || [])[1]?.length || 6;
+  let start = lines.length - 1;
+  let match;
+  while (start >= 0 && !(match = heading(lines[start]))) start--;
+  if (!match) return null;
+  const { level, inline } = match;
   let end = lines.length;
   let fenced = false;
   for (let i = start + 1; i < lines.length; i++) {
@@ -23,6 +40,7 @@ export function extractBlock(answer) {
     if ((m && m[1].length <= level) || /^\s{0,3}(-{3,}|\*{3,}|_{3,})\s*$/.test(lines[i])) { end = i; break; }
   }
   let body = lines.slice(start + 1, end);
+  if (inline) body.unshift(inline);
   while (body.length && !body[0].trim()) body.shift();
   while (body.length && !body[body.length - 1].trim()) body.pop();
   if (body.length > 1 && FENCE.test(body[0]) && FENCE.test(body[body.length - 1])) body = body.slice(1, -1);

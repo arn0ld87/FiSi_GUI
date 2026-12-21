@@ -22,6 +22,17 @@ test("accepts the file name in backticks, as real answers write it", () => {
   assert.equal(extractBlock("Text.\n\n## Zum Übernehmen in `projektakte.md`\n\n" + LINES + "\n"), LINES);
   assert.equal(extractBlock("**Zum Übernehmen in `projektakte.md`:**\n" + LINES), LINES);
 });
+test("recognises real project file labels without accepting running prose", () => {
+  for (const label of [
+    "**Zum Übernehmen in `projektakte.md`:** ",
+    "**Für `projektakte.md` zum Übernehmen (Abschnitt „Offene Punkte / Nachweise“):**\n",
+    "## Projektakte – Einträge zum Übernehmen\n",
+    "**Projektakte ergänzen:** ",
+    "## Für die Projektakte\n",
+  ]) assert.equal(extractBlock(label + LINES), LINES, label);
+  for (const line of ["Für die Projektakte", "**Für die Projektakte** brauche ich mehr Angaben.", "Projektakte ergänzen: bitte später.", "Hinweis: **Projektakte ergänzen:**"])
+    assert.equal(extractBlock(line + "\n" + LINES), null, line);
+});
 test("a heading inside a code fence does not end the block", () => {
   const inner = "- ANGABE: A\n## KI-Einsatz\n- Stil geprüft";
   assert.equal(extractBlock("## Zum Übernehmen in projektakte.md\n```markdown\n" + inner + "\n```\n\n## Nächster Schritt\nWeiter."), inner);
