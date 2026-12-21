@@ -1,4 +1,5 @@
 // Tests of the guide logic (web version). Run: node facharbeit/gui/tests/test_guide.mjs
+import { offered } from "../fisi_gui/static/backend/backend.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -39,6 +40,15 @@ test("Projektakte: Prüfungstermin / Abgabefrist uses the existing row", () => {
   assert.equal(writeFeld(legacy, "pruefung", "D"), legacy.replace(" B | |", " D | ANGABE |"));
 });
 
+
+test("Abgabe: the export mode requires the export action", () => {
+  const phase = { key: "abgabe", actions: ["export"], modes: ["export", "review"] };
+  const info = { actions: [{ key: "export" }], modes: [{ key: "export" }, { key: "review" }], phases: [phase] };
+  const web = offered(info, { ai: true, guide: true, actions: [] });
+  assert.deepEqual(web.modes, [{ key: "review" }]);
+  assert.deepEqual(web.phases, [{ key: "abgabe", actions: [], modes: ["review"] }]);
+  assert.deepEqual(offered(info, { ai: true, guide: true, actions: ["export"] }), info);
+});
 
 test("Probelauf: alle Befunde landen in genau einer Aufgabe", () => {
   const file = join(probe, "projektdokumentation.md");
