@@ -171,3 +171,38 @@ test("project backup: history with runs and conversations survives download and 
     await other.close();
   }
 });
+
+test("web tasks and their start form use provider-neutral labels (#87)", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { progress: PROGRESS });
+  await nav(page, "Antrag").click();
+  await expect(page.getByRole("heading", { name: "Mit KI" })).toBeVisible();
+  await page.getByRole("tablist", { name: "Aufgaben mit KI in Antrag" }).getByRole("tab").first().click();
+  await expect(page.getByText(/Die KI antwortet hier/)).toBeVisible();
+  await expect(page.getByText(/Claude/)).toHaveCount(0);
+});
+
+test("history labels each round and can still show older replies (#87)", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { progress: PROGRESS, history: [{ ...CONVERSATION, events: [
+    ...CONVERSATION.events, { kind: "text", text: "A", model: "model-a", host: "first.example" },
+    { kind: "text", text: "B", model: "model-b", host: "second.example" },
+  ] }] });
+  await page.getByRole("button", { name: /^Verlauf/ }).click();
+  await expect(page.locator(".turn .turn-who")).toHaveText(["Du", "KI", "model-a (first.example)", "model-b (second.example)"]);
+});
+
+test("long model names in the history and in answers fit narrow screens (#87)", async ({ page }) => {
+  const source = { model: "customModelNameWhichIsLongerThanASingleLineOnMobileScreens", host: "llm.example" };
+  await openApp(page);
+  await seed(page, { progress: PROGRESS, history: [{ ...CONVERSATION, ...source, events: [
+    { kind: "text", text: "Hallo", ...source },
+  ] }] });
+  await page.getByRole("button", { name: /^Verlauf/ }).click();
+  await expect(page.getByText("Hallo", { exact: true })).toBeVisible();
+  for (const width of [680, 375]) {
+    await page.setViewportSize({ width, height: 800 });
+    const pane = page.locator(".detail-inner");
+    expect(await pane.evaluate(el => el.scrollWidth <= el.clientWidth), String(width)).toBe(true);
+  }
+});

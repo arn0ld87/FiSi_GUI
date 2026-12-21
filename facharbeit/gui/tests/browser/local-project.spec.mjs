@@ -37,6 +37,7 @@ test("local: ticking in project A, then switching to empty folder B, leaves each
     await page.goto(await url);
     await page.getByRole("button", { name: "Überspringen" }).click();      // intake questions are optional
     await page.getByRole("button", { name: "Antrag", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Mit Claude" })).toBeVisible();
     const mindest = page.getByRole("checkbox", { name: /^Pflicht Mindestinhalt nach Prüfungsverordnung/ });
     await mindest.check();
     await expect.poll(async () => Object.keys((await progressOf(a)).erledigt)).toEqual(["a11386cb9325"]);

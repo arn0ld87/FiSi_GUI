@@ -69,16 +69,16 @@ export function createGuide(ui) {
       h("div", { class: "actions" }, btn));
   }
 
-  /** Claude's modes of a phase as buttons; only where the backend can run Claude (local version, desktop app). */
+  /** AI modes of a phase as buttons where the backend supports them. */
   function claudeBlock(phaseKey) {
     if (!backend.can.ai) return [];
     const phase = state.info.phases.find(p => p.key === phaseKey);
     const modes = (phase?.modes || []).map(k => state.info.modes.find(m => m.key === k)).filter(Boolean);
     if (!modes.length) return [];
     const open = key => { state.selected[phaseKey] = `m:${key}`; ui.go(`phase:${phaseKey}`); };
-    return [h("section", { class: "claude-help", "aria-label": "Mit Claude" },
-      h("p", { class: "next-kicker", text: "Mit Claude" }),
-      h("p", { class: "aside-line", text: "Claude hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du." }),
+    return [h("section", { class: "claude-help", "aria-label": `Mit ${backend.texts.aiName}` },
+      h("p", { class: "next-kicker", text: `Mit ${backend.texts.aiName}` }),
+      h("p", { class: "aside-line", text: `${backend.texts.aiSubject} hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du.` }),
       ui.claudeStatusLine ? ui.claudeStatusLine() : null,
       h("div", { class: "actions" }, modes.map(m => h("button", { type: "button", class: "btn", text: m.label, title: m.purpose || "", onclick: () => open(m.key) }))))];
   }
