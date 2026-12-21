@@ -458,6 +458,7 @@ button.finding .finding-line { color: var(--accent-text); }
 /* ------------------------------------------------------------------ conversation */
 .talk { margin-top: var(--s-6); display: grid; gap: var(--s-4); }
 .turn { display: grid; gap: var(--s-1); }
+.turn-who, .history-meta { overflow-wrap: anywhere; }
 .turn-who { font-size: var(--fs-11); font-weight: 600; color: var(--text-2); }
 .turn.is-user .turn-body {
   padding: var(--s-2) var(--s-3); border-radius: var(--radius-l);

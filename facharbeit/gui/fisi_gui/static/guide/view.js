@@ -69,18 +69,25 @@ export function createGuide(ui) {
       h("div", { class: "actions" }, btn));
   }
 
-  /** Claude's modes of a phase as buttons; only where the backend can run Claude (local version, desktop app). */
+  /** AI modes of a phase as buttons where the backend supports them. */
   function claudeBlock(phaseKey) {
     if (!backend.can.ai) return [];
     const phase = state.info.phases.find(p => p.key === phaseKey);
     const modes = (phase?.modes || []).map(k => state.info.modes.find(m => m.key === k)).filter(Boolean);
     if (!modes.length) return [];
     const open = key => { state.selected[phaseKey] = `m:${key}`; ui.go(`phase:${phaseKey}`); };
-    return [h("section", { class: "claude-help", "aria-label": "Mit Claude" },
-      h("p", { class: "next-kicker", text: "Mit Claude" }),
-      h("p", { class: "aside-line", text: "Claude hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du." }),
+    return [h("section", { class: "claude-help", "aria-label": `Mit ${backend.texts.aiName}` },
+      h("p", { class: "next-kicker", text: `Mit ${backend.texts.aiName}` }),
+      h("p", { class: "aside-line", text: `${backend.texts.aiSubject} hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du.` }),
       ui.claudeStatusLine ? ui.claudeStatusLine() : null,
       h("div", { class: "actions" }, modes.map(m => h("button", { type: "button", class: "btn", text: m.label, title: m.purpose || "", onclick: () => open(m.key) }))))];
+  }
+
+  function exportHint(key) {
+    if (key !== "abgabe" || backend.can.actions.includes("export")) return [];
+    return [notice("Diese Version kann kein PDF erstellen.", {
+      sub: "Sichere Dein Projekt unter „Deine Dateien“ mit „Projekt herunterladen“. Für den PDF-Export brauchst Du die lokale Version oder die Desktop-App mit lokalem Server."
+    })];
   }
 
   function datesBlock(ctx) {
@@ -308,7 +315,7 @@ export function createGuide(ui) {
       h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }));
     inner.append(current ? stepCard(current.next, current.label, current.key)
       : notice("Im Fahrplan ist nichts mehr offen.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
-    if (current) inner.append(...claudeBlock(current.key));
+    if (current) inner.append(...exportHint(current.key), ...claudeBlock(current.key));
     inner.append(...datesBlock(ctx));
     if (current) inner.append(...checklistBlock(current.key));
     inner.append(h("h3", { text: "Alle Phasen" }), h("ol", { class: "phase-list" }, phases.map(p => {
@@ -353,7 +360,7 @@ export function createGuide(ui) {
       const parts = [h("h2", { text: p.label }), h("p", { class: "lede", text: state.info.phases.find(x => x.key === key)?.hint || "" })];
       parts.push(p.next ? stepCard(p.next, "", key)
         : notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
-      parts.push(...claudeBlock(key));
+      parts.push(...exportHint(key), ...claudeBlock(key));
       parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
         icon(s.fertig ? "check" : "none"), h("span", { text: s.titel }),
         s.selbst && s.fertig ? h("button", { type: "button", class: "link", text: "zurücknehmen", onclick: () => { delete progress.schritte[s.ziel.id || s.id]; save(); ui.rerender(); } }) : null))));

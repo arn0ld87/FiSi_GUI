@@ -33,6 +33,8 @@ export function createBackend() {
   return {
     can: { ai: true, projectFolder: true, guide: true, actions: ["check_antrag", "check_doc", "check_pdf", "wirtschaftlichkeit", "export"] },
     texts: {
+      aiName: "Claude",
+      aiSubject: "Claude",
       project: "Projektordner",
       setup: "Einrichtung",
       setupSub: "Projektordner, gefundene Werkzeuge und Profile",

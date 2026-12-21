@@ -61,6 +61,12 @@ test("brackets in link text", () => {
   assert.ok(md("[siehe [1]](https://e.com)").includes('href="https://e.com"'));
 });
 
+test("bracketed TODO markers use the same highlighting as OFFEN", () => {
+  assert.equal(md("[TODO Preis <offen>]"), '<p><mark class="marker">TODO Preis &lt;offen&gt;</mark></p>');
+  assert.equal(md("[TODO: Ort] [TODO]"), '<p><mark class="marker">TODO: Ort</mark> <mark class="marker">TODO</mark></p>');
+  assert.ok(!md("[TODO](https://example.org) [TODOist] `[TODO]`").includes("<mark"));
+});
+
 test("normal formatting", () => {
   assert.equal(md("**fett** und *kursiv*"), "<p><strong>fett</strong> und <em>kursiv</em></p>");
   assert.equal(md("# T"), "<h2>T</h2>");

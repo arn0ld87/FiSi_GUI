@@ -341,3 +341,49 @@ test("a 404 about the model names the model, a plain 404 keeps the address hint 
     await assert.rejects(api.testSettings(s), /keine Chat-Completions.*404/);
   } finally { globalThis.fetch = realFetch; }
 });
+
+test("history tracks the responding model and hostname for each round across providers (#87)", async () => {
+  const { runs, stored } = setup();
+  api.saveSettings({ format: "openai", endpoint: "https://first.example/private/v1", key: "key-one", model: "alias" });
+  globalThis.fetch = async () => sse([
+    { model: "actual-a", choices: [{ delta: { content: "A" } }] },
+    { choices: [{ finish_reason: "stop" }] },
+  ]);
+  const first = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  assert.equal(stored[0].model, "actual-a");
+  api.saveSettings({ format: "anthropic", endpoint: "https://second.example:8443", key: "key-two", model: "alias-b" });
+  globalThis.fetch = async () => sse([
+    { type: "message_start", message: { model: "actual-b" } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "B" } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" },
+  ]);
+  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: first.session_id, history_id: first.history_id }));
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].model, "actual-b");
+  assert.equal(stored[0].host, "second.example");
+  assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.text, e.model, e.host]),
+    [["A", "actual-a", "first.example"], ["B", "actual-b", "second.example"]]);
+  assert.doesNotMatch(JSON.stringify(stored), /key-one|key-two|private|8443/);
+});
+
+test("backup preserves each answer's model and host and still accepts older replies (#87)", () => {
+  const events = [{ kind: "text", text: "A" }, { kind: "text", text: "B", model: "model-b", host: "second.example" }];
+  const history = [{ art: "claude", id: "c1", zeit: "2026-12-21T10:00:00", events }];
+  const back = unpackProject(packProject({ files: [], history, progress: emptyProgress() }), p => p);
+  assert.deepEqual(back.history, history);
+});
+
+test("continuing a legacy conversation keeps the original first answer's source (#87)", async () => {
+  const { runs, stored } = setup();
+  stored.push({ id: "h0", model: "original", host: "old.example", messages: [
+    { role: "user", content: "Hi" }, { role: "assistant", content: "Hallo" },
+  ], events: [{ kind: "user", text: "Hi" }, { kind: "text", text: "Hallo" }] });
+  api.saveSettings({ format: "anthropic", endpoint: "https://new.example", key: "key", model: "new" });
+  globalThis.fetch = async () => answer("Gern.");
+  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: "s0", history_id: "h0" }));
+  assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.model, e.host]),
+    [["original", "old.example"], ["new", "new.example"]]);
+});

@@ -643,7 +643,7 @@ def kennzahlen(a: Antrag, p: Profil) -> dict:
         "tabellen_gesamt": [t["total"]["hours"] for t in a.tabellen if t["total"]],
         "doku_stunden": doku or None,  # nur Information
         "abdeckung": a.abdeckung,
-        "platzhalter": [{"typ": x.typ, "text": x.text} for x in a.platzhalter],
+        "platzhalter": [{"typ": x.typ, "text": x.text, "zeile": x.zeile} for x in a.platzhalter],
         "beruf": p.beruf,
         "kammer": p.kammer,
         "prueferpraxis_belegt": p.prueferpraxis_belegt,
