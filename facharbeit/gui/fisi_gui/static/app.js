@@ -471,12 +471,12 @@ function rememberMarkers(r, file) {
 // Before an export: what the last check of the file says, and the choice to check first or to export anyway (#93).
 function exportQuestion(gate, proceed) {
   const n = `${gate.anzahl} ${gate.anzahl === 1 ? "Befund" : "Befunde"}`;
-  const [text, sub] = gate.art === "ungeprueft"
+  const [text, sub] = gate.art === "ki" ? ["Offene KI-Befunde", "Du entscheidest, ob Du trotzdem exportierst."] : gate.art === "ungeprueft"
     ? ["Für diese Datei liegt kein Prüfergebnis vor.", "Offene Platzhalter und Rechenfehler stünden unverändert im Export."]
     : gate.art === "geaendert"
       ? ["Die Datei wurde seit der letzten Prüfung geändert.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
       : [`Die letzte Prüfung zeigt noch ${n}.`, `${gate.ohnePlan ? "" : "Sie stehen als Aufgaben im Fahrplan. "}Der Export übernimmt den Text so, wie er ist.`];
-  return h("div", { class: "form" }, notice(text, { sub }),
+  return h("div", { class: "form" }, notice(text, { sub }), gate.ki ? notice(gate.ki) : null,
     h("div", { class: "actions" },
       h("button", { type: "button", class: "btn is-primary", text: "Erst prüfen", onclick: () => openTool(`a:${gate.pruefung || "check_doc"}`) }),
       h("button", { type: "button", class: "btn", text: "Trotzdem exportieren", onclick: proceed })));
@@ -656,7 +656,7 @@ function conversation({ modeKey, getPayload, permission }) {
     try {
       const job = await backend.startRun(payload);
       renderEvents(talk, [{ kind: "user", text: echo }]);
-      state.job = { id: job, chat, since: 0 };
+      state.job = { id: job, chat, since: 0, project: guide?.epoch };
       setBusy(1);
       setRunning(true);
       poll();
@@ -701,6 +701,10 @@ async function poll() {
     if (snap.session_id) job.chat.session = snap.session_id;
     if (snap.history_id) job.chat.historyId = snap.history_id;
     if (!snap.done) { setTimeout(poll, 700); return; }
+    if (snap.review && guide && job.project === guide.epoch) {
+      const message = await guide.recordReview(snap.review);
+      job.chat.talk.append(notice(message));
+    }
     if (snap.exit_code) job.lastEvent = null;
     if (snap.exit_code && backend.can.aiFiles !== false) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
   } catch (e) {
@@ -778,7 +782,7 @@ function buildModePane(key) {
   });
   return h("div", { class: "detail-inner" },
     h("h2", { text: m.label }), h("p", { class: "lede", text: m.purpose ? m.purpose + "." : "" }), notForLine(m),
-    hasClaude ? null : h("div", { class: "form" }, notice(backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
+    hasClaude ? null : h("div", { class: "form" }, notice(backend.aiEnabled && !backend.aiEnabled() ? "KI ausgeschaltet. Unter „Deine Dateien“ kannst Du sie einschalten." : backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
       { sub: backend.texts.noClaude ? "" : "Du kannst den Prompt kopieren und in Claude einfügen. Die Aufgaben „Ohne KI“ funktionieren ohne Claude Code." })),
     form, promptBox, chat.talk, chat.composer);
 }
@@ -1181,7 +1185,7 @@ function claudeSettings() {
   const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
     placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "Schlüssel Deines Anbieters" });
   const model = input("model", { value: saved?.model || "", placeholder: "Modellname beim Anbieter", autocapitalize: "off", spellcheck: "false" });
-  const apply = async () => { state.info = offered(await backend.state(), backend.can); renderChrome(); };
+  const apply = async () => { state.info = offered(await backend.state(), backend.can); state.panes.clear(); renderChrome(); };
   const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
     key: key.value.trim(), model: model.value });   // empty: the backend keeps the stored key, but only for the same server
   const form = h("form", { class: "form", novalidate: true }, format,
@@ -1214,9 +1218,12 @@ function claudeSettings() {
       msg.replaceChildren(notice(e.message, { error: true }));
     } finally { submit.disabled = false; }
   });
+  const enabled = !saved || backend.aiEnabled();
   return [h("h3", { text: "KI" }),
+    saved ? h("button", { type: "button", class: "btn", text: enabled ? "KI ausschalten" : "KI einschalten",
+      onclick: async () => { backend.enableAi(!enabled); await apply(); viewFiles(); } }) : null,
     h("p", { class: "aside-line", text: saved
-      ? `Eingerichtet: ${state.info.claude}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
+      ? `Eingerichtet: ${state.info.claude || "KI ausgeschaltet"}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
       : "Für die Hilfe der KI brauchst Du einen Endpunkt und einen API-Key. Ohne laufen nur die Prüfungen." }),
     form, msg];
 }

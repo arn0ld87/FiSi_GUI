@@ -108,13 +108,23 @@ export const removeFile = path => write(["files"], tx => { tx.objectStore("files
 const ALL = ["files", "history", "progress"];
 export const clearAll = () => write(ALL, tx => { for (const name of ALL) tx.objectStore(name).clear(); });
 
-export const getProgress = async () => done((await open()).transaction("progress").objectStore("progress").get("guide"));
-export const putProgress = progress => write(["progress"], tx => { tx.objectStore("progress").put(progress, "guide"); });
+async function readProgress(tx) {
+  const store = tx.objectStore("progress");
+  const [guide, ki] = await Promise.all([done(store.get("guide")), done(store.get("befunde.json"))]);
+  return { ...guide, ki };
+}
+function writeProgress(tx, { ki = [], ...guide }) {
+  const store = tx.objectStore("progress");
+  store.put(guide, "guide");
+  store.put(ki, "befunde.json");
+}
+export const getProgress = async () => readProgress((await open()).transaction("progress"));
+export const putProgress = progress => write(["progress"], tx => writeProgress(tx, progress));
 
 export async function readAll() {
   const tx = (await open()).transaction(ALL);
   const [files, history, progress] = await Promise.all([done(tx.objectStore("files").getAll()),
-    done(tx.objectStore("history").getAll()), done(tx.objectStore("progress").get("guide"))]);
+    done(tx.objectStore("history").getAll()), readProgress(tx)]);
   return { files, history, progress };
 }
 
@@ -123,7 +133,7 @@ export const replaceAll = ({ files, history, progress }) => write(ALL, tx => {
   for (const name of ALL) tx.objectStore(name).clear();
   for (const file of files) tx.objectStore("files").add(file);
   for (const entry of history.slice(-HISTORY_LIMIT)) tx.objectStore("history").add(capped(entry));
-  tx.objectStore("progress").put(progress, "guide");
+  writeProgress(tx, progress);
 });
 
 const two = n => String(n).padStart(2, "0");
