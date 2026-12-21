@@ -105,9 +105,10 @@ const ANTHROPIC = {
     if (isAnthropicHost(s) && FALLBACK_MODELS.includes(s.model)) h["anthropic-beta"] = "server-side-fallback-2026-07-01";
     return h;
   },
+  // One cache point after the part every mode shares and one after the part of this mode (ADR 0006).
   body(s, system, messages) {
     const body = { model: s.model, max_tokens: MAX_TOKENS, stream: true,
-      system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }], messages };
+      system: system.map(text => ({ type: "text", text, cache_control: { type: "ephemeral" } })), messages };
     if (isAnthropicHost(s) && FALLBACK_MODELS.includes(s.model)) body.fallbacks = "default";
     return body;
   },
@@ -137,7 +138,7 @@ const OPENAI = {
   label: "Chat-Completions-API (/chat/completions)",
   url: s => `${s.endpoint}/chat/completions`,
   headers: s => ({ "content-type": "application/json", authorization: `Bearer ${s.key}` }),
-  body: (s, system, messages) => ({ model: s.model, stream: true, messages: [{ role: "system", content: system }, ...messages] }),
+  body: (s, system, messages) => ({ model: s.model, stream: true, messages: [{ role: "system", content: system.join("\n\n") }, ...messages] }),
   testBody: s => ({ model: s.model, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
   async read(res, ontext, onmodel) {
     let stop = "";
@@ -192,6 +193,23 @@ export async function testSettings(s) {
 }
 
 /**
+ * System text of one run as blocks (ADR 0006): first the part every mode shares, then the mode with the references it names.
+ * @param {{core: string, modes: Object<string, string>, references: Object<string, string>,
+ *          references_by_mode: Object<string, string[]>, references_all: string[], always: string[]}} m  contents of ai.json
+ * @returns {string[]}
+ */
+export function systemBlocks(m, mode) {
+  if (!Object.hasOwn(m.modes || {}, mode)) throw new Error(`Unbekannter Modus: ${mode}`);
+  const refs = m.references_by_mode[mode] || [];
+  const given = [...m.always, ...refs];
+  const list = names => names.map(n => `\`references/${n}\``).join(", ") || "keine";
+  const head = `===== Beigelegt für diesen Auftrag (Modus ${mode}) =====\n`
+    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\` und die Referenzen ${list(given)}.\n`
+    + `Nicht beigelegt: die übrigen Modi und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
+  return [m.core, [head, m.modes[mode], ...refs.map(n => m.references[n])].join("\n\n")];
+}
+
+/**
  * Runs in the shape of the local server's /api/claude jobs: startRun, runStatus(id, since), cancelRun.
  * @param {{ material: () => Promise<Object>, fileText: (path: string) => Promise<string|null>,
  *           history: { add: Function, update: Function, get: Function } }} deps
@@ -241,13 +259,15 @@ export function createApiRuns({ material, fileText, history }) {
       if (req.file !== "projektakte.md") content += await attach("projektakte.md", "Projektakte (Kontext)");
       messages = [{ role: "user", content }];
     }
+    // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
+    const system = systemBlocks(m, String(entry?.key || req.mode || ""));
 
     const id = crypto.randomUUID();
     const session = req.followup && req.session_id ? req.session_id : crypto.randomUUID();
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
       answered: Boolean(req.followup), controller: new AbortController() };
     jobs.set(id, job);
-    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
+    run(job, s, system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
     return id;
   };
 

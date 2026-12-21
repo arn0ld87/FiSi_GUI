@@ -643,5 +643,61 @@ class Http(unittest.TestCase):
         self.assertEqual(entry["session_id"], "sess-1")
 
 
+class SystemPerMode(unittest.TestCase):
+    """ADR 0006: each run gets the shared part plus its mode and the references that mode names (#88)."""
+
+    def setUp(self):
+        self.m = modes.api_material(SKILL)
+
+    def size(self, key: str) -> int:
+        m = self.m
+        return len(m["core"]) + len(m["modes"][key]) + sum(len(m["references"][n]) for n in m["references_by_mode"][key])
+
+    def test_core_is_skill_integrity_and_profile_without_modes(self):
+        core = self.m["core"]
+        for section in ("SKILL.md", "references/integritaet.md", "profiles/profile.json"):
+            self.assertIn(f"===== {section} =====", core)
+        self.assertNotIn("===== modes/", core)
+        self.assertNotIn("steht vollständig unten", core)
+
+    def test_every_reference_a_mode_names_goes_with_it(self):
+        import re
+        known = {p.name for p in (SKILL / "references").glob("*.md")}
+        for mode in modes.MODES:
+            text = (SKILL / "modes" / f"{mode.key}.md").read_text(encoding="utf-8")
+            named = set(re.findall(r"references/([a-z0-9-]+\.md)", text))
+            named |= {n for n in re.findall(r"(?<![\w/.-])([a-z0-9-]+\.md)", text) if n in known}
+            given = set(self.m["references_by_mode"][mode.key]) | set(self.m["always"])
+            self.assertEqual(named - given, set(), mode.key)
+            for n in self.m["references_by_mode"][mode.key]:
+                self.assertIn(n, self.m["references"])
+
+    def test_templates_and_other_modes_do_not_count(self):
+        by_mode = self.m["references_by_mode"]
+        self.assertNotIn("ihk-projektantrag.md", by_mode["antrag"])   # templates/… (#126)
+        self.assertNotIn("antrag.md", by_mode["plan"])                # modes/antrag.md
+        self.assertNotIn("integritaet.md", by_mode["write"])          # already in the shared part
+
+    def test_unknown_reference_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp)
+            for sub in ("modes", "references"):
+                (skill / sub).mkdir()
+            for mode in modes.MODES:
+                (skill / "modes" / f"{mode.key}.md").write_text("Lade: `references/fehlt.md`", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "references/fehlt.md"):
+                modes.mode_references(skill)
+
+    def test_every_mode_is_smaller_than_the_whole_skill(self):
+        whole = sum(len(p.read_text(encoding="utf-8")) for sub, pat in (("modes", "*.md"), ("references", "*.md"))
+                    for p in (SKILL / sub).glob(pat)) + len((SKILL / "SKILL.md").read_text(encoding="utf-8"))
+        sizes = {mode.key: self.size(mode.key) for mode in modes.MODES}
+        print("\nSystemtext je Modus (Zeichen), ganzer Skill", whole, file=sys.stderr)
+        for key, size in sorted(sizes.items(), key=lambda kv: kv[1]):
+            print(f"  {key:14s} {size:7d}", file=sys.stderr)
+        for key, size in sizes.items():
+            self.assertLess(size, whole, key)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

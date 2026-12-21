@@ -126,20 +126,62 @@ AUSSCHUSSROLLEN = {"keine": "keine besondere Rolle", "kunde": "Kunde", "geschaef
 
 
 API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über die Claude-API, nicht in Claude Code.
-- Du hast keinen Dateizugriff und kannst nichts ausführen. Der Skill `abschlussarbeit` steht vollständig unten. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten.
+- Du hast keinen Dateizugriff und kannst nichts ausführen. Vom Skill `abschlussarbeit` stehen unten `SKILL.md`, `references/integritaet.md`, das Profil und der Modus dieses Auftrags mit den Referenzen, die er nennt. Welche Dateien beiliegen und welche nicht, steht vor dem Modus. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten. Liegt er nicht bei, sag das und rate nicht, was darin steht.
+- Für einen anderen Modus wählt der Prüfling ihn in der App. Empfiehl ihn dann, statt ihn selbst auszuführen.
 - Dateien des Nutzers stehen in seiner Nachricht unter „===== Datei: …“. Fehlt eine genannte Datei dort, sag das und rate nicht.
 - Skripte aus `scripts/` kannst Du nicht starten. Verweise stattdessen auf die Prüfungen der App: „Antrag nachrechnen“, „Dokument prüfen“ und „Wirtschaftlichkeit rechnen“.
 - Du kannst keine Dateien schreiben. Gib Text zum Übernehmen als Markdown aus und sag, in welche Datei er gehört.
 - Neue Fakten für die Projektakte (Zeilen mit ANGABE, OFFEN, KI-Einsatz) stehen am Ende Deiner Antwort unter der Überschrift „Zum Übernehmen in projektakte.md“. Die App bietet dem Nutzer dort „In die Projektakte übernehmen“ an."""
 
 
+# Always part of the system text: SKILL.md asks for it as soon as an IHK project or a graded work is involved (ADR 0006).
+ALWAYS_REFERENCES = ("integritaet.md",)
+# A file name in a mode, optionally with its folder. Templates and other modes are written with their folder.
+_FILE_MENTION = re.compile(r"(?<![\w/.-])((?:[a-z]+/)?[a-z0-9-]+\.md)")
+
+
+def mode_references(skill_dir: Path) -> dict[str, list[str]]:
+    """References each mode names, one level deep (ADR 0006).
+
+    Counts `references/<name>.md` and a bare `<name>.md` that exists in references/. Names with another folder
+    (templates/, modes/) do not count. A mode naming `references/<name>.md` that does not exist is an error.
+    """
+    known = {p.name for p in (skill_dir / "references").glob("*.md")}
+    result = {}
+    for mode in MODES:
+        names = []
+        for mention in _FILE_MENTION.findall((skill_dir / "modes" / f"{mode.key}.md").read_text(encoding="utf-8")):
+            folder, _, name = mention.rpartition("/")
+            if folder == "references" and name not in known:
+                raise ValueError(f"modes/{mode.key}.md nennt references/{name}, die es nicht gibt")
+            if (folder == "references" or not folder and name in known) and name not in names:
+                names.append(name)
+        result[mode.key] = sorted(n for n in names if n not in ALWAYS_REFERENCES)
+    return result
+
+
+def _section(name: str, path: Path) -> str:
+    return f"===== {name} =====\n{path.read_text(encoding='utf-8')}"
+
+
 def api_material(skill_dir: Path) -> dict:
-    """System text and command wrappers for a run through the Messages API (web and iPhone)."""
-    parts = [API_PREAMBLE, f"===== SKILL.md =====\n{(skill_dir / 'SKILL.md').read_text(encoding='utf-8')}"]
-    for sub, pattern in (("modes", "*.md"), ("references", "*.md"), ("profiles", "profile.json")):
-        for path in sorted((skill_dir / sub).glob(pattern)):
-            parts.append(f"===== {sub}/{path.name} =====\n{path.read_text(encoding='utf-8')}")
-    return {"system": "\n\n".join(parts), "commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
+    """System text parts and command wrappers for a run through the Messages API (web and iPhone).
+
+    `core` is the same for every mode; `modes`, `references` and `references_by_mode` let the browser add the
+    part of one mode (ADR 0006). Each text is shipped once.
+    """
+    core = [API_PREAMBLE, _section("SKILL.md", skill_dir / "SKILL.md")]
+    core += [_section(f"references/{n}", skill_dir / "references" / n) for n in ALWAYS_REFERENCES]
+    core += [_section(f"profiles/{p.name}", p) for p in sorted((skill_dir / "profiles").glob("profile.json"))]
+    by_mode = mode_references(skill_dir)
+    used = sorted({n for names in by_mode.values() for n in names})
+    return {"core": "\n\n".join(core),
+            "modes": {m.key: _section(f"modes/{m.key}.md", skill_dir / "modes" / f"{m.key}.md") for m in MODES},
+            "references": {n: _section(f"references/{n}", skill_dir / "references" / n) for n in used},
+            "references_by_mode": by_mode,
+            "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md")),
+            "always": list(ALWAYS_REFERENCES),
+            "commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
             "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
 
 
