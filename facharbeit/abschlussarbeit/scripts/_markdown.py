@@ -100,12 +100,13 @@ def ersetze_kommentare(text: str, ersatz) -> str:
 # Länge begrenzt: Ohne Grenze sucht jedes unvollständige „[[OFFEN: “ bis zum Dateiende (quadratisch).
 # Der Trenner nach dem Typ („\s*:?\s*“) steht nicht im Muster: Neben dem Textteil wäre er mehrdeutig
 # und backtrackt bei „[[OFFEN“ plus vielen Leerzeichen kubisch; er wird in Python abgetrennt.
-PLACEHOLDER_RE = re.compile(r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)([^\]]{0,1000})\]\]")
+PLACEHOLDER_RE = re.compile(
+    r"\[\[(OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)([^\]]{0,1000})\]\]"
+    r"|(?<!\[)\[TODO(?=[\s:\]])([^\]\n]{0,1000})\](?!\()"
+)
 TRENNER_RE = re.compile(r"\s*:?\s*")
-# Übliche Anfängerschreibweisen offener Stellen: „[TODO …]“, „TODO: …“, „XXX“, „???“. Nur großgeschrieben,
-# „XXX“ nur als eigenes Wort („XXXL“ nicht). Gesucht wird zeilenweise, Länge begrenzt (linear).
-EINFACH_RE = re.compile(r"(?<!\[)\[TODO\b(?P<a>[^\]\n]{0,1000})\]|(?<![\w\[])TODO\s*:(?P<b>[^\n]{0,200})"
-                        r"|(?<!\w)(?P<x>X{3,})(?!\w)|(?P<q>\?{3,})")
+# Runs of X are common redactions, not open questions.
+EINFACH_RE = re.compile(r"(?<![\w\[])TODO\s*:([^\n]{0,200})|\?{3,}")
 # A code span closes with a backtick run of the same length as the one that opened it (``a `b` c``).
 INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)")
 # Nur Leerraum, „:“, „-“ und „|“, mindestens ein Zeichen (ohne verschachtelte Wiederholungen: linear).
@@ -230,7 +231,11 @@ class Dokument:
 
     @cached_property
     def _zeilenanfaenge(self) -> list[int]:
-        return [0] + [m.end() for m in re.finditer("\n", self.text)]
+        # Match zeilen even when a PDF text contains page breaks (form feed).
+        starts = [0]
+        for line in self.text.splitlines(keepends=True):
+            starts.append(starts[-1] + len(line))
+        return starts
 
     def zeile_von(self, pos: int) -> int:
         """Zeilennummer zu einer Textposition (bisect statt Zählen je Treffer: sonst quadratisch)."""
@@ -238,23 +243,28 @@ class Dokument:
 
     @cached_property
     def platzhalter(self) -> list[Platzhalter]:
-        return [Platzhalter(self.zeile_von(m.start()), m.group(1).replace("PRUEFEN", "PRÜFEN"),
-                            m.group(2)[TRENNER_RE.match(m.group(2)).end():].strip())
-                for m in PLACEHOLDER_RE.finditer(self.text)]
+        markers = []
 
-    @cached_property
-    def offene_stellen(self) -> list[Platzhalter]:
-        """platzhalter plus einfache Schreibweisen (TODO, XXX, ???); nicht in Codeblöcken und Inline-Code."""
-        extra = []
-        for z in self.zeilen:
+        def bracketed(m):
+            # Explicit markers count even in code. Mask their contents before
+            # scanning prose so that e.g. [[OFFEN: ???]] counts only once.
+            line = self.zeile_von(m.start())
+            column = m.start() - self._zeilenanfaenge[line - 1]
+            kind = (m.group(1) or "TODO").replace("PRUEFEN", "PRÜFEN")
+            content = m.group(2) if m.group(1) else m.group(3)
+            rest = content[TRENNER_RE.match(content).end():].strip()
+            markers.append((line, column, Platzhalter(line, kind, rest)))
+            return re.sub(r"\S", " ", m.group())
+
+        masked = PLACEHOLDER_RE.sub(bracketed, self.text)
+        for z, text in zip(self.zeilen, masked.splitlines()):
             if z.code:
                 continue
-            text = INLINE_CODE_RE.sub(lambda m: " " * len(m.group()), z.text)
+            text = INLINE_CODE_RE.sub(lambda m: " " * len(m.group()), text)
             for m in EINFACH_RE.finditer(text):
-                typ = "TODO" if m.group("a") is not None or m.group("b") is not None else ("XXX" if m.group("x") else "???")
-                rest = (m.group("a") or m.group("b") or "").strip().lstrip(":").strip()
-                extra.append(Platzhalter(z.nr, typ, rest))
-        return sorted([*self.platzhalter, *extra], key=lambda p: p.zeile)
+                rest = (m.group(1) or "").strip()
+                markers.append((z.nr, m.start(), Platzhalter(z.nr, "TODO", rest)))
+        return [marker for _, _, marker in sorted(markers)]
 
     def _mit_text(self, text: str) -> "Dokument":
         return replace(self, text=text)
