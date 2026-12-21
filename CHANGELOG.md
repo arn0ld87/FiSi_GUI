@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version: läuft jetzt unter `https://fisi.alex-schneider.dev`. Die Seite sendet `Cache-Control: no-transform`, damit ein vorgeschalteter Proxy sie nicht verändert; Cloudflare fügte sonst ein eigenes Skript ein. `deploy/web/compose.yml` trägt die Namen des Produktionshosts (#12).
 - Fahrplan: Der Prüfungstermin füllt die vorhandene Zeile „Prüfungstermin / Abgabefrist“ der Projektakte. Bei doppelten Einträgen gilt die erste passende Zeile (#89).
 - Web-Version: Endet eine KI-Antwort mit dem Abschnitt „Zum Übernehmen in projektakte.md“, steht darunter „In die Projektakte übernehmen“. Der Text lässt sich vorher bearbeiten und kommt nach Bestätigung als datierter Abschnitt ans Ende der Akte; die KI schreibt weiterhin nichts selbst (#84).
 - Fachgespräch üben: Prüferrolle steht jetzt auf „Gemischt“ statt „Vorschlagen lassen“, und die Rolle des Ausschusses in der Präsentation wird vor dem Start abgefragt (Vorgabe „Keine besondere Rolle“). Beides geht in den Auftrag, damit das Gespräch nicht mit zwei Rückfragen beginnt. Auf schmalen Bildschirmen bricht die Auswahl jetzt um; bisher ragte sie über den Rand und die letzte Option war nicht erreichbar (#85).

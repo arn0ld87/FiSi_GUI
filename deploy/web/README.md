@@ -2,32 +2,39 @@
 
 Ziel: Die Web-Version läuft als statische Seite unter `https://fisi.alex-schneider.dev`. Der Server liefert nur Dateien aus; KI ist optional und läuft über einen Endpunkt, den der Nutzer im Browser einträgt (Details: [Betriebsarten](../../ARCHITECTURE.md#betriebsarten)).
 
-**Stand:** Konfiguration vorbereitet, **noch nicht gebaut und nicht getestet** (auf dem Entwicklungsrechner lief kein Docker). Vor dem ersten Ausrollen einmal lokal oder auf dem Server bauen und die Prüfung unten durchgehen.
+**Stand:** Seit dem 21.12.2026 läuft die Web-Version unter `https://fisi.alex-schneider.dev`. Der erste Rollout war von Hand; die Prüfung unten ist dabei durchgelaufen. Einen automatischen Rollout bei jedem Merge gibt es noch nicht.
 
 ## Voraussetzungen
 
-- Host mit Docker und Traefik. In `compose.yml` sind das externe Netz `traefik`, der Entrypoint `websecure` und der Certresolver `letsencrypt` **Annahmen**: an den Host anpassen.
-- DNS: `fisi.alex-schneider.dev` als A/AAAA-Eintrag auf den Host. Läuft die Domain über Cloudflare mit Proxy, muss die Seite die Header unten unverändert durchreichen.
+- Host mit Docker und Traefik. `compose.yml` nennt das externe Netz `proxy`, den Entrypoint `websecure` und den Certresolver `letsencrypt`, wie sie auf dem Produktionshost heißen. Auf einem anderen Host diese drei Namen anpassen.
+- DNS: `fisi.alex-schneider.dev` zeigt auf den Host. Die Domain läuft über Cloudflare mit Proxy; siehe „Cloudflare“ unten.
 
 ## Schritte
 
 1. Auf dem Host das Repo auschecken (nur `main`; die gesperrten Ordner gibt es dort nicht).
-2. Bauen und starten:
+2. Bauen und starten, mit dem kurzen Commit-Hash als Image-Tag:
    ```bash
-   docker compose -f deploy/web/compose.yml up -d --build
+   DEPLOY_SHA=$(git rev-parse --short=12 HEAD) docker compose -f deploy/web/compose.yml up -d --build
    ```
    Der Bau lädt Pyodide und pdf.js von registry.npmjs.org und bricht ab, wenn eine Prüfsumme nicht stimmt.
-3. DNS-Eintrag setzen, auf das Zertifikat von Traefik warten.
+3. Auf den Zustand `healthy` warten: `docker inspect --format='{{.State.Health.Status}}' fisi-web`.
+
+Ein neuer Stand kommt mit `git pull` und demselben Befehl. Zurück geht es mit dem Tag eines älteren Rollouts: `DEPLOY_SHA=<alter Hash> docker compose -f deploy/web/compose.yml up -d`.
 
 ## Prüfung
 
 ```bash
-curl -sI https://fisi.alex-schneider.dev/ | grep -iE "content-security-policy|x-content-type|referrer-policy"
+curl -sI https://fisi.alex-schneider.dev/ | grep -iE "content-security-policy|x-content-type|referrer-policy|cache-control"
 curl -sI https://fisi.alex-schneider.dev/pyodide/pyodide.asm.wasm | grep -i content-type   # application/wasm
 curl -sI https://fisi.alex-schneider.dev/pdfjs/pdf.worker.min.mjs | grep -i content-type   # text/javascript
+curl -s https://fisi.alex-schneider.dev/ | grep -c "<script"                               # 1, nur app.js
 ```
 
 Dann im Browser: Datei hinzufügen, „Dokument prüfen“ laufen lassen, im Netzwerk-Tab dürfen nur Anfragen an `fisi.alex-schneider.dev` stehen, solange kein KI-Endpunkt eingetragen ist und kein KI-Lauf gestartet wurde.
+
+## Cloudflare
+
+Der Proxy von Cloudflare fügte beim ersten Rollout ein eigenes Skript in die Seite ein (`/.webmcp/bridge.js`, ausgeliefert unter der Subdomain selbst). Die CSP hält das nicht auf, weil das Skript von der eigenen Origin kommt, und es liefe dort, wo der API-Key des Nutzers im Browser-Speicher liegt. Abhilfe ist `Cache-Control: no-transform`: Mit diesem Header verändert Cloudflare die Seite nicht. Er steht in `nginx.conf` und in `HEADERS` von `build_web.py`; ein Test hält beide gleich. Die letzte Zeile der Prüfung oben zeigt, ob wieder etwas eingefügt wird.
 
 ## Warum so
 

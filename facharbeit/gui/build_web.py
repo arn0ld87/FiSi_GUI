@@ -74,7 +74,10 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'sel
        "connect-src 'self' https:; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'")
 # The host must send these too: a worker takes its policy from its own response, not from the page.
 HEADERS = {"Content-Security-Policy": CSP + "; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff",
-           "Referrer-Policy": "no-referrer", "Cache-Control": "no-cache"}
+           "Referrer-Policy": "no-referrer",
+           # no-transform: a CDN in front must not rewrite the page. Cloudflare otherwise injects its own
+           # script into the HTML, served from this origin, where 'self' allows it and the API key is stored.
+           "Cache-Control": "no-cache, no-transform"}
 
 
 DOWNLOAD_MAX = 64 * 1024 * 1024  # Pyodide core and pdf.js are far below this
