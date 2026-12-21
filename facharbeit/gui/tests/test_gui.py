@@ -651,7 +651,8 @@ class SystemPerMode(unittest.TestCase):
 
     def size(self, key: str) -> int:
         m = self.m
-        return len(m["core"]) + len(m["modes"][key]) + sum(len(m["references"][n]) for n in m["references_by_mode"][key])
+        return (len(m["core"]) + len(m["modes"][key]) + sum(len(m["references"][n]) for n in m["references_by_mode"][key])
+                + sum(len(m["templates"][n]) for n in m["templates_by_mode"][key]))
 
     def test_core_is_skill_integrity_and_profile_without_modes(self):
         core = self.m["core"]
@@ -674,9 +675,32 @@ class SystemPerMode(unittest.TestCase):
 
     def test_templates_and_other_modes_do_not_count(self):
         by_mode = self.m["references_by_mode"]
-        self.assertNotIn("ihk-projektantrag.md", by_mode["antrag"])   # templates/… (#126)
+        self.assertNotIn("ihk-projektantrag.md", by_mode["antrag"])   # templates/…, shipped as a template (#126)
         self.assertNotIn("antrag.md", by_mode["plan"])                # modes/antrag.md
         self.assertNotIn("integritaet.md", by_mode["write"])          # already in the shared part
+
+    def test_every_template_a_mode_names_goes_with_it(self):
+        import re
+        for mode in modes.MODES:
+            text = (SKILL / "modes" / f"{mode.key}.md").read_text(encoding="utf-8")
+            named = sorted(set(re.findall(r"templates/([a-z0-9-]+\.md)", text)))
+            self.assertEqual(self.m["templates_by_mode"][mode.key], named, mode.key)
+            for n in named:
+                self.assertTrue(self.m["templates"][n].startswith(f"===== templates/{n} =====\n"), n)
+        self.assertEqual(self.m["templates_by_mode"]["antrag"], ["ihk-projektantrag.md"])   # #126
+        self.assertEqual(self.m["templates_by_mode"]["plan"], ["ihk-projektantrag.md"])
+        self.assertEqual(self.m["templates_by_mode"]["write"], [])
+        self.assertEqual(set(self.m["templates"]), {"ihk-projektantrag.md"}, "only templates a mode names are shipped")
+
+    def test_unknown_template_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp)
+            for sub in ("modes", "references", "templates"):
+                (skill / sub).mkdir()
+            for mode in modes.MODES:
+                (skill / "modes" / f"{mode.key}.md").write_text("Vorlage: `templates/fehlt.md`", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "templates/fehlt.md"):
+                modes.mode_templates(skill)
 
     def test_unknown_reference_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:

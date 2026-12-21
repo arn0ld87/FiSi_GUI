@@ -126,7 +126,7 @@ AUSSCHUSSROLLEN = {"keine": "keine besondere Rolle", "kunde": "Kunde", "geschaef
 
 
 API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über die Claude-API, nicht in Claude Code.
-- Du hast keinen Dateizugriff und kannst nichts ausführen. Vom Skill `abschlussarbeit` stehen unten `SKILL.md`, `references/integritaet.md`, das Profil und der Modus dieses Auftrags mit den Referenzen, die er nennt. Welche Dateien beiliegen und welche nicht, steht vor dem Modus. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten. Liegt er nicht bei, sag das und rate nicht, was darin steht.
+- Du hast keinen Dateizugriff und kannst nichts ausführen. Vom Skill `abschlussarbeit` stehen unten `SKILL.md`, `references/integritaet.md`, das Profil und der Modus dieses Auftrags mit den Referenzen und Vorlagen, die er nennt. Welche Dateien beiliegen und welche nicht, steht vor dem Modus. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“, „`templates/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten. Liegt er nicht bei, sag das und rate nicht, was darin steht.
 - Für einen anderen Modus wählt der Prüfling ihn in der App. Empfiehl ihn dann, statt ihn selbst auszuführen.
 - Dateien des Nutzers stehen in seiner Nachricht unter „===== Datei: …“. Fehlt eine genannte Datei dort, sag das und rate nicht.
 - Skripte aus `scripts/` kannst Du nicht starten. Verweise stattdessen auf die Prüfungen der App: „Antrag nachrechnen“, „Dokument prüfen“ und „Wirtschaftlichkeit rechnen“.
@@ -160,6 +160,20 @@ def mode_references(skill_dir: Path) -> dict[str, list[str]]:
     return result
 
 
+def mode_templates(skill_dir: Path) -> dict[str, list[str]]:
+    """Templates each mode names as `templates/<name>.md` (#126). Naming one that does not exist is an error."""
+    known = {p.name for p in (skill_dir / "templates").glob("*.md")}
+    result = {}
+    for mode in MODES:
+        text = (skill_dir / "modes" / f"{mode.key}.md").read_text(encoding="utf-8")
+        names = sorted(set(re.findall(r"(?<![\w/.-])templates/([a-z0-9-]+\.md)", text)))
+        for name in names:
+            if name not in known:
+                raise ValueError(f"modes/{mode.key}.md nennt templates/{name}, die es nicht gibt")
+        result[mode.key] = names
+    return result
+
+
 def _section(name: str, path: Path) -> str:
     return f"===== {name} =====\n{path.read_text(encoding='utf-8')}"
 
@@ -167,20 +181,24 @@ def _section(name: str, path: Path) -> str:
 def api_material(skill_dir: Path) -> dict:
     """System text parts and command wrappers for a run through the Messages API (web and iPhone).
 
-    `core` is the same for every mode; `modes`, `references` and `references_by_mode` let the browser add the
-    part of one mode (ADR 0006). Each text is shipped once.
+    `core` is the same for every mode; `modes`, `references`, `templates` and their `*_by_mode` maps let the
+    browser add the part of one mode (ADR 0006, #126). Each text is shipped once.
     """
     core = [API_PREAMBLE, _section("SKILL.md", skill_dir / "SKILL.md")]
     core += [_section(f"references/{n}", skill_dir / "references" / n) for n in ALWAYS_REFERENCES]
     core += [_section(f"profiles/{p.name}", p) for p in sorted((skill_dir / "profiles").glob("profile.json"))]
     by_mode = mode_references(skill_dir)
     used = sorted({n for names in by_mode.values() for n in names})
+    templates_by_mode = mode_templates(skill_dir)
+    templates = sorted({n for names in templates_by_mode.values() for n in names})
     return {"core": "\n\n".join(core),
             "modes": {m.key: _section(f"modes/{m.key}.md", skill_dir / "modes" / f"{m.key}.md") for m in MODES},
             "references": {n: _section(f"references/{n}", skill_dir / "references" / n) for n in used},
             "references_by_mode": by_mode,
             "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md")),
             "always": list(ALWAYS_REFERENCES),
+            "templates": {n: _section(f"templates/{n}", skill_dir / "templates" / n) for n in templates},
+            "templates_by_mode": templates_by_mode,
             "commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
             "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
 
