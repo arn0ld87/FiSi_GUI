@@ -18,6 +18,10 @@ test("accepts bold and plain headings, colon and the ue spelling", () => {
   assert.equal(extractBlock(`Zum Uebernehmen in projektakte.md:\n${LINES}`), LINES);
   assert.equal(extractBlock(`### zum übernehmen in Projektakte.md\n${LINES}`), LINES);
 });
+test("accepts the file name in backticks, as real answers write it", () => {
+  assert.equal(extractBlock("Text.\n\n## Zum Übernehmen in `projektakte.md`\n\n" + LINES + "\n"), LINES);
+  assert.equal(extractBlock("**Zum Übernehmen in `projektakte.md`:**\n" + LINES), LINES);
+});
 test("a rule ends a block without a heading level", () => {
   assert.equal(extractBlock(`**Zum Übernehmen in projektakte.md**\n${LINES}\n\n---\nFußnote`), LINES);
 });

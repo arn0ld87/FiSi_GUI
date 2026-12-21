@@ -2,7 +2,7 @@
 // No DOM access: the view reads and writes through the backend.
 export { AKTE } from "../guide/akte.js";
 
-const HEADING = /^\s{0,3}(#{1,6}\s+)?(\*\*|__)?\s*Zum\s+(Übernehmen|Uebernehmen)\s+in\s+(die\s+)?projektakte(\.md)?\s*:?\s*(\*\*|__)?\s*:?\s*$/i;
+const HEADING = /^\s{0,3}(#{1,6}\s+)?(\*\*|__)?\s*Zum\s+(Übernehmen|Uebernehmen)\s+in\s+(die\s+)?`?projektakte(\.md)?`?\s*:?\s*(\*\*|__)?\s*:?\s*$/i;
 const ATX = /^\s{0,3}(#{1,6})\s/;
 const FENCE = /^\s*(```|~~~)/;
 
