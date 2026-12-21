@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const mem = new Map();
 globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
 const api = await import("../fisi_gui/static/backend/claude-api.js");
+const { packProject, unpackProject, emptyProgress } = await import("../fisi_gui/static/guide/progress.js");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const material = JSON.parse(execFileSync("python3", ["-c",
@@ -103,6 +104,28 @@ test("Anthropic: a run streams text, sends file and Projektakte, and can be cont
   assert.equal(bodies[1].messages[1].content, "Erster Schritt: Thema schärfen.");
   assert.equal(stored.length, 1, "follow-up extends the same history entry");
   assert.equal(stored[0].messages.length, 4);
+});
+
+test("a history entry names the model and the host, never key or path", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://llm.example:8443", key: "secret-key-123", model: "mein-modell" });
+  const { runs, stored } = setup();
+  globalThis.fetch = async () => answer("Hallo.");
+  await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  assert.equal(stored[0].art, "claude");
+  assert.equal(stored[0].model, "mein-modell");
+  assert.equal(stored[0].host, "llm.example");
+  assert.ok(!JSON.stringify(stored[0]).includes("secret-key-123"), "no key in the entry");
+  assert.ok(!JSON.stringify(stored[0]).includes("8443"), "no port or path in the entry");
+  // The backup keeps both fields.
+  const back = unpackProject(packProject({ files: [], history: [{ zeit: "2026-12-21T10:00:00", ...stored[0] }], progress: emptyProgress() }), p => p);
+  assert.equal(back.skipped, 0);
+  assert.equal(back.history[0].model, "mein-modell");
+  assert.equal(back.history[0].host, "llm.example");
+  // Old backups without the fields still load.
+  const { model, host, ...old } = stored[0];
+  const oldBack = unpackProject(packProject({ files: [], history: [{ zeit: "2026-12-21T10:00:00", ...old }], progress: emptyProgress() }), p => p);
+  assert.equal(oldBack.skipped, 0);
+  assert.equal(oldBack.history[0].model, undefined);
 });
 
 test("Anthropic API gets server-side fallback; 401 is explained", async () => {
