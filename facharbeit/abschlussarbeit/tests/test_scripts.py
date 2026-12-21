@@ -1013,6 +1013,41 @@ class RedteamSkripte(unittest.TestCase):
         self.assertEqual(kandidaten[0]["gewicht"], "hinweis")
         self.assertEqual(r["exit_code"], 0, "Kandidaten sind Hinweise und ändern den Exit-Code nicht")
 
+    # --- check_doc.py: Projektdokumentation ohne Front-Matter (#91) ----------------------
+    def test_doku_ohne_frontmatter_bekommt_hinweis(self):
+        kapitel = ("# 1 Einleitung\n\n## 1.1 Projektumfeld\n\nText.\n\n# 2 Projektplanung\n\n## 2.1 Projektphasen\n\n"
+                   "# 3 Analysephase\n\n## 3.1 Ist-Analyse\n\n# 4 Entwurfsphase\n")
+        code, r = doc_text(kapitel)
+        treffer = funde(r, "kopf.ohne_frontmatter")
+        self.assertEqual(len(treffer), 1, r["befunde"])
+        self.assertEqual(treffer[0]["gewicht"], "hinweis")
+        self.assertIn("ihk-projektdokumentation.md", treffer[0]["befund"])
+        self.assertEqual(code, 0, "ein Hinweis ändert den Exit-Code nicht")
+        # Mit Front-Matter (auch ohne pruefnummer) kein Befund dieser Regel.
+        _, r = doc_text('---\ntitle: "Test"\n---\n\n' + kapitel)
+        self.assertEqual(funde(r, "kopf."), [])
+
+    def test_kein_frontmatter_hinweis_fuer_andere_texte(self):
+        # Notizen, Projektakte und Facharbeit sind keine Projektdokumentation.
+        for text in ("# 1 Einleitung\n\nKurze Notiz.\n\n# 2 Fazit\n",
+                     "# Projektakte\n\n## Projektumfeld\n\n## Projektplanung\n"):
+            _, r = doc_text(text)
+            self.assertEqual(funde(r, "kopf."), [], text)
+        for name in ("projektakte.md", "facharbeit-schule.md", "ihk-projektantrag.md"):
+            _, r = doc(ROOT / "templates" / name)
+            self.assertEqual(funde(r, "kopf."), [], name)
+
+    def test_eigene_doku_ohne_kopf_wird_erkannt(self):
+        # A self-written documentation uses its own chapter names; the title or three typical chapters suffice.
+        _, r = doc_text("# Projektdokumentation\n\nPrüfling: Max Beispiel\n\n## 1. Einleitung\n\nText.\n\n## 2. Umsetzung\n\nText.\n")
+        self.assertEqual(len(funde(r, "kopf.ohne_frontmatter")), 1)
+        _, r = doc_text("# Mein Projekt\n\n## 1.1 Projektumfeld\n\nA.\n\n## 1.2 Projektziel\n\nB.\n\n## 2 Projektplanung\n\nC.\n")
+        self.assertEqual(len(funde(r, "kopf.ohne_frontmatter")), 1)
+
+    def test_vorlage_doku_ohne_kopf_hinweis(self):
+        _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
+        self.assertEqual(funde(r, "kopf."), [])
+
     # --- leere Eingabe (S16) -------------------------------------------------------------
     def test_leere_datei_ist_exit2(self):
         for inhalt in ("", "\n\n  \n"):
@@ -1428,6 +1463,29 @@ class TypstExport(unittest.TestCase):
         findings = [b for b in result["befunde"] if b["regel"] == "platzhalter.offen"]
         self.assertEqual([(b["stelle"], b["gewicht"]) for b in findings], [("Seite 2", "immer")] * 7)
         self.assertEqual(code, 1)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_hinweis_ohne_frontmatter_oder_pruefnummer(self):
+        """#91: Ohne Front-Matter oder „pruefnummer:“ nennt der PDF-Export die Vorlage; Exit-Code bleibt 0."""
+        self.assertNotIn("Deckblatt", self.r.stderr, "die Vorlage trägt pruefnummer: kein Hinweis")
+        faelle = {"ohne.md": "# 1 Test\n\nText.\n",
+                  "ohne-pruefnummer.md": '---\ntitle: "T"\n---\n\n# 1 Test\n\nText.\n',
+                  "mit.md": '---\ntitle: "T"\npruefnummer: "1"\n---\n\n# 1 Test\n\nText.\n'}
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in faelle.items():
+                md = Path(d) / name
+                md.write_text(text, encoding="utf-8")
+                r = export(md, "pdf", Path(d) / (name + ".pdf"))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                if name == "mit.md":
+                    self.assertNotIn("ihk-projektdokumentation.md", r.stderr)
+                else:
+                    self.assertIn("Deckblatt", r.stderr, name)
+                    self.assertIn("templates/ihk-projektdokumentation.md", r.stderr, name)
+            # Mit ausdrücklichem DECKBLATT=1 oder DECKBLATT=0 gibt es nichts zu raten.
+            for wert in ("1", "0"):
+                r = export(Path(d) / "ohne.md", "pdf", Path(d) / f"d{wert}.pdf", DECKBLATT=wert)
+                self.assertNotIn("ihk-projektdokumentation.md", r.stderr, wert)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_schrift_eingebettet_und_a4(self):

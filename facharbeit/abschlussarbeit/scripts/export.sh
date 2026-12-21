@@ -100,6 +100,14 @@ case "$fmt" in
     # Deckblatt: ausdrücklich über DECKBLATT, sonst sobald das Front-Matter eine Prüflingsnummer führt.
     if an "${DECKBLATT:-}" || { ! aus "${DECKBLATT:-}" && grep -q '^pruefnummer:' "$in"; }; then
       args+=(-V deckblatt=true)
+    elif [[ -z "${DECKBLATT:-}" ]]; then
+      # Nur ein Hinweis, der Export läuft weiter: Ohne Front-Matter fehlen Deckblatt und Kopfzeilentext.
+      vorlage="$skill/templates/ihk-projektdokumentation.md"
+      if [[ "$(head -n 1 "$in")" != "---" ]]; then
+        echo "Hinweis: Die Datei hat kein Front-Matter (Kopfangaben zwischen zwei ---Zeilen am Dateianfang). Das PDF hat dann kein Deckblatt und eine leere Kopfzeile. Den Kopf aus der Vorlage übernehmen: $vorlage" >&2
+      else
+        echo "Hinweis: Im Front-Matter fehlt die Zeile pruefnummer:. Ohne sie gibt es kein Deckblatt (oder DECKBLATT=1 setzen). Muster in der Vorlage: $vorlage" >&2
+      fi
     fi
 
     # Antrag und Nachweisblatt als PDF-Seiten einbinden.
