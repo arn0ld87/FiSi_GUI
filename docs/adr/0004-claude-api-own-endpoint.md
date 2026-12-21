@@ -3,6 +3,7 @@
 - Status: angenommen
 - Datum: 2026-12-16
 - Ändert: [ADR 0001](0001-byok-browser-first.md) (BYOK nur gegen `api.anthropic.com`) und die Entscheidung aus #8 (Web und iPhone ohne KI)
+- Geändert durch: [ADR 0006](0006-system-text-per-mode.md) (Punkt 4: Systemtext je Modus statt des ganzen Skills)
 
 ## Kontext
 

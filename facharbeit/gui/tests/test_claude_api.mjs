@@ -60,11 +60,21 @@ test("endpoint is normalised per format and must be https", () => {
   assert.throws(() => api.saveSettings({ endpoint: "https://llm.example/v1", key: "k" }), /Modell/);
 });
 
-test("system material has the whole skill and every command", () => {
-  assert.match(material.system, /===== SKILL\.md =====/);
-  assert.match(material.system, /===== modes\/plan\.md =====/);
-  assert.match(material.system, /===== references\/ihk-anforderungen\.md =====/);
+test("system text per mode: shared part first, then the mode and only its references (ADR 0006)", () => {
   assert.ok(material.commands.plan.includes("$ARGUMENTS"));
+  const [core, own] = api.systemBlocks(material, "plan");
+  assert.match(core, /===== SKILL\.md =====/);
+  assert.match(core, /===== references\/integritaet\.md =====/);
+  assert.equal(api.systemBlocks(material, "sources")[0], core, "the shared part is the same for every mode");
+  assert.match(own, /^===== Beigelegt für diesen Auftrag \(Modus plan\) =====/);
+  assert.match(own, /===== modes\/plan\.md =====/);
+  assert.doesNotMatch(own, /===== modes\/antrag\.md =====/);
+  for (const n of material.references_by_mode.plan) assert.ok(own.includes(`===== references/${n} =====`), n);
+  assert.doesNotMatch(own, /===== references\/quellen\.md =====/);
+  assert.match(own, /Nicht beigelegt: die übrigen Modi und die Referenzen .*`references\/quellen\.md`/);
+  assert.doesNotMatch(own.split("\n")[2], /integritaet/, "integritaet.md is in the shared part, not missing");
+  assert.ok(core.length + own.length < 100_000, `plan: ${core.length + own.length} Zeichen`);
+  assert.throws(() => api.systemBlocks(material, "toString"), /Unbekannter Modus/);
 });
 
 test("Anthropic: a run streams text, sends file and Projektakte, and can be continued", async () => {
@@ -85,7 +95,8 @@ test("Anthropic: a run streams text, sends file and Projektakte, and can be cont
   const body = bodies[0];
   assert.equal(body.model, "claude-sonnet-5-5");
   assert.equal(body.stream, true);
-  assert.equal(body.system[0].cache_control.type, "ephemeral");
+  assert.deepEqual(body.system.map(b => b.text), api.systemBlocks(material, "plan"));
+  assert.ok(body.system.every(b => b.cache_control.type === "ephemeral"), "a cache point after each block");
   assert.equal(body.fallbacks, undefined, "no Anthropic-only fields to a router");
   assert.match(body.messages[0].content, /Datei: projektantrag\.md\nIst das tragfähig\?/);
   assert.match(body.messages[0].content, /===== Datei: projektantrag\.md =====\n# Mein Antrag/);
@@ -176,12 +187,16 @@ test("OpenAI-compatible: chat completions with system message, stream, follow-up
   assert.equal(b.model, "gpt-irgendwas");
   assert.equal(b.stream, true);
   assert.equal(b.messages[0].role, "system");
-  assert.match(b.messages[0].content, /===== SKILL\.md =====/);
+  assert.equal(b.messages[0].content, api.systemBlocks(material, "plan").join("\n\n"));
   assert.match(b.messages[1].content, /===== Datei: projektantrag\.md =====\n# Antrag/);
   assert.equal(done.all.filter(e => e.kind === "text").at(-1).text, "Erst das Thema.");
   await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true, session_id: done.session_id, history_id: done.history_id }));
   assert.deepEqual(bodies[1].messages.map(m => m.role), ["system", "user", "assistant", "user"]);
+  assert.equal(bodies[1].messages[0].content, b.messages[0].content, "a follow-up sends the same system text");
   assert.equal(stored[0].messages.length, 4);
+  // continued from the history, the conversation keeps its mode even if the request names another one
+  await until(runs, await runs.startRun({ mode: "write", request: "Noch was", followup: true, history_id: stored[0].id }));
+  assert.equal(bodies[2].messages[0].content, b.messages[0].content);
 });
 
 test("OpenAI-compatible: 404 names the interface, content_filter is a refusal", async () => {

@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version, KI-Anbindung: Jeder Lauf schickt nur noch den Teil des Skills mit, den der gewählte Modus braucht: `SKILL.md`, `references/integritaet.md`, das Profil, den Modus und die Referenzen, die er nennt. Der Systemtext sinkt je nach Modus von rund 160.000 auf 32.000 bis 87.000 Zeichen. Bei der Messages-API greift das Caching für den gemeinsamen Teil über alle Modi hinweg (#88, ADR 0006).
+
 - Export (lokale Version und Desktop-App): Bei Dateien ohne Rolle im Fahrplan zählt die Rückfrage ausgeblendete Hinweise nicht mehr als offen. „Erst prüfen“ öffnet „Antrag nachrechnen“ auch für einen Antrag ohne Rolle: nach der zuletzt gelaufenen Prüfung, sonst nach Dateiname oder der Überschrift „Projektantrag“.
 
 - Logo und Icons: Seitenleiste, Favicon und die Icons der Desktop-App zeigen jetzt die Bildmarke von alex-schneider.dev (Bogen mit orangem Keil) statt des bisherigen „A“.
