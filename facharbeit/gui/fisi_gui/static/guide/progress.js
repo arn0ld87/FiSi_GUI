@@ -1,3 +1,4 @@
+import { cleanEntry } from "../history.js";
 // Progress of the guide and the project as one file. Facts are not kept here, they belong to projektakte.md.
 
 import { restoreFindings } from "./ai-findings.js";
@@ -48,32 +49,6 @@ export function cleanProgress(raw) {
 /** @param {{files: {path: string, text: string}[], progress: Object, history: Object[]}} project */
 export const packProject = ({ files, progress: { ki, ...progress }, history }) =>
   JSON.stringify({ format: FORMAT, version: VERSION, dateien: files, fortschritt: progress, "befunde.json": ki || [], verlauf: history }, null, 1);
-
-// History entries by kind ("art"). Only the fields below are kept, so nothing else (a key, an endpoint) can ride along in a backup.
-const optional = (e, key, ok) => e[key] === undefined || ok(e[key]);
-const isText = v => typeof v === "string";
-const isCode = v => Number.isInteger(v);
-const EVENT_KINDS = ["user", "text", "error", "log"];
-const ROLES_AI = ["user", "assistant"];
-const textEvent = ev => isObject(ev) && EVENT_KINDS.includes(ev.kind) && isText(ev.text) && ["block", "model", "host"].every(k => optional(ev, k, isText))
-  && optional(ev, "akteSaved", value => typeof value === "boolean");
-const message = m => isObject(m) && ROLES_AI.includes(m.role) && isText(m.content);
-const copy = (e, keys) => Object.fromEntries(keys.filter(k => e[k] !== undefined).map(k => [k, e[k]]));
-const BASE = ["id", "art", "zeit", "key", "label", "datei", "exit_code", "kurz"];
-const baseOk = e => isObject(e) && isText(e.id) && e.id && isText(e.zeit) && ["key", "label", "datei", "kurz", "model", "host"].every(k => optional(e, k, isText)) && optional(e, "exit_code", isCode);
-
-const ENTRY_KINDS = {
-  // Output of a local check: params and result are kept as they are, the output must be text.
-  script: e => baseOk(e) && optional(e, "params", isObject) && isObject(e.result) && ["stdout", "stderr"].every(k => e.result[k] === undefined || isText(e.result[k]))
-    && copy(e, [...BASE, "params", "result"]),
-  // Conversation with Claude: what was said (events) and what a follow-up needs (messages, session_id).
-  claude: e => baseOk(e) && Array.isArray(e.events) && e.events.every(textEvent) && optional(e, "messages", m => Array.isArray(m) && m.every(message))
-    && optional(e, "session_id", v => v === null || isText(v))
-    && { ...copy(e, [...BASE, "model", "host", "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "block", "text", "model", "host", "akteSaved"])) },
-};
-
-/** @returns {Object|null} the cleaned entry, or null if its kind is unknown or it is damaged */
-const cleanEntry = e => (isObject(e) && Object.hasOwn(ENTRY_KINDS, e.art) ? ENTRY_KINDS[e.art](e) || null : null);
 
 /** Reads an exported project. `skipped` counts history entries that were not taken over. `checkPath` throws for names that are not allowed. */
 export function unpackProject(text, checkPath) {

@@ -668,7 +668,7 @@ function conversation({ modeKey, getPayload, permission }) {
   };
   chat.finish = answer => setRunning(false, answer);
   chat.load = entry => {
-    chat.session = entry.session_id || null;
+    chat.session = entry.canResume === false ? null : entry.session_id || null;
     chat.historyId = entry.id || null;
     renderEvents(talk, entry.events || []);
     setRunning(false, entry.exit_code === 0 ? entry.events?.at(-1) : null);
@@ -677,9 +677,10 @@ function conversation({ modeKey, getPayload, permission }) {
     ev.preventDefault();
     const answer = text.value.trim();
     if (!answer) return;
-    text.value = "";
     chat.start({ ...(getPayload ? getPayload() : { mode: modeKey, permission }), request: answer,
-      session_id: chat.session, history_id: chat.historyId, followup: true }, answer);
+      session_id: chat.session, history_id: chat.historyId, followup: true }, answer).then(started => {
+      if (started && text.value.trim() === answer) text.value = "";
+    });
   });
   text.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) composer.requestSubmit(); });
   cancel.addEventListener("click", () => state.job && backend.cancelRun(state.job.id).catch(e => toast(e.message)));
@@ -996,9 +997,12 @@ async function showEntry(summary) {
   const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
     h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), sourceLabel(entry)].filter(Boolean).join(" · ") }));
   if (entry.art === "script" && entry.result) {
-    inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
+    if (entry.reportOmitted) inner.append(notice("Der Prüfbericht war zu groß für den Verlauf. Für die vollständigen Befunde starte die Prüfung erneut."));
+    else inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
   } else {
     const chat = conversation({ modeKey: entry.key, permission: entry.permission || "read" });
+    if (entry.truncated) inner.append(notice("Gespräch gekürzt. Teile des Gesprächs waren zu groß für den Verlauf und fehlen hier."));
+    if (entry.session_id && entry.canResume === false) inner.append(notice("Der vollständige Gesprächskontext fehlt. Starte ein neues Gespräch."));
     chat.load(entry);
     inner.append(chat.talk, chat.cancel, chat.composer);
     if (entry.session_id && !state.info.claude) inner.append(h("p", { class: "aside-line", text: backend.texts.noClaudeResume || "Zum Fortsetzen fehlt Claude Code." }));

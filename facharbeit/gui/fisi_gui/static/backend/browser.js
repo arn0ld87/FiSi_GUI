@@ -194,7 +194,7 @@ export function createBackend() {
       return { path, notes: [] };
     },
     removeFile: store.removeFile,
-    clearProject: store.clearAll,
+    clearProject: async () => { await store.clearAll(); runs.clearSessions(); },
     library: async () => (await getStatic("library.json")).json(),
     libraryDoc,
     copyTemplate: async (name, target) => {
@@ -241,9 +241,9 @@ export function createBackend() {
     historyEntry: async id => {
       const entry = await store.getHistory(id);
       if (!entry) throw new Error("Eintrag nicht gefunden.");
-      return entry;
+      return { ...entry, canResume: runs.canResume(entry) };
     },
-    clearHistory: store.clearHistory,
+    clearHistory: async () => { await store.clearHistory(); runs.clearSessions(); },
     guide: async () => (await getStatic("guide.json")).json(),
     antragFields: async () => (await getStatic("antrag.json")).json(),
     progress: async () => cleanProgress(await store.getProgress()),
@@ -264,6 +264,7 @@ export function createBackend() {
       const used = now.files.length || now.history.length || cleanProgress(now.progress).gestartet;
       if (used && !replace) throw new FileExistsError("Hier liegt schon ein Projekt. Der Import würde es ganz ersetzen.");
       await store.replaceAll(project);
+      runs.clearSessions();
     },
   };
 }

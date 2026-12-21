@@ -225,6 +225,12 @@ export function createApiRuns({ material, fileText, history }) {
   const jobs = new Map();
   const sessions = new Map();    // session id -> messages of the conversation so far
 
+  function context(entry, session = entry?.session_id) {
+    if (entry?.session_id && session && entry.session_id !== session) return null;
+    const messages = sessions.get(session) || entry?.messages;
+    return messages?.length && messages.at(-1).role === "assistant" ? messages : null;
+  }
+
   const prompt = async req => {
     const m = await material();
     const key = String(req.mode || "");
@@ -258,8 +264,8 @@ export function createApiRuns({ material, fileText, history }) {
     if (req.followup) {
       if (!echo) throw new Error("Die Rückfrage ist leer.");
       entry = req.history_id ? await history.get(req.history_id) : null;
-      const before = sessions.get(req.session_id) || entry?.messages;
-      if (!before) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
+      const before = context(entry, req.session_id);
+      if (!before?.length) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
       messages = [...before, { role: "user", content: echo }];
     } else {
       let content = await prompt(req);
@@ -354,6 +360,9 @@ export function createApiRuns({ material, fileText, history }) {
   }
 
   return {
+    // The composer also needs a session id to route its follow-up.
+    canResume: entry => Boolean(entry.session_id && context(entry)),
+    clearSessions: () => sessions.clear(),
     prompt,
     startRun,
     runStatus: async (id, since) => {

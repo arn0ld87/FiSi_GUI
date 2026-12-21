@@ -413,3 +413,21 @@ test("continuing a legacy conversation keeps the original first answer's source 
   assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.model, e.host]),
     [["original", "old.example"], ["new", "new.example"]]);
 });
+
+test("resume requires a matching session with complete context", async () => {
+  const { runs, stored } = setup();
+  globalThis.fetch = async () => answer("Hallo");
+  const done = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  const entry = stored[0];
+  const saved = entry.messages;
+  delete entry.messages;
+  assert.equal(runs.canResume(entry), true);
+  runs.clearSessions();
+  assert.equal(runs.canResume(entry), false);
+  await assert.rejects(runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: done.session_id, history_id: done.history_id }), /nicht fortsetzen/);
+  entry.messages = saved;
+  assert.equal(runs.canResume(entry), true);
+  await assert.rejects(runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: "other", history_id: done.history_id }), /nicht fortsetzen/);
+});

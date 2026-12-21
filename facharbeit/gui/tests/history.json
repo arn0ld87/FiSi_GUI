@@ -1,0 +1,6 @@
+[
+  {"bytes":399999,"char":"a","cut":false},
+  {"bytes":400000,"char":"ü","cut":false},
+  {"bytes":400001,"char":"😀","cut":true},
+  {"bytes":410000,"char":"\"","cut":true}
+]

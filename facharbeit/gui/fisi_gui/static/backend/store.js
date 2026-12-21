@@ -1,8 +1,9 @@
+import { capped, summary } from "../history.js";
 // Project files, run history and progress of the web version, kept in IndexedDB of this browser.
 
 const DB_NAME = "fisi";
 const HISTORY_LIMIT = 200;          // entries kept, as in the local version
-const ENTRY_MAX = 400_000;          // characters per entry; larger results lose their raw output
+
 
 const done = request => new Promise((resolve, reject) => {
   request.onsuccess = () => resolve(request.result);
@@ -129,32 +130,19 @@ export async function readAll() {
 }
 
 /** Replaces the whole project in one step: either everything is there or nothing has changed. */
-export const replaceAll = ({ files, history, progress }) => write(ALL, tx => {
-  for (const name of ALL) tx.objectStore(name).clear();
-  for (const file of files) tx.objectStore("files").add(file);
-  for (const entry of history.slice(-HISTORY_LIMIT)) tx.objectStore("history").add(capped(entry));
-  writeProgress(tx, progress);
-});
+export const replaceAll = ({ files, history, progress }) => {
+  const entries = history.slice(-HISTORY_LIMIT).map(capped);
+  return write(ALL, tx => {
+    for (const name of ALL) tx.objectStore(name).clear();
+    for (const file of files) tx.objectStore("files").add(file);
+    for (const entry of entries) tx.objectStore("history").add(entry);
+    writeProgress(tx, progress);
+  });
+};
 
 const two = n => String(n).padStart(2, "0");
 function localTime(d = new Date()) {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}:${two(d.getSeconds())}`;
-}
-
-/** Entries above ENTRY_MAX lose their raw output; also applied to imported projects. */
-function capped(entry) {
-  if (JSON.stringify(entry).length <= ENTRY_MAX) return entry;
-  // A Claude conversation keeps what was said, but can no longer be continued after a reload.
-  if (entry.art === "claude") {
-    const { messages, ...rest } = entry;
-    const events = [...(rest.events || [])];
-    const all = events.length;
-    while (events.length > 1 && JSON.stringify({ ...rest, events }).length > ENTRY_MAX) events.pop();
-    // Never shorten silently: the reader sees that the end is missing.
-    if (events.length < all) events.push({ kind: "log", text: "Der Rest dieses Gesprächs war zu groß für den Verlauf und fehlt hier." });
-    return { ...rest, events };
-  }
-  return { ...entry, result: { ...entry.result, stdout: "", stderr: "(Rohausgabe zu groß für den Verlauf)" } };
 }
 
 /** Adds id and time, stores the entry and drops the oldest ones beyond the limit. */
@@ -172,7 +160,7 @@ export async function addHistory(entry) {
 
 export async function historySummaries() {
   const all = await done((await open()).transaction("history").objectStore("history").getAll());
-  return all.reverse().map(({ id, zeit, art, key, label, datei, exit_code, kurz, model, host }) => ({ id, zeit, art, key, label, datei, exit_code, kurz, model, host }));
+  return all.reverse().map(summary);
 }
 
 export async function getHistory(id) {
