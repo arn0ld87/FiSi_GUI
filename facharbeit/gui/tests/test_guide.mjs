@@ -162,6 +162,13 @@ const claudeEntry = id => ({ id, art: "claude", zeit: "2026-12-16T11:00:00", key
   events: [{ kind: "user", text: "Prüfe das" }, { kind: "text", block: "b-1", text: "Gern" }, { kind: "log", text: "Abgebrochen." }, { kind: "error", text: "Fehler" }] });
 const roundTrip = history => unpackProject(packProject({ files: [], history, progress: emptyProgress() }), p => p);
 
+test("transferred answers stay marked after importing a backup", () => {
+  const entry = claudeEntry("c1");
+  entry.events[1].akteSaved = true;
+  assert.deepEqual(roundTrip([entry]).history, [entry]);
+});
+
+
 test("Verlauf: zwei Prüfläufe und vier Gespräche überstehen Export und Import unverändert", () => {
   const history = [scriptEntry("s1"), claudeEntry("c1"), claudeEntry("c2"), scriptEntry("s2"), claudeEntry("c3"), claudeEntry("c4")];
   const back = roundTrip(history);

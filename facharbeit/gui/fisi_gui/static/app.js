@@ -5,7 +5,7 @@ import { projectProfile } from "./guide/profil.js";
 import { createCalc } from "./calc/view.js";
 import { createEditor } from "./editor/view.js";
 import { createAntrag } from "./antrag/view.js";
-import { AKTE, appendBlock, extractBlock } from "./runs/akte.js";
+import { AKTE, extractBlock } from "./runs/akte.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
@@ -551,10 +551,9 @@ function renderEvents(talk, events) {
       steps = null;
       // A streamed answer arrives as growing snapshots of the same block: replace, do not append.
       const shown = ev.block && [...talk.querySelectorAll(".turn[data-block]")].find(t => t.dataset.block === ev.block);
-      if (shown) { shown.lastChild.replaceWith(mdEl(ev.text)); shown.answerText = ev.text; }
+      if (shown) shown.lastChild.replaceWith(mdEl(ev.text));
       else {
         const turn = h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: "Claude" }), mdEl(ev.text));
-        turn.answerText = ev.text;
         talk.append(turn);
       }
     } else if (ev.kind === "tool") {
@@ -582,12 +581,10 @@ function renderEvents(talk, events) {
 
 // Below a finished answer with a take-over block: shows it for editing and appends it to projektakte.md after confirmation.
 // Only where the app can write files itself (web version); the AI writes nothing.
-function offerAkte(talk, running) {
+function offerAkte(talk, answer, historyId) {
   talk.querySelectorAll(".akte-offer").forEach(el => el.remove());
-  if (running || !backend.can.write || !backend.saveFile) return;
-  const turns = talk.querySelectorAll(".turn");
-  const last = turns[turns.length - 1];
-  const block = last && !last.classList.contains("is-user") ? extractBlock(last.answerText) : null;
+  if (!backend.can.write || !backend.saveAkteAnswer || answer?.kind !== "text" || answer.partial || answer.akteSaved) return;
+  const block = extractBlock(answer.text);
   if (!block) return;
   const box = h("div", { class: "akte-offer" });
   const button = h("button", { type: "button", class: "btn", text: "In die Projektakte übernehmen", onclick: () => {
@@ -598,16 +595,13 @@ function offerAkte(talk, running) {
       if (!edit.value.trim()) { msg.replaceChildren(notice("Der Text ist leer.", { error: true })); return; }
       ok.disabled = true;
       try {
-        // Read the file again right before writing: it may have changed since the answer arrived.
-        const exists = (await backend.listFiles()).includes(AKTE);
-        const current = exists ? await backend.fileText(AKTE) : "";
-        await backend.saveFile(AKTE, appendBlock(current, edit.value, new Date().toISOString().slice(0, 10)), exists);
+        await backend.saveAkteAnswer(historyId, answer, edit.value);
         await refreshFiles();
         toast("In die Projektakte übernommen");
         box.replaceChildren(notice("In die Projektakte übernommen.", { sub: `Die Datei ${AKTE} steht unter „Deine Dateien“.` }));
       } catch (e) {
         ok.disabled = false;
-        msg.replaceChildren(notice(e instanceof FileExistsError ? "Die Projektakte ist gerade neu angelegt worden. Bitte noch einmal auf „Jetzt übernehmen“ klicken." : e.message, { error: true }));
+        msg.replaceChildren(notice(e.message, { error: true }));
       }
     } });
     box.replaceChildren(h("div", { class: "form" },
@@ -629,9 +623,9 @@ function conversation({ modeKey, getPayload, permission }) {
     h("div", { class: "actions" }, send, h("span", { class: "actions-note", text: "Strg oder ⌘ + Eingabe sendet." })));
   const chat = { talk, composer, cancel, session: null, historyId: null, running: false, onstate: () => {} };
 
-  const setRunning = on => {
+  const setRunning = (on, answer) => {
     chat.running = on;
-    offerAkte(talk, on);
+    offerAkte(talk, answer, chat.historyId);
     cancel.hidden = !on;
     composer.hidden = on || !chat.session || !state.info.claude;
     send.disabled = on;
@@ -652,12 +646,12 @@ function conversation({ modeKey, getPayload, permission }) {
       return false;
     }
   };
-  chat.finish = () => setRunning(false);
+  chat.finish = answer => setRunning(false, answer);
   chat.load = entry => {
     chat.session = entry.session_id || null;
     chat.historyId = entry.id || null;
     renderEvents(talk, entry.events || []);
-    setRunning(false);
+    setRunning(false, entry.exit_code === 0 ? entry.events?.at(-1) : null);
   };
   composer.addEventListener("submit", ev => {
     ev.preventDefault();
@@ -679,6 +673,7 @@ async function poll() {
     const snap = await backend.runStatus(job.id, job.since);
     job.since = snap.next;
     renderEvents(job.chat.talk, snap.events);
+    if (snap.events.length) job.lastEvent = snap.events.at(-1);
     // Follow the output while the run is live and the conversation is on screen.
     if (snap.events.length && job.chat.talk.isConnected && job.chat.talk.lastElementChild) {
       job.chat.talk.lastElementChild.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -686,13 +681,15 @@ async function poll() {
     if (snap.session_id) job.chat.session = snap.session_id;
     if (snap.history_id) job.chat.historyId = snap.history_id;
     if (!snap.done) { setTimeout(poll, 700); return; }
+    if (snap.exit_code) job.lastEvent = null;
     if (snap.exit_code) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
   } catch (e) {
+    job.lastEvent = null;
     job.chat.talk.append(notice(e.message, { error: true }));
   }
   state.job = null;
   setBusy(-1);
-  job.chat.finish();
+  job.chat.finish(job.lastEvent);
   refreshHistory();
 }
 

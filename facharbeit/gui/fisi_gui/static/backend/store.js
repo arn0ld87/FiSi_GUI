@@ -68,6 +68,41 @@ export async function putFile(path, text, replace) {
   }
 }
 
+/** Commit the edit and its receipt together. A second tab must see the first tab's transfer. */
+export async function saveAnswer(path, id, answer, edit) {
+  let failure;
+  await write(["files", "history"], tx => {
+    const files = tx.objectStore("files");
+    const apply = cursor => {
+      const entry = cursor?.value;
+      const last = entry?.events?.at(-1);
+      if (id && (entry?.exit_code !== 0 || last?.kind !== "text" || last.block !== answer.block || last.text !== answer.text)) {
+        failure = new Error("Der Verlauf hat sich geändert. Öffne den Eintrag erneut.");
+        return;
+      }
+      if (last?.akteSaved) {
+        failure = new Error("Diese Antwort wurde bereits in die Projektakte übernommen.");
+        return;
+      }
+      const file = files.get(path);
+      file.onsuccess = () => {
+        let text;
+        try { text = edit(file.result?.text || ""); }
+        catch (e) { failure = e; return; }
+        files.put({ path, text });
+        if (cursor) {
+          last.akteSaved = true;
+          cursor.update(entry);
+        }
+      };
+    };
+    if (!id) { apply(null); return; } // A live answer may not have fit into history.
+    const request = tx.objectStore("history").index("id").openCursor(id);
+    request.onsuccess = () => apply(request.result);
+  });
+  if (failure) throw failure;
+}
+
 export const removeFile = path => write(["files"], tx => { tx.objectStore("files").delete(path); });
 
 const ALL = ["files", "history", "progress"];

@@ -171,3 +171,42 @@ test("project backup: history with runs and conversations survives download and 
     await other.close();
   }
 });
+
+const akteAnswer = { kind: "text", text: "## Zum Übernehmen in projektakte.md\n- ANGABE: Test" };
+const offer = page => page.getByRole("button", { name: "In die Projektakte übernehmen", exact: true });
+async function openAnswer(page, entry) {
+  await openApp(page);
+  await seed(page, { history: [{ ...CONVERSATION, events: [akteAnswer], ...entry }] });
+  await page.goto("/?view=history");
+  await expect(page.locator(".talk")).toContainText("ANGABE: Test");
+}
+
+for (const [reason, entry] of [
+  ["failed", { exit_code: 1 }],
+  ["aborted", { events: [akteAnswer, { kind: "log", text: "Abgebrochen." }] }],
+]) {
+  test(reason + " answers never offer a transfer to the project file", async ({ page }) => {
+    await openAnswer(page, entry);
+    await expect(offer(page)).toHaveCount(0, { timeout: 1000 });
+  });
+}
+
+test("the same edited answer cannot be appended again from history", async ({ page }) => {
+  await openAnswer(page, {});
+  const second = await page.context().newPage();
+  await second.goto("/?view=history");
+  await offer(second).click();
+  await offer(page).click();
+  await page.getByLabel("Text für die Projektakte").fill("- ANGABE: Eigener Text");
+  await page.getByRole("button", { name: "Jetzt übernehmen" }).click();
+  await expect(page.locator(".akte-offer")).toContainText("In die Projektakte übernommen.");
+  await second.getByRole("button", { name: "Jetzt übernehmen" }).click();
+  await expect(second.locator(".akte-offer")).toContainText("bereits in die Projektakte übernommen");
+  await second.close();
+  const file = (await stored(page)).files["projektakte.md"];
+  expect(file).toContain("Eigener Text");
+  expect(file).not.toContain("ANGABE: Test");
+  await page.reload();
+  await expect(page.locator(".talk")).toContainText("ANGABE: Test");
+  await expect(offer(page)).toHaveCount(0, { timeout: 1000 });
+});

@@ -4,6 +4,7 @@ import { FileExistsError, SkippedEntriesError } from "./backend.js";
 import * as claude from "./claude-api.js";
 import { cleanProgress, packProject, unpackProject } from "../guide/progress.js";
 import * as store from "./store.js";
+import { AKTE, appendBlock } from "../runs/akte.js";
 
 const SUFFIXES = [".md", ".txt", ".csv"];
 const CONVERT = { ".docx": "docx", ".pdf": "pdf" };   // converted on adding, stored as Markdown with a marker
@@ -228,6 +229,11 @@ export function createBackend() {
       if (!await store.putFile(clean, text, replace)) throw new FileExistsError(`„${clean}“ gibt es schon.`);
       return clean;
     },
+    saveAkteAnswer: (id, answer, block) => store.saveAnswer(AKTE, id, answer, current => {
+      const text = appendBlock(current, block, new Date().toISOString().slice(0, 10));
+      if (new Blob([text]).size > FILE_MAX) throw new Error(`„${AKTE}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
+      return text;
+    }),
     history: store.historySummaries,
     historyEntry: async id => {
       const entry = await store.getHistory(id);
