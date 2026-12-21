@@ -179,7 +179,8 @@ KOPF_MIN_KAPITEL = 3
 
 def check_kopf(dok: Dokument) -> list[Befund]:
     """Hint for a project documentation without YAML front matter (no cover page, empty header)."""
-    if any(z.kopf for z in dok.zeilen):
+    # Converted input (DOCX, ODT, HTML, the browser's Word import) never has YAML; that says nothing about its cover page.
+    if dok.konvertiert or any(z.kopf for z in dok.zeilen):
         return []
     titel = " ".join(m.group(1).lower() for z in dok.zeilen
                      if not z.code and (m := re.match(r"^#{1,6}\s+(.*)$", z.text)))
