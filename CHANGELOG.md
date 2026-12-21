@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Antrag nachrechnen: Die vorbelegten Tätigkeiten der Zeitplan-Tabelle zählen nicht mehr als Beleg für Stichworte wie Test- oder Kundendokumentation. Als Empfehlung (Stufe E, ohne Einfluss auf das Ergebnis von „Streng prüfen“) meldet die Prüfung jetzt quantitative Ziele ohne Zahl und eine Wirtschaftlichkeit ohne Betrag, Vergleich oder angekündigte Betrachtung (#81).
 - Dokument prüfen: Bei einer Nutzwertanalyse mit Gewichtsspalte rechnet die Summenprüfung jetzt Gewicht mal Punkte; bisher addierte sie ungewichtet und meldete falsche Abweichungen. Als offener Platzhalter zählen jetzt auch `[TODO …]`, `TODO:`, `XXX` und `???` außerhalb von Code, nicht nur `[[OFFEN: …]]` (#82, #83).
 - Export: Hat eine Dokumentation kein Front-Matter oder fehlt darin `pruefnummer:`, sagt `export.sh` beim PDF jetzt, dass Deckblatt und Kopfzeile fehlen werden, und nennt die Vorlage. „Dokument prüfen“ meldet dasselbe als Hinweis (`kopf.ohne_frontmatter`), wenn die Datei nach Titel oder Kapiteln eine Projektdokumentation ist (#91).
 - PDF-Prüfung: `check_pdf.py` meldet offene Platzhalter mit Seitenzahl und liefert auch ohne `--strict` Exit-Code 1. (#93)
