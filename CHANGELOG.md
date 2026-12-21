@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Fachgespräch üben: Prüferrolle steht jetzt auf „Gemischt“ statt „Vorschlagen lassen“, und die Rolle des Ausschusses in der Präsentation wird vor dem Start abgefragt (Vorgabe „Keine besondere Rolle“). Beides geht in den Auftrag, damit das Gespräch nicht mit zwei Rückfragen beginnt. Auf schmalen Bildschirmen bricht die Auswahl jetzt um; bisher ragte sie über den Rand und die letzte Option war nicht erreichbar (#85).
 - Release-Text der Desktop-App: Der Hinweis für macOS nannte „Rechtsklick, Öffnen“. Das geht seit macOS 15 nicht mehr. Dort steht jetzt der Weg über die Systemeinstellungen, „Datenschutz & Sicherheit“, „Dennoch öffnen“; der Text des schon veröffentlichten Release 0.2.0 ist von Hand berichtigt.
 - Dokumentation: `README.md` neu aufgebaut. Vorn steht jetzt, was das Programm ist und dass es ohne KI läuft, danach drei Wege zum Start (App herunterladen, aus dem Quelltext, Web-Version bauen), Funktionen, Grenzen und Datenschutz. Neu ist der Hinweis, dass der Export als PDF, DOCX und HTML den lokalen Server braucht (Start aus dem Quelltext oder Desktop-App mit Python und Claude CLI) und in der reinen Web-Version fehlt. Drei Bildschirmfotos der Web-Version mit dem fiktiven Probelauf zeigen Fahrplan, Dokumentprüfung und Amortisationsrechner (`docs/readme/`).
 
