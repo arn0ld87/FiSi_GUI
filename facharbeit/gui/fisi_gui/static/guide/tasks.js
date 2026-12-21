@@ -1,3 +1,5 @@
+import { compareWeight } from "../findings.js";
+export { chapters, findingsOf } from "../findings.js";
 // Findings become tasks: bundled by chapter and kind, done only when a new check no longer finds them.
 
 const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
@@ -34,15 +36,6 @@ const RULES = {
   "umfang": [() => "Umfang anpassen", "Die Länge passt nicht zu den Seitenzahlen, die Du eingetragen hast.",
     "Kürze Wiederholungen oder verschiebe Details in die Anlagen. Ist der Text zu kurz, ergänze Entscheidungen und Ergebnisse."],
 };
-/** ATX heading without regex backtracking: a long line of spaces stays linear (red-team 2026-12). */
-function heading(line) {
-  const m = line.match(/^(#{1,6})[ \t]+(.*)$/);
-  if (!m) return null;
-  let title = m[2].trimEnd();
-  const bare = title.replace(/#+$/, "");
-  if (bare !== title && (bare === "" || /[ \t]$/.test(bare))) title = bare.trimEnd();
-  return title ? { level: m[1].length, title } : null;
-}
 const UNKNOWN = [c => `${n(c, "Befund", "Befunde")} ansehen`, "Das Prüfprogramm hat hier etwas gefunden.", "Lies den Befund und passe die Stelle an, wenn er zutrifft."];
 
 // Own keys only: a rule id like "constructor" must not reach Object.prototype.
@@ -61,57 +54,6 @@ export function fingerprint(text) {
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
   b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
   return (b >>> 0).toString(16).padStart(8, "0") + (a >>> 0).toString(16).padStart(8, "0");
-}
-
-/** Chapters are the highest heading level that occurs more than once; code blocks do not count. */
-export function chapters(text) {
-  const found = [];
-  let fence = "";
-  text.split(/\r\n|\n|\r/).forEach((line, i) => {
-    const f = line.match(/^ {0,3}(`{3,}|~{3,})/);
-    if (f) {
-      if (!fence) fence = f[1];
-      else if (f[1][0] === fence[0] && f[1].length >= fence.length) fence = "";
-      return;
-    }
-    const m = !fence && heading(line);
-    if (m) found.push({ level: m.level, title: m.title.replace(/[*_`]/g, ""), line: i + 1 });
-  });
-  const level = [1, 2, 3, 4, 5, 6].find(l => found.filter(x => x.level === l).length > 1);
-  return found.filter(x => x.level === level);
-}
-
-function chapterAt(list, line) {
-  if (!line) return "Ganzes Dokument";
-  let title = "Vor dem ersten Kapitel";
-  for (const c of list) { if (c.line > line) break; title = c.title; }
-  return title;
-}
-
-/** Findings of a report with their chapter, reduced to what tasks need. */
-export function findingsOf(report, text) {
-  const list = chapters(text);
-  const all = (report.befunde || []).map(b => ({ regel: b.regel || "", befund: b.befund || "", zeile: b.zeile || null,
-    stelle: b.stelle || "", gewicht: b.gewicht || "hinweis", stufe: b.stufe || "" }));
-  // check_antrag only counts placeholders; here they are work to do like any other.
-  if (!all.some(b => b.regel === "platzhalter.offen") && Array.isArray(report.platzhalter)) {
-    const lines = text.split(/\r\n|\n|\r/);
-    // Older reports have no line numbers. A line may hold several identical placeholders:
-    // each occurrence is used once, in reading order.
-    const used = new Map();
-    const free = (l, i, open) => l.split(open).length - 1 > (used.get(`${i}|${open}`) || 0);
-    let from = 0;
-    for (const p of report.platzhalter) {
-      const open = `[[${p.typ}`;
-      const fits = (l, i) => free(l, i, open) && l.includes(p.text.slice(0, 30));
-      let at = Number.isInteger(p.zeile) && p.zeile > 0 && p.zeile <= lines.length
-        ? p.zeile - 1 : lines.findIndex((l, i) => i >= from && fits(l, i));
-      if (at < 0) at = lines.findIndex(fits);
-      if (at >= 0) { from = at; used.set(`${at}|${open}`, (used.get(`${at}|${open}`) || 0) + 1); }
-      all.push({ regel: "platzhalter.offen", befund: `[[${p.typ}]] ${p.text}`.trim(), zeile: at < 0 ? null : at + 1, stelle: "", gewicht: "strict", stufe: "" });
-    }
-  }
-  return all.map(b => ({ ...b, abschnitt: chapterAt(list, b.zeile) }));
 }
 
 /**
@@ -134,7 +76,7 @@ export function compare(before, now) {
   return { behoben: rest, offen: now.filter(b => known.has(b)), neu: now.filter(b => !known.has(b)) };
 }
 
-const WEIGHT = ["immer", "strict", "hinweis"];
+
 
 /** Bundles findings; every finding ends up in exactly one task. */
 export function tasksOf(findings) {
@@ -148,5 +90,5 @@ export function tasksOf(findings) {
   return [...map.values()].map(t => {
     const [title, grund, handgriff] = ruleText(t.befunde[0].regel);
     return { ...t, titel: title(t.befunde.length), grund, handgriff, hilfsweise: t.gewicht === "hinweis" };
-  }).sort((a, b) => WEIGHT.indexOf(a.gewicht) - WEIGHT.indexOf(b.gewicht));
+  }).sort((a, b) => compareWeight(a, b));
 }

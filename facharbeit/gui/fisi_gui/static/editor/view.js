@@ -2,9 +2,9 @@
 // The learner writes; the editor only marks what the check scripts find. No text is suggested.
 import { AKTE } from "../guide/akte.js";
 import { projectProfile } from "../guide/profil.js";
-import { findingsOf } from "../guide/tasks.js";
+import { findingsOf, statusText, WEIGHT, weightKey } from "../findings.js";
 
-const SEVERITY = { immer: "error", strict: "warning", hinweis: "info" };
+
 const PAUSE_MS = 900;     // check after this pause in typing
 const SAVE_MS = 700;      // save after this pause
 
@@ -31,7 +31,7 @@ export function diagnostics(findings, lineInfo, hints = {}) {
   return findings.map(b => {
     const line = lineInfo(b.zeile);
     const extra = (b.hinweise || []).map(k => hints[k] || k).filter(Boolean);
-    return { from: line.from, to: line.to, severity: SEVERITY[b.gewicht] || "info",
+    return { from: line.from, to: line.to, severity: WEIGHT[weightKey(b)].severity,
       message: [b.befund, ...extra].join("\n") };
   });
 }
@@ -102,8 +102,7 @@ export function createEditor(ui) {
     if (!report) { status.textContent = (r.stderr || r.stdout || r.meaning).trim().split("\n").pop(); return { found: [], hints: {} }; }
     // findingsOf keeps the report order and appends placeholders after it.
     const found = findingsOf(report, text).map((b, i) => ({ ...b, hinweise: report.befunde?.[i]?.hinweise || [] }));
-    status.textContent = (found.length ? `${found.length} Befunde. Kein Befund heißt nie „bestanden“.` : "Keine Befunde. Das heißt nicht „bestanden“.")
-      + (report.profil ? ` Geprüft als: ${report.profil}.` : "");
+    status.textContent = statusText(found.length, report.profil);
     return { found, hints: report.hinweistexte || {} };
   }
 

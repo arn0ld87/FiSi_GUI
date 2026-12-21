@@ -1,0 +1,66 @@
+{
+  "exit_code": 0,
+  "befunde": [],
+  "platzhalter": [
+    {
+      "typ": "PRÜFEN",
+      "text": "Der Zeitraum beginnt vor dem Ende der Themenbestätigung der Sommerprüfung (31.03.) und vor dem Leipziger Durchführungszeitraum (01.04.–15.05.). Die Arbeit darf erst nach Genehmigung beginnen. Für Umschüler sind die Termine nicht verifiziert; Zeitraum mit Bildungsträger bzw. IHK klären.",
+      "zeile": 17
+    },
+    {
+      "typ": "OFFEN",
+      "text": "Anteil Plagwitz",
+      "zeile": 48
+    },
+    {
+      "typ": "OFFEN",
+      "text": "Umfang der Zertifikatsausgabe im Piloten",
+      "zeile": 59
+    },
+    {
+      "typ": "OFFEN",
+      "text": "weitere Beteiligte, z. B. Freigabe der Switch-Änderungen",
+      "zeile": 63
+    },
+    {
+      "typ": "OFFEN",
+      "text": "802.1X-Fähigkeit je Gerätetyp",
+      "zeile": 78
+    },
+    {
+      "typ": "NACHWEIS",
+      "text": "Testprotokoll",
+      "zeile": 82
+    },
+    {
+      "typ": "OFFEN",
+      "text": "Gewichtung – entsteht in der Arbeit",
+      "zeile": 98
+    },
+    {
+      "typ": "PRÜFEN",
+      "text": "Ob die unter Windows 11 standardmäßig aktive Credential Guard die Anmeldung mit PEAP-MSCHAPv2 einschränkt, wird im Vergleich geprüft.",
+      "zeile": 100
+    },
+    {
+      "typ": "QUELLE",
+      "text": "Microsoft-Dokumentation zu Credential Guard und 802.1X",
+      "zeile": 100
+    },
+    {
+      "typ": "OFFEN",
+      "text": "Fachkraftstunden",
+      "zeile": 108
+    },
+    {
+      "typ": "OFFEN",
+      "text": "entsteht im Variantenvergleich",
+      "zeile": 110
+    },
+    {
+      "typ": "OFFEN",
+      "text": "Leistungen Dritter, z. B. Vier-Augen-Prüfung der Switch-Konfiguration durch den Teamleiter Netzwerk oder Zuarbeit des IT-Verantwortlichen",
+      "zeile": 175
+    }
+  ]
+}
