@@ -686,7 +686,7 @@ async function poll() {
     if (snap.session_id) job.chat.session = snap.session_id;
     if (snap.history_id) job.chat.historyId = snap.history_id;
     if (!snap.done) { setTimeout(poll, 700); return; }
-    if (snap.exit_code) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
+    if (snap.exit_code && backend.can.aiFiles !== false) job.chat.talk.append(h("p", { class: "run-meta", text: `Claude Code beendet mit Exit-Code ${snap.exit_code}.` }));
   } catch (e) {
     job.chat.talk.append(notice(e.message, { error: true }));
   }
