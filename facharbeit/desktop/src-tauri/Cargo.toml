@@ -1,6 +1,6 @@
 [package]
 name = "fisi-desktop"
-version = "0.2.0"
+version = "0.3.0"
 description = "FISI Skill Tool"
 edition = "2021"
 publish = false
