@@ -2,7 +2,7 @@
 # Build from the repository root:  docker build -f deploy/web/Dockerfile -t fisi-web .
 # The context is limited by deploy/web/Dockerfile.dockerignore to the GUI and the skill.
 
-FROM python:3.14-alpine AS build
+FROM python:3.15-alpine AS build
 WORKDIR /src
 COPY facharbeit/gui facharbeit/gui
 COPY facharbeit/abschlussarbeit facharbeit/abschlussarbeit
