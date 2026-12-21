@@ -20,8 +20,11 @@ const bare = line => line.replace(/\r?\n$/, "");
 const isRow = line => /^\s*\|/.test(line);
 const cellsOf = line => bare(line).trim().replace(/^\|/, "").replace(/(?<!\\)\|$/, "").split(/(?<!\\)\|/);
 const plain = cell => cell.replace(/\\\|/g, "|").trim();
-// A label may carry an addition in brackets: "Zuständige Stelle (IHK zu Leipzig / …)".
-const sameLabel = (cell, label) => { const c = plain(cell); return c === label || c.startsWith(`${label} (`); };
+// Match the complete label before any parenthetical or slash-separated suffix.
+function sameLabel(cell, label) {
+  const name = plain(cell);
+  return name === label || name.startsWith(`${label} (`) || name.startsWith(`${label} / `);
+}
 
 function findSection(lines, name) {
   const start = lines.findIndex(l => bare(l).trim() === `## ${name}`);
