@@ -1,4 +1,5 @@
 // Tests of the guide logic (web version). Run: node facharbeit/gui/tests/test_guide.mjs
+import { offered } from "../fisi_gui/static/backend/backend.js";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -22,6 +23,15 @@ const runDoc = (text, name) => {
   try { return checkDoc(tmp); } catch (e) { return JSON.parse(e.stdout.toString()); }
 };
 const docReport = file => { try { return checkDoc(file); } catch (e) { return JSON.parse(e.stdout.toString()); } };
+
+test("Abgabe: the export mode requires the export action", () => {
+  const phase = { key: "abgabe", actions: ["export"], modes: ["export", "review"] };
+  const info = { actions: [{ key: "export" }], modes: [{ key: "export" }, { key: "review" }], phases: [phase] };
+  const web = offered(info, { ai: true, guide: true, actions: [] });
+  assert.deepEqual(web.modes, [{ key: "review" }]);
+  assert.deepEqual(web.phases, [{ key: "abgabe", actions: [], modes: ["review"] }]);
+  assert.deepEqual(offered(info, { ai: true, guide: true, actions: ["export"] }), info);
+});
 
 test("Probelauf: alle Befunde landen in genau einer Aufgabe", () => {
   const file = join(probe, "projektdokumentation.md");
