@@ -66,24 +66,28 @@ export function normalEndpoint(raw, format = "openai") {
 export const where = s => new URL(s.endpoint).host;
 const isAnthropicHost = s => new URL(s.endpoint).host === "api.anthropic.com";
 
+const incomplete = () => new Error("Die Antwort ist unvollständig. Prüfe Verbindung, Endpunkt und Schnittstelle und versuche es erneut.");
+
 /** One SSE stream: hands every `data:` payload to `onevent`; stops at [DONE]. */
 async function readSse(res, onevent) {
+  if (!res.body) throw incomplete();
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
-    buf += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+    buf = (buf + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
     let cut;
     while ((cut = buf.indexOf("\n\n")) >= 0) {
       const raw = buf.slice(0, cut);
       buf = buf.slice(cut + 2);
       const data = raw.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trim()).join("\n");
       if (!data) continue;
-      if (data === "[DONE]") return;
+      if (data === "[DONE]") return true;
       let ev;
-      try { ev = JSON.parse(data); } catch { continue; }
+      try { ev = JSON.parse(data); } catch { throw incomplete(); }
+      if (!ev || typeof ev !== "object") throw incomplete();
       onevent(ev);
     }
   }
@@ -108,41 +112,50 @@ const ANTHROPIC = {
     return body;
   },
   testBody: s => ({ model: s.model, max_tokens: 64, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
+  hasAnswer: j => Array.isArray(j?.content) && j.content.some(b => b?.type === "text" && hasText(b.text)),
   // Calls ontext(index, piece, final) and returns the stop reason in the app's words.
-  async read(res, ontext) {
+  async read(res, ontext, onmodel) {
+    let complete = false;
     let block = -1;
     let stop = "";
     await readSse(res, ev => {
-      if (ev.type === "content_block_start" && ev.content_block?.type === "text") { block = ev.index; ontext(block, ev.content_block.text || "", false); }
+      if (ev.type === "message_start") onmodel(ev.message?.model);
+      else if (ev.type === "content_block_start" && ev.content_block?.type === "text") { block = ev.index; ontext(block, ev.content_block.text || "", false); }
       else if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") ontext(ev.index, ev.delta.text, false);
       else if (ev.type === "content_block_stop" && ev.index === block) ontext(block, "", true);
       else if (ev.type === "message_delta") stop = ev.delta?.stop_reason || stop;
+      else if (ev.type === "message_stop") complete = true;
       else if (ev.type === "error") throw streamError(ev.error);
     });
+    if (!complete) throw incomplete();
     return stop === "refusal" ? "refusal" : stop === "max_tokens" ? "length" : "end";
   },
 };
 
 const OPENAI = {
+  hasAnswer: j => hasText(j?.choices?.[0]?.message?.content),
   label: "Chat-Completions-API (/chat/completions)",
   url: s => `${s.endpoint}/chat/completions`,
   headers: s => ({ "content-type": "application/json", authorization: `Bearer ${s.key}` }),
   body: (s, system, messages) => ({ model: s.model, stream: true, messages: [{ role: "system", content: system }, ...messages] }),
   testBody: s => ({ model: s.model, messages: [{ role: "user", content: "Antworte nur mit: ok" }] }),
-  async read(res, ontext) {
+  async read(res, ontext, onmodel) {
     let stop = "";
-    await readSse(res, ev => {
+    const done = await readSse(res, ev => {
       if (ev.error) throw streamError(ev.error);
+      onmodel(ev.model);
       const choice = ev.choices?.[0];
       if (!choice) return;
       if (choice.delta?.content) ontext(0, choice.delta.content, false);
       if (choice.finish_reason) stop = choice.finish_reason;
     });
+    if (!done && !stop) throw incomplete();
     ontext(0, "", true);
     return stop === "content_filter" ? "refusal" : stop === "length" ? "length" : "end";
   },
 };
 
+const hasText = value => typeof value === "string" && value.trim().length > 0;
 const PROVIDERS = { anthropic: ANTHROPIC, openai: OPENAI };
 
 async function failure(res, provider, s) {
@@ -174,7 +187,8 @@ export async function testSettings(s) {
   } catch { throw unreachable(s); }
   if (!res.ok) throw await failure(res, P, s);
   const j = await res.json().catch(() => null);
-  return { model: j?.model || s.model };
+  if (j?.error || !P.hasAnswer(j)) throw new Error(`Der Endpunkt liefert keine gültige Antwort der ${P.label}. Prüfe Adresse und Schnittstelle.`);
+  return { model: hasText(j.model) ? j.model : s.model };
 }
 
 /**
@@ -209,7 +223,7 @@ export function createApiRuns({ material, fileText, history }) {
 
   const startRun = async req => {
     const saved = getSettings();
-    if (!saved) throw new Error("Claude ist noch nicht eingerichtet. Trag Endpunkt und API-Key unter „Deine Dateien“ ein.");
+    if (!saved) throw new Error("Die KI ist noch nicht eingerichtet. Trag Endpunkt und API-Key unter „Deine Dateien“ ein.");
     const s = { ...saved, model: String(req.model || "").trim() || saved.model };
     const m = await material();
     let messages;
@@ -233,15 +247,23 @@ export function createApiRuns({ material, fileText, history }) {
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
       answered: Boolean(req.followup), controller: new AbortController() };
     jobs.set(id, job);
-    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry, model: s.model, host: new URL(s.endpoint).hostname }).catch(e => console.error("claude", e));
+    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
     return id;
   };
 
+  // Older entries only recorded the source of the first round, even if the user later switched models.
+  function previousEvents({ events = [], model, host }) {
+    if (!model && !host || events.some(e => e.model || e.host)) return events;
+    const second = events.findIndex((e, i) => i > 0 && e.kind === "user");
+    return events.map((e, i) => e.kind === "text" && (second < 0 || i < second) ? { ...e, model, host } : e);
+  }
+
   async function run(job, s, system, messages, info) {
     const texts = [];
-        let failed = false;
+    const source = { model: s.model, host: new URL(s.endpoint).hostname };
+    let failed = false;
     let last = 0;
-    const push = (i, final) => job.events.push({ kind: "text", block: `${job.session_id}-${messages.length}-${i}`, text: texts[i], partial: !final });
+    const push = (i, final) => job.events.push({ kind: "text", block: `${job.session_id}-${messages.length}-${i}`, text: texts[i], partial: !final, ...source });
     try {
       const P = PROVIDERS[s.format];
       let res;
@@ -251,17 +273,21 @@ export function createApiRuns({ material, fileText, history }) {
       } catch (e) { if (e.name === "AbortError") throw e; throw unreachable(s); }
       if (!res.ok) throw await failure(res, P, s);
       const stop = await P.read(res, (i, t, final) => {
+        if (typeof t !== "string") throw incomplete();
         texts[i] = (texts[i] || "") + t;
         const now = Date.now();
         if (final || now - last > FLUSH_MS) { last = now; if (texts[i]) push(i, final); }
+      }, model => {
+        if (typeof model === "string" && model.trim() && !model.includes(s.key)) source.model = model.trim();
       });
       if (stop === "refusal") { failed = true; job.events.push({ kind: "error", text: "Das Modell hat diese Anfrage abgelehnt. Formuliere sie anders oder starte neu." }); }
+      else if (!texts.some(hasText)) throw incomplete();
       else if (stop === "length") job.events.push({ kind: "log", text: "Die Antwort wurde an der Längengrenze abgeschnitten. Frag nach dem Rest." });
     } catch (e) {
       failed = true;
       job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: e.message });
     }
-    const answer = texts.filter(Boolean).join("\n\n");
+    const answer = !failed && texts.filter(Boolean).join("\n\n");
     if (answer) { sessions.set(job.session_id, [...messages, { role: "assistant", content: answer }]); job.answered = true; }
     job.exit_code = failed ? 1 : 0;
     // Keep only the last state of every text block for the history.
@@ -272,10 +298,10 @@ export function createApiRuns({ material, fileText, history }) {
     const convo = answer ? sessions.get(job.session_id) : messages.slice(0, -1);
     try {
       if (info.entry) {
-        await history.update(info.entry.id, { events: [...(info.entry.events || []), ...events], exit_code: job.exit_code, kurz,
+        await history.update(info.entry.id, { ...source, events: [...previousEvents(info.entry), ...events], exit_code: job.exit_code, kurz,
           messages: convo, session_id: job.session_id });
       } else {
-        const stored = await history.add({ art: "claude", key: info.mode, label: "", model: info.model, host: info.host, datei: info.file, exit_code: job.exit_code,
+        const stored = await history.add({ art: "claude", key: info.mode, label: "", ...source, datei: info.file, exit_code: job.exit_code,
           kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, events });
         job.history_id = stored?.id || null;
       }
@@ -291,7 +317,7 @@ export function createApiRuns({ material, fileText, history }) {
       if (!job) throw new Error("Lauf nicht gefunden.");
       const snap = { events: job.events.slice(since), next: job.events.length, done: job.done,
         session_id: job.answered ? job.session_id : null, history_id: job.history_id };
-      if (job.done) { snap.exit_code = 0; jobs.delete(id); }   // errors are shown as events already
+      if (job.done) { snap.exit_code = job.exit_code; jobs.delete(id); }
       return snap;
     },
     cancelRun: async id => { jobs.get(id)?.controller.abort(); },

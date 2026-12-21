@@ -228,10 +228,77 @@ test("a stored key stays with its origin and never follows the endpoint to anoth
   } finally { globalThis.fetch = realFetch; api.clearSettings(); }
 });
 
+test("HTML and truncated streams fail without saving a partial answer as conversation context (B06)", async () => {
+  for (const format of ["openai", "anthropic"]) {
+    api.saveSettings({ format, endpoint: "https://llm.example", key: "test-key", model: "m" });
+    const text = format === "openai" ? { choices: [{ delta: { content: "partial" } }] }
+      : { type: "content_block_start", index: 0, content_block: { type: "text", text: "partial" } };
+    for (const response of [new Response("<html>Login</html>"), sse([text]), sse([])]) {
+      const { runs, stored } = setup();
+      globalThis.fetch = async () => response;
+      const done = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+      assert.equal(done.exit_code, 1, format);
+      assert.equal(done.session_id, null);
+      assert.equal(stored[0].exit_code, 1);
+      assert.equal(stored[0].kurz, "Fehler");
+      assert.equal(stored[0].messages, undefined);
+      assert.match(done.all.at(-1).text, /unvollständig|keine gültige Antwort/);
+      assert.equal(stored[0].events.at(-1).kind, "error");
+    }
+  }
+});
+
+test("a terminal event does not turn an empty or corrupt stream into an answer (B06)", async () => {
+  for (const format of ["openai", "anthropic"]) {
+    api.saveSettings({ format, endpoint: "https://llm.example", key: "test-key", model: "m" });
+    const data = format === "openai" ? { choices: [{ delta: { content: "Hi" } }] }
+      : { type: "content_block_start", index: 0, content_block: { type: "text", text: "Hi" } };
+    const end = format === "openai" ? "[DONE]" : '{"type":"message_stop"}';
+    for (const prefix of ["", `data: ${JSON.stringify(data)}\n\ndata: broken\n\n`]) {
+      const { runs } = setup();
+      globalThis.fetch = async () => new Response(prefix + `data: ${end}\n\n`);
+      const done = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+      assert.equal(done.exit_code, 1, format);
+      assert.equal(done.all.at(-1).kind, "error");
+    }
+  }
+});
+
+test("OpenAI streams ending with [DONE] accept CRLF split over network chunks (B06)", async () => {
+  api.saveSettings({ format: "openai", endpoint: "https://llm.example", key: "test-key", model: "m" });
+  const { runs, stored } = setup();
+  globalThis.fetch = async () => new Response(new ReadableStream({ start(c) {
+    for (const part of ['data: {"choices":[{"delta":{"content":"OK"}}]}\r', '\n\r', '\ndata: [DONE]\r', '\n\r\n']) {
+      c.enqueue(new TextEncoder().encode(part));
+    }
+    c.close();
+  } }));
+  const done = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  assert.equal(done.exit_code, 0);
+  assert.equal(stored[0].messages.at(-1).content, "OK");
+});
+
+test("connection tests reject HTML and unrelated JSON even at HTTP 200 (B06)", async () => {
+  const realFetch = globalThis.fetch;
+  try {
+    for (const format of ["openai", "anthropic"]) {
+      const settings = { format, endpoint: "https://router.example", key: "test-key", model: "m" };
+      for (const body of ["<html>Login</html>", "{}", '{"model":"m"}', '{"error":{"message":"denied"}}']) {
+        globalThis.fetch = async () => new Response(body);
+        await assert.rejects(api.testSettings(settings), /keine gültige Antwort/, format + body);
+      }
+    }
+  } finally { globalThis.fetch = realFetch; }
+});
+
+const testReply = url => Response.json(url.endsWith("/messages")
+  ? { model: "m", content: [{ type: "text", text: "ok" }] }
+  : { model: "m", choices: [{ message: { content: "ok" } }] });
+
 test("the connection test refuses redirects too", async () => {
   const realFetch = globalThis.fetch;
   let seen = null;
-  globalThis.fetch = async (url, init) => { seen = init; return new Response(JSON.stringify({ model: "m" }), { status: 200 }); };
+  globalThis.fetch = async (url, init) => { seen = init; return testReply(url); };
   try {
     await api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" });
     assert.equal(seen.redirect, "error");
@@ -252,7 +319,7 @@ test("Fachgespräch: committee role and examiner role are in the web prompt, so 
 test("OpenAI-compatible connection test sends no token limit (#79)", async () => {
   const realFetch = globalThis.fetch;
   let sent = null;
-  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return new Response(JSON.stringify({ model: "m" }), { status: 200 }); };
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return testReply(url); };
   try {
     await api.testSettings({ format: "openai", endpoint: "https://router.example/v1", key: "test-key", model: "m" });
     assert.equal(sent.model, "m");
@@ -273,4 +340,50 @@ test("a 404 about the model names the model, a plain 404 keeps the address hint 
     globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "not found" } }), { status: 404 });
     await assert.rejects(api.testSettings(s), /keine Chat-Completions.*404/);
   } finally { globalThis.fetch = realFetch; }
+});
+
+test("history tracks the responding model and hostname for each round across providers (#87)", async () => {
+  const { runs, stored } = setup();
+  api.saveSettings({ format: "openai", endpoint: "https://first.example/private/v1", key: "key-one", model: "alias" });
+  globalThis.fetch = async () => sse([
+    { model: "actual-a", choices: [{ delta: { content: "A" } }] },
+    { choices: [{ finish_reason: "stop" }] },
+  ]);
+  const first = await until(runs, await runs.startRun({ mode: "plan", request: "Hi" }));
+  assert.equal(stored[0].model, "actual-a");
+  api.saveSettings({ format: "anthropic", endpoint: "https://second.example:8443", key: "key-two", model: "alias-b" });
+  globalThis.fetch = async () => sse([
+    { type: "message_start", message: { model: "actual-b" } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "B" } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" },
+  ]);
+  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: first.session_id, history_id: first.history_id }));
+  assert.equal(stored.length, 1);
+  assert.equal(stored[0].model, "actual-b");
+  assert.equal(stored[0].host, "second.example");
+  assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.text, e.model, e.host]),
+    [["A", "actual-a", "first.example"], ["B", "actual-b", "second.example"]]);
+  assert.doesNotMatch(JSON.stringify(stored), /key-one|key-two|private|8443/);
+});
+
+test("backup preserves each answer's model and host and still accepts older replies (#87)", () => {
+  const events = [{ kind: "text", text: "A" }, { kind: "text", text: "B", model: "model-b", host: "second.example" }];
+  const history = [{ art: "claude", id: "c1", zeit: "2026-12-21T10:00:00", events }];
+  const back = unpackProject(packProject({ files: [], history, progress: emptyProgress() }), p => p);
+  assert.deepEqual(back.history, history);
+});
+
+test("continuing a legacy conversation keeps the original first answer's source (#87)", async () => {
+  const { runs, stored } = setup();
+  stored.push({ id: "h0", model: "original", host: "old.example", messages: [
+    { role: "user", content: "Hi" }, { role: "assistant", content: "Hallo" },
+  ], events: [{ kind: "user", text: "Hi" }, { kind: "text", text: "Hallo" }] });
+  api.saveSettings({ format: "anthropic", endpoint: "https://new.example", key: "key", model: "new" });
+  globalThis.fetch = async () => answer("Gern.");
+  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true,
+    session_id: "s0", history_id: "h0" }));
+  assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.model, e.host]),
+    [["original", "old.example"], ["new", "new.example"]]);
 });

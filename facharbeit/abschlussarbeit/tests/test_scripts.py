@@ -733,18 +733,53 @@ class AuditBefunde(unittest.TestCase):
                 "\n\n### 4.5 Wirtschaftlichkeit\n\n" + wirtschaft + "\n\n## 5. Projektphasen mit Zeitplanung\n\n" +
                 (plan or self.FORM_PLAN))
 
+    def test_template_topics_require_user_input(self):
+        template = (ROOT / "templates/ihk-projektantrag.md").read_text(encoding="utf-8")
+        _, r = antrag_text(template, "--strict")
+        self.assertFalse(any(r["abdeckung"].values()), r["abdeckung"])
+        self.assertEqual({f"inhalt.{key}" for key in r["abdeckung"]},
+                         {b["regel"] for b in r["befunde"] if b["befund"].startswith("Kein Hinweis gefunden:")})
+        # Hours next to a prefilled activity are no evidence (#81); an activity in the candidate's own words is.
+        filled = template.replace("Fehlerbehebung | [[OFFEN]]", "Fehlerbehebung | 6")
+        _, r = antrag_text(filled)
+        self.assertFalse(any(r["abdeckung"].values()), r["abdeckung"])
+        own = template.replace("Testfälle, Testprotokoll, Fehlerbehebung | [[OFFEN]]", "Testprotokoll mit Screenshots anlegen | 6")
+        _, r = antrag_text(own)
+        self.assertEqual([key for key, found in r["abdeckung"].items() if found], ["testdoku"])
+
     def test_vorbelegte_tabellenzellen_sind_kein_beleg(self):
         _, r = antrag_text(self._form_antrag())
         self.assertFalse(r["abdeckung"]["testdoku"], "„Testfälle, Testprotokoll“ stammt aus dem Formular")
         self.assertFalse(r["abdeckung"]["kundendoku"], "„Kunden-/Administratordokumentation“ stammt aus dem Formular")
         self.assertIn("inhalt.testdoku", regeln(r))
         self.assertIn("inhalt.kundendoku", regeln(r))
-        # Eigener Text oder geänderte Zelle zählt weiter.
-        _, r = antrag_text(self._form_antrag().replace("Testfälle, Testprotokoll, Fehlerbehebung",
-                                                       "Testprotokoll mit Screenshots anlegen"))
+
+    def test_scope_accepts_a_written_answer_but_not_the_template_prompt(self):
+        _, r = antrag_text("### 3.3 Abgrenzung\nZum Projekt gehört die Einrichtung. Die Firewall macht ein Kollege.\n")
+        self.assertTrue(r["abdeckung"]["abgrenzung"])
+        _, r = antrag_text("### 3.3 Abgrenzung\nZum Projekt gehört: [[OFFEN]]\nNicht Bestandteil ist: [[OFFEN]]\n")
+        self.assertFalse(r["abdeckung"]["abgrenzung"])
+
+    def test_interface_list_counts_when_filled(self):
+        # The labels of the template alone are no answer; text after a label is.
+        _, r = antrag_text("### 3.4 Schnittstellen\n\n- Personell: [[OFFEN: Rollen]]\n- Technisch: [[OFFEN]]\n")
+        self.assertFalse(r["abdeckung"]["schnittstellen"])
+        _, r = antrag_text("### 3.4 Schnittstellen\n\n- Personell: Kanzleileitung, IT-Verantwortlicher\n- Technisch: [[OFFEN]]\n")
+        self.assertTrue(r["abdeckung"]["schnittstellen"])
+
+    def test_topics_ignore_partial_rows_and_placeholder_contents(self):
+        _, r = antrag_text(self._form_antrag(plan="| Übergabe | Runbook | [[OFFEN]] |\n")
+                           + "Testplan in Arbeit. [[OFFEN: Auftraggeber und 15 Server]]\n")
         self.assertTrue(r["abdeckung"]["testdoku"])
-        _, r = antrag_text(self._form_antrag(wirtschaft="Kosten 200 Euro. Ich schreibe ein Runbook.") + "\n")
-        self.assertTrue(r["abdeckung"]["kundendoku"])
+        for key in ("kundendoku", "intern_extern", "mengengeruest", "wirtschaftlichkeit"):
+            self.assertFalse(r["abdeckung"][key], key)
+
+    def test_field_recommendations_do_not_fail_strict_check(self):
+        text = GOOD + "\n### Quantitative Ziele\nSchnellere Sicherung.\n### Wirtschaftlichkeit\nKeine Kosten.\n"
+        code, r = antrag_text(text, "--strict")
+        self.assertEqual(code, 0)
+        self.assertCountEqual(regeln(r), ["inhalt.ziele_ohne_zahl", "inhalt.wirtschaftlichkeit_ohne_betrag"])
+        self.assertTrue(all(b["stufe"] == "E" and b["herkunft"] == "heuristik" for b in r["befunde"]))
 
     def test_quantitative_ziele_ohne_zahl(self):
         _, r = antrag_text(self._form_antrag(ziele="Die Sicherung soll schneller und zuverlässiger werden."))
