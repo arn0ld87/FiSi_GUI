@@ -28,6 +28,7 @@ curl -sI https://fisi.alex-schneider.dev/ | grep -iE "content-security-policy|x-
 curl -sI https://fisi.alex-schneider.dev/pyodide/pyodide.asm.wasm | grep -i content-type   # application/wasm
 curl -sI https://fisi.alex-schneider.dev/pdfjs/pdf.worker.min.mjs | grep -i content-type   # text/javascript
 curl -s https://fisi.alex-schneider.dev/ | grep -c "<script"                               # 1, nur app.js
+curl -sI https://fisi.alex-schneider.dev/app.js | grep -i cache-control                    # private, no-cache, no-transform
 ```
 
 Dann im Browser: Datei hinzufügen, „Dokument prüfen“ laufen lassen, im Netzwerk-Tab dürfen nur Anfragen an `fisi.alex-schneider.dev` stehen, solange kein KI-Endpunkt eingetragen ist und kein KI-Lauf gestartet wurde.
@@ -35,6 +36,8 @@ Dann im Browser: Datei hinzufügen, „Dokument prüfen“ laufen lassen, im Net
 ## Cloudflare
 
 Der Proxy von Cloudflare fügte beim ersten Rollout ein eigenes Skript in die Seite ein (`/.webmcp/bridge.js`, ausgeliefert unter der Subdomain selbst). Die CSP hält das nicht auf, weil das Skript von der eigenen Origin kommt, und es liefe dort, wo der API-Key des Nutzers im Browser-Speicher liegt. Abhilfe ist `Cache-Control: no-transform`: Mit diesem Header verändert Cloudflare die Seite nicht. Er steht in `nginx.conf` und in `HEADERS` von `build_web.py`; ein Test hält beide gleich. Die letzte Zeile der Prüfung oben zeigt, ob wieder etwas eingefügt wird.
+
+Zweiter Befund: Für Skripte und Stylesheets ersetzte Cloudflare `no-cache` durch `max-age=14400`. Ein Browser behielt Module dann vier Stunden und mischte nach einem Rollout alte und neue. Mit `private` reicht Cloudflare den Header unverändert durch; der Browser fragt bei jedem Laden nach und bekommt bei unveränderter Datei ein `304`. Cloudflare speichert die Dateien dadurch nicht mehr selbst zwischen, jede Anfrage geht an den Host.
 
 ## Warum so
 
