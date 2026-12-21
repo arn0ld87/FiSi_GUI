@@ -84,6 +84,8 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq pandoc poppler-utils
       - name: GUI tests (fake claude, no costs)
         run: python3 facharbeit/gui/tests/test_gui.py
+      - name: Fachgespräch start options
+        run: python3 facharbeit/gui/tests/test_fachgespraech.py
       - name: Server and runner hardening
         run: python3 facharbeit/gui/tests/test_haertung.py
       - name: DOCX converter of the web version

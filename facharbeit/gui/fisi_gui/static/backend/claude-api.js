@@ -192,6 +192,7 @@ export function createApiRuns({ material, fileText, history }) {
     if (!m.commands[key]) throw new Error(`Unbekannter Modus: ${key}`);
     const args = [];
     if (req.file) args.push(`Datei: ${req.file}`);
+    if (key === "fachgespraech" && m.ausschuss?.[req.ausschuss]) args.push(`Rolle des Ausschusses: ${m.ausschuss[req.ausschuss]}`);
     if (key === "fachgespraech" && m.rollen[req.rolle]) args.push(`Prüferrolle: ${m.rollen[req.rolle]}`);
     if (String(req.request || "").trim()) args.push(String(req.request).trim());
     const argText = args.join("\n") || "(kein Anliegen angegeben – frag nach, was fehlt)";
@@ -232,7 +233,7 @@ export function createApiRuns({ material, fileText, history }) {
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
       answered: Boolean(req.followup), controller: new AbortController() };
     jobs.set(id, job);
-    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
+    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry, model: s.model, host: new URL(s.endpoint).hostname }).catch(e => console.error("claude", e));
     return id;
   };
 
@@ -274,7 +275,7 @@ export function createApiRuns({ material, fileText, history }) {
         await history.update(info.entry.id, { events: [...(info.entry.events || []), ...events], exit_code: job.exit_code, kurz,
           messages: convo, session_id: job.session_id });
       } else {
-        const stored = await history.add({ art: "claude", key: info.mode, label: "", datei: info.file, exit_code: job.exit_code,
+        const stored = await history.add({ art: "claude", key: info.mode, label: "", model: info.model, host: info.host, datei: info.file, exit_code: job.exit_code,
           kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, events });
         job.history_id = stored?.id || null;
       }

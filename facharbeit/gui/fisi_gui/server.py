@@ -275,7 +275,10 @@ def make_handler(state: AppState):
             rolle = str(body.get("rolle") or "")
             if rolle and rolle not in modes.PRUEFERROLLEN:
                 raise runner.UserError("Unbekannte Prüferrolle.")
-            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")), rolle)
+            ausschuss = str(body.get("ausschuss") or "")
+            if ausschuss and ausschuss not in modes.AUSSCHUSSROLLEN:
+                raise runner.UserError("Unbekannte Rolle des Ausschusses.")
+            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")), rolle, ausschuss)
 
         def _script(self, body: dict):
             action = str(body.get("action"))
