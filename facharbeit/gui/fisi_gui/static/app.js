@@ -25,7 +25,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
   info: null, files: [], file: "", view: "", selected: {}, panes: new Map(),
   busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
-  library: null, historyEntries: [],
+  library: null,
 };
 
 // ------------------------------------------------------------------ helpers
@@ -925,17 +925,21 @@ async function viewLibrary() {
 }
 
 // ------------------------------------------------------------------ view: history
+let historyRequest = 0;
 async function refreshHistory() {
-  try { state.historyEntries = await backend.history(); } catch { state.historyEntries = []; }
+  const request = ++historyRequest;
   const count = $("#count-history");
-  if (count) count.textContent = state.historyEntries.length ? String(state.historyEntries.length) : "";
+  try {
+    const entries = await backend.history();
+    if (request === historyRequest && count) count.textContent = entries.length ? String(entries.length) : "";
+    return { entries };
+  } catch (error) {
+    if (request === historyRequest && count) count.textContent = "";
+    return { error };
+  }
 }
 
-async function showEntry(summary) {
-  markSelected(`h:${summary.id}`);
-  let entry;
-  try { entry = await backend.historyEntry(summary.id); }
-  catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
+function renderEntry(entry) {
   const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
     h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), sourceLabel(entry)].filter(Boolean).join(" · ") }));
   if (entry.art === "script" && entry.result) {
@@ -953,11 +957,27 @@ async function showEntry(summary) {
 }
 
 async function viewHistory() {
-  mount(h("div"), h("div", { class: "detail-inner" }));
-  await refreshHistory();
-  if (state.view !== "history") return;
-  const list = $("#main .list");
-  const entries = state.historyEntries;
+  const list = h("div");
+  mount(list, h("div", { class: "detail-inner" }));
+  const { entries, error } = await refreshHistory();
+  if (!list.isConnected) return;
+  const failed = e => setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true })));
+  if (error) return failed(error);
+
+  // The list belongs to this mount only, even when the user leaves and returns.
+  let selection = 0;
+  async function showEntry(summary) {
+    const ticket = ++selection;
+    markSelected(`h:${summary.id}`);
+    setDetail(h("div", { class: "detail-inner", text: "Eintrag wird geladen …" }));
+    let entry;
+    try { entry = await backend.historyEntry(summary.id); }
+    catch (e) {
+      if (list.isConnected && ticket === selection) failed(e);
+      return;
+    }
+    if (list.isConnected && ticket === selection) renderEntry(entry);
+  }
   if (!entries.length) {
     list.replaceChildren(h("p", { class: "list-empty", text: "Noch kein Lauf in diesem Projekt." }));
     setDetail(h("div", { class: "detail-inner" }, h("h2", { text: "Verlauf" }),
@@ -968,7 +988,7 @@ async function viewHistory() {
   const clear = h("div", { class: "list-note" });
   const ask = () => clear.replaceChildren(h("button", { type: "button", class: "link", text: "Verlauf leeren …", onclick: () => {
     clear.replaceChildren(h("span", { text: `Alle ${entries.length} Einträge löschen? ` }),
-      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await backend.clearHistory().catch(e => toast(e.message)); viewHistory(); } }),
+      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await backend.clearHistory().catch(e => toast(e.message)); if (list.isConnected) viewHistory(); } }),
       " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
   } }));
   ask();
@@ -998,10 +1018,36 @@ function confirmButton(label, question, yes, run) {
   return box;
 }
 
-function viewFiles() {
+// Storage has already changed. A failed read must never restore the previous project.
+async function reloadProject(origin) {
+  // Navigation during storage writes may have mounted data from the old project.
+  // Detach it immediately, then reopen only if the user hasn't moved on again.
+  const loading = h("div", { class: "detail-inner", text: "Projekt wird aktualisiert …" });
+  if (!origin.isConnected) mount(null, loading);
+  guide?.reset();
+  state.markers.clear();
+  state.panes.clear();
+  state.files = [];
+  setFile("");
+  paintFiles();
+  const [fileError, history] = await Promise.all([refreshFiles(), refreshHistory()]);
+  if (loading.isConnected) show(state.view);
+  return [fileError && "Dateiliste", history.error && "Verlauf"].filter(Boolean).join(" und ");
+}
+
+function viewFiles(warning = "") {
+  async function finishProjectChange(message) {
+    const missing = await reloadProject(msg);
+    const problem = missing ? `${message}. Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : "";
+    if (!msg.isConnected) return toast(problem || message);
+    viewFiles(problem);
+    if (!problem) toast(message);
+  }
+
   const msg = h("div", { "aria-live": "polite" });
   const list = h("div", { class: "env" });
 
+  if (warning) msg.append(notice(warning, { error: true }));
   const draw = () => list.replaceChildren(...(state.files.length ? state.files.map(f => h("div", { class: "env-row file-row" }, icon("doc"),
     h("button", { type: "button", class: "link file-name", text: f, title: "Ansehen", onclick: () => { setFile(f); setInspector(true); } }),
     h("span", { class: "file-tools" },
@@ -1066,12 +1112,7 @@ function viewFiles() {
   const wipe = confirmButton("Alles löschen …", "Alle Dateien und den ganzen Verlauf aus diesem Browser löschen?", "Alles löschen", async () => {
     try {
       await backend.clearProject();
-      guide?.reset();
-      state.markers.clear();
-      state.panes.clear();                                  // old results show the deleted text
-      await Promise.all([refreshFiles(), refreshHistory()]);
-      viewFiles();
-      toast("Alles gelöscht");
+      await finishProjectChange("Alles gelöscht");
     } catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
   });
 
@@ -1080,12 +1121,7 @@ function viewFiles() {
     const importer = async (file, replace = false, acceptSkipped = false) => {
       try {
         await backend.importProject(file, replace, acceptSkipped);
-        guide.reset();
-        state.markers.clear();
-        state.panes.clear();
-        await Promise.all([refreshFiles(), refreshHistory()]);
-        viewFiles();
-        toast("Projekt geladen");
+        await finishProjectChange("Projekt geladen");
       } catch (e) {
         const asks = e instanceof FileExistsError || e instanceof SkippedEntriesError;
         const note = notice(e.message, { error: !asks });
@@ -1198,14 +1234,11 @@ function viewSetup() {
     submit.disabled = true;
     try {
       state.info = offered(await backend.setProject(path.value.trim()), backend.can);
-      guide?.reset();                                       // progress of the old project must not be shown or saved
-      state.markers.clear();
-      state.panes.clear();                                  // old results belong to the old project
-      setFile("");
-      await refreshFiles();
-      await refreshHistory();
       renderChrome();
-      msg.replaceChildren(notice(`Projektordner: ${state.info.project_dir}`, { sub: `${state.files.length} Dokumente gefunden.` }));
+      const missing = await reloadProject(msg);
+      msg.replaceChildren(notice(`Projektordner: ${state.info.project_dir}`, {
+        error: Boolean(missing), sub: missing ? `Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : `${state.files.length} Dokumente gefunden.`,
+      }));
     } catch (e) {
       msg.replaceChildren(notice(e.message, { error: true }));
     } finally { submit.disabled = false; }
@@ -1254,7 +1287,9 @@ function loadPreview() {
   return state.preview.pending;
 }
 
+let previewRequest = 0;
 async function showPreview(path) {
+  const request = ++previewRequest;
   const body = $("#insp-body");
   $("#insp-name").textContent = path || "Dateivorschau";
   $("#insp-meta").textContent = "";
@@ -1266,7 +1301,7 @@ async function showPreview(path) {
   body.replaceChildren(h("div", { class: "insp-empty", text: "Datei wird geladen …" }));
   try {
     const f = await backend.readFile(path);
-    if (state.file !== path) return;
+    if (request !== previewRequest || state.file !== path) return;
     const kb = f.size < 1024 ? `${f.size} Byte` : `${fmtNum(Math.round(f.size / 102.4) / 10)} KB`;
     if (f.text === null) {
       $("#insp-meta").textContent = kb;
@@ -1282,6 +1317,7 @@ async function showPreview(path) {
     body.replaceChildren(h("div", { class: "source" }, frag));
     paintMarkers();
   } catch (e) {
+    if (request !== previewRequest || state.file !== path) return;
     body.replaceChildren(h("div", { class: "insp-empty" }, notice(e.message, { error: true })));
   }
 }
@@ -1309,9 +1345,22 @@ function setFile(path) {
   if ($("#app").dataset.inspector === "open") loadPreview();
 }
 
+let fileRequest = 0;
 async function refreshFiles() {
-  try { state.files = await backend.listFiles(); }
-  catch (e) { toast(e.message); return; }
+  const request = ++fileRequest;
+  try {
+    const files = await backend.listFiles();
+    if (request !== fileRequest) return;
+    state.files = files;
+    paintFiles();
+  } catch (e) {
+    if (request !== fileRequest) return;
+    toast(e.message);
+    return e;
+  }
+}
+
+function paintFiles() {
   const sel = $("#file");
   sel.replaceChildren(h("option", { value: "", text: state.files.length ? "Datei wählen …" : backend.texts.noFiles }),
     ...state.files.map(f => h("option", { value: f, text: f })));
@@ -1394,7 +1443,7 @@ function show(view) {
 
 function bindChrome() {
   $("#file").addEventListener("change", ev => { setFile(ev.target.value); guide?.handPicked(); });
-  $("#reload-files").addEventListener("click", async () => { await refreshFiles(); toast("Dateiliste neu geladen"); });
+  $("#reload-files").addEventListener("click", async () => { if (!await refreshFiles()) toast("Dateiliste neu geladen"); });
   $("#add-file").addEventListener("click", () => go("setup"));
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));
   $("#close-inspector").addEventListener("click", () => setInspector(false));
