@@ -43,7 +43,7 @@ const textEvent = ev => isObject(ev) && EVENT_KINDS.includes(ev.kind) && isText(
 const message = m => isObject(m) && ROLES_AI.includes(m.role) && isText(m.content);
 const copy = (e, keys) => Object.fromEntries(keys.filter(k => e[k] !== undefined).map(k => [k, e[k]]));
 const BASE = ["id", "art", "zeit", "key", "label", "datei", "exit_code", "kurz"];
-const baseOk = e => isObject(e) && isText(e.id) && e.id && isText(e.zeit) && ["key", "label", "datei", "kurz"].every(k => optional(e, k, isText)) && optional(e, "exit_code", isCode);
+const baseOk = e => isObject(e) && isText(e.id) && e.id && isText(e.zeit) && ["key", "label", "datei", "kurz", "model", "host"].every(k => optional(e, k, isText)) && optional(e, "exit_code", isCode);
 
 const ENTRY_KINDS = {
   // Output of a local check: params and result are kept as they are, the output must be text.
@@ -52,7 +52,7 @@ const ENTRY_KINDS = {
   // Conversation with Claude: what was said (events) and what a follow-up needs (messages, session_id).
   claude: e => baseOk(e) && Array.isArray(e.events) && e.events.every(textEvent) && optional(e, "messages", m => Array.isArray(m) && m.every(message))
     && optional(e, "session_id", v => v === null || isText(v))
-    && { ...copy(e, [...BASE, "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "block", "text"])) },
+    && { ...copy(e, [...BASE, "model", "host", "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "block", "text"])) },
 };
 
 /** @returns {Object|null} the cleaned entry, or null if its kind is unknown or it is damaged */

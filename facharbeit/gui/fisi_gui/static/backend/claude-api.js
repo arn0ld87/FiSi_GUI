@@ -228,7 +228,7 @@ export function createApiRuns({ material, fileText, history }) {
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
       answered: Boolean(req.followup), controller: new AbortController() };
     jobs.set(id, job);
-    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
+    run(job, s, m.system, messages, { mode: req.mode, file: req.file || "", echo, entry, model: s.model, host: new URL(s.endpoint).hostname }).catch(e => console.error("claude", e));
     return id;
   };
 
@@ -270,7 +270,7 @@ export function createApiRuns({ material, fileText, history }) {
         await history.update(info.entry.id, { events: [...(info.entry.events || []), ...events], exit_code: job.exit_code, kurz,
           messages: convo, session_id: job.session_id });
       } else {
-        const stored = await history.add({ art: "claude", key: info.mode, label: "", datei: info.file, exit_code: job.exit_code,
+        const stored = await history.add({ art: "claude", key: info.mode, label: "", model: info.model, host: info.host, datei: info.file, exit_code: job.exit_code,
           kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, events });
         job.history_id = stored?.id || null;
       }
