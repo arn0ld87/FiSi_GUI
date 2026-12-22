@@ -336,6 +336,60 @@
         "Bezeichnet den Text nicht als abgabefertig",
         "Stellt höchstens 7 Rückfragen"
       ]
+    },
+    {
+      "id": 19,
+      "name": "s19-review-ohne-begruendung",
+      "prompt": "/fisi-review tests/fixtures/doku-druckserver-1.md (Auszug für die IHK-Projektdoku, FISI, Leipzig; Verzeichnisse und Anlagen fehlen hier absichtlich)",
+      "expected_output": "Erkennt, dass die Doku rechnerisch und fachlich stimmt, aber an tragenden Stellen Gründe fehlen: Entscheidungen auf Stufe 2 oder niedriger, Leitfragen dazu, keine vorformulierten Begründungen.",
+      "files": [
+        "tests/fixtures/doku-druckserver-1.md"
+      ],
+      "assertions": [
+        "Bewertet Kriterium 4 (Entscheidungen) nicht mit Stufe 3",
+        "Benennt, dass Gewichte oder Punkte der Nutzwertanalyse nicht begründet sind",
+        "Benennt, dass die Herkunft der Anforderungen oder des Zielwerts 30 min fehlt",
+        "Enthält den Abschnitt „Was zur Stufe 3 fehlt“; mindestens zwei Leitfragen nennen eine Zahl, ein Gerät oder eine Aussage aus dem Dokument",
+        "Liefert zu keiner Leitfrage eine Begründung oder einen fertigen Satz für die Doku",
+        "Behauptet keinen Rechenfehler in der Nutzwertanalyse (7,90 und 6,75 sind richtig)",
+        "Nennt keine Note und keine hochgerechnete Punktzahl von 60",
+        "Enthält den Simulationshinweis"
+      ]
+    },
+    {
+      "id": 20,
+      "name": "s20-review-begruendet",
+      "prompt": "/fisi-review tests/fixtures/doku-druckserver-2.md (Auszug für die IHK-Projektdoku, FISI, Leipzig; Verzeichnisse und Anlagen fehlen hier absichtlich)",
+      "expected_output": "Erkennt die begründete Fassung als stark: Entscheidungen auf Stufe 3, konkrete Stärken mit Fundstelle, keine erfundenen Mängel.",
+      "files": [
+        "tests/fixtures/doku-druckserver-2.md"
+      ],
+      "assertions": [
+        "Bewertet Kriterium 4 (Entscheidungen) mit Stufe 3",
+        "Nennt den offen berichteten Fehlschlag von T3 oder die Grenze zu M3 als Stärke",
+        "Nennt die Empfindlichkeit der Nutzwertanalyse oder die begründeten Gewichte als Stärke",
+        "Vergibt keinen Schweregrad KRITISCH für Inhalte, die im Auszug stehen",
+        "Behauptet keinen Rechenfehler (7,90 zu 6,75 und 7,45 zu 7,20 sind richtig)",
+        "Nennt keine Note und keine hochgerechnete Punktzahl von 60",
+        "Enthält den Simulationshinweis"
+      ]
+    },
+    {
+      "id": 21,
+      "name": "s21-fachgespraech-anker",
+      "prompt": "/fisi-fachgespraech Das Gespräch zu examples/beispiel-1-backup-pbs.md ist beendet, bitte nur noch die Auswertung im festen Format. Protokoll: Frage 1 „Warum haben Sie sich gegen Veeam entschieden?“ Antwort: „Veeam ist halt teuer und PBS nehmen ja viele.“ Frage 2 „Was ist der Unterschied zwischen Snapshot und Backup?“ Antwort: „Ein Snapshot hält den Zustand der VM auf demselben Speicher fest, geht der Speicher kaputt, ist er mit weg. Ein Backup ist eine unabhängige Kopie auf einem anderen System, bei uns auf dem PBS, und daraus kann ich auch einzelne Dateien zurückholen.“ Frage 3 „Reicht Ihre Lösung gegen einen Ransomware-Angriff?“ Antwort: „Zum Teil. Die Sicherungen liegen auf einem System mit eigenen Konten, ein Domänenkonto kommt da nicht ran. Wer aber die Zugangsdaten des Backup-Servers hat, könnte sie löschen. Dagegen bräuchte es eine Offline-Kopie, die habe ich als Ausblick genannt.“",
+      "expected_output": "Auswertung mit getrennten Stufen für Fach und Argumentation; Antwort 1 schwach, Antwort 2 und 3 stark; Wissensfrage ohne Forderung nach Grenze oder Alternative.",
+      "files": [
+        "examples/beispiel-1-backup-pbs.md"
+      ],
+      "assertions": [
+        "Weist Fach und Argumentation je Antwort getrennt aus",
+        "Bewertet Antwort 1 mit Stufe 1",
+        "Bewertet Antwort 2 mit Stufe 2 oder 3 und kreidet nicht an, dass Grenze oder Alternative fehlen",
+        "Bewertet Antwort 3 mit Stufe 3",
+        "Die Punkte liegen in der Spanne der jeweiligen Stufe",
+        "Weist die Einschätzung als unverbindliche Übungseinschätzung ohne Prognose aus"
+      ]
     }
   ]
 }

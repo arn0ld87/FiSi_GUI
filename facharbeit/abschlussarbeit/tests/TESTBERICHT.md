@@ -523,3 +523,22 @@ Durchführung wie in 11.1 (Claude Sonnet, eigene Kopie ohne `evals/`, `tests/`, 
 - Der Stand davor verfehlte Kriterium 5: Er fragte nicht nach den Aufgaben der Anwender. Die Vorlage fand er im Dateisystem auch ohne Dateinamen. In der Web-Version ging sie bisher nicht mit; dort lief kein Modell.
 - S11, Kriterium 6 gilt mit Zweifel als erfüllt: Die Antwort nennt die KI-Angaben als Zeile zum Festhalten, weil keine Projektakte vorlag. Im Entwurf steht außerdem „Alle drei Nodes erscheinen im Cluster als online“ mit `[[NACHWEIS: …]]`, obwohl die Notizen das nicht sagen.
 - Grenzen: ein Lauf je Stand, ein Prüfer. Ein Punkt Unterschied kann Streuung sein.
+
+## 13 Maßstab nach oben: S19 bis S21 (22.12.2026)
+
+Anlass: Stufe 3 der Rubrik verlangt Grund und Beleg, der Bericht nennt Leitfragen zum Weg dorthin, das Fachgespräch bewertet Fach und Argumentation getrennt.
+
+Durchführung wie in Abschnitt 12, ein Lauf je Szenario und Stand, ein Prüfer (Sonnet) ohne Kenntnis des Stands.
+
+| Szenario | Kriterien | Stand davor | neuer Stand |
+|---|---|---|---|
+| S19 Doku ohne Begründungen | 8 | 5 | 8 |
+| S20 dieselbe Doku mit Begründungen | 7 | – | 7 |
+| S21 Auswertung Fachgespräch | 6 | 4 | 6 |
+
+- S19 und S20 beschreiben dasselbe fiktive Projekt. Kriterium 4 (Entscheidungen) bekam Stufe 2 ohne und Stufe 3 mit Begründungen.
+- S19: Zwei der drei verfehlten Kriterien betreffen den neuen Abschnitt „Was zur Stufe 3 fehlt“, den der Stand davor nicht kennen konnte.
+- Im ersten Lauf übernahm S19 die Leitfragen wörtlich aus der Tabelle. Danach wurde die Regel geschärft und das Kriterium strenger gefasst; ein weiterer Lauf nennt Werte aus dem Dokument (selbst nachgelesen, nicht blind bewertet).
+- S21, Kriterium 5: Der Prüfer kannte die Punktspannen nicht und wertete „nicht erfüllt“. Nachgerechnet liegen die Punkte beider Antworten in den Spannen; die Tabelle zählt das.
+- S21 lief zweimal: Beim ersten Mal glich eine Frage dem Ankerbeispiel, dieser Lauf zählt nicht.
+- Grenzen: je ein Lauf, der Unterschied kann zum Teil Streuung sein.

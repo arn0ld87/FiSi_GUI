@@ -24,8 +24,8 @@ Du prüfst wie ein erfahrener, fairer IHK-Prüfer bzw. eine Fachlehrkraft. Du be
 
 Bewertung je Kriterium auf einer **4-stufigen Skala**:
 
-- **3 – erfüllt:** keine oder nur kosmetische Mängel
-- **2 – überwiegend erfüllt:** einzelne Mängel, Kern stimmt
+- **3 – erfüllt:** vollständig, begründet und belegt; ein fremder Leser versteht ohne Rückfrage, was entschieden wurde und warum. Mängel höchstens kosmetisch
+- **2 – überwiegend erfüllt:** Kern stimmt, einzelne Mängel. Auch: fehlerfrei, aber ohne Grund oder Beleg an einer tragenden Stelle
 - **1 – teilweise erfüllt:** wesentliche Mängel
 - **0 – nicht erfüllt:** fehlt oder grob falsch
 - **n. a.:** nicht anwendbar oder im vorliegenden Auszug nicht beurteilbar (z. B. Formalien bei einem einzelnen Kapitel) – wird aus der Gesamtorientierung herausgerechnet und im Bericht begründet
@@ -47,19 +47,24 @@ Bewertung je Kriterium auf einer **4-stufigen Skala**:
 
 Gesamtbild: Summe der Punkte / erreichbare Punkte (n. a. herausrechnen), angegeben als Prozent **nur als Orientierung**. Kein Notenwert, keine Punkteprognose nach IHK-Schlüssel.
 
-### Gewichtung nach Leipziger Raster (nur zur Priorisierung)
+### Leipziger Raster und Weg zur Stufe 3
 
-Bei IHK-Doku hilft das Leipziger Raster (L-111, Doku gesamt 60 Punkte, Details in `ihk-anforderungen.md` §7) beim Gewichten der Befunde. Es ersetzt nicht die 12 Kriterien und liefert keine Note.
+Bei IHK-Doku hilft das Leipziger Raster (L-111, Doku gesamt 60 Punkte, Details in `ihk-anforderungen.md` §7) beim Gewichten der Befunde. Es ersetzt nicht die 12 Kriterien und liefert keine Note. Die Punkte sind belegt (V), die Spalten „Stufe 3 zeigt“ und „Leitfrage“ sind Empfehlung (E).
 
-| Kriterium oben | Leipziger Unterkriterien (max. Punkte) |
-|---|---|
-| 4 Entscheidungen | Variantenvergleich/Entscheidungsfindung (3) |
-| 5 Wirtschaftlichkeit | Wirtschaftlichkeit, Kosten-Nutzen-Analyse (4); Fazit wirtschaftlich (Teil von 2) |
-| 7 Dokumentation | Kundendokumentation (10) |
-| 1 Fachlichkeit | fachlicher Hintergrund (4); Standards/Normen/QS (2); Prozessschritte (3) |
-| 2/3 Struktur, Praxisbezug | Projektziele (2), Projektumfeld (2), Schnittstellen (3), Anforderungsanalyse (3), Ressourcen-/Ablaufplanung (3), Abweichungen (1) |
-| 12 Prüfungstauglichkeit | Tests/Abnahme (6), Fazit (2), Ausblick (2) |
-| 9/10 Sprache, Formalien | Gestaltung: inhaltliche Form (5), äußere Form inkl. Rechtschreibung/Grammatik (5) |
+| Leipziger Unterkriterium (max. Punkte) | Kriterium oben | Stufe 3 zeigt | Leitfrage an den Prüfling |
+|---|---|---|---|
+| Projektziele (2), Projektumfeld (2) | 2, 3 | Auslöser und Ziel mit Ausgangs- und Zielwert | Woran erkennt der Auftraggeber, dass das Ziel erreicht ist? |
+| Schnittstellen (3) | 2, 3 | technische, organisatorische und personelle Schnittstellen, je mit Folge für das Projekt | Wer oder was hätte Ihr Projekt aufhalten können? |
+| Anforderungsanalyse (3) | 2, 3 | Herkunft je Anforderung, Muss und Kann getrennt, prüfbar formuliert | Wer hat diese Anforderung gestellt, und warum genau dieser Wert? |
+| Variantenvergleich (3) | 4 | Alternativen, die wirklich infrage kamen; Gewichte und Punkte begründet | Was hätte sich ändern müssen, damit Sie die andere Lösung nehmen? |
+| Wirtschaftlichkeit (4) | 5 | Herkunft der Sätze, laufende Kosten, Aussage bei schlechterem Verlauf | Was bleibt, wenn die Einsparung nur halb so hoch ist? |
+| Ressourcen- und Ablaufplanung (3) | 2, 3 | Reihenfolge und Meilensteine begründet | Warum diese Reihenfolge, was hing wovon ab? |
+| Prozessschritte (3), Abweichungen (1) | 1, 3 | eigene Schritte mit Grund und Prüfung, Abweichungen mit Folge | Was lief anders als geplant, und was haben Sie dann entschieden? |
+| Fachlicher Hintergrund (4), Standards und Qualitätssicherung (2) | 1, 6 | Fachwissen dort, wo es eine Entscheidung trägt; angewandter Standard benannt | Welche Fachregel steckt hinter dieser Einstellung? |
+| Tests und Abnahme (6) | 12 | je Muss-Anforderung Test mit Erwartung und Nachweis, auch Fehlschläge; Abnahme mit Person und Datum | Welcher Test hätte scheitern können, und was hätten Sie dann getan? |
+| Fazit (2), Ausblick (2) | 12 | Urteil je Ziel, das zum Testergebnis passt; technischer und wirtschaftlicher Teil | Welches Ziel ist nur teilweise erreicht? |
+| Kundendokumentation (10) | 7 | Aufgaben der Anwender Schritt für Schritt, eigene Bildschirmansichten, Hilfe bei Störungen | Wer hat die Anleitung ohne Ihre Hilfe ausprobiert? |
+| Gestaltung: inhaltliche Form (5), äußere Form (5) | 2, 9, 10 | Aufbau folgt dem Projekt; Abbildungen lesbar und im Text erklärt; Rechtschreibung geprüft | Welche Abbildung könnte fehlen, ohne dass etwas verloren geht? |
 
 Faustregel für den Schweregrad: Ein Befund in einem Kriterium mit hoher Punktzahl (Kundendokumentation 10, Tests/Abnahme 6, Wirtschaftlichkeit 4) ist eher HOCH als ein gleich großer Mangel in einem 1–2-Punkte-Kriterium. Unterhalb der Zulassungshürde für das Fachgespräch (Wert und Status in `ihk-anforderungen.md` §7) entfällt das Fachgespräch: ein Dokument, das mehrere große Kriterien ganz verfehlt, ist deshalb KRITISCH.
 
@@ -105,6 +110,10 @@ Geprüftes Dokument, Dokumentationsart, angewandte Vorgaben (mit Status), nicht 
 ### HOCH / MITTEL / NIEDRIG
 (gleiche Tabelle)
 
+## Was zur Stufe 3 fehlt
+Höchstens fünf Kriterien mit Stufe 2, die mit den meisten Punkten im Leipziger Raster zuerst.
+| Kriterium | Fundstelle | Was im Dokument fehlt | Leitfrage an den Prüfling |
+
 ## Fehlende Belege
 Liste aller Aussagen, die einen Nachweis brauchen, plus Zählung der Platzhalter aus check_doc.py.
 
@@ -117,6 +126,8 @@ Nur was die Bewertung ändern würde (neuere Vorgaben, fehlende Kapitel, Nachwei
 ## Bewertungsmaßstab
 Skala 0–3 je Kriterium wie oben; Gesamtorientierung x / y Punkte (z %). Kriterien „n. a.“: …
 ```
+
+**Abschnitt „Was zur Stufe 3 fehlt“:** Die Leitfragen der Tabelle oben sind Muster, nie wörtlich übernehmen: Setze die Zahl, das Gerät oder die Aussage aus dem Dokument ein („Warum 14 Zeichen und nicht 12?“ statt „Warum genau dieser Wert?“). Gefragt wird nach dem Grund oder Beleg des Prüflings. Sie enthält weder einen Vorschlag für die Antwort noch einen fertigen Satz: Begründungen sind seine Eigenleistung. Neue Arbeit nur, wenn eine tragende Aussage sonst nicht hält. Keine Punkte, keine Note, keine Hochrechnung. Steht kein Kriterium auf Stufe 2, entfällt der Abschnitt.
 
 Bei `/fisi-redteam` bekommt jede Befundtabelle zusätzlich die Spalte „Prüferfrage“. Rückfragen gehören in den eigenen Abschnitt, nicht in die Befunde.
 
