@@ -5,6 +5,7 @@ import { AKTE, readAkte, writeFeld } from "./akte.js";
 import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, termine, unplannedRun } from "./plan.js";
 import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
+import { STUFE, field, fmtTime, h, icon, input, notice, toast } from "../ui.js";
 
 const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
 const ROLE_LABEL = { antrag: "Projektantrag", doku: "Projektdokumentation" };
@@ -13,10 +14,10 @@ const CHECK_OF_ROLE = { antrag: "a:check_antrag", doku: "a:check_doc" };
 const TEXT_SUFFIX = /\.(md|txt)$/i;
 
 /**
- * @param {Object} ui helpers and state of app.js
+ * @param {Object} ui backend, state and actions of app.js
  */
 export function createGuide(ui) {
-  const { h, icon, notice, field, input, backend, state, STUFE } = ui;
+  const { backend, state } = ui;
   let data = null;
   let progress = null;
   let paneReady = Promise.resolve();   // the step pane fills itself after mounting
@@ -30,7 +31,7 @@ export function createGuide(ui) {
       if (started === epoch && !progress) progress = loaded;
     }
   };
-  const save = () => backend.saveProgress(progress).catch(e => ui.toast(e.message));
+  const save = () => backend.saveProgress(progress).catch(e => toast(e.message));
   const reset = () => { progress = null; preselected = ""; epoch++; };
   const text = async path => (path && state.files.includes(path) ? backend.fileText(path).catch(() => "") : "");
 
@@ -149,7 +150,7 @@ export function createGuide(ui) {
     if (ctx.geaendert[role]) out.push(notice("Deine Datei hat sich seit der letzten Prüfung geändert.", { sub: "Prüf sie erneut, dann siehst Du, was behoben ist." }));
     const tasks = openTasks(progress, role).filter(filter);
     const hidden = lauf.befunde.filter(b => b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]).length;
-    out.push(h("p", { class: "aside-line", text: `Prüfung vom ${ui.fmtTime(lauf.zeit)}, ${lauf.datei}. Eine Aufgabe ist erledigt, wenn die nächste Prüfung sie nicht mehr findet. Abhaken von Hand geht nicht.` }));
+    out.push(h("p", { class: "aside-line", text: `Prüfung vom ${fmtTime(lauf.zeit)}, ${lauf.datei}. Eine Aufgabe ist erledigt, wenn die nächste Prüfung sie nicht mehr findet. Abhaken von Hand geht nicht.` }));
     if (!tasks.length) out.push(h("p", { class: "aside-line", text: "Die letzte Prüfung hat hier nichts mehr gefunden. Das ist kein Urteil über die Abgabe." }));
     out.push(h("div", { class: "tasks" }, tasks.map(t => h("details", { class: "task", id: `task-${t.id}`, dataset: { weight: t.gewicht } },
       h("summary", {}, h("span", { class: "task-title", text: `${t.abschnitt}: ${t.titel}` }), t.hilfsweise ? h("span", { class: "tag", text: "Hinweis" }) : null),

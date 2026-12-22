@@ -3,6 +3,7 @@
 import { AKTE } from "../guide/akte.js";
 import { projectProfile } from "../guide/profil.js";
 import { findingsOf, statusText, WEIGHT, weightKey } from "../findings.js";
+import { field, h, notice, row, tabs, toast } from "../ui.js";
 
 
 const PAUSE_MS = 900;     // check after this pause in typing
@@ -67,7 +68,7 @@ export function createSaver({ path, read, write, delay = SAVE_MS, onState = () =
 }
 
 export function createEditor(ui) {
-  const { h, field, notice, backend, state, toast, refreshFiles, mount, tabs } = ui;
+  const { backend, state, refreshFiles, mount } = ui;
   let cm = null;           // the CodeMirror module, loaded on first use
   let view = null;         // the open EditorView
   let open = null;         // { path, action, saver, nodes }
@@ -227,7 +228,7 @@ export function createEditor(ui) {
       if (files.includes(path)) { toast(`„${path}“ gibt es schon.`); return; }
       try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; viewWrite(); } catch (e) { toast(e.message); }
     };
-    list.append(tabs("Dateien zum Schreiben", files.map(f => ui.row({ id: `w:${f}`, title: f, sub: kindLabel(f, rollen), iconName: "pen", selected: false, onselect: () => select(f) }))),
+    list.append(tabs("Dateien zum Schreiben", files.map(f => row({ id: `w:${f}`, title: f, sub: kindLabel(f, rollen), iconName: "pen", selected: false, onselect: () => select(f) }))),
       h("div", { class: "list-foot" }, h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: newFile })));
     mount(list, detail);
     if (!files.length) { detail.append(notice("Noch keine Markdown- oder Textdatei.", { sub: "Lege unter „Vorlagen“ eine Kopie an oder beginne mit „Neue Datei“." })); return; }
