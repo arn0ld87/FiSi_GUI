@@ -299,12 +299,23 @@ function fileNoteText(key, sub) {
   if (!state.file) return "Oben in der Leiste eine Datei wählen.";
   return `Datei: ${state.file}`;
 }
+let outgoingRequest = 0;
+/** Says before the start which files go to which host; the backend builds it from the list it really sends. */
+async function paintOutgoing(note) {
+  const file = state.file;
+  const request = String(++outgoingRequest);
+  note.dataset.request = request;
+  const text = await backend.outgoingNote({ file }).catch(() => "");
+  if (!text || note.dataset.request !== request) return;
+  note.textContent = file ? text : `${text} Ohne Datei fragt die KI nach, was fehlt.`;
+}
 function updateFileNotes() {
   for (const pane of state.panes.values()) {
     const note = $("[data-file-note]", pane);
     if (!note) continue;
     const sub = $("select[name=sub]", pane);
     note.textContent = fileNoteText(note.dataset.fileNote, sub ? sub.value : "");
+    if (note.dataset.fileNote.startsWith("m:") && backend.outgoingNote) paintOutgoing(note);
     pane.querySelectorAll("select[data-suffixes]").forEach(sel => fillFileSelect(sel));
   }
 }
@@ -801,8 +812,8 @@ function paneFor(toolId) {
   if (!state.panes.has(toolId)) {
     const [kind, key] = toolId.split(":");
     state.panes.set(toolId, kind === "a" ? buildActionPane(key) : buildModePane(key));
-    updateFileNotes();
   }
+  updateFileNotes();   // on every visit: the Projektakte may have been created since
   return state.panes.get(toolId);
 }
 
