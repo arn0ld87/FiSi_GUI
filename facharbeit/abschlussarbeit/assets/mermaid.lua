@@ -5,6 +5,23 @@ local dir = os.getenv("MERMAID_DIR")
 local mmdc = os.getenv("MMDC")
 local fmt = os.getenv("MERMAID_FORMAT") or "svg"
 local n = 0
+local gemeldet = nil
+
+-- Grund und Abhilfe aus der Ausgabe von mmdc; ohne bekannten Fall die erste Fehlerzeile.
+local function ursache(text)
+  local name, version = text:match("Could not find ([Cc]hrom[%w%-]*) %(ver%. ([%d%.]+)%)")
+  if name then
+    return "mermaid-cli ist installiert, findet aber seinen Browser nicht (" .. name .. ").",
+      "Im Terminal „npx puppeteer browsers install " .. name:lower() .. "@" .. version .. "“ ausführen; das lädt den Browser "
+      .. "herunter. Oder PUPPETEER_EXECUTABLE_PATH auf ein installiertes Google Chrome setzen und das Programm neu starten."
+  end
+  if text:find("Could not find [Cc]hrom") or text:find("launch the browser") then
+    return "mermaid-cli kann seinen Browser nicht starten.",
+      "PUPPETEER_EXECUTABLE_PATH auf ein installiertes Google Chrome setzen und das Programm neu starten."
+  end
+  local zeile = text:match("[^\n]*Error[^\n]*") or text:match("%S[^\n]*") or "mmdc nennt keinen Grund."
+  return zeile, "Den Mermaid-Block im Markdown auf Schreibfehler prüfen."
+end
 
 function CodeBlock(el)
   if not el.classes:includes("mermaid") or not dir or not mmdc or mmdc == "" then return nil end
@@ -12,10 +29,18 @@ function CodeBlock(el)
   local src = string.format("%s/diagramm-%d.mmd", dir, n)
   local out = string.format("%s/diagramm-%d.%s", dir, n, fmt)
   local f = assert(io.open(src, "w")); f:write(el.text); f:close()
-  local ok = pcall(pandoc.pipe, mmdc, { "-i", src, "-o", out, "-b", "white", "-t", "neutral", "-q" }, "")
+  -- Über sh, damit stderr mitkommt: pandoc.pipe liefert nur stdout, der Grund steht aber auf stderr.
+  local ok, ausgabe = pcall(pandoc.pipe, "sh", { "-c", 'exec "$0" "$@" 2>&1', mmdc,
+    "-i", src, "-o", out, "-b", "white", "-t", "neutral", "-q" }, "")
   local probe = ok and io.open(out, "r")
   if not probe then
     io.stderr:write(string.format("Mermaid-Diagramm %d ließ sich nicht rendern – Block bleibt als Code stehen.\n", n))
+    local text = ok and ausgabe or (type(ausgabe) ~= "string" and ausgabe.output) or tostring(ausgabe)
+    local grund, abhilfe = ursache(text)
+    if grund ~= gemeldet then
+      io.stderr:write("Grund: " .. grund .. "\nAbhilfe: " .. abhilfe .. "\n")
+      gemeldet = grund
+    end
     return nil
   end
   probe:close()

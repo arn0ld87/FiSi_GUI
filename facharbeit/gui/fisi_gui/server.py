@@ -175,6 +175,8 @@ def make_handler(state: AppState):
                     return self._json(200, {"progress": progress, "project": project})
                 if url.path == "/api/claude/status":
                     return self._json(200, runner.claude_status())
+                if url.path == "/api/tools/mmdc":
+                    return self._json(200, runner.check_mmdc(state.skill_dir))
                 if url.path == "/api/history":
                     return self._json(200, {"entries": state.history.summaries()})
                 if url.path.startswith("/api/history/"):

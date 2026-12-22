@@ -26,8 +26,9 @@ from . import history
 
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
-                     build_script_env, history_entry, profiles, resolve_in, script_summary, skill_version)
+                     build_script_env, diagram_reason, history_entry, profiles, resolve_in, script_summary, skill_version)
 
+MMDC_TIMEOUT = 60      # seconds; mermaid-cli starts a browser for the smallest diagram
 SCRIPT_TIMEOUT = 300  # seconds; pandoc/typst can be slow
 JOB_TIMEOUT = 3600    # seconds; a full review takes minutes, not hours
 JOB_EVENTS_MAX = 5000  # events kept per run
@@ -77,6 +78,31 @@ def tools() -> dict[str, bool]:
             "pdftotext": bool(shutil.which("pdftotext")),
             "pdfinfo": bool(shutil.which("pdfinfo")),
             "mmdc": bool(os.environ.get("MMDC") or shutil.which("mmdc"))}
+
+
+def check_mmdc(skill_dir: Path) -> dict:
+    """Draw one small diagram the way export.sh does: mermaid-cli on the PATH may lack its browser.
+
+    Starts a browser, so only on demand and never as part of tools(). ok is None if nothing could be tried.
+    """
+    found = tools()
+    missing = [name for key, name in (("mmdc", "mermaid-cli"), ("pandoc", "pandoc")) if not found[key]]
+    if missing:
+        return {"ok": None, "reason": f"Nicht ausprobiert, es fehlt: {', '.join(missing)}."}
+    with tempfile.TemporaryDirectory(prefix="fisi-mmdc-") as tmp:
+        env = {**os.environ, "MMDC": os.environ.get("MMDC") or shutil.which("mmdc") or "", "MERMAID_DIR": tmp,
+               "MERMAID_FORMAT": "svg"}
+        try:
+            proc = subprocess.run(["pandoc", "--from=markdown", "--to=native",
+                                   f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"],
+                                  input="```mermaid\nflowchart LR\n  A --> B\n```\n", cwd=tmp, env=env,
+                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
+                                  timeout=MMDC_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            return {"ok": False, "reason": f"mermaid-cli antwortet nicht (Abbruch nach {MMDC_TIMEOUT} s)."}
+    if proc.returncode == 0 and "ließ sich nicht rendern" not in proc.stderr:
+        return {"ok": True, "reason": ""}
+    return {"ok": False, "reason": diagram_reason(proc.stderr) or proc.stderr.strip()[:500]}
 
 
 # --------------------------------------------------------------------------- library

@@ -41,6 +41,7 @@
  * @property {Object<string,string>} env
  * @property {number} exit_code
  * @property {string} meaning
+ * @property {{text: string, sub: string}|null} [warning]  written, but not as intended (diagrams left as code)
  * @property {string} not_checked
  * @property {string} stdout
  * @property {string} stderr
@@ -94,6 +95,8 @@
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
  * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string}>} [claudeStatus]
  *           local version only; login check without a paid request
+ * @property {() => Promise<{ok: boolean|null, reason: string}>} [checkMmdc]
+ *           local version only; draws a test diagram (takes seconds), ok null if nothing could be tried
  */
 
 const MODULES = { http: "./http.js", browser: "./browser.js" };

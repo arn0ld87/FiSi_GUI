@@ -2,6 +2,7 @@
 """Tests for the FISI-GUI. Run: python3 gui/tests/test_gui.py"""
 import json
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -346,6 +347,89 @@ class Scripts(unittest.TestCase):
             runner.build_script_cmd(SKILL, EXAMPLES, "export", {"file": "beispiel1-nwa.csv", "format": "docx"})
 
 
+# mermaid-cli without its browser, as Homebrew installs it (stderr shortened).
+MMDC_NO_BROWSER = """#!/bin/sh
+echo >&2
+echo "Error: Could not find chrome-headless-shell (ver. 156.0.8078.47). This can occur if either" >&2
+echo " 1. you did not perform an installation before running the script" >&2
+exit 1
+"""
+MMDC_WORKS = """#!/bin/sh
+while [ $# -gt 0 ]; do
+  if [ "$1" = "-o" ]; then out="$2"; fi
+  shift
+done
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="8"/>' > "$out"
+"""
+
+
+@unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+class Diagrams(unittest.TestCase):
+    """mermaid-cli can be installed and still fail: it needs a browser of its own."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        block = "```mermaid\nflowchart LR\n  A --> B\n```\n\n"
+        (self.base / "doku.md").write_text("# 1 Netz\n\n" + block * 2, encoding="utf-8")
+
+    def mmdc(self, script):
+        fake = self.base / "mmdc"
+        fake.write_text(script, encoding="utf-8")
+        fake.chmod(0o755)
+        patch = unittest.mock.patch.dict(os.environ, {"MMDC": str(fake)})
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def export(self):
+        return runner.run_script(SKILL, self.base, "export", {"file": "doku.md", "format": "html"})
+
+    def test_export_result_names_failed_diagrams_reason_and_fix(self):
+        self.mmdc(MMDC_NO_BROWSER)
+        result = self.export()
+        r = result.as_dict()
+        self.assertEqual(r["exit_code"], 0, r["stderr"])
+        self.assertIn("2 Diagramme", r["warning"]["text"])
+        self.assertIn("Browser", r["warning"]["sub"])
+        self.assertIn("npx puppeteer browsers install chrome-headless-shell@156.0.8078.47", r["warning"]["sub"])
+        self.assertEqual(r["warning"]["sub"].count("Grund:"), 1, "same reason only once")
+        self.assertIn("2 Diagramme", runner.script_summary(result), "history list must not read as a clean export")
+
+    def test_export_without_failure_has_no_warning(self):
+        self.mmdc(MMDC_WORKS)
+        result = self.export()
+        self.assertIsNone(result.as_dict()["warning"])
+        self.assertEqual(runner.script_summary(result), "Export erstellt")
+
+    def test_export_without_mmdc_warns_too(self):
+        self.mmdc(MMDC_WORKS)
+        os.environ["MMDC"] = str(self.base / "fehlt")
+        self.assertIn("mmdc fehlt", self.export().as_dict()["warning"]["sub"])
+
+    def test_check_tells_found_from_working(self):
+        self.mmdc(MMDC_NO_BROWSER)
+        self.assertTrue(runner.tools()["mmdc"])
+        broken = runner.check_mmdc(SKILL)
+        self.assertIs(broken["ok"], False)
+        self.assertIn("chrome-headless-shell@156.0.8078.47", broken["reason"])
+        self.mmdc(MMDC_WORKS)
+        self.assertEqual(runner.check_mmdc(SKILL), {"ok": True, "reason": ""})
+
+    def test_check_gives_up_on_a_hanging_mmdc(self):
+        self.mmdc("#!/bin/sh\nexec sleep 5\n")
+        with unittest.mock.patch.object(runner, "MMDC_TIMEOUT", 0.5):
+            r = runner.check_mmdc(SKILL)
+        self.assertIs(r["ok"], False)
+        self.assertIn("antwortet nicht", r["reason"])
+
+    def test_check_without_the_programs_is_undecided(self):
+        with unittest.mock.patch.object(runner, "tools", return_value={"pandoc": False, "mmdc": True}):
+            r = runner.check_mmdc(SKILL)
+        self.assertIsNone(r["ok"])
+        self.assertIn("pandoc", r["reason"])
+
+
 class HistoryStore(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -500,6 +584,13 @@ class Http(unittest.TestCase):
                 return resp.status, json.loads(resp.read())
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
+
+    def test_mmdc_is_checked_on_demand_only(self):
+        with unittest.mock.patch.object(runner, "check_mmdc", return_value={"ok": True, "reason": ""}) as check:
+            self.assertEqual(self.req("/api/state")[0], 200)
+            check.assert_not_called()
+            self.assertEqual(self.req("/api/tools/mmdc"), (200, {"ok": True, "reason": ""}))
+            self.assertEqual(self.req("/api/tools/mmdc", token="falsch")[0], 403)
 
     def test_request_size_limit_is_exact(self):
         limit = 200
