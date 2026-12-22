@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- KI-Antworten, Vorlagen und Nachschlagetexte zeigen eingerückte Unterpunkte als Unterliste. Bisher bekamen sie eigene Nummern, sodass Verweise wie „Nr. 3“ auf den falschen Punkt zeigten.
+
 - Der Fahrplan hakt „Gefundene Aufgaben erledigen“ erst ab, wenn die Datei geprüft ist und keine Aufgabe offen bleibt. Bisher galt der Schritt schon vor der ersten Prüfung als erledigt.
 
 ## [0.4.0] – 2026-12-22
