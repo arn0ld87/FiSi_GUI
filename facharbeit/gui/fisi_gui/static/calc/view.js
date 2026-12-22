@@ -98,12 +98,13 @@ export function nwaCsv(alts, rows) {
 
 /** Chart data per calculator, read from the script table. */
 export function chartData(sub, stdout) {
+  // The result row is always the last one; its label may also be a name the user typed.
   const rows = tableRows(stdout).slice(1);
   if (sub === "amort") return rows.map(r => ({ label: r[0], value: euro(r[2]) })).filter(d => d.value !== null);
-  if (sub === "kosten") return rows.filter(r => !r[0].includes("Summe")).map(r => ({ label: r[0], value: euro(r[2]) })).filter(d => d.value !== null);
+  if (sub === "kosten") return rows.slice(0, -1).map(r => ({ label: r[0], value: euro(r[2]) })).filter(d => d.value !== null);
   if (sub === "nwa") {
     const head = tableRows(stdout)[0] || [];
-    const total = rows.find(r => r[0].includes("Nutzwert"));
+    const total = rows.at(-1);
     if (!total) return [];
     return total.slice(2).map((c, i) => ({ label: (head[i + 2] || "").replace(/\s*\(P \/ TN\)$/, ""), value: parseNumber(c.replace(/\*/g, "")) }))
       .filter(d => d.value !== null);
