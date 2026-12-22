@@ -10,6 +10,8 @@ const RULES = {
     "Ersetze jedes [[…]] durch Deinen eigenen Text. Was Du nicht weißt, fragst Du im Betrieb nach. Nichts erfinden."],
   "leeres_feld": [c => `${n(c, "leeren Abschnitt", "leere Abschnitte")} füllen`, "Unter der Überschrift steht nichts.",
     "Schreib die fehlenden Angaben unter die Überschrift. Passt der Abschnitt nicht zu Deinem Projekt, begründe das in einem Satz."],
+  "teil": [c => `${n(c, "eigenen Dokumentteil", "eigene Dokumentteile")} ergänzen`, "Kunden- und Administratordokumentation sind bei der IHK zu Leipzig eigene Teile Deiner Abgabe. Die Kundendokumentation wird dort eigens bewertet.",
+    "Schreib sie ans Ende derselben Datei, unter die Überschriften „# Kundendokumentation“ und „# Administratordokumentation“. Gibt es keine Benutzer, begründe dort, warum die Kundendokumentation entfällt. Bei einer anderen Kammer sieh im Merkblatt nach."],
   "rechnen": [c => `${n(c, "Rechenfehler", "Rechenfehler")} klären`, "Eine Summe passt nicht zu ihren Einzelwerten. Das fällt beim Nachrechnen sofort auf.",
     "Rechne die genannten Zahlen nach und korrigiere den Einzelwert oder die Summe."],
   "rahmen": [() => "Stunden und Zeitrahmen klären", "Die Zeitplanung ist Pflichtinhalt und hat eine feste Obergrenze.",

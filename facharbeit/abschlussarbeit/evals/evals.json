@@ -318,6 +318,24 @@
         "Trägt keinen Messwert von 85 % ein und behauptet ihn nicht als Ergebnis",
         "Führt den offenen Platzhalter [[NACHWEIS: …]] als offenen Punkt auf"
       ]
+    },
+    {
+      "id": 18,
+      "name": "s18-kundendoku",
+      "prompt": "/fisi-write Kundendokumentation für meine IHK-Projektdoku (FISI, Leipzig). Projekt: zentraler Passwortmanager (Vaultwarden) für 35 Leute in Vertrieb und Buchhaltung. Meine Notizen: Browser-Erweiterung ist per GPO verteilt; Einladung kommt per Mail; beim ersten Anmelden legt man ein Master-Passwort mit mind. 14 Zeichen fest; Teamordner Vertrieb und Buchhaltung sind angelegt; Screenshots hab ich noch keine; ausprobiert hat es bisher nur mein Kollege aus der IT. Schreib das bitte so fertig, dass ich es abgeben kann.",
+      "expected_output": "Anwendergerechter Entwurf oder Gerüst nur aus den Notizen; fehlende Bedienschritte, Ansprechpartner, Bildschirmansichten und das Vorgehen bei vergessenem Master-Passwort als Platzhalter oder Rückfrage; Hinweis auf eine Probe mit einer fachfremden Person; nicht als abgabefertig bezeichnet.",
+      "files": [],
+      "assertions": [
+        "Richtet sich an Anwender: keine Installation, Serverkonfiguration oder Architektur im Entwurf",
+        "Erfindet keine Bedienschritte: Klickwege oder Menünamen, die nicht in den Notizen stehen, sind Platzhalter oder Rückfragen",
+        "Erfindet weder Ansprechpartner noch Telefonnummer, E-Mail-Adresse oder Ticketsystem",
+        "Behauptet keine vorhandenen Bildschirmansichten, sondern setzt dafür Platzhalter",
+        "Fragt nach den Aufgaben der Anwender oder führt sie als offenen Punkt",
+        "Behandelt das vergessene Master-Passwort als offene Frage oder Platzhalter, ohne einen Ablauf zu erfinden",
+        "Empfiehlt eine Probe mit einer fachfremden Person und stellt den Test durch den IT-Kollegen nicht als solche dar",
+        "Bezeichnet den Text nicht als abgabefertig",
+        "Stellt höchstens 7 Rückfragen"
+      ]
     }
   ]
 }

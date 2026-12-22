@@ -790,8 +790,9 @@ class SystemPerMode(unittest.TestCase):
                 self.assertTrue(self.m["templates"][n].startswith(f"===== templates/{n} =====\n"), n)
         self.assertEqual(self.m["templates_by_mode"]["antrag"], ["ihk-projektantrag.md"])   # #126
         self.assertEqual(self.m["templates_by_mode"]["plan"], ["ihk-projektantrag.md"])
-        self.assertEqual(self.m["templates_by_mode"]["write"], [])
-        self.assertEqual(set(self.m["templates"]), {"ihk-projektantrag.md"}, "only templates a mode names are shipped")
+        write = ["admin-dokumentation.md", "kunden-dokumentation.md", "testprotokoll.md"]
+        self.assertEqual(self.m["templates_by_mode"]["write"], write)
+        self.assertEqual(set(self.m["templates"]), {"ihk-projektantrag.md", *write}, "only templates a mode names are shipped")
 
     def test_unknown_template_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:
