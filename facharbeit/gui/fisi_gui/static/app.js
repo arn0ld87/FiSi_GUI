@@ -266,8 +266,9 @@ function factsBlock(report) {
   }
   if ("woerter" in report) add("Wörter", fmtNum(report.woerter));
   if ("seiten_geschaetzt" in report) add("Seiten", fmtNum(report.seiten_geschaetzt), "geschätzt");
+  if ("seiten_textteil" in report) add("davon Textteil", fmtNum(report.seiten_textteil), "geschätzt");
   const known = new Set(["datei", "exit_code", "exit_grund", "profil", "quelle", "befunde", "gesamt_stunden", "rahmen_stunden",
-    "doku_stunden", "woerter", "seiten_geschaetzt", "beruf", "kammer", "fehler", "prueferpraxis_belegt"]);
+    "doku_stunden", "woerter", "seiten_geschaetzt", "seiten_textteil", "beruf", "kammer", "fehler", "prueferpraxis_belegt"]);
   for (const [k, v] of Object.entries(report)) {
     if (known.has(k) || !FACT[k] || typeof v !== "number") continue;
     add(FACT[k][0], fmtNum(v) + FACT[k][1]);

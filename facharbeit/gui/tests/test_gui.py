@@ -417,11 +417,22 @@ class Diagrams(unittest.TestCase):
         self.assertEqual(runner.check_mmdc(SKILL), {"ok": True, "reason": ""})
 
     def test_check_gives_up_on_a_hanging_mmdc(self):
-        self.mmdc("#!/bin/sh\nexec sleep 5\n")
-        with unittest.mock.patch.object(runner, "MMDC_TIMEOUT", 0.5):
+        pid_file = self.base / "pid"
+        self.mmdc(f"#!/bin/sh\necho $$ > '{pid_file}'\nexec sleep 30\n")
+        with unittest.mock.patch.object(runner, "MMDC_TIMEOUT", 1.5):
             r = runner.check_mmdc(SKILL)
         self.assertIs(r["ok"], False)
         self.assertIn("antwortet nicht", r["reason"])
+        pid = int(pid_file.read_text())
+        for _ in range(40):   # an orphan is reaped by init, not by us
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.05)
+        else:
+            os.kill(pid, 9)
+            self.fail("mmdc is still running after the timeout")
 
     def test_check_without_the_programs_is_undecided(self):
         with unittest.mock.patch.object(runner, "tools", return_value={"pandoc": False, "mmdc": True}):
