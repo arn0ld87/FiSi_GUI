@@ -1601,6 +1601,16 @@ class RedteamSkripte(unittest.TestCase):
     def test_begruendeter_entfall(self):
         satz = "Die Kundendokumentation entfällt, weil das Projekt keine Benutzer hat.\n\n"
         self.assertEqual(self.teile(satz + "# Administratordokumentation\n\nText.\n"), [])
+        for satz in ("Eine Kundendokumentation ist nicht erforderlich. Das Projekt hat keine Benutzer.",
+                     "Auf die Kundendokumentation wird verzichtet,\nda nur die IT das System bedient."):
+            self.assertEqual(self.teile(satz + "\n\n# Administratordokumentation\n\nText.\n"), [], satz)
+        # Negated or unexplained waivers and waivers of something else keep the hint.
+        for satz in ("Die Kundendokumentation darf nicht entfallen, weil es Benutzer gibt.",
+                     "Auf die Kundendokumentation wird nicht verzichtet, da die IHK sie verlangt.",
+                     "Die Kundendokumentation entfällt nicht, denn es gibt Benutzer.",
+                     "Die Kundendokumentation entfällt.",
+                     "Die Schulung entfällt, weil keine Zeit war. Die Kundendokumentation folgt."):
+            self.assertEqual(self.teile(satz + "\n\n# Administratordokumentation\n\nText.\n"), [("teil.fehlt", "Kunden")], satz)
         # Only the customer documentation may be left out.
         self.assertEqual(self.teile("Die Administratordokumentation entfällt.\n\n# Kundendokumentation\n\nText.\n"),
                          [("teil.fehlt", "Admin")])

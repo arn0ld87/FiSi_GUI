@@ -228,6 +228,15 @@ TEILE = {
 }
 # Only the customer documentation may be left out, and only with a reason.
 ENTFALL_RE = re.compile(r"entfällt|entfallen|verzicht|nicht (?:erforderlich|nötig|notwendig)")
+ENTFALL_VERNEINT_RE = re.compile(r"\b(?:nicht|nie|kein\w*) (?:\w+ )?(?:entf|verzicht)|entfällt (?:\w+ )?nicht")
+GRUND_RE = re.compile(r"\b(?:weil|da|denn|ohne|kein\w*|grund|begründung)\b")
+
+
+def entfall_begruendet(absatz: str) -> bool:
+    """„Die Kundendokumentation entfällt, weil …“, but not „… darf nicht entfallen“ and not a waiver without a reason."""
+    saetze = re.split(r"(?<=[.!?;])\s+", absatz.lower())
+    return any(TEILE["Kundendokumentation"].search(s) and ENTFALL_RE.search(s) and not ENTFALL_VERNEINT_RE.search(s)
+               and GRUND_RE.search(" ".join(saetze[i:i + 2])) for i, s in enumerate(saetze))
 
 
 def check_teile(dok: Dokument) -> list[Befund]:
@@ -251,8 +260,8 @@ def check_teile(dok: Dokument) -> list[Befund]:
             gefuellt.update(o[0] for o in offen)
             offen = []
     kunde = "Kundendokumentation"
-    if kunde not in gefuellt and any(not z.code and TEILE[kunde].search(low := z.text.lower()) and ENTFALL_RE.search(low)
-                                     for z in zeilen):
+    absaetze = re.split(r"\n\s*\n", "\n".join("" if z.code or HEADING_RE.match(z.text) else z.text for z in zeilen))
+    if kunde not in gefuellt and any(entfall_begruendet(a) for a in absaetze):
         gefuellt.add(kunde)
     out = []
     for teil in TEILE:
