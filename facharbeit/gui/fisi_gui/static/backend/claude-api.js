@@ -11,6 +11,7 @@ const SETTINGS = "fisi-claude-api";
 export const FORMATS = ["openai", "anthropic"];
 const ANTHROPIC_DEFAULTS = { endpoint: "https://api.anthropic.com", model: "claude-opus-5-5" };
 const MAX_TOKENS = 32000;            // Anthropic only; OpenAI-compatible servers use their own limit
+const AKTE = "projektakte.md";
 const FILE_MAX = 400_000;            // characters of one project file put into a request
 const FLUSH_MS = 400;                // how often streamed text is handed to the page
 // Server-side fallback on refusals exists only on the Anthropic API and for these models.
@@ -247,11 +248,21 @@ export function createApiRuns({ material, fileText, history }) {
     return t.includes("$ARGUMENTS") ? t.replace("$ARGUMENTS", () => argText) : `${t}\n\nAnliegen/Datei: ${argText}`;
   };
 
-  const attach = async (name, label) => {
-    const text = await fileText(name);
-    if (text == null) return "";
-    const cut = text.length > FILE_MAX ? `${text.slice(0, FILE_MAX)}\n\n[… gekürzt: Datei länger als ${FILE_MAX} Zeichen]` : text;
-    return `\n\n===== ${label}: ${name} =====\n${cut}`;
+  /** The files that go out with the first message of a run. The note at the start button uses the same list. */
+  const attachments = async file => {
+    const wanted = [...(file ? [[file, "Datei"]] : []), ...(file !== AKTE ? [[AKTE, "Projektakte (Kontext)"]] : [])];
+    const read = await Promise.all(wanted.map(async ([name, label]) => ({ name, label, text: await fileText(name) })));
+    return read.filter(a => a.text != null).map(a => ({ ...a, cut: a.text.length > FILE_MAX }));
+  };
+  const attached = ({ name, label, text, cut }) => `\n\n===== ${label}: ${name} =====\n`
+    + (cut ? `${text.slice(0, FILE_MAX)}\n\n[… gekürzt: Datei länger als ${FILE_MAX} Zeichen]` : text);
+
+  const outgoingNote = async req => {
+    const s = aiEnabled() && getSettings();
+    if (!s) return "";
+    const parts = ["Dein Anliegen", ...(await attachments(req.file)).map(a => (a.name === AKTE ? "die Projektakte" : a.name) + (a.cut ? " (gekürzt)" : ""))];
+    const last = parts.pop();
+    return `Gesendet ${parts.length ? `werden ${parts.join(", ")} und` : "wird"} ${last} an ${where(s)}.`;
   };
 
   const startRun = async req => {
@@ -271,8 +282,7 @@ export function createApiRuns({ material, fileText, history }) {
       messages = [...before, { role: "user", content: echo }];
     } else {
       let content = await prompt(req);
-      if (req.file) content += await attach(req.file, "Datei");
-      if (req.file !== "projektakte.md") content += await attach("projektakte.md", "Projektakte (Kontext)");
+      content += (await attachments(req.file)).map(attached).join("");
       messages = [{ role: "user", content }];
     }
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
@@ -386,6 +396,7 @@ export function createApiRuns({ material, fileText, history }) {
       if (job.done) { snap.exit_code = job.exit_code; jobs.delete(id); }
       return snap;
     },
+    outgoingNote,
     cancelRun: async id => { jobs.get(id)?.controller.abort(); },
   };
 }

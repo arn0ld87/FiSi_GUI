@@ -163,6 +163,7 @@ export function createBackend() {
       clearAiSettings: claude.clearSettings,
       testAiSettings: claude.testSettings,
       prompt: runs.prompt,
+      outgoingNote: runs.outgoingNote,
       startRun: runs.startRun,
       runStatus: runs.runStatus,
       cancelRun: runs.cancelRun,

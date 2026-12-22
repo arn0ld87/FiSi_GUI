@@ -88,6 +88,7 @@
  * @property {() => Promise<string>} [exportProject]                           only with can.guide; files, progress and history as one text
  * @property {(file: File, replace?: boolean, acceptSkipped?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing; throws SkippedEntriesError if entries would be dropped and acceptSkipped is not set
  * @property {(request: Object) => Promise<string>} [prompt]                   only with can.ai
+ * @property {(request: Object) => Promise<string>} [outgoingNote]             only if the page itself sends to the AI host; which files go where, "" if AI is not set up
  * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
  * @property {(id: string, since: number) => Promise<RunSnapshot>} [runStatus]      only with can.ai
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai

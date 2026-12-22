@@ -129,6 +129,36 @@ test("Anthropic: a run streams text, sends file and Projektakte, and can be cont
   assert.equal(stored[0].messages.length, 4);
 });
 
+test("the note at the start button names what the request really holds (#149)", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://llm.example:8443/v1", key: "k", model: "m" });
+  const all = { "antrag.md": "# Antrag", "projektakte.md": "Beruf: FISI", "lang.md": "x".repeat(500_000), "leer.md": "" };
+  const cases = [
+    [all, "antrag.md", "Gesendet werden Dein Anliegen, antrag.md und die Projektakte an llm.example:8443."],
+    [{ "antrag.md": "# Antrag" }, "antrag.md", "Gesendet werden Dein Anliegen und antrag.md an llm.example:8443."],
+    [all, "projektakte.md", "Gesendet werden Dein Anliegen und die Projektakte an llm.example:8443."],
+    [all, "", "Gesendet werden Dein Anliegen und die Projektakte an llm.example:8443."],
+    [{}, "", "Gesendet wird Dein Anliegen an llm.example:8443."],
+    [{}, "weg.md", "Gesendet wird Dein Anliegen an llm.example:8443."],
+    [all, "lang.md", "Gesendet werden Dein Anliegen, lang.md (gekürzt) und die Projektakte an llm.example:8443."],
+    [all, "leer.md", "Gesendet werden Dein Anliegen, leer.md und die Projektakte an llm.example:8443."],
+  ];
+  for (const [files, file, want] of cases) {
+    const { runs } = setup(files);
+    const note = await runs.outgoingNote({ mode: "plan", file });
+    assert.equal(note, want);
+    let sent;
+    globalThis.fetch = async (url, init) => { sent = { host: new URL(url).host, text: JSON.parse(init.body).messages[0].content }; return answer("Ok."); };
+    await until(runs, await runs.startRun({ mode: "plan", file, request: "Hi" }));
+    assert.ok(note.endsWith(`an ${sent.host}.`), "the host of the request");
+    const names = [...sent.text.matchAll(/^===== (?:Datei|Projektakte \(Kontext\)): (.+) =====$/gm)].map(m => m[1]);
+    assert.deepEqual(names.map(n => (n === "projektakte.md" ? "Projektakte" : n)).filter(n => !note.includes(n)), [], "all attachments are named");
+    assert.equal(names.length, (note.match(/\.md|Projektakte/g) || []).length, "nothing else is named");
+    assert.equal(note.includes("gekürzt"), sent.text.includes("[… gekürzt"));
+  }
+  api.clearSettings();
+  assert.equal(await setup(all).runs.outgoingNote({ mode: "plan", file: "antrag.md" }), "", "nothing is sent without an endpoint");
+});
+
 test("dollar signs in the request reach the model unchanged (#147)", async () => {
   api.saveSettings({ format: "anthropic", endpoint: "https://llm.example", key: "k", model: "m" });
   const { runs } = setup();
