@@ -105,10 +105,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           components: rustfmt, clippy
+      # apt sometimes hangs here until the job times out. Only the network part is limited and retried, so a
+      # running package installation is never killed. No -qq: the log has to show where it got stuck.
       - name: Linux packages for Tauri
+        timeout-minutes: 12
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+          packages=(libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf)
+          net=(-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+          fetch() {
+            sudo timeout --kill-after=10 120 apt-get "${net[@]}" update &&
+              sudo timeout --kill-after=10 120 apt-get "${net[@]}" install -y --download-only "${packages[@]}"
+          }
+          if ! fetch; then
+            echo "::warning::Downloading the Linux packages failed or timed out, trying once more"
+            fetch
+          fi
+          sudo apt-get install -y "${packages[@]}"
       - name: Build web version (the app embeds it at compile time)
         run: python3 facharbeit/gui/build_web.py
       - name: Format
