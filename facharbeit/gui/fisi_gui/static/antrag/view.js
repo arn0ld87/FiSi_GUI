@@ -56,7 +56,7 @@ export function createAntrag(ui) {
   }
 
   // The existing application has parts the form would lose when it rewrites the file: leave it alone.
-  function viewBlocked({ blocked }) {
+  function viewBlocked({ blocked }, isOpen) {
     const { path, files, values } = blocked;
     const result = h("div", {});
     const go = h("button", { type: "button", class: "btn is-primary", text: "In einer neuen Datei weitermachen", onclick: async () => {
@@ -72,7 +72,7 @@ export function createAntrag(ui) {
       await refreshFiles();
       result.replaceChildren(notice(`Fertig: „${name}“ ist neu angelegt. Die Datei „${path}“ ist unverändert.`),
         h("p", { class: "field-hint", text: `Fehlendes holst Du aus „${path}“ von Hand nach.` }),
-        h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag().catch(e => toast(e.message)) })));
+        h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag(isOpen).catch(e => toast(e.message)) })));
     } });
     mount(h("div"), h("div", { class: "detail-inner" },
       h("p", { class: "lede", text: "Antrag geführt" }),
@@ -85,9 +85,10 @@ export function createAntrag(ui) {
       h("div", { class: "actions" }, go), result));
   }
 
-  async function viewAntrag() {
+  async function viewAntrag(isOpen) {
     const loaded = await load();
-    if (loaded.blocked) return viewBlocked(loaded);
+    if (!isOpen()) return undefined;
+    if (loaded.blocked) return viewBlocked(loaded, isOpen);
     const { path, values, limit, profile } = loaded;
     const detail = h("div", { class: "detail-inner" });
     const list = h("div");
@@ -244,5 +245,9 @@ export function createAntrag(ui) {
     check();
   }
 
-  return { viewAntrag };
+  return {
+    view: "antrag-form", label: "Antrag geführt", icon: "list", place: "material", available: Boolean(backend.can.write),
+    sub: "Projektantrag Feld für Feld, mit Erwartung der IHK und Live-Summe",
+    show: viewAntrag,
+  };
 }
