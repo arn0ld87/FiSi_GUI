@@ -47,7 +47,7 @@ Wird in jeder Phase ergänzt. Stand: Phase 6 (Abschluss), vollständig. App-Bild
 
 > Create a flat, factual process diagram in 16:9 on a white background. Six equally sized boxes from left to right, connected by arrows. Use exactly these German labels: "1 USB-Stick starten", "2 Windows installieren", "3 Treiber installieren", "4 Domäne und Einstellungen", "5 Fünf Programme installieren", "6 Kontrolle und Übergabe". Above each box, one simple line icon: USB stick, window, gear, network, program list, monitor. Below all boxes, one continuous bracket with the German text "180 Minuten Handarbeit". Colours: dark blue for lines, light grey for boxes, orange only for the bracket. Clear sans-serif font. No people, no logos, no brand names except the word "Windows", no other text.
 
-### Aufnahme A1 – Antrag prüfen: erst mit Fehlern, dann sauber (45 Sekunden)
+### Aufnahme A1 – Antrag prüfen: erst mit Fehlern, dann sauber (48 Sekunden)
 
 **Vorbereitung:** Projektordner `vorfuehrung` übernehmen, Ansicht „Antrag“ → „Antrag nachrechnen“ öffnen, `projektantrag-mit-fehlern.md` wählen. Der Ordnerwechsel wird herausgeschnitten.
 
@@ -59,7 +59,7 @@ Wird in jeder Phase ergänzt. Stand: Phase 6 (Abschluss), vollständig. App-Bild
 | 0:25–0:27 | **Schnitt:** Projektordner `projekt`, Datei `projektantrag.md` | – |
 | 0:27–0:32 | „Antrag prüfen“ | „Jetzt der korrigierte Antrag.“ |
 | 0:32–0:40 | zur Tabelle mit den Phasen scrollen | „Kein Befund mehr, genau 40 Stunden. Auch Abgrenzung, Alternativen und Wirtschaftlichkeit sind im Antrag erwähnt.“ |
-| 0:40–0:45 | stehen lassen | „Ob der Inhalt überzeugt, muss ich trotzdem selbst prüfen. Alle Daten im Beispiel sind frei erfunden.“ |
+| 0:40–0:48 | stehen lassen | „Ob der Inhalt überzeugt, muss ich trotzdem selbst prüfen. Alle Daten im Beispiel sind frei erfunden.“ |
 
 ## Phase 3: Genehmigung
 
@@ -217,7 +217,7 @@ Wird in jeder Phase ergänzt. Stand: Phase 6 (Abschluss), vollständig. App-Bild
 
 ### Aufnahme A4 – Vom Test zur fertigen Dokumentation (55 Sekunden)
 
-**Vorbereitung:** Datei `projektdokumentation.md` ist ausgewählt, die Vorschau steht bei Kapitel 6.2.
+**Vorbereitung:** `pdf/projektdokumentation.pdf` ist bei Tabelle 14 offen, dort sind die Tabellen besser lesbar als in der Vorschau der App. Ab 0:32 zu FISI-GUI wechseln.
 
 | Zeit | Klick | Gesprochener Text |
 |---|---|---|
@@ -258,7 +258,7 @@ Wird in jeder Phase ergänzt. Stand: Phase 6 (Abschluss), vollständig. App-Bild
 
 ### Aufnahme A5 – Vom fertigen Text zur Abgabe (50 Sekunden)
 
-**Vorbereitung:** Datei `projektdokumentation.md` ist ausgewählt, die Vorschau steht bei Kapitel 8.1. Das fertige PDF ist in einem zweiten Fenster offen.
+**Vorbereitung:** `pdf/projektdokumentation.pdf` ist bei Tabelle 18 offen. Ab 0:20 zu FISI-GUI wechseln, ab 0:30 zurück zum PDF.
 
 | Zeit | Klick | Gesprochener Text |
 |---|---|---|
