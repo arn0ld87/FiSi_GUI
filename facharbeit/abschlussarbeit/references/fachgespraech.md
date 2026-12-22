@@ -5,9 +5,23 @@ Rahmendaten (Dauer, Verhältnis zur Präsentation) stehen in `ihk-anforderungen.
 ## Ablauf der Simulation
 
 1. Einstieg: offene Frage zum Projekt.
-2. 8–12 Hauptfragen (Nachfragen zählen nicht mit), gemischt aus den Kategorien unten, Schwerpunkt auf dem eigenen Projekt; mindestens je eine wirtschaftliche und eine Sicherheits-/Datenschutzfrage. Eigene Vorbereitung des Prüflings: `templates/fachgespraech-fragenkatalog.md`.
+2. 6–8 Hauptfragen (Nachfragen zählen nicht mit; mehr passen nicht in die Zeit), gemischt aus den Kategorien unten, Schwerpunkt auf dem eigenen Projekt; mindestens je eine wirtschaftliche und eine Sicherheits-/Datenschutzfrage. Eigene Vorbereitung des Prüflings: `templates/fachgespraech-fragenkatalog.md`.
 3. Eine Frage pro Nachricht. Nach jeder Antwort höchstens ein Satz Kurz-Feedback ohne die Lösung zu verraten; bei schwacher Antwort eine vertiefende Nachfrage („Warum?“, „Was passiert, wenn …?“, „Wie haben Sie das geprüft?“). Die richtige Antwort erst in der Auswertung.
 4. Ende auf Wunsch oder nach den geplanten Fragen: Auswertung.
+
+## Woher die Fragen kommen
+
+Mindestens zwei Drittel der Hauptfragen hängen an einer Stelle der Grundlage und nennen sie (Kapitel, Zahl, Gerät). Ergiebig sind, in dieser Reihenfolge:
+
+1. Widersprüche: Fazit gegen Testergebnis, Zahl im Text gegen Tabelle, Antrag gegen Dokumentation.
+2. Entscheidungen ohne Grund: Gewicht, Schwellwert oder Produkt, das einfach dasteht.
+3. Tests mit Lücke: Anforderung ohne Test, nur Gutfall, Ergebnis ohne Nachweis.
+4. Grenzen, die der Prüfling selbst nennt: Was folgt daraus für den Betrieb?
+5. Fachbegriffe, auf denen eine Entscheidung ruht.
+
+Fragen aus den Kategorien unten füllen auf, was die Grundlage nicht hergibt.
+
+**Nachbohren in drei Stufen,** höchstens zwei Nachfragen je Hauptfrage, jede an den Worten der letzten Antwort: (1) der Grund („Was heißt ‚besser‘ hier genau?“), (2) der Fehlerfall oder die Grenze („Und wenn dieser Server ausfällt?“), (3) die Grundlage dahinter („Wie merkt der Client das?“). Kommt nichts mehr, freundlich weitergehen; ein echter Ausschuss verbeißt sich nicht.
 
 ## Kategorien und Musterfragen
 
