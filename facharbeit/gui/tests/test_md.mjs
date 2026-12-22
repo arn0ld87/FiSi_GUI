@@ -69,6 +69,27 @@ test("bracketed TODO markers use the same highlighting as OFFEN", () => {
   assert.ok(!md("[[TODOS]]").includes("<mark"));
 });
 
+test("indented lists nest instead of being flattened", () => {
+  assert.equal(md("1. Titel\n2. Ergebnisoffenheit:\n   - In 4.1\n   - Unter dem Zeitplan\n3. Pilotgruppe"),
+    "<ol><li>Titel</li><li>Ergebnisoffenheit:<ul><li>In 4.1</li><li>Unter dem Zeitplan</li></ul></li><li>Pilotgruppe</li></ol>");
+  assert.equal(md("- a\n  1. b\n  2. c\n- d"), "<ul><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ul>");
+  assert.equal(md("- a\n\t- b\n\t\t- c\n- d"), "<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>");
+  assert.equal(md("- a\n    - b\n  - c\n- d"), "<ul><li>a<ul><li>b</li><li>c</li></ul></li><li>d</li></ul>");
+  assert.equal(md("1. <b>\n   - <img src=x> **f**"),
+    "<ol><li>&lt;b&gt;<ul><li>&lt;img src=x&gt; <strong>f</strong></li></ul></li></ol>");
+  assert.equal(md("- [ ] a\n  - [x] b"),
+    '<ul><li class="task"><input type="checkbox" disabled> a<ul><li class="task"><input type="checkbox" disabled checked> b</li></ul></li></ul>');
+});
+
+test("flat lists and task lists stay flat", () => {
+  assert.equal(md("1. a\n2. b\n3. c"), "<ol><li>a</li><li>b</li><li>c</li></ol>");
+  assert.equal(md("  - a\n  - b"), "<ul><li>a</li><li>b</li></ul>");
+  assert.equal(md("- a\n - b\n- c"), "<ul><li>a</li><li>b</li><li>c</li></ul>");
+  assert.equal(md("  - a\n- b"), "<ul><li>a</li><li>b</li></ul>");
+  assert.equal(md("- [ ] a\n- [x] b"),
+    '<ul><li class="task"><input type="checkbox" disabled> a</li><li class="task"><input type="checkbox" disabled checked> b</li></ul>');
+});
+
 test("normal formatting", () => {
   assert.equal(md("**fett** und *kursiv*"), "<p><strong>fett</strong> und <em>kursiv</em></p>");
   assert.equal(md("# T"), "<h2>T</h2>");

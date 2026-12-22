@@ -33,6 +33,31 @@ function inline(s, depth = 0) {
 
 const BLOCK_START = /^(#{1,4}\s|```|\s*\||\s*([-*]|\d+\.)\s|>)/;
 
+const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
+const indent = line => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
+
+// Renders the list starting at line i and returns [html, next line]. Items indented by two or more columns
+// become a list inside the item above; an item indented less than min belongs to the enclosing list.
+function list(lines, i, min) {
+  const base = indent(lines[i]);
+  const tag = /^\s*\d+\./.test(lines[i]) ? "ol" : "ul";
+  let html = "";
+  while (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= min) {
+    const item = lines[i++].replace(LIST_ITEM, "");
+    const box = item.match(/^\[([ xX])\]\s+(.*)$/);
+    html += box
+      ? `<li class="task"><input type="checkbox" disabled${box[1] === " " ? "" : " checked"}> ${inline(box[2])}`
+      : `<li>${inline(item)}`;
+    if (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= base + 2) {
+      const [nested, next] = list(lines, i, base + 2);
+      html += nested;
+      i = next;
+    }
+    html += "</li>";
+  }
+  return [`<${tag}>${html}</${tag}>`, i];
+}
+
 export function renderMarkdown(src) {
   const lines = String(src).replace(/\r/g, "").split("\n");
   const out = [];
@@ -66,17 +91,10 @@ export function renderMarkdown(src) {
       out.push(html + "</tbody></table></div>");
       continue;
     }
-    if (/^\s*([-*]|\d+\.)\s+/.test(line)) {
-      const ordered = /^\s*\d+\./.test(line);
-      const items = [];
-      while (i < lines.length && /^\s*([-*]|\d+\.)\s+/.test(lines[i])) {
-        const item = lines[i++].replace(/^\s*([-*]|\d+\.)\s+/, "");
-        const box = item.match(/^\[([ xX])\]\s+(.*)$/);
-        items.push(box
-          ? `<li class="task"><input type="checkbox" disabled${box[1] === " " ? "" : " checked"}> ${inline(box[2])}</li>`
-          : `<li>${inline(item)}</li>`);
-      }
-      out.push(`<${ordered ? "ol" : "ul"}>${items.join("")}</${ordered ? "ol" : "ul"}>`);
+    if (LIST_ITEM.test(line)) {
+      const [html, next] = list(lines, i, 0);
+      out.push(html);
+      i = next;
       continue;
     }
     if (/^>\s?/.test(line)) {
