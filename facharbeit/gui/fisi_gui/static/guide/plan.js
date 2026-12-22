@@ -173,7 +173,8 @@ function steps(key, ctx) {
     const t = open[0];
     return { id: `aufgaben:${r}`, titel: t ? `${t.abschnitt}: ${t.titel}` : "Gefundene Aufgaben erledigen",
       warum: t ? `${t.grund}${open.length > 1 ? ` Danach warten noch ${open.length - 1} weitere Aufgaben.` : ""}` : "",
-      knopf: "Aufgabe ansehen", ziel: { art: "aufgabe", id: t?.id }, fertig: !t };
+      knopf: "Aufgabe ansehen", ziel: { art: "aufgabe", id: t?.id },
+      fertig: Boolean(progress.laeufe[r]) && !t };   // without a check nothing has been looked for yet
   };
   const list = (phase, titel) => {
     const items = guide.checklisten[phase];
