@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - „Dokument prüfen“ vergleicht Deine Seitengrenzen nur mit dem Textteil, also den nummerierten Hauptkapiteln, und zeigt dessen Umfang an. Bisher zählten Anlagen, Verzeichnisse sowie Kunden- und Administratordokumentation mit, sodass eine passende Arbeit als zu lang galt.
 
+- PDF-Export: Eine Beschriftung wie „Tabelle 16: Gefundene Fehler“ steht jetzt immer auf der Seite, auf der ihre Tabelle beginnt. Bisher konnte sie allein am Seitenende stehen bleiben. Die Seitenzahl kann sich dadurch leicht ändern.
+
 - Die PDF-Prüfung meldet offene Platzhalter wie `[[QUELLE: …]]` auch dann, wenn ein Seitenumbruch mitten hindurchgeht oder das Schlüsselwort am Zeilenende getrennt ist („QUEL-LE“). Bisher blieben sie unerwähnt und konnten so in die Abgabe geraten.
 
 - „Dokument prüfen“ meldet keinen Nummerierungssprung mehr, wenn Kunden- und Administratordokumentation wieder bei 1 beginnen. Bisher standen dafür Aufgaben im Fahrplan, die sich nicht erledigen ließen.
