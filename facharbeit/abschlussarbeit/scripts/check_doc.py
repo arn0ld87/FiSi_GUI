@@ -231,21 +231,19 @@ SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefer
            "Eigenleistung und Vorgabenkonformität prüft das Review.")
 
 
-def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None) -> tuple[list[Befund], dict]:
-    """Alle Befunde und die Kennzahlen (Wörter, geschätzte Seiten, Perspektive) eines Dokuments."""
-    befunde: list[Befund] = []
+def _befund(regel: str, zeile: int | None, befund: str, gewicht: str = "hinweis", **daten) -> Befund:
+    return Befund(regel, befund, zeile=zeile, gewicht=gewicht, daten=daten)
 
-    def add(regel: str, zeile: int | None, befund: str, gewicht: str = "hinweis", **daten) -> None:
-        befunde.append(Befund(regel, befund, zeile=zeile, gewicht=gewicht, daten=daten))
 
-    rows = [(z.nr, z.text) for z in dok.zeilen]
-    prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
-
-    # Platzhalter (auch in Code relevant)
+def regel_platzhalter(dok: Dokument, prose: list[tuple[int, str]]):
+    """Offene Platzhalter (auch in Code relevant)."""
     for p in dok.platzhalter:
-        add("platzhalter.offen", p.zeile, f"[[{p.typ}]] {p.text[:100]}".rstrip(), "strict", typ=p.typ)
+        yield _befund("platzhalter.offen", p.zeile, f"[[{p.typ}]] {p.text[:100]}".rstrip(), "strict", typ=p.typ)
 
-    # Geheimnisse und öffentliche IPs
+
+def regel_geheimnisse(dok: Dokument, prose: list[tuple[int, str]]):
+    """Geheimnisse und öffentliche IPs."""
+    rows = [(z.nr, z.text) for z in dok.zeilen]
     geheim: list[tuple[int, str, str]] = []
     for n, l in rows:
         for pat, regel, hint in SECRET_PATTERNS:
@@ -272,9 +270,11 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
                 if len(wert) >= 4 and not ist_verweis(wert.split()[0]) and not any(g[0] == n for g in geheim):
                     geheim.append((n, "geheimnis.tabellenspalte", "Mögliches Passwort in einer Tabellenspalte"))
     for n, regel, hint in sorted(geheim, key=lambda g: g[0]):
-        add(regel, n, hint, "strict")
+        yield _befund(regel, n, hint, "strict")
 
-    # Ergebnisbehauptungen ohne Belegverweis (Heuristik)
+
+def regel_belege(dok: Dokument, prose: list[tuple[int, str]]):
+    """Ergebnisbehauptungen ohne Belegverweis (Heuristik)."""
     evidence_ref = re.compile(r"\[\[|Abb\.|Abbildung|Tabelle|Tab\.|Anlage|Anhang|Testprotokoll|\bT\d{2}\b|\(\w[^)]{0,300}\d{4}\)")
     for n, l in prose:
         if l.lstrip().startswith(("|", "#", "!")) or evidence_ref.search(l):
@@ -282,15 +282,17 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
         # „\d\s*%“ genügt: Ob die Zahl Dezimalstellen hat, ändert nichts (und „\d+(…)?“ war bei langen Ziffernfolgen quadratisch).
         if re.search(r"\d\s*(%|prozent)", l, re.I) and \
                 re.search(r"reduziert|gesenkt|gesteigert|verbessert|stieg|sank|erhöht|verringert|beschleunigt", l, re.I):
-            add("beleg.kennzahl", n, "Kennzahl/Verbesserung ohne Verweis auf Messung oder Quelle")
+            yield _befund("beleg.kennzahl", n, "Kennzahl/Verbesserung ohne Verweis auf Messung oder Quelle")
         if re.search(r"[„\"][^“\"]{15,}[“\"]\s*,?\s*(so|sagte|erklärte|laut)\b", l):
-            add("beleg.zitat", n, "Wörtliche Aussage einer Person ohne Beleg (Protokoll, E-Mail)")
+            yield _befund("beleg.zitat", n, "Wörtliche Aussage einer Person ohne Beleg (Protokoll, E-Mail)")
         if re.search(r"\blaut (gartner|studie|umfrage|statistik)", l, re.I):
-            add("beleg.quellenbehauptung", n, "Quellenbehauptung ohne Quellenangabe")
+            yield _befund("beleg.quellenbehauptung", n, "Quellenbehauptung ohne Quellenangabe")
 
-    # Absätze ohne prüfbaren Beleg: Kandidaten für „Was ist die Aussage, was der Beleg?“
-    # (Vorgehen in references/schreibstil.md). Hinweis, kein Urteil: Definitionen und
-    # Überleitungen dürfen ohne Beleg stehen.
+
+def regel_absaetze(dok: Dokument, prose: list[tuple[int, str]]):
+    """Absätze ohne prüfbaren Beleg: Kandidaten für „Was ist die Aussage, was der Beleg?“
+    (Vorgehen in references/schreibstil.md). Hinweis, kein Urteil: Definitionen und
+    Überleitungen dürfen ohne Beleg stehen."""
     beleg = re.compile(r"\d|`|\[\[|\b(Abb\.|Abbildung|Tab\.|Tabelle|Anlage|Anhang|Testprotokoll|Protokoll)\b")
     block: list[tuple[int, str]] = []
     for n, l in prose + [(0, "")]:
@@ -301,13 +303,20 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
             absatz = " ".join(x.strip() for _, x in block)
             woerter = len(absatz.split())
             if woerter >= MIN_WOERTER_ABSATZ and not beleg.search(absatz):
-                add("beleg.absatz", block[0][0], f"{woerter} Wörter – „{absatz[:80]}…“", woerter=woerter)
+                yield _befund("beleg.absatz", block[0][0], f"{woerter} Wörter – „{absatz[:80]}…“", woerter=woerter)
         block = []
 
-    befunde += check_tables(dok)
-    befunde += check_kopf(dok)
 
-    # Überschriften
+def regel_tabellen(dok: Dokument, prose: list[tuple[int, str]]):
+    yield from check_tables(dok)
+
+
+def regel_kopf(dok: Dokument, prose: list[tuple[int, str]]):
+    yield from check_kopf(dok)
+
+
+def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
+    """Überschriften: Nummerierung, Sprünge, einzelne Unterkapitel."""
     headings = [(n, len(m.group(1)), m.group(2).strip()) for n, l in prose if (m := re.match(r"^(#{1,6})\s+(.*)$", l))]
     numbered = []
     for n, lvl, title in headings:
@@ -315,7 +324,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
         if mm:
             numbered.append((n, [int(x) for x in mm.group(1).split(".")], title))
         elif lvl > 1 and title.lower().strip(" :") not in UNNUMBERED_OK and numbered:
-            add("gliederung.unnummeriert", n, f"Unnummerierte Überschrift: '{title[:60]}'")
+            yield _befund("gliederung.unnummeriert", n, f"Unnummerierte Überschrift: '{title[:60]}'")
     prev = None
     for n, nums, title in numbered:
         if prev is not None:
@@ -324,17 +333,19 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
                 if nums[:depth] == prev[:depth] and len(nums) == depth + 1 and nums[depth] == prev[depth] + 1:
                     ok = True
             if not ok:
-                add("gliederung.sprung", n, f"Nummerierungssprung: {'.'.join(map(str, prev))} → {'.'.join(map(str, nums))}")
+                yield _befund("gliederung.sprung", n, f"Nummerierungssprung: {'.'.join(map(str, prev))} → {'.'.join(map(str, nums))}")
         elif nums != [1] and nums[-1] != 1:
-            add("gliederung.beginn", n, f"Gliederung beginnt bei {'.'.join(map(str, nums))} – Auszug? Sonst Nummerierung prüfen")
+            yield _befund("gliederung.beginn", n, f"Gliederung beginnt bei {'.'.join(map(str, nums))} – Auszug? Sonst Nummerierung prüfen")
         prev = nums
     parents = Counter(tuple(nums[:-1]) for _, nums, _ in numbered if len(nums) > 1)
     for parent, cnt in parents.items():
         if cnt == 1:
-            add("gliederung.einzelnes_unterkapitel", None,
-                f"Kapitel {'.'.join(map(str, parent))} hat nur ein Unterkapitel (Gliederungsregel: mind. zwei)")
+            yield _befund("gliederung.einzelnes_unterkapitel", None,
+                          f"Kapitel {'.'.join(map(str, parent))} hat nur ein Unterkapitel (Gliederungsregel: mind. zwei)")
 
-    # Abbildungen und Tabellen
+
+def regel_abbildungen_tabellen(dok: Dokument, prose: list[tuple[int, str]]):
+    """Abbildungen und Tabellen: Beschriftungen und Verweise."""
     figures: set[int] = set()
     for n, l in prose:
         for alt in bild_alts(l):
@@ -342,7 +353,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
             if m:
                 figures.add(int(m.group(1)))
             else:
-                add("abbildung.ohne_beschriftung", n, "Bild ohne Beschriftung 'Abb. N: …'")
+                yield _befund("abbildung.ohne_beschriftung", n, "Bild ohne Beschriftung 'Abb. N: …'")
         for m in re.finditer(r"^\s*(?:\*\*)?Abb(?:\.|ildung)\s*(\d+)\s*:", l):
             figures.add(int(m.group(1)))
     tables_cap = {int(m.group(1)) for _, l in prose if (m := re.match(r"^\s*(?::\s*|\*\*)?Tab(?:\.|elle)\s*(\d+)\s*:", l))}
@@ -354,31 +365,45 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     refs_fig = {int(x) for _, l in prose for x in re.findall(r"(?:Abb\.|Abbildung)\s*(\d+)(?!\s*:)", l)}
     refs_tab = {int(x) for _, l in prose for x in re.findall(r"(?:Tab\.|Tabelle)\s*(\d+)(?!\s*:)", l)}
     for f in sorted(refs_fig - figures):
-        add("abbildung.verweis_ohne_ziel", None, f"Verweis auf Abb. {f}, aber keine Abbildung mit dieser Nummer")
+        yield _befund("abbildung.verweis_ohne_ziel", None, f"Verweis auf Abb. {f}, aber keine Abbildung mit dieser Nummer")
     for f in sorted(figures - refs_fig):
-        add("abbildung.unreferenziert", None, f"Abb. {f} wird im Text nicht referenziert")
+        yield _befund("abbildung.unreferenziert", None, f"Abb. {f} wird im Text nicht referenziert")
     for t in sorted(refs_tab - tables_cap):
-        add("tabelle.verweis_ohne_ziel", None, f"Verweis auf Tabelle {t}, aber keine Tabelle mit dieser Beschriftung")
+        yield _befund("tabelle.verweis_ohne_ziel", None, f"Verweis auf Tabelle {t}, aber keine Tabelle mit dieser Beschriftung")
     if tbl_count > len(tables_cap):
-        add("tabelle.ohne_beschriftung", None,
-            f"{tbl_count} Tabellen, aber nur {len(tables_cap)} mit Beschriftung 'Tabelle N: …' (bei IHK-Doku empfohlen)")
+        yield _befund("tabelle.ohne_beschriftung", None,
+                      f"{tbl_count} Tabellen, aber nur {len(tables_cap)} mit Beschriftung 'Tabelle N: …' (bei IHK-Doku empfohlen)")
 
-    # Floskeln
+
+def regel_floskeln(dok: Dokument, prose: list[tuple[int, str]]):
     for n, l in prose:
         low = l.lower()
         for pat, hint in PHRASES:
             if (m := re.search(pat, low)):
-                add("floskel.treffer", n, f"„{m.group(0)}“ – {hint}", treffer=m.group(0))
+                yield _befund("floskel.treffer", n, f"„{m.group(0)}“ – {hint}", treffer=m.group(0))
 
-    # Umfang und Perspektive
+
+REGELN = [regel_platzhalter, regel_geheimnisse, regel_belege, regel_absaetze, regel_tabellen, regel_kopf,
+          regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
+
+
+def regel_umfang(pages: float, min_pages: float | None, max_pages: float | None):
+    """Umfang gegen die Grenzen; die Grenzen gehören nicht zum Dokument, daher nicht in REGELN."""
+    if max_pages and pages > max_pages:
+        yield _befund("umfang.ueber", None, f"Geschätzt {pages} Seiten > Limit {max_pages} (Schätzung, im exportierten PDF prüfen)")
+    if min_pages and pages < min_pages:
+        yield _befund("umfang.unter", None,
+                      f"Geschätzt {pages} Seiten, unter dem Mindestumfang {min_pages} (Schätzung, im exportierten PDF prüfen)")
+
+
+def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None) -> tuple[list[Befund], dict]:
+    """Alle Befunde und die Kennzahlen (Wörter, geschätzte Seiten, Perspektive) eines Dokuments."""
+    prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
+    befunde = [b for regel in REGELN for b in regel(dok, prose)]
     body_text = "\n".join(l for _, l in prose)
     words = len(re.findall(r"\b\w+\b", re.sub(r"[#|*_`>\-]", " ", body_text)))
     pages = round(words / WORDS_PER_PAGE, 1)
-    if max_pages and pages > max_pages:
-        add("umfang.ueber", None, f"Geschätzt {pages} Seiten > Limit {max_pages} (Schätzung, im exportierten PDF prüfen)")
-    if min_pages and pages < min_pages:
-        add("umfang.unter", None,
-            f"Geschätzt {pages} Seiten, unter dem Mindestumfang {min_pages} (Schätzung, im exportierten PDF prüfen)")
+    befunde += regel_umfang(pages, min_pages, max_pages)
     ich = len(re.findall(r"\b(ich|mir|mich|meine?[nmrs]?)\b", body_text, re.I))
     neutral = len(re.findall(r"\b(der prüfling|der auszubildende|die auszubildende|der umschüler|die umschülerin|der autor)\b", body_text, re.I))
     return befunde, {"woerter": words, "seiten_geschaetzt": pages, "perspektive": {"ich_form": ich, "neutral": neutral}}
