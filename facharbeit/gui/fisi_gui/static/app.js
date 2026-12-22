@@ -350,6 +350,7 @@ function renderScriptResult(r, ctx) {
     out.append(resultHead("none", "Nichts geprüft", why));
   } else if (r.exit_code === 0) {
     out.append(resultHead("ok", r.action === "export" ? "Export geschrieben" : "Gerechnet", r.action === "export" ? r.meaning : ""));
+    if (r.warning) out.append(notice(r.warning.text, { error: true, sub: r.warning.sub }));
     if (r.stdout.trim()) {
       out.append(r.action === "export" ? h("pre", { class: "code", text: r.stdout.trim() })
         : mdEl(r.stdout));

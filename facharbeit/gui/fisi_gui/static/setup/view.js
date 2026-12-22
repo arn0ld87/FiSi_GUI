@@ -37,10 +37,21 @@ export function createSetup({ backend, state, mount, reloadProject, renderChrome
       } finally { submit.disabled = false; }
     });
     const found = { claude: Boolean(info.claude), ...info.tools };
-    const env = h("div", { class: "env" }, TOOLS.map(([key, name, what]) =>
-      h("div", { class: "env-row", dataset: { found: String(found[key]) } }, icon(found[key] ? "check" : "none"),
+    const row = ([key, name, what], status = found[key] ? "Gefunden." : "Nicht gefunden.", mark = found[key] ? "check" : "none", reason = "") =>
+      h("div", { class: "env-row", dataset: { found: String(mark === "check") } }, icon(mark),
         h("span", { class: "env-name", text: name }),
-        h("span", { class: "env-what", text: `${found[key] ? "Gefunden." : "Nicht gefunden."} ${what}` }))));
+        h("span", { class: "env-what", text: `${status} ${what} ${reason}`.trim() }));
+    const rows = new Map(TOOLS.map(tool => [tool[0], row(tool)]));
+    const env = h("div", { class: "env" }, [...rows.values()]);
+    if (found.mmdc && backend.checkMmdc) {
+      // Installed is not enough: mermaid-cli needs a browser of its own. Tried here, not at app start.
+      const tool = TOOLS.find(([key]) => key === "mmdc");
+      const show = (status, mark, reason) => { const next = row(tool, status, mark, reason); rows.get("mmdc").replaceWith(next); rows.set("mmdc", next); };
+      show("Gefunden, Probe-Diagramm läuft …", "none");
+      backend.checkMmdc().catch(e => ({ ok: null, reason: `Probe nicht möglich: ${e.message}` })).then(({ ok, reason }) =>
+        ok ? show("Gefunden und funktioniert.", "check")
+          : show(ok === null ? "Gefunden." : "Gefunden, funktioniert aber nicht.", ok === null ? "none" : "alert", reason));
+    }
     const { berufe: profiles, kammern } = profileBlocks(info.profiles);
     mount(null, h("div", { class: "detail-inner" },
       h("h2", { text: "Einrichtung" }),

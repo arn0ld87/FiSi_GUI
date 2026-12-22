@@ -99,6 +99,11 @@ _FILE = {"antrag_pdf": ("ANTRAG_PDF", ".pdf"), "nachweis_pdf": ("NACHWEIS_PDF", 
          "reference_docx": ("REFERENCE_DOCX", ".docx")}
 
 
+def diagram_reason(stderr: str) -> str:
+    """Why assets/mermaid.lua could not draw a diagram, and what helps: its "Grund:" and "Abhilfe:" lines."""
+    return " ".join(line for line in stderr.splitlines() if line.startswith(("Grund: ", "Abhilfe: ")))
+
+
 @dataclass
 class ScriptResult:
     action: str
@@ -118,10 +123,22 @@ class ScriptResult:
             return None
         return data if isinstance(data, dict) else None
 
+    def warning(self) -> dict | None:
+        """An export that was written, but with Mermaid source where diagrams belong."""
+        if self.action != "export" or self.exit_code != 0:
+            return None
+        n = len(re.findall(r"^Mermaid-Diagramm \d+ ließ sich nicht rendern", self.stderr, re.M))
+        if n:
+            return {"text": f"{'1 Diagramm fehlt' if n == 1 else f'{n} Diagramme fehlen'} im Export; "
+                            "dort steht nur der Mermaid-Code.", "sub": diagram_reason(self.stderr)}
+        missing = re.search(r"^Hinweis: (Mermaid-Blöcke gefunden, .*)", self.stderr, re.M)
+        return {"text": "Die Diagramme fehlen im Export; dort steht nur der Mermaid-Code.",
+                "sub": missing[1]} if missing else None
+
     def as_dict(self) -> dict:
         meaning = EXIT_MEANING.get(self.action, {}).get(self.exit_code, "Unerwarteter Exit-Code.")
         return {"action": self.action, "cmd": self.cmd, "env": self.env, "exit_code": self.exit_code,
-                "meaning": meaning, "not_checked": NOT_CHECKED.get(self.action, ""),
+                "meaning": meaning, "warning": self.warning(), "not_checked": NOT_CHECKED.get(self.action, ""),
                 "stdout": self.stdout, "stderr": self.stderr, "report": self.report()}
 
 
@@ -313,7 +330,9 @@ def script_summary(result: ScriptResult) -> str:
             return "kein Befund"
         n = "1 Befund" if len(befunde) == 1 else f"{len(befunde)} Befunde"
         return n + (f", davon {zaehlt} {'zählt' if zaehlt == 1 else 'zählen'} immer" if zaehlt else "")
-    return EXIT_MEANING.get(result.action, {}).get(result.exit_code, f"Exit {result.exit_code}").split(".")[0]
+    kurz = EXIT_MEANING.get(result.action, {}).get(result.exit_code, f"Exit {result.exit_code}").split(".")[0]
+    warning = result.warning()
+    return f"{kurz}, aber: {warning['text'].split(' im Export')[0]}" if warning else kurz
 
 
 def history_entry(result: ScriptResult, params: dict) -> dict:

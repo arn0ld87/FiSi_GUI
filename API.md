@@ -22,6 +22,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/library/doc` | `kind`, `name` | Inhalt eines Bibliotheksdokuments |
 | `/api/guide` | – | Checklisten und Fristen des Skills für den Fahrplan (wie `guide.json` der Web-Version) |
 | `/api/progress` | – | `{"progress": <Fortschritt>\|null}` aus `.fisi-verlauf/fortschritt.json` |
+| `/api/tools/mmdc` | – | `{"ok": bool\|null, "reason": "<Grund und Abhilfe>"}`; zeichnet ein Probe-Diagramm mit mermaid-cli (startet einen Browser, dauert Sekunden). `null`: nicht ausprobiert, weil ein Programm fehlt |
 | `/api/history` | – | `{"entries": [<Kurzfassung>, …]}` |
 | `/api/history/<id>` | – | Vollständiger Verlaufseintrag |
 | `/api/claude/status` | – | `{"connected": bool, "via"?, "reason"?, "expires"?}` aus `claude auth status`, ohne kostenpflichtige Anfrage. Zählt nur der gespeicherte claude.ai-Login oder `ANTHROPIC_API_KEY`, weil Läufe keine Einstellungsdateien lesen (weder global noch im Projektordner) |

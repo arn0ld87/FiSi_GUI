@@ -26,8 +26,9 @@ from . import history
 
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
-                     build_script_env, history_entry, profiles, resolve_in, script_summary, skill_version)
+                     build_script_env, diagram_reason, history_entry, profiles, resolve_in, script_summary, skill_version)
 
+MMDC_TIMEOUT = 60      # seconds; mermaid-cli starts a browser for the smallest diagram
 SCRIPT_TIMEOUT = 300  # seconds; pandoc/typst can be slow
 JOB_TIMEOUT = 3600    # seconds; a full review takes minutes, not hours
 JOB_EVENTS_MAX = 5000  # events kept per run
@@ -77,6 +78,52 @@ def tools() -> dict[str, bool]:
             "pdftotext": bool(shutil.which("pdftotext")),
             "pdfinfo": bool(shutil.which("pdfinfo")),
             "mmdc": bool(os.environ.get("MMDC") or shutil.which("mmdc"))}
+
+
+def check_mmdc(skill_dir: Path) -> dict:
+    """Draw one small diagram the way export.sh does: mermaid-cli on the PATH may lack its browser.
+
+    Starts a browser, so only on demand and never as part of tools(). ok is None if nothing could be tried.
+    """
+    found = tools()
+    missing = [name for key, name in (("mmdc", "mermaid-cli"), ("pandoc", "pandoc")) if not found[key]]
+    if missing:
+        return {"ok": None, "reason": f"Nicht ausprobiert, es fehlt: {', '.join(missing)}."}
+    with tempfile.TemporaryDirectory(prefix="fisi-mmdc-") as tmp:
+        env = {**os.environ, "MMDC": os.environ.get("MMDC") or shutil.which("mmdc") or "", "MERMAID_DIR": tmp,
+               "MERMAID_FORMAT": "svg"}
+        proc = subprocess.Popen(["pandoc", "--from=markdown", "--to=native",
+                                 f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"],
+                                cwd=tmp, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                                start_new_session=True)
+        try:
+            _, stderr = proc.communicate("```mermaid\nflowchart LR\n  A --> B\n```\n", timeout=MMDC_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            # The whole group: pandoc alone would leave mmdc behind. SIGTERM first, on which mmdc closes its browser.
+            signal_group(proc, "SIGTERM")
+            try:
+                proc.communicate(timeout=KILL_GRACE)
+            except subprocess.TimeoutExpired:
+                signal_group(proc, "SIGKILL")
+                proc.wait()   # not communicate(): a detached browser could hold the pipes open
+            return {"ok": False, "reason": f"mermaid-cli antwortet nicht (Abbruch nach {MMDC_TIMEOUT} s)."}
+    if proc.returncode == 0 and "ließ sich nicht rendern" not in stderr:
+        return {"ok": True, "reason": ""}
+    return {"ok": False, "reason": diagram_reason(stderr) or stderr.strip()[:500]}
+
+
+def signal_group(proc: subprocess.Popen, name: str) -> None:
+    """Signal a process started with start_new_session=True together with everything it started."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, getattr(signal, name))
+        elif name == "SIGTERM":
+            proc.terminate()
+        else:
+            proc.kill()
+    except OSError:
+        pass  # already gone
 
 
 # --------------------------------------------------------------------------- library
@@ -539,15 +586,7 @@ class Job:
             self._kill()
 
     def _signal(self, name: str) -> None:
-        try:
-            if hasattr(os, "killpg"):
-                os.killpg(self._proc.pid, getattr(signal, name))
-            elif name == "SIGTERM":
-                self._proc.terminate()
-            else:
-                self._proc.kill()
-        except OSError:
-            pass  # already gone
+        signal_group(self._proc, name)
 
     def _kill(self) -> None:
         """Ask the whole process group to stop, then insist."""

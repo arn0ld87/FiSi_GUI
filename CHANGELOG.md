@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Export (lokale Version und Desktop-App): Ließ sich ein Mermaid-Diagramm nicht zeichnen, steht das jetzt sichtbar im Ergebnis und im Verlauf, mit Grund und Abhilfe. Bisher hieß es nur „Export erstellt“, und im PDF stand Mermaid-Code. „Einrichtung“ probiert mermaid-cli beim Öffnen aus und unterscheidet „Gefunden und funktioniert“ von „Gefunden, funktioniert aber nicht“.
+
 - „Dokument prüfen“ vergleicht Deine Seitengrenzen nur mit dem Textteil, also den nummerierten Hauptkapiteln, und zeigt dessen Umfang an. Bisher zählten Anlagen, Verzeichnisse sowie Kunden- und Administratordokumentation mit, sodass eine passende Arbeit als zu lang galt.
 
 - PDF-Export: Eine Beschriftung wie „Tabelle 16: Gefundene Fehler“ steht jetzt immer auf der Seite, auf der ihre Tabelle beginnt. Bisher konnte sie allein am Seitenende stehen bleiben. Die Seitenzahl kann sich dadurch leicht ändern.
