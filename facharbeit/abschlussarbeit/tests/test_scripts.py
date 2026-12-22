@@ -870,6 +870,75 @@ class AuditBefunde(unittest.TestCase):
         self.assertTrue(any("„Analyse“ nennt 4 h, die Teilaufgaben ergeben 5 h" in f["befund"]
                             for f in r["befunde"]), befund_text(r))
 
+    # --- check_antrag.py: Stundenspalte (#142) -------------------------------------------
+    @staticmethod
+    def _zeitplan(*zeilen, kopf="Stunden", gesamt="40"):
+        return antrag_text(f"# Antrag\n\n| Phase | Tätigkeit | {kopf} |\n|---|---|---|\n"
+                           + "".join(f"| {z} |\n" for z in zeilen)
+                           + (f"| Gesamt | | {gesamt} |\n" if gesamt else ""))
+
+    def test_zeitplan_minuten_sind_keine_stunden(self):
+        code, r = self._zeitplan("Analyse | Ist | 30 min", "Umsetzung | Aufbau | 10 h")
+        self.assertEqual(code, 1)
+        self.assertTrue(any("40 h, Zeilen ergeben 10.5 h" in f["befund"] for f in r["befunde"]), befund_text(r))
+        for zellen, kopf in ((("30 min", "39,5 h"), "Stunden"), (("1 h 30 min", "38,5 Std."), "Dauer"),
+                             (("90", "2310"), "Dauer (min)"), (("1,5 h", "2310"), "Aufwand in Minuten")):
+            _, r = self._zeitplan(f"Analyse | Ist | {zellen[0]}", f"Umsetzung | Aufbau | {zellen[1]}", kopf=kopf,
+                                  gesamt="40 h")
+            self.assertEqual(funde(r, "rechnen."), [], (zellen, kopf))
+        _, r = self._zeitplan("Analyse | Ist (2 h), Soll (30 min) | 2,5 h", "Umsetzung | Aufbau | 37,5 h")
+        self.assertEqual(funde(r, "rechnen."), [], "Teilaufgaben in Klammern dürfen Minuten nennen")
+
+    def test_zeitplan_unlesbare_stunden_werden_gemeldet(self):
+        for zelle in ("-10", "\u221210 h", "8-10 h", "8 bis 10", "1:30", "2 Tage", "1 PT"):
+            code, r = self._zeitplan(f"Analyse | Ist | {zelle}", "Umsetzung | Aufbau | 30")
+            f = funde(r, "rechnen.")
+            self.assertEqual([(x["regel"], x["zeile"]) for x in f], [("rechnen.stunden_unlesbar", 5)], (zelle, f))
+            self.assertIn(zelle, f[0]["befund"])
+            self.assertEqual(code, 1, zelle)
+        _, r = self._zeitplan("Analyse | Ist | 10", "Umsetzung | Aufbau | 30", gesamt="-40")
+        self.assertEqual(zeilen(r, "rechnen.stunden_unlesbar"), [7], "auch die Summenzeile")
+        _, r = self._zeitplan("Analyse | Ist | -10", "Umsetzung | Aufbau | 30", gesamt=None)
+        self.assertEqual(zeilen(r, "rechnen.stunden_unlesbar"), [5], "auch ohne Summenzeile")
+        for zelle in ("10", "**10**", "ca. 10 h", "10 h (inkl. Puffer 2 h)", "10,0 Std."):
+            _, r = self._zeitplan(f"Analyse | Ist | {zelle}", "Umsetzung | Aufbau | 30")
+            self.assertEqual(funde(r, "rechnen."), [], zelle)
+
+    def test_nebentabelle_mit_dauer_ist_kein_zeitplan(self):
+        text = ("# Antrag\n\nAnalyse – 40 Stunden\nGesamt: 40 Stunden\n\n"
+                "| Test | Dauer |\n|---|---|\n| Neustart | 5-10 min |\n")
+        self.assertEqual(funde(antrag_text(text)[1], "rechnen."), [])
+
+    def test_zeitplan_nummerierte_teilzeilen(self):
+        plan = ("1 Analyse | | 10", "1.1 Ist | | 4", "1.2 Soll | | 6", "2 Umsetzung | | 30")
+        code, r = self._zeitplan(*plan)
+        self.assertEqual((code, funde(r, "rechnen.")), (0, []), befund_text(r))
+        self.assertEqual([(p["text"], p["stunden"], p["teilaufgaben_summe"]) for p in r["phasen"]],
+                         [("1 Analyse", 10, 10), ("2 Umsetzung", 30, None)])
+        code, r = self._zeitplan(plan[0], plan[1], "1.2 Soll | | 5", plan[3])
+        self.assertEqual(code, 1)
+        self.assertTrue(any("„1 Analyse“ nennt 10 h, die Unterzeilen ergeben 9 h" in f["befund"]
+                            for f in funde(r, "rechnen.tabelle_phase")), befund_text(r))
+        for name, zeilen_ in {
+            "Nummer in eigener Spalte": ("1 | Analyse | 10", "1.1 | Ist | 4", "1.2 | Soll | 6", "2 | Umsetzung | 30"),
+            "Oberzeile ohne Stunden": ("1. Analyse | |", "1.1. Ist | | 4", "1.2. Soll | | 6", "2. Umsetzung | | 30"),
+            "drei Ebenen": ("1 Analyse | | 10", "1.1 Ist | | 4", "1.1.1 Netz | | 3", "1.1.2 Server | | 1",
+                            "1.2 Soll | | 6", "2 Umsetzung | | 30"),
+            "ohne Oberzeile": ("1.1 Ist | | 4", "1.2 Soll | | 6", "2.1 Aufbau | | 30"),
+        }.items():
+            _, r = self._zeitplan(*zeilen_)
+            self.assertEqual(funde(r, "rechnen."), [], name)
+
+    def test_doku_stunden_in_nummerierter_teilzeile(self):
+        _, r = self._zeitplan("1 Umsetzung | | 30", "2 Abschluss | | 10", "2.1 Projektdokumentation | | 8",
+                              "2.2 Übergabe | | 2")
+        self.assertEqual(r["doku_stunden"], 8)
+        for teile in (("Erstellen", "Korrektur"), ("Projektdokumentation", "Kundendokumentation"),
+                      ("Projektdokumentation", "Korrektur")):
+            _, r = self._zeitplan("1 Umsetzung | | 30", "2 Dokumentation | | 10", f"2.1 {teile[0]} | | 8",
+                                  f"2.2 {teile[1]} | | 2")
+            self.assertEqual(r["doku_stunden"], 10, teile)
+
     def test_geheimnis_verweis_gegenfaelle(self):
         funde = ["Passwort: $Sommer2026!", "Kennwort: {Sommer2026!}", "Token: abcd1234efgh"]
         verweise = ["Passwort: ${DB_PASSWORD}", "Passwort: $DB_PASSWORD", "Passwort: {{ vault_db_pw }}",
