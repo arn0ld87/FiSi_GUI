@@ -485,6 +485,7 @@ button.finding .finding-line { color: var(--accent-text); }
 .md ul { list-style: disc; }
 .md ol { list-style: decimal; }
 .md li.task { list-style: none; margin-left: -1.4em; }
+.md li.task > ul, .md li.task > ol { margin-left: 1.4em; }
 .md li.task input { accent-color: var(--accent); vertical-align: -2px; }
 .md code { font: 0.92em var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--row-hover); }
 .md pre { padding: var(--s-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--pane); overflow: auto; }
@@ -607,7 +608,7 @@ button.finding .finding-line { color: var(--accent-text); }
 .step-list li[data-done="true"] > span { color: var(--text-2); }
 .step-list li .link { margin-left: auto; font-size: var(--fs-12); }
 .tasks { display: grid; gap: var(--s-2); margin-top: var(--s-3); }
-.task { border: 1px solid var(--line); }
+details.task { border: 1px solid var(--line); }
 .task > summary { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-3); cursor: pointer; }
 .task > summary:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .task-title { flex: 1; font-weight: 600; }
