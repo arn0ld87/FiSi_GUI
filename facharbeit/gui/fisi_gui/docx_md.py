@@ -1,8 +1,8 @@
 """DOCX to Markdown with the standard library only, so it runs in Pyodide.
 
 A .docx file is a ZIP archive with WordprocessingML. This reads the main text:
-headings, paragraphs, lists and tables. Pictures, footnotes, comments, headers
-and footers are left out and counted, so the page can say what was not checked.
+headings, paragraphs, lists and tables. Pictures, formulas, text boxes, footnotes,
+comments, headers and footers are left out and counted, so the page can say what was not checked.
 Text stays as written: nothing is escaped, so placeholders like [[OFFEN: …]]
 are found by the check scripts.
 """
@@ -14,6 +14,8 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 MAX_UNPACKED = 50 * 1024 * 1024   # a small file must not unpack into gigabytes
 MAX_XML_TOTAL = 120 * 1024 * 1024  # all XML parts that are read, together
 MAX_SPAN = 63  # Word allows at most 63 columns
@@ -35,20 +37,41 @@ def _read(z: zipfile.ZipFile, name: str) -> bytes | None:
 
 
 def _heading_styles(styles: bytes | None) -> dict[str, int]:
-    """styleId -> heading level, from the built-in names „heading 1“ … „heading 9“ and „Title“."""
-    out: dict[str, int] = {}
+    """styleId -> heading level: built-in name, else own outline level, else the style it is based on."""
     if not styles:
-        return out
+        return {}
+    own: dict[str, int | None] = {}  # 0 = body text, -1 = title, None = not said here
+    based: dict[str, str] = {}
     for style in ET.fromstring(styles).iter(f"{W}style"):
         sid = style.get(f"{W}styleId") or ""
         name = style.find(f"{W}name")
         label = (name.get(f"{W}val") if name is not None else "").lower()
-        m = re.fullmatch(r"heading (\d)", label)
-        if m:
-            out[sid] = int(m[1])
-        elif label == "title":
-            out[sid] = 1
+        m = re.fullmatch(r"heading ([1-9])", label)
+        own[sid] = int(m[1]) if m else -1 if label == "title" else _outline_level(style.find(f"{W}pPr"))
+        parent = style.find(f"{W}basedOn")
+        if parent is not None:
+            based[sid] = parent.get(f"{W}val") or ""
+    titles = {sid for sid in own if own[sid] == -1}
+    own.update(dict.fromkeys(titles, 0))  # a style based on „Title“, such as „Subtitle“, is no heading
+    out: dict[str, int] = dict.fromkeys(titles, 1)
+    for sid in own:
+        current, seen = sid, set()
+        while current in own and own[current] is None and current not in seen:  # styles may refer to each other in a circle
+            seen.add(current)
+            current = based.get(current, "")
+        level = own.get(current)
+        for name in seen:
+            own[name] = level or 0  # keeps long chains linear
+        if level:
+            out[sid] = level
     return out
+
+
+def _outline_level(ppr) -> int | None:
+    """Heading level of w:outlineLvl: 0 to 8 are levels 1 to 9, 9 is body text (0); None without a usable value."""
+    el = ppr.find(f"{W}outlineLvl") if ppr is not None else None
+    value = el.get(f"{W}val") if el is not None else None
+    return (int(value) + 1) % 10 if value and re.fullmatch(r"[0-9]", value) else None
 
 
 def _ordered_lists(numbering: bytes | None) -> set[tuple[str, str]]:
@@ -119,7 +142,7 @@ class _Converter:
         self.headings, self.ordered, self.restarts = headings, ordered, restarts or {}
         self.lines: list[str] = []
         self.counter: dict[tuple[str, str], int] = {}
-        self.skipped = {"bilder": 0, "geloescht": 0}
+        self.skipped = {"bilder": 0, "formeln": 0, "textfelder": 0, "geloescht": 0}
 
     def text_of(self, node) -> str:
         """Visible text of a paragraph or cell; deleted revisions and field codes are left out."""
@@ -141,8 +164,20 @@ class _Converter:
             elif tag == f"{W}noBreakHyphen":
                 parts.append("-")
             elif tag.endswith("}drawing") or tag.endswith("}pict"):
-                self.skipped["bilder"] += 1
+                boxes = sum(1 for _ in el.iter(f"{W}txbxContent"))
+                self.skipped["textfelder"] += boxes
+                if not boxes or any(e.tag.endswith(("}blip", "}imagedata")) for e in el.iter()):
+                    self.skipped["bilder"] += 1
                 return
+            elif tag == f"{M}oMath":
+                self.skipped["formeln"] += 1
+                return
+            elif tag == f"{W}object" and any((e.get("ProgID") or "").startswith("Equation") for e in el.iter()):
+                self.skipped["formeln"] += 1  # formula editor of old Word versions
+                return
+            elif tag == f"{MC}AlternateContent":
+                # The same content twice, for new and for old Word versions: read it once.
+                el = next(iter(el), el)
             for child in el:
                 walk(child)
 
@@ -160,10 +195,12 @@ class _Converter:
         if not text:
             self.blank()
             return
-        level = self.headings.get(style or "")
+        level = _outline_level(ppr)
+        if level is None:
+            level = self.headings.get(style or "")
         if level:
             self.blank()
-            self.lines.append(f"{'#' * level} {text}")
+            self.lines.append(f"{'#' * min(level, 6)} {text}")
             self.blank()
             return
         if num is not None:
@@ -188,6 +225,19 @@ class _Converter:
         self.lines.append(text)
         self.blank()
 
+    def cell_text(self, tc) -> str:
+        texts: list[str] = []
+
+        def walk(el):
+            for child in el:
+                if child.tag == f"{W}p":
+                    texts.append(self.text_of(child))
+                else:
+                    walk(child)
+
+        walk(tc)
+        return " ".join(t for t in texts if t).replace("|", "\\|")
+
     def table(self, tbl) -> None:
         rows = []
         for tr in tbl.findall(f"{W}tr"):
@@ -197,7 +247,7 @@ class _Converter:
                 if merged is not None and merged.get(f"{W}val") != "restart":
                     cells.append("")  # continues the cell above; Word does not show its text
                 else:
-                    cells.append(" ".join(self.text_of(p) for p in tc.iter(f"{W}p") if self.text_of(p)).replace("|", "\\|"))
+                    cells.append(self.cell_text(tc))
                 span = tc.find(f"{W}tcPr/{W}gridSpan")
                 columns = (span.get(f"{W}val") or "") if span is not None else ""
                 if re.fullmatch(r"[0-9]{1,9}", columns):
@@ -265,6 +315,10 @@ def convert(data: bytes) -> tuple[str, list[str]]:
     notes = []
     if conv.skipped["bilder"]:
         notes.append(f"{conv.skipped['bilder']} Bild(er) nicht übernommen; Bildbeschriftungen sind als Text da, wenn sie im Fließtext stehen.")
+    if conv.skipped["formeln"]:
+        notes.append(f"{conv.skipped['formeln']} Formel(n) nicht übernommen.")
+    if conv.skipped["textfelder"]:
+        notes.append(f"{conv.skipped['textfelder']} Textfeld(er) nicht übernommen; ihr Text wurde nicht geprüft.")
     if rand:
         notes.append("Kopf- und Fußzeilen nicht übernommen.")
     if counts["fussnoten"] or counts["endnoten"]:

@@ -131,6 +131,41 @@ class Convert(unittest.TestCase):
         for part in ("1 Bild", "Kopf- und Fußzeilen", "1 Fuß- oder Endnote", "1 Kommentar", "Gelöschter Text"):
             self.assertIn(part, joined)
 
+    def test_own_heading_styles(self):
+        def style(sid, name, based="", outline=""):
+            return (f'<w:style w:styleId="{sid}"><w:name w:val="{name}"/>' + (f'<w:basedOn w:val="{based}"/>' if based else "")
+                    + (f'<w:pPr><w:outlineLvl w:val="{outline}"/></w:pPr>' if outline else "") + "</w:style>")
+        styles = f'<w:styles {NS}>' + "".join((
+            style("H1", "heading 1"), style("Own", "Kapitel", "H1"), style("Own2", "Kapitel rot", "Own"), style("Out", "Abschnitt", outline="1"),
+            style("Toc", "TOC Heading", "H1", "9"), style("A", "Kreis A", "B"), style("B", "Kreis B", "A"), style("Self", "Selbst", "Self"),
+            style("Lost", "Verwaist", "gibt-es-nicht"), style("Bad", "Kaputt", outline="x"), style("Deep", "Tief", outline="8"),
+            style("T", "Title"), style("Sub", "Subtitle", "T"))) + "</w:styles>"
+        names = ("Own", "Own2", "Out", "Toc", "A", "B", "Self", "Lost", "Bad", "Deep", "T", "Sub")
+        direct = '<w:p><w:pPr><w:outlineLvl w:val="2"/></w:pPr><w:r><w:t>Direkt</w:t></w:r></w:p>'
+        text, _ = docx_md.convert(docx("".join(p(n, n) for n in names) + direct, {"word/styles.xml": styles}))
+        self.assertEqual([line for line in text.splitlines()[1:] if line],
+                         ["# Own", "# Own2", "## Out", "Toc", "A", "B", "Self", "Lost", "Bad", "###### Deep", "# T", "Sub", "### Direkt"])
+
+    def test_lost_formulas_and_text_boxes_are_counted(self):
+        ns = ('xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math" xmlns:v="urn:schemas-microsoft-com:vml" '
+              'xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:o="urn:schemas-microsoft-com:office:office"')
+        formula = f'<m:oMathPara {ns}><m:oMath><m:r><m:t>a=b</m:t></m:r></m:oMath></m:oMathPara>'
+        old = f'<w:r><w:object {ns}><o:OLEObject ProgID="Equation.3"/></w:object></w:r>'
+        box = f'<w:txbxContent>{p("im Kasten")}</w:txbxContent>'
+        # Word stores a text box twice: the drawing and a fallback for old versions.
+        both = (f'<w:r><mc:AlternateContent {ns}><mc:Choice Requires="wps"><w:drawing>{box}</w:drawing></mc:Choice>'
+                f'<mc:Fallback><w:pict>{box}</w:pict></mc:Fallback></mc:AlternateContent></w:r>')
+        cell = f"<w:tbl><w:tr><w:tc><w:p>{both}<w:r><w:t>Zelle</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+        text, notes = docx_md.convert(docx(p("Text") + f"<w:p>{formula}</w:p><w:p>{old}</w:p><w:p>{both}</w:p>" + cell))
+        self.assertIn("| Zelle |", text)
+        self.assertNotIn("Kasten", text)
+        joined = " ".join(notes)
+        self.assertIn("2 Formel(n) nicht übernommen", joined)
+        self.assertIn("2 Textfeld(er) nicht übernommen", joined)
+        self.assertNotIn("Bild", joined)
+        _, notes = docx_md.convert(docx("<w:tbl><w:tr><w:tc><w:p><w:r><w:drawing/><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"))
+        self.assertIn("1 Bild(er)", notes[0], "a picture in a table counts once")
+
     def test_empty_word_parts_give_no_notes(self):
         foot = f'<w:footnotes {NS}><w:footnote w:type="separator" w:id="-1"/></w:footnotes>'
         _, notes = docx_md.convert(docx(p("Text"), {"word/footnotes.xml": foot, "word/footer1.xml": f'<w:ftr {NS}><w:p/></w:ftr>'}))
