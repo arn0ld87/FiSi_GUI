@@ -672,7 +672,8 @@ class RechnerZahlen(unittest.TestCase):
                      ["strom", "--watt", "100", "--preis", "0,3", "--stunden=-1"],
                      ["tco", "--jahre=-3", "--alt", "A:einmalig=1"], ["tco", "--jahre", "0", "--alt", "A:einmalig=1"],
                      ["tco", "--jahre", "3", "--alt", "A:einmalig=-1"], ["tco", "--jahre", "3", "--alt", "A:einmalig=1,jaehrlich=-2"],
-                     ["kosten", "--posten", "A:100", "Gutschrift:-20"]):
+                     ["kosten", "--posten", "A:100", "Gutschrift:-20"],
+                     ["kosten", "--posten", "A:100", "Gutschrift:-0,001"]):
             p = wirt_roh(*args)
             self.assertEqual((p.returncode, p.stdout), (2, ""), args)
             self.assertNotIn("Traceback", p.stderr, args)

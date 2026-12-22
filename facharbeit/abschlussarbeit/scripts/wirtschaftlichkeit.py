@@ -148,12 +148,13 @@ def cmd_kosten(a):
         m = re.fullmatch(r"\s*([\d.,]+)\s*(h?)\s*[*x×]\s*([\d.,]+)\s*€?\s*", expr)
         if m:
             menge, rate = num(m.group(1)), num(m.group(3))
-            val, calc = gerundet(genau(menge) * genau(rate)), f"{gz(menge)}{' h' if m.group(2) else ''} × {eur(rate)}"
+            val, calc = genau(menge) * genau(rate), f"{gz(menge)}{' h' if m.group(2) else ''} × {eur(rate)}"
         else:
-            val, calc = gerundet(num(expr)), "Betrag"
-        if val < 0:
+            val, calc = genau(num(expr)), "Betrag"
+        if val < 0:   # vor dem Runden, sonst wird -0,001 zu 0
             raise Eingabefehler(f"Posten „{name.strip()}“ darf nicht negativ sein. Eine Gutschrift direkt vom "
                                 "Betrag des Postens abziehen und im Text nennen.")
+        val = gerundet(val)
         total += val
         zeilen.append(f"| {name} | {calc} | {eur(val)} |")
     print("\n".join(zeilen))
