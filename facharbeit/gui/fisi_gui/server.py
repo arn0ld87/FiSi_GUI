@@ -65,9 +65,7 @@ class AppState:
             except PermissionError as exc:
                 raise runner.UserError(str(exc)) from None
             path.parent.mkdir(parents=True, exist_ok=True)
-            tmp = path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(progress, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(path)
+            runner.write_atomic(path, json.dumps(progress, ensure_ascii=False))
         return True
 
     def info(self) -> dict:
@@ -222,7 +220,7 @@ def make_handler(state: AppState):
                     if not isinstance(text, str) or len(text) > 200_000:
                         raise runner.UserError("Projektakte fehlt oder ist zu groß.")
                     # resolve_in: a projektakte.md that links out of the project is refused, as on reading
-                    runner.resolve_in(state.project_dir, AKTE).write_text(text, encoding="utf-8")
+                    runner.write_atomic(runner.resolve_in(state.project_dir, AKTE), text)
                     return self._json(200, {"file": AKTE})
                 if path == "/api/history/clear":
                     state.history.clear()
@@ -239,6 +237,8 @@ def make_handler(state: AppState):
                 return self._json(400, {"error": str(exc)})
             except (ValueError, KeyError, FileNotFoundError) as exc:
                 return self._json(400, {"error": f"Ungültige Anfrage: {exc}"})
+            except OSError as exc:
+                return self._json(500, {"error": f"Die Datei wurde nicht gespeichert oder gelesen: {exc.strerror or exc}"})
             return self._json(404, {"error": "Unbekannter Endpunkt"})
 
         # ---- handlers
