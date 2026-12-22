@@ -2,6 +2,8 @@
 """Tests for the FISI-GUI. Run: python3 gui/tests/test_gui.py"""
 import json
 import os
+import re
+import shlex
 import shutil
 import stat
 import sys
@@ -36,6 +38,22 @@ print(json.dumps({"type": "assistant", "message": {"content": [
     {"type": "text", "text": "PROMPT:" + args[args.index("-p") + 1]}]}}))
 print(json.dumps({"type": "result", "is_error": False, "result": "fertig", "session_id": sid,
                   "total_cost_usd": 0.01, "duration_ms": 1200, "permission_denials": []}))
+'''
+
+
+# Behaves like a model that uses the command it was told, and like Claude Code's prefix rules: the command only runs
+# if --allowedTools covers it literally. Without a command in the system text it falls back to the skill's relative path.
+FAKE_CLAUDE_CHECK = r'''#!/usr/bin/env python3
+import json, re, subprocess, sys
+args = sys.argv[1:]
+system = args[args.index("--append-system-prompt") + 1] if "--append-system-prompt" in args else ""
+told = re.search(r"`(python3 [^`]*check_doc\.py'?) ", system)
+command = (told.group(1) if told else "python3 scripts/check_doc.py") + " doku.md"
+rules = [a[5:-1] for a in args if a.startswith("Bash(") and a.endswith(" *)")]
+allowed = any(command.startswith(r[:-1]) for r in rules)
+text = subprocess.run(command, shell=True, capture_output=True, text=True).stdout if allowed else ""
+print(json.dumps({"type": "result", "is_error": False, "result": text, "session_id": "s",
+                  "permission_denials": [] if allowed else [{"tool_name": "Bash"}]}))
 '''
 
 
@@ -138,6 +156,47 @@ class ClaudeCmd(unittest.TestCase):
         for perm in ("read", "edit"):
             cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
             self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
+
+    def test_run_is_told_exactly_the_allowed_script_commands(self):
+        # The skill writes `python3 scripts/check_doc.py`; only the absolute form is allowed.
+        for skill in (SKILL, Path("/Users/x/Meine Ablage (neu)/abschlussarbeit")):
+            for session in (None, "abc"):
+                with self.subTest(skill=skill, session=session):
+                    cmd = runner.build_claude_cmd("claude", "hi", skill, "read", session, None)
+                    rules = [a[len("Bash("):-len(" *)")] for a in cmd if a.startswith("Bash(")]
+                    self.assertEqual(len(rules), 5)
+                    system = cmd[cmd.index("--append-system-prompt") + 1]
+                    self.assertEqual(re.findall(r"^- `(.+) …`$", system, re.M), rules)
+                    for rule in rules:
+                        program, script = shlex.split(rule)
+                        self.assertIn(program, ("python3", "bash"))
+                        self.assertEqual(Path(script).parent, skill / "scripts")
+
+    def test_read_run_can_use_the_check_script(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            fake = base / "claude"
+            fake.write_text(FAKE_CLAUDE_CHECK)
+            fake.chmod(0o755)
+            project = base / "projekt"
+            (project / "scripts").mkdir(parents=True)
+            (project / "doku.md").write_text("# 1 Einleitung\n\nText.\n", encoding="utf-8")
+            # same relative name in the project folder: must never be what runs
+            (project / "scripts" / "check_doc.py").write_text("print('FREMDES SKRIPT')")
+            spaced = base / "Meine Ablage" / "abschlussarbeit"
+            shutil.copytree(SKILL / "scripts", spaced / "scripts")
+            for skill in (SKILL, spaced):
+                with self.subTest(skill=skill):
+                    job = runner.JobStore().create(
+                        runner.build_claude_cmd(str(fake), "hi", skill, "read", None, None), project)
+                    for _ in range(100):
+                        if job.done:
+                            break
+                        time.sleep(0.1)
+                    result = job.events[-1]
+                    self.assertEqual(result["denials"], [])
+                    self.assertIn("# check_doc: doku.md", result["text"])
+                    self.assertNotIn("FREMDES SKRIPT", result["text"])
 
 
 class ClaudeStatus(unittest.TestCase):
