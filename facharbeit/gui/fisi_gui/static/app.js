@@ -1,6 +1,6 @@
 import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
-import { FileExistsError, SkippedEntriesError, loadBackend, offered } from "./backend/backend.js";
-import { renderMarkdown } from "./md.js";
+import { loadBackend, offered } from "./backend/backend.js";
+import { createHistory } from "./history/view.js";
 import { createGuide } from "./guide/view.js";
 import { projectProfile } from "./guide/profil.js";
 import { createNavigation } from "./navigation.js";
@@ -8,13 +8,16 @@ import { createViews } from "./views.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
 
 import { createConversations } from "./conversation.js";
-import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected } from "./ui.js";
+import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected, ACTION_ICON, sourceLabel } from "./ui.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
 let createConversation;
 /** Guide of the web version; null where the backend has none. */
 let guide = null;
+/** "Verlauf" with its counter; refreshed after every run. */
+let historyView;
+const refreshHistory = () => historyView.refresh();
 /** @type {import("./navigation.js").View[]} Every view this backend offers, apart from the phases. */
 let views = [];
 
@@ -58,32 +61,10 @@ const suffix = path => (path.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 // ------------------------------------------------------------------ catalogue
 const MODE_ICON = { plan: "plan", antrag: "pen", write: "pen", style: "quote", ihk: "scale", techcheck: "search",
   review: "eye", redteam: "alert", check: "list", fachgespraech: "chat", sources: "book", export: "export" };
-const ACTION_ICON = { check_antrag: "sum", check_doc: "doc", check_pdf: "pdf", wirtschaftlichkeit: "coins", export: "export" };
 const FACT = { seiten: ["Seiten", ""], mb: ["Dateigröße", " MB"], woerter_quelle: ["Wörter in der Quelle", ""] };
 const COVER = { abgrenzung: "Abgrenzung", schnittstellen: "Schnittstellen", alternativen: "Alternativen",
   wirtschaftlichkeit: "Wirtschaftlichkeit", testdoku: "Testdokumentation", kundendoku: "Kundendokumentation",
   intern_extern: "Intern oder extern", mengengeruest: "Mengengerüst", praesentationsmittel: "Präsentationsmittel" };
-// Views that still live in this file.
-const ownViews = () => [
-  { view: "templates", label: "Vorlagen", icon: "stack", place: "material", show: viewTemplates,
-    sub: "Ausfüllbare Vorlagen als Kopie in Deinen Projektordner legen" },
-  { view: "library", label: "Nachschlagen", icon: "book", place: "material", show: viewLibrary,
-    sub: "Lernbeispiele und Referenzen des Skills lesen" },
-  { view: "history", label: "Verlauf", icon: "clock", place: "material", show: viewHistory,
-    sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
-  // Two views share one address; the backend decides which one is there.
-  { view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub, available: Boolean(backend.can.projectFolder), show: () => viewSetup() },
-  { view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub, available: !backend.can.projectFolder, show: () => viewFiles() },
-];
-const TOOLS = [
-  ["claude", "Claude Code", "Alle Aufgaben „Mit Claude“. Ohne Claude Code kannst Du den Prompt kopieren."],
-  ["pandoc", "pandoc", "DOCX, ODT, RTF und HTML lesen; jeder Export."],
-  ["typst", "typst", "Export als PDF."],
-  ["pdftotext", "pdftotext", "PDF-Dateien mit Textebene prüfen."],
-  ["pdfinfo", "pdfinfo", "Antrag und Nachweisblatt in die Abgabe-PDF einbinden."],
-  ["mmdc", "mermaid-cli", "Mermaid-Diagramme beim Export zeichnen."],
-];
-
 const mode = key => state.info.modes.find(m => m.key === key);
 const action = key => state.info.actions.find(a => a.key === key);
 const phase = key => state.info.phases.find(p => p.key === key);
@@ -467,8 +448,6 @@ function buildActionPane(key) {
 // ------------------------------------------------------------------ panes: Claude mode
 const openSteps = new WeakMap();   // talk element -> the group of working steps still being filled
 
-const sourceLabel = e => e.model && e.host ? `${e.model} (${e.host})` : e.model || e.host;
-
 function renderEvents(talk, events) {
   let steps = openSteps.get(talk) || null;
   const stepList = () => {
@@ -751,180 +730,7 @@ function viewPhase(p) {
   mount(list, paneFor(selected));
 }
 
-// ------------------------------------------------------------------ view: templates and library
-async function loadLibrary() {
-  if (!state.library) state.library = await backend.library();
-  return state.library;
-}
-
-async function showTemplate(item) {
-  markSelected(`t:${item.name}`);
-  state.selected.templates = item.name;
-  const name = input("target", { value: item.name, spellcheck: "false" });
-  const msg = h("div");
-  const submit = h("button", { type: "submit", class: "btn is-primary", text: backend.texts.templateCopy });
-  const form = h("form", { class: "form" },
-    h("div", { class: "fields" }, field("Dateiname der Kopie", name, { hint: backend.texts.templateHint })),
-    h("div", { class: "actions" }, submit), msg);
-  form.addEventListener("submit", async ev => {
-    ev.preventDefault();
-    submit.disabled = true;
-    try {
-      const file = await backend.copyTemplate(item.name, name.value);
-      await refreshFiles();
-      setFile(file);
-      msg.replaceChildren(notice(`Kopie angelegt: ${file}`, { sub: backend.texts.templateDone }));
-    } catch (e) {
-      msg.replaceChildren(notice(e.message, { error: true }));
-    } finally { submit.disabled = false; }
-  });
-  const reader = h("div", { class: "reader md", text: "Vorlage wird geladen …" });
-  setDetail(h("div", { class: "detail-inner" }, h("h2", { text: item.title }),
-    h("p", { class: "lede", text: backend.texts.templateLede }),
-    form, reader));
-  try {
-    const doc = await backend.libraryDoc("templates", item.name);
-    reader.innerHTML = renderMarkdown(doc.text);
-  } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
-}
-
-async function viewTemplates(isOpen) {
-  mount(h("div", {}, h("p", { class: "list-empty", text: "Vorlagen werden geladen …" })), h("div", { class: "detail-inner" }));
-  let lib;
-  try { lib = await loadLibrary(); } catch (e) { if (isOpen()) setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
-  if (!isOpen()) return;
-  const items = lib.templates;
-  const list = $("#main .list");
-  list.replaceChildren(tabs("Vorlagen", items.map(it => row({ id: `t:${it.name}`, title: it.title, sub: it.name, iconName: "stack", onselect: () => showTemplate(it) }))));
-  const first = items.find(it => it.name === state.selected.templates) || items.find(it => it.name === "projektakte.md") || items[0];
-  if (first) showTemplate(first);
-}
-
-async function showDoc(kind, item) {
-  markSelected(`${kind}:${item.name}`);
-  state.selected.library = `${kind}:${item.name}`;
-  const reader = h("div", { class: "md", text: "Wird geladen …" });
-  const head = kind === "examples"
-    ? notice("Lernbeispiel, frei erfunden.", { sub: "Betrieb, Zahlen und Messwerte gibt es nicht. Übernimm nichts davon in Deine Arbeit." })
-    : null;
-  setDetail(h("div", { class: "detail-inner is-wide" }, h("h2", { text: item.title }),
-    h("p", { class: "lede", text: `${kind === "examples" ? "Beispiel" : "Referenz"} aus dem Skill · ${item.name}` }),
-    h("div", { class: "form" }, head), h("div", { class: "reader" }, reader)));
-  try {
-    const doc = await backend.libraryDoc(kind, item.name);
-    if (item.name.endsWith(".csv")) reader.replaceChildren(h("pre", { class: "code", text: doc.text }));
-    else reader.innerHTML = renderMarkdown(doc.text);
-  } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
-}
-
-async function viewLibrary(isOpen) {
-  mount(h("div", {}, h("p", { class: "list-empty", text: "Wird geladen …" })), h("div", { class: "detail-inner" }));
-  let lib;
-  try { lib = await loadLibrary(); } catch (e) { if (isOpen()) setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
-  if (!isOpen()) return;
-  const list = $("#main .list");
-  const rows = (kind, iconName) => lib[kind].map(it => row({ id: `${kind}:${it.name}`, title: it.title, sub: it.name, iconName, onselect: () => showDoc(kind, it) }));
-  list.replaceChildren(h("h2", { class: "list-heading", text: "Referenzen" }), tabs("Referenzen", rows("references", "book")),
-    h("h2", { class: "list-heading", text: "Lernbeispiele (fiktiv)" }), tabs("Lernbeispiele (fiktiv)", rows("examples", "doc")));
-  const [kind, name] = (state.selected.library || "references:ihk-anforderungen.md").split(":");
-  const item = (lib[kind] || []).find(it => it.name === name) || lib.references[0];
-  if (item) showDoc(lib[kind] && lib[kind].includes(item) ? kind : "references", item);
-}
-
-// ------------------------------------------------------------------ view: history
-let historyRequest = 0;
-async function refreshHistory() {
-  const request = ++historyRequest;
-  const count = $("#count-history");
-  try {
-    const entries = await backend.history();
-    if (request === historyRequest && count) count.textContent = entries.length ? String(entries.length) : "";
-    return { entries };
-  } catch (error) {
-    if (request === historyRequest && count) count.textContent = "";
-    return { error };
-  }
-}
-
-function renderEntry(entry) {
-  const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
-    h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), sourceLabel(entry)].filter(Boolean).join(" · ") }));
-  if (entry.art === "script" && entry.result) {
-    if (entry.reportOmitted) inner.append(notice("Der Prüfbericht war zu groß für den Verlauf. Für die vollständigen Befunde starte die Prüfung erneut."));
-    else inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
-  } else {
-    const chat = conversation({ modeKey: entry.key, permission: entry.permission || "read" });
-    if (entry.truncated) inner.append(notice("Gespräch gekürzt. Teile des Gesprächs waren zu groß für den Verlauf und fehlen hier."));
-    if (entry.session_id && entry.canResume === false) inner.append(notice("Der vollständige Gesprächskontext fehlt. Starte ein neues Gespräch."));
-    chat.load(entry);
-    inner.append(chat.talk, chat.cancel, chat.composer);
-    if (entry.session_id && !state.info.claude) inner.append(h("p", { class: "aside-line", text: backend.texts.noClaudeResume || "Zum Fortsetzen fehlt Claude Code." }));
-  }
-  setDetail(inner);
-}
-
-async function viewHistory() {
-  const list = h("div");
-  mount(list, h("div", { class: "detail-inner" }));
-  const { entries, error } = await refreshHistory();
-  if (!list.isConnected) return;
-  const failed = e => setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true })));
-  if (error) return failed(error);
-
-  // The list belongs to this mount only, even when the user leaves and returns.
-  let selection = 0;
-  async function showEntry(summary) {
-    const ticket = ++selection;
-    markSelected(`h:${summary.id}`);
-    setDetail(h("div", { class: "detail-inner", text: "Eintrag wird geladen …" }));
-    let entry;
-    try { entry = await backend.historyEntry(summary.id); }
-    catch (e) {
-      if (list.isConnected && ticket === selection) failed(e);
-      return;
-    }
-    if (list.isConnected && ticket === selection) renderEntry(entry);
-  }
-  if (!entries.length) {
-    list.replaceChildren(h("p", { class: "list-empty", text: "Noch kein Lauf in diesem Projekt." }));
-    setDetail(h("div", { class: "detail-inner" }, h("h2", { text: "Verlauf" }),
-      h("p", { class: "lede", text: backend.texts.historyWhere }),
-      h("div", { class: "form" }, h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Zur ersten Prüfung", onclick: () => go("phase:antrag") })))));
-    return;
-  }
-  const clear = h("div", { class: "list-note" });
-  const ask = () => clear.replaceChildren(h("button", { type: "button", class: "link", text: "Verlauf leeren …", onclick: () => {
-    clear.replaceChildren(h("span", { text: `Alle ${entries.length} Einträge löschen? ` }),
-      h("button", { type: "button", class: "link", text: "Löschen", onclick: async () => { await backend.clearHistory().catch(e => toast(e.message)); if (list.isConnected) viewHistory(); } }),
-      " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
-  } }));
-  ask();
-  list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz, sourceLabel(e)].filter(Boolean).join(" · "),
-    meta: [fmtTime(e.zeit)], iconName: e.art === "claude" ? "chat" : (ACTION_ICON[e.key] || "doc"), onselect: () => showEntry(e) }))), clear);
-  showEntry(entries[0]);
-}
-
-// ------------------------------------------------------------------ view: files (project lives in the browser)
-async function saveFile(path) {
-  try {
-    const url = URL.createObjectURL(new Blob([await backend.fileText(path)], { type: "text/plain;charset=utf-8" }));
-    h("a", { href: url, download: path.split("/").pop() }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  } catch (e) { toast(e.message); }
-}
-
-// Two steps for everything that cannot be undone: the question replaces the button.
-function confirmButton(label, question, yes, run) {
-  const box = h("span", { class: "confirm" });
-  const ask = () => box.replaceChildren(h("button", { type: "button", class: "link", text: label, onclick: () => {
-    const go = h("button", { type: "button", class: "link", text: yes, onclick: run });
-    box.replaceChildren(h("span", { text: `${question} ` }), go, " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
-    go.focus();
-  } }));
-  ask();
-  return box;
-}
-
+// ------------------------------------------------------------------ project change
 // Storage has already changed. A failed read must never restore the previous project.
 async function reloadProject(origin) {
   // Navigation during storage writes may have mounted data from the old project.
@@ -940,232 +746,6 @@ async function reloadProject(origin) {
   const [fileError, history] = await Promise.all([refreshFiles(), refreshHistory()]);
   if (loading.isConnected) redraw();
   return [fileError && "Dateiliste", history.error && "Verlauf"].filter(Boolean).join(" und ");
-}
-
-function viewFiles(warning = "") {
-  async function finishProjectChange(message) {
-    const missing = await reloadProject(msg);
-    const problem = missing ? `${message}. Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : "";
-    if (!msg.isConnected) return toast(problem || message);
-    viewFiles(problem);
-    if (!problem) toast(message);
-  }
-
-  const msg = h("div", { "aria-live": "polite" });
-  const list = h("div", { class: "env" });
-
-  if (warning) msg.append(notice(warning, { error: true }));
-  const draw = () => list.replaceChildren(...(state.files.length ? state.files.map(f => h("div", { class: "env-row file-row" }, icon("doc"),
-    h("button", { type: "button", class: "link file-name", text: f, title: "Ansehen", onclick: () => { setFile(f); setInspector(true); } }),
-    h("span", { class: "file-tools" },
-      h("button", { type: "button", class: "link", text: "Herunterladen", "aria-label": `${f} herunterladen`, onclick: () => saveFile(f) }),
-      confirmButton("Löschen", "Wirklich löschen?", "Löschen", async () => {
-        try { await backend.removeFile(f); state.markers.delete(f); await refreshFiles(); draw(); msg.replaceChildren(notice(`Gelöscht: ${f}`)); }
-        catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
-      }))))
-    : [h("p", { class: "aside-line", text: "Noch keine Datei. Füge oben Deinen Antrag oder Deine Dokumentation hinzu." })]));
-
-  // Returns true when everything was stored; an existing file is only replaced after a click.
-  const add = async (files, replace = false) => {
-    const added = [];
-    const notes = [];
-    const converted = [];
-    for (const file of files) {
-      try {
-        const res = await backend.addFile(file, replace, status => msg.replaceChildren(notice(status)));
-        added.push(res.path);
-        if (res.notes.length) converted.push(notice(`${file.name} → ${res.path}`, { sub: res.notes.join(" ") }));
-      }
-      catch (e) {
-        const note = notice(e.message, { error: !(e instanceof FileExistsError) });
-        if (e instanceof FileExistsError) {
-          note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Durch die neue Fassung ersetzen", onclick: () => add([file], true) })));
-        }
-        notes.push(note);
-      }
-    }
-    for (const path of added) state.markers.delete(path);   // old findings do not belong to the new text
-    if (added.length) {
-      await refreshFiles();
-      setFile(added[0]);
-      draw();
-      const first = state.info.phases[0];
-      const ok = notice(replace ? `Ersetzt: ${added[0]}` : `Hinzugefügt: ${added.join(", ")}`, { sub: "Oben in der Leiste ist die Datei schon gewählt." });
-      ok.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: `Weiter zu „${first.label}“`, onclick: () => go(`phase:${first.key}`) })));
-      notes.unshift(ok, ...converted);
-    }
-    msg.replaceChildren(...notes);
-    return added.length === files.length;
-  };
-
-  const picker = h("input", { type: "file", multiple: true, accept: ".docx,.pdf,application/pdf,.md,.txt,.csv,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/markdown,text/plain,text/csv", class: "file-input", id: "file-input",
-    onchange: async ev => { await add([...ev.target.files]); ev.target.value = ""; } });
-  const drop = h("label", { class: "drop", for: "file-input" }, picker, icon("folder"),
-    h("span", { class: "drop-text" }, h("strong", { text: "Dateien auswählen" }), h("span", { text: "oder hierher ziehen. Möglich sind Word (.docx), PDF, .md, .txt und .csv." })));
-  drop.addEventListener("dragover", ev => { ev.preventDefault(); drop.classList.add("is-over"); });
-  drop.addEventListener("dragleave", () => drop.classList.remove("is-over"));
-  drop.addEventListener("drop", ev => { ev.preventDefault(); drop.classList.remove("is-over"); add([...ev.dataTransfer.files]); });
-
-  const text = h("textarea", { class: "textarea", name: "text", rows: "6", placeholder: "Text aus Word oder einem anderen Programm hier einfügen" });
-  const name = input("name", { value: "mein-text.md", spellcheck: "false" });
-  const paste = h("form", { class: "form", novalidate: true }, field("Dein Text", text, { wide: true }),
-    h("div", { class: "fields" }, field("Speichern als", name, { hint: "Die Endung .md passt für Antrag und Dokumentation." })),
-    h("div", { class: "actions" }, h("button", { type: "submit", class: "btn", text: "Text hinzufügen" })));
-  paste.addEventListener("submit", async ev => {
-    ev.preventDefault();
-    if (await add([{ name: /\.[^./]+$/.test(name.value.trim()) ? name.value : `${name.value.trim()}.md`, text: text.value }])) text.value = "";
-  });
-
-  const wipe = confirmButton("Alles löschen …", "Alle Dateien und den ganzen Verlauf aus diesem Browser löschen?", "Alles löschen", async () => {
-    try {
-      await backend.clearProject();
-      await finishProjectChange("Alles gelöscht");
-    } catch (e) { msg.replaceChildren(notice(e.message, { error: true })); }
-  });
-
-  const projectBlock = [];
-  if (guide) {
-    const importer = async (file, replace = false, acceptSkipped = false) => {
-      try {
-        await backend.importProject(file, replace, acceptSkipped);
-        await finishProjectChange("Projekt geladen");
-      } catch (e) {
-        const asks = e instanceof FileExistsError || e instanceof SkippedEntriesError;
-        const note = notice(e.message, { error: !asks });
-        if (e instanceof SkippedEntriesError) {
-          note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Trotzdem laden", onclick: () => importer(file, replace, true) }),
-            " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: () => { msg.replaceChildren(); toast("Nichts geändert"); } })));
-        } else if (e instanceof FileExistsError) note.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Vorhandenes Projekt ersetzen", onclick: () => importer(file, true, acceptSkipped) })));
-        msg.replaceChildren(note);
-      }
-    };
-    const pick = h("input", { type: "file", accept: ".json,application/json", class: "file-input", id: "project-input",
-      onchange: ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importer(f); } });
-    projectBlock.push(h("h3", { text: "Projekt sichern und mitnehmen" }),
-      h("p", { class: "aside-line", text: "Eine Datei mit allen Dateien, Deinem Fortschritt und dem Verlauf. Damit wechselst Du das Gerät oder sicherst Deinen Stand." }),
-      h("div", { class: "actions" },
-        h("button", { type: "button", class: "btn", text: "Projekt herunterladen", onclick: () => guide.exportProject().catch(e => toast(e.message)) }),
-        h("label", { class: "btn", for: "project-input" }, pick, "Projekt laden …")));
-  }
-  const { berufe, kammern } = profileBlocks(state.info.profiles);
-  draw();
-  mount(null, h("div", { class: "detail-inner" },
-    h("h2", { text: "Deine Dateien" }),
-    h("p", { class: "lede", text: "Füge Deinen Projektantrag oder Deine Dokumentation hinzu. Danach prüfst Du sie in den Schritten unter „Weg zur Prüfung“." }),
-    drop, msg,
-    h("details", { class: "more" }, h("summary", { text: "Text einfügen, zum Beispiel aus Word" }), paste),
-    h("h3", { text: "Hinzugefügte Dateien" }), list,
-    ...projectBlock,
-    ...(backend.aiSettings ? claudeSettings() : []),
-    h("h3", { text: "Wo liegen die Daten?" }),
-    h("p", { class: "aside-line", text: "Dateien und Verlauf liegen nur in diesem Browser auf diesem Gerät. Es wird nichts hochgeladen. Der Browser kann den Speicher aber leeren, zum Beispiel nach längerer Pause: Behalte deshalb immer Deine Originaldatei." }),
-    h("p", { class: "aside-line" }, wipe),
-    h("h3", { text: "Berufsprofile" }), berufe, kammern,
-    h("p", { class: "aside-line", text: `Regelstand: abschlussarbeit ${state.info.skill_version || ""}` })));
-}
-
-// Endpoint, key and model for an API provider (web and iPhone). Stored only on this device.
-function claudeSettings() {
-  const saved = backend.aiSettings();
-  const msg = h("div", { "aria-live": "polite" });
-  const format = segmented("format", [["openai", "OpenAI-kompatibel"], ["anthropic", "Anthropic"]], saved?.format || "openai", "Schnittstelle");
-  const endpoint = input("endpoint", { value: saved?.endpoint || "", type: "url", inputmode: "url",
-    placeholder: "https://mein-server.example/v1", autocapitalize: "off", autocomplete: "off", spellcheck: "false" });
-  const key = input("key", { type: "password", autocomplete: "off", autocapitalize: "off", spellcheck: "false",
-    placeholder: saved ? "Gespeichert. Leer lassen, um ihn zu behalten." : "Schlüssel Deines Anbieters" });
-  const model = input("model", { value: saved?.model || "", placeholder: "Modellname beim Anbieter", autocapitalize: "off", spellcheck: "false" });
-  const apply = async () => { state.info = offered(await backend.state(), backend.can); state.panes.clear(); renderChrome(); };
-  const values = () => ({ format: format.querySelector("input:checked")?.value || "openai", endpoint: endpoint.value,
-    key: key.value.trim(), model: model.value });   // empty: the backend keeps the stored key, but only for the same server
-  const form = h("form", { class: "form", novalidate: true }, format,
-    h("p", { class: "field-hint", text: "OpenAI-kompatibel: Basis-URL wie in den OpenAI-SDKs, meist mit /v1 am Ende; die App hängt /chat/completions an. Anthropic: https://api.anthropic.com oder ein Proxy mit /v1/messages." }),
-    h("div", { class: "fields" },
-      field("Endpunkt", endpoint, { hint: "Nur https. Muss vom Gerät erreichbar sein und Anfragen aus der App erlauben (CORS)." }),
-      field("API-Key", key, { hint: "Bleibt nur auf diesem Gerät und geht nur an den Endpunkt oben. Trägst Du einen anderen Server ein, musst Du den Key neu eingeben." }),
-      field("Modell", model, { hint: "Der Modellname, den Dein Endpunkt erwartet." })),
-    h("div", { class: "actions" },
-      h("button", { type: "submit", class: "btn is-primary", text: "Speichern und testen" }),
-      ...(saved ? [h("button", { type: "button", class: "btn", text: "Zugang löschen", onclick: async () => {
-        backend.clearAiSettings(); await apply(); viewFiles(); toast("KI-Zugang gelöscht");
-      } })] : [])));
-  form.addEventListener("submit", async ev => {
-    ev.preventDefault();
-    const submit = form.querySelector('[type="submit"]');
-    submit.disabled = true;
-    msg.replaceChildren(notice("Teste den Zugang …"));
-    try {
-      const s = backend.saveAiSettings(values());
-      key.value = "";
-      await apply();
-      try {
-        const r = await backend.testAiSettings(s);
-        msg.replaceChildren(notice(`Gespeichert und getestet: ${r.model} antwortet.`, { sub: "Unter „Weg zur Prüfung“ steht an jedem Schritt jetzt „Mit KI“." }));
-      } catch (e) {
-        msg.replaceChildren(notice(`Gespeichert, aber der Test schlug fehl: ${e.message}`, { error: true }));
-      }
-    } catch (e) {
-      msg.replaceChildren(notice(e.message, { error: true }));
-    } finally { submit.disabled = false; }
-  });
-  const enabled = !saved || backend.aiEnabled();
-  return [h("h3", { text: "KI" }),
-    saved ? h("button", { type: "button", class: "btn", text: enabled ? "KI ausschalten" : "KI einschalten",
-      onclick: async () => { backend.enableAi(!enabled); await apply(); viewFiles(); } }) : null,
-    h("p", { class: "aside-line", text: saved
-      ? `Eingerichtet: ${state.info.claude || "KI ausgeschaltet"}. Jede Anfrage kostet je nach Endpunkt Geld; abgerechnet wird über Deinen Key.`
-      : "Für die Hilfe der KI brauchst Du einen Endpunkt und einen API-Key. Ohne laufen nur die Prüfungen." }),
-    form, msg];
-}
-
-// ------------------------------------------------------------------ view: setup (project is a folder)
-function profileBlocks(p) {
-  return {
-    berufe: h("table", { class: "sheet-table" },
-      h("thead", {}, h("tr", {}, h("th", { text: "Beruf" }), h("th", { text: "Fachrichtung" }), h("th", { class: "num", text: "Projektrahmen" }), h("th", { text: "Fundstelle" }))),
-      h("tbody", {}, p.berufe.map(b => h("tr", {}, h("td", { text: b.kurz }), h("td", { text: b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "") }),
-        h("td", { class: "num", text: b.max_stunden ? `höchstens ${b.max_stunden} h` : "" }), h("td", { text: b.fundstelle }))))),
-    kammern: h("div", { class: "form" }, p.kammern.map(k => h("p", { class: "aside-line" }, h("strong", { text: `${k.name}: ` }), k.hinweis))),
-  };
-}
-
-function viewSetup() {
-  const info = state.info;
-  const path = input("path", { value: info.project_dir, spellcheck: "false" });
-  const msg = h("div");
-  const submit = h("button", { type: "submit", class: "btn is-primary", text: "Ordner übernehmen" });
-  const form = h("form", { class: "form" },
-    field("Pfad des Projektordners", path, { wide: true, hint: "Der Ordner mit Deinem Antrag und Deiner Dokumentation. Er darf nicht im Skill-Ordner liegen. Im Finder: Ordner wählen, ⌥⌘C kopiert den Pfad." }),
-    h("div", { class: "actions" }, submit), msg);
-  form.addEventListener("submit", async ev => {
-    ev.preventDefault();
-    submit.disabled = true;
-    try {
-      state.info = offered(await backend.setProject(path.value.trim()), backend.can);
-      renderChrome();
-      const missing = await reloadProject(msg);
-      msg.replaceChildren(notice(`Projektordner: ${state.info.project_dir}`, {
-        error: Boolean(missing), sub: missing ? `Laden fehlgeschlagen: ${missing}. Bitte Seite neu laden.` : `${state.files.length} Dokumente gefunden.`,
-      }));
-    } catch (e) {
-      msg.replaceChildren(notice(e.message, { error: true }));
-    } finally { submit.disabled = false; }
-  });
-  const found = { claude: Boolean(info.claude), ...info.tools };
-  const env = h("div", { class: "env" }, TOOLS.map(([key, name, what]) =>
-    h("div", { class: "env-row", dataset: { found: String(found[key]) } }, icon(found[key] ? "check" : "none"),
-      h("span", { class: "env-name", text: name }),
-      h("span", { class: "env-what", text: `${found[key] ? "Gefunden." : "Nicht gefunden."} ${what}` }))));
-  const { berufe: profiles, kammern } = profileBlocks(info.profiles);
-  mount(null, h("div", { class: "detail-inner" },
-    h("h2", { text: "Einrichtung" }),
-    h("p", { class: "lede", text: "Wo Deine Unterlagen liegen und welche Programme die Oberfläche auf diesem Rechner gefunden hat." }),
-    h("h3", { text: "Projektordner" }), form,
-    h("h3", { text: "Programme" }), env, claudeStatusLine(),
-    h("p", { class: "aside-line", text: "Markdown-Dateien lassen sich ohne jedes dieser Programme prüfen." }),
-    h("h3", { text: "Berufsprofile" }), profiles,
-    kammern,
-    h("h3", { text: "Skill" }),
-    h("p", { class: "aside-line", text: `abschlussarbeit ${info.skill_version || ""} · ${info.skill_dir}` })));
 }
 
 // ------------------------------------------------------------------ inspector
@@ -1366,7 +946,9 @@ function bindChrome() {
         openTool, go, claudeStatusLine, rerender: () => go(state.view) });
       await guide.load();
     }
-    views = createViews({ backend, state, refreshFiles, mount }, { plan: guide?.planView, own: ownViews() });
+    historyView = createHistory({ backend, state, mount, setDetail, go, conversation, renderScriptResult });
+    views = createViews({ backend, state, guide, historyView, go, mount, setDetail, setFile, setInspector,
+      refreshFiles, reloadProject, renderChrome, claudeStatusLine });
   } catch (e) {
     $("#boot").textContent = e.message;
     return;
