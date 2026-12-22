@@ -4,7 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
-- Lokale Version und Desktop-App: Projektakte und Fortschritt werden in einem Schritt ersetzt. Bricht das Speichern ab, etwa bei voller Platte, bleibt die alte Datei vollständig erhalten, und eine Fehlermeldung erscheint (#148).
+- Rechner und KI-Anbindung: Ein Posten „Summe Lizenzen“ oder ein Kriterium „Nutzwert Alt“ verschwindet nicht mehr aus dem Diagramm. Zeichenfolgen wie `$$` und `$&` im Anliegen kommen unverändert beim KI-Dienst an (#147).
 
 - Bei schneller Auswahl im Verlauf bleibt der zuletzt gewählte Eintrag sichtbar. Lesefehler erscheinen als Fehlermeldung. Nach Import, Löschen oder Ordnerwechsel meldet die Oberfläche getrennt, falls sie Dateiliste oder Verlauf nicht neu laden konnte.
 
@@ -14,6 +14,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - Web-Version, KI-Anbindung: Nennt ein Modus eine Vorlage aus `templates/`, geht sie jetzt mit. „Antrag schreiben“ und „Planen“ bekommen damit `templates/ihk-projektantrag.md`; bisher kündigte der Modus die Vorlage an, und das Modell sah sie nicht (#126).
 
 - Export (lokale Version und Desktop-App): Bei Dateien ohne Rolle im Fahrplan zählt die Rückfrage ausgeblendete Hinweise nicht mehr als offen. „Erst prüfen“ öffnet „Antrag nachrechnen“ auch für einen Antrag ohne Rolle: nach der zuletzt gelaufenen Prüfung, sonst nach Dateiname oder der Überschrift „Projektantrag“.
+
+- Lokale Version und Desktop-App: Projektakte und Fortschritt werden in einem Schritt ersetzt. Bricht das Speichern ab, etwa bei voller Platte, bleibt die alte Datei vollständig erhalten, und eine Fehlermeldung erscheint (#148).
 
 - Logo und Icons: Seitenleiste, Favicon und die Icons der Desktop-App zeigen jetzt die Bildmarke von alex-schneider.dev (Bogen mit orangem Keil) statt des bisherigen „A“.
 - Seitenleiste: Links zu Impressum und Datenschutzerklärung auf alex-schneider.dev.
