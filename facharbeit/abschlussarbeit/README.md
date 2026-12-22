@@ -48,6 +48,7 @@ Der Skill springt bei Anliegen wie „Projektantrag prüfen“, „Facharbeit ü
 | `/fisi-review <doku: .md, .docx, .odt, .pdf>` | Fachliches und formales Review einer Dokumentation |
 | `/fisi-redteam <antrag oder doku>` | Besonders kritischer Prüfer, Widersprüche, Prüferfragen |
 | `/fisi-check <doku.md> [doku.pdf]` | Abschlusskontrolle vor der Abgabe, „abgabebereit: ja/nein“ |
+| `/fisi-praesentation <doku oder projektakte> [Folien als .pdf oder .md] [Rolle des Ausschusses]` | Präsentation planen und Folien gegen das Raster prüfen |
 | `/fisi-fachgespraech <doku oder projektakte> [Rolle des Ausschusses]` | Fachgespräch simulieren, Antworten bewerten |
 | `/fisi-sources <datei oder Quellenliste>` | Quellen, Zitate, Aktualität |
 | `/fisi-export <datei.md> [pdf\|docx\|html]` | PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen |
@@ -125,7 +126,7 @@ references/              nur bei Bedarf geladen
 templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.md)
 examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag); antrag-lehren.md: verallgemeinerte Lehren aus zwei echten Anträgen
 scripts/                 check_doc.py, check_antrag.py, check_pdf.py (gemeinsam: Dokument _markdown.py, Befund und Ausgabe _bericht.py), wirtschaftlichkeit.py, export.sh (prüft vorab mit check_ressourcen.py, ob alle Bilder da sind), gen_commands.py
-commands/                Slash-Commands für die zwölf Modi, erzeugt von `scripts/gen_commands.py`, nicht von Hand ändern
+commands/                Slash-Commands für die 13 Modi, erzeugt von `scripts/gen_commands.py`, nicht von Hand ändern
 research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
 evals/evals.json         Testszenarien mit Prüfkriterien (12), evals/trigger.json Trigger-Set
 tests/                   Testdokumente, Skript-Regressionstests, Testbericht

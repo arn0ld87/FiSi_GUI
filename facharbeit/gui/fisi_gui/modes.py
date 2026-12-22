@@ -50,6 +50,7 @@ MODES: tuple[Mode, ...] = (
     Mode("review", "Review"),
     Mode("redteam", "Kritischer Prüfer"),
     Mode("check", "Abschlusskontrolle"),
+    Mode("praesentation", "Präsentation vorbereiten", chat=True),
     Mode("fachgespraech", "Fachgespräch üben", chat=True),
     Mode("sources", "Quellen prüfen"),
     Mode("export", "Abgabe-PDF bauen"),
@@ -77,7 +78,7 @@ PHASES: tuple[Phase, ...] = (
     Phase("abgabe", "Abgabe", "Abgabe-PDF bauen, messen und die Abschlusskontrolle durchlaufen",
           ("check", "export"), (EXPORT, CHECK_PDF, CHECK_DOC)),
     Phase("fachgespraech", "Fachgespräch", "Präsentation und Fragen des Prüfungsausschusses üben",
-          ("fachgespraech",), ()),
+          ("praesentation", "fachgespraech"), ()),
 )
 
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.S)

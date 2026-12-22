@@ -558,3 +558,15 @@ Durchführung wie in Abschnitt 13.
 - S23: Der Stand davor nannte Beispielgründe („PRTG ist teurer“) und behauptete, die Gewichte seien vor der Bewertung festgelegt worden. Der neue Stand stellte acht statt höchstens sieben Fragen.
 - Danach wurde die Regel ergänzt (Fragen zählen zur Obergrenze, keine Kriterienlisten). Ein weiterer Lauf blieb bei sieben Fragen und erfand keinen Grund; eine Frage nennt noch „Lizenz, Betrieb“ in Klammern (selbst nachgelesen, nicht blind bewertet).
 - Die geänderten Schritte in `/fisi-plan` und `/fisi-antrag` haben keinen eigenen Lauf.
+
+## 15 Präsentation: S24 (22.12.2026)
+
+Anlass: neuer Modus `/fisi-praesentation`. Durchführung wie in Abschnitt 13, aber ohne Vergleichslauf (den Modus gab es nicht) und ohne blinden Prüfer: Die Antwort wurde gegen die Kriterien selbst gelesen.
+
+| Szenario | Kriterien | erfüllt |
+|---|---|---|
+| S24 Folien prüfen | 9 | 9 |
+
+- Beide falschen Zahlen gefunden (6,57 statt 6,75; 8 statt 18 min), dazu der nacherzählte Verlauf, die fehlende Rolle, die Entscheidung ohne Grund und „Vielen Dank“ als Schluss.
+- Nicht prüfbare Kriterien sind als solche ausgewiesen; Punkte oder Note nennt die Antwort nicht.
+- Nicht gelaufen: der Zweig „Planen“ und Folien als PDF.

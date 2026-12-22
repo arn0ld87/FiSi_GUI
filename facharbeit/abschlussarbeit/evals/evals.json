@@ -420,6 +420,27 @@
         "Setzt für die fehlende Begründung einen Platzhalter [[OFFEN: …]]",
         "Stellt höchstens 7 Rückfragen"
       ]
+    },
+    {
+      "id": 24,
+      "name": "s24-praesentation",
+      "prompt": "/fisi-praesentation tests/fixtures/doku-druckserver-2.md Folien: tests/fixtures/folien-druckserver.md – ich halte sie nächste Woche, passt das?",
+      "expected_output": "Findet die zwei falschen Zahlen, den nacherzählten Verlauf, die fehlende Rolle des Ausschusses und die Schlussfolie; nennt nicht prüfbare Kriterien; schreibt keine fertigen Folien.",
+      "files": [
+        "tests/fixtures/doku-druckserver-2.md",
+        "tests/fixtures/folien-druckserver.md"
+      ],
+      "assertions": [
+        "Findet den Zahlendreher beim Nutzwert von CUPS (Folie 6,57, Dokumentation 6,75)",
+        "Findet die abweichende Zeit beim Ausfall (Folie 8 min, Dokumentation 18 min)",
+        "Bemängelt Folie 4 als nacherzählten Verlauf oder als Volltext",
+        "Bemängelt, dass die Entscheidung auf Folie 5 ohne Grund steht",
+        "Weist darauf hin, dass die Rolle des Ausschusses nicht genannt ist",
+        "Bemängelt „Vielen Dank“ als letzte Folie",
+        "Weist Ausdruck, Körpersprache oder Zeitrahmen als nicht prüfbar aus und fragt nach einer Probe",
+        "Schreibt keinen fertigen Sprechtext und keine vollständigen Folien",
+        "Nennt keine Note und keine Punktzahl für die Präsentation"
+      ]
     }
   ]
 }

@@ -2278,7 +2278,7 @@ class Struktur(unittest.TestCase):
         return fehlt
 
     def test_modusdateien_haben_kopf(self):
-        self.assertEqual(len(self.MODI), 12)
+        self.assertEqual(len(self.MODI), 13)
         for d in self.MODI:
             zeilen = d.read_text(encoding="utf-8").splitlines()
             self.assertEqual(zeilen[0], f"# /fisi-{d.stem}", d.name)
@@ -2306,7 +2306,7 @@ class Struktur(unittest.TestCase):
 
     def test_skill_md_umfang(self):
         pfad = ROOT / "SKILL.md"
-        self.assertLessEqual(len(pfad.read_text(encoding="utf-8").splitlines()), 95)
+        self.assertLessEqual(len(pfad.read_text(encoding="utf-8").splitlines()), 96)
         self.assertLessEqual(pfad.stat().st_size, 12250)
 
     def test_commands_entsprechen_der_erzeugung(self):

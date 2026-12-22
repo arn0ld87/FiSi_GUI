@@ -642,7 +642,7 @@ class Http(unittest.TestCase):
     def test_state_and_files(self):
         code, info = self.req("/api/state")
         self.assertEqual(code, 200)
-        self.assertEqual(len(info["modes"]), 12)
+        self.assertEqual(len(info["modes"]), 13)
         self.assertEqual([p["key"] for p in info["phases"]], ["antrag", "doku", "pruefen", "abgabe", "fachgespraech"])
         self.assertIn("fisi", [b["key"] for b in info["profiles"]["berufe"]])
         self.assertTrue(info["skill_version"])
@@ -793,7 +793,8 @@ class SystemPerMode(unittest.TestCase):
         self.assertEqual(self.m["templates_by_mode"]["plan"], plan)
         write = ["admin-dokumentation.md", "kunden-dokumentation.md", "testprotokoll.md"]
         self.assertEqual(self.m["templates_by_mode"]["write"], write)
-        self.assertEqual(set(self.m["templates"]), {*plan, *write}, "only templates a mode names are shipped")
+        self.assertEqual(self.m["templates_by_mode"]["praesentation"], ["praesentation.md"])
+        self.assertEqual(set(self.m["templates"]), {*plan, *write, "praesentation.md"}, "only templates a mode names are shipped")
 
     def test_unknown_template_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:

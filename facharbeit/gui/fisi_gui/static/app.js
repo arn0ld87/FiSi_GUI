@@ -60,7 +60,7 @@ const suffix = path => (path.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 
 // ------------------------------------------------------------------ catalogue
 const MODE_ICON = { plan: "plan", antrag: "pen", write: "pen", style: "quote", ihk: "scale", techcheck: "search",
-  review: "eye", redteam: "alert", check: "list", fachgespraech: "chat", sources: "book", export: "export" };
+  review: "eye", redteam: "alert", check: "list", praesentation: "eye", fachgespraech: "chat", sources: "book", export: "export" };
 const FACT = { seiten: ["Seiten", ""], mb: ["Dateigröße", " MB"], woerter_quelle: ["Wörter in der Quelle", ""] };
 const COVER = { abgrenzung: "Abgrenzung", schnittstellen: "Schnittstellen", alternativen: "Alternativen",
   wirtschaftlichkeit: "Wirtschaftlichkeit", testdoku: "Testdokumentation", kundendoku: "Kundendokumentation",
