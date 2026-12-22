@@ -50,6 +50,17 @@ test("NWA grid becomes a CSV the script reads, totals reach the chart", () => {
   assert.deepEqual(chartData("nwa", out), [{ label: "A  x", value: 7.4 }, { label: "B", value: 7.2 }]);
 });
 
+test("rows named like the result row stay in the chart (#147)", () => {
+  const out = run("kosten", "--posten", "Summe Lizenzen:100", "Hardware:50");
+  assert.deepEqual(chartData("kosten", out), [{ label: "Summe Lizenzen", value: 100 }, { label: "Hardware", value: 50 }]);
+  const csv = nwaCsv(["A", "B"], [{ name: "Nutzwert Alt", gewicht: 60, punkte: [6, 8] }, { name: "Kosten", gewicht: 40, punkte: [5, 5] }]);
+  const dir = mkdtempSync(join(tmpdir(), "calc-"));
+  writeFileSync(join(dir, "nwa.csv"), csv);
+  assert.deepEqual(chartData("nwa", run("nwa", join(dir, "nwa.csv"))), [{ label: "A", value: 5.6 }, { label: "B", value: 6.8 }]);
+  assert.deepEqual(chartData("nwa", ""), []);
+  assert.deepEqual(chartData("kosten", ""), []);
+});
+
 test("one number grammar for typed input", () => {
   const cases = [["0,30", 0.3], ["0.30", 0.3], ["1.890,50", 1890.5], ["1.890", 1890], ["1890", 1890],
     ["1.890.000", 1890000], ["14.02", 14.02], ["-5", -5], ["  12,5 ", 12.5], ["0", 0]];
