@@ -36,10 +36,23 @@ const BLOCK_START = /^(#{1,4}\s|```|\s*\||\s*([-*]|\d+\.)\s|>)/;
 const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
 const indent = line => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
 
+const itemNumber = line => Number(line.match(/^\s*(\d{1,9})\./)?.[1] ?? NaN);
+
+// Index of the list item at line i or after the blank lines there; i itself if something else follows.
+function nextItem(lines, i) {
+  let k = i;
+  while (k < lines.length && !lines[k].trim()) k++;
+  return k < lines.length && LIST_ITEM.test(lines[k]) ? k : i;
+}
+
 // Renders the list starting at line i and returns [html, next line]. An item indented two or more columns
 // deeper than the one above becomes a list inside it; an item indented less than min belongs to the enclosing list.
+// After blank lines a numbered list only goes on with the number that follows; anything else is a new list.
 function list(lines, i, min) {
   const tag = /^\s*\d+\./.test(lines[i]) ? "ol" : "ul";
+  const first = tag === "ol" ? itemNumber(lines[i]) : NaN;
+  const start = first >= 0 && first !== 1 ? ` start="${first}"` : "";
+  let number = first;
   let html = "";
   while (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= min) {
     const childMin = indent(lines[i]) + 2;
@@ -48,14 +61,18 @@ function list(lines, i, min) {
     html += box
       ? `<li class="task"><input type="checkbox" disabled${box[1] === " " ? "" : " checked"}> ${inline(box[2])}`
       : `<li>${inline(item)}`;
-    if (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= childMin) {
-      const [nested, next] = list(lines, i, childMin);
+    let k = nextItem(lines, i);
+    while (k < lines.length && LIST_ITEM.test(lines[k]) && indent(lines[k]) >= childMin) {
+      const [nested, next] = list(lines, k, childMin);
       html += nested;
       i = next;
+      k = nextItem(lines, i);
     }
     html += "</li>";
+    number++;
+    if (k > i && indent(lines[k]) >= min && itemNumber(lines[k]) === number) i = k;
   }
-  return [`<${tag}>${html}</${tag}>`, i];
+  return [`<${tag}${start}>${html}</${tag}>`, i];
 }
 
 export function renderMarkdown(src) {
