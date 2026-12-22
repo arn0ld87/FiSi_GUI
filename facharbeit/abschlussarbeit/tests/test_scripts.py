@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regressionstests für die Skripte. Aufruf: python3 tests/test_scripts.py"""
+import base64
 import collections
 import json
 import os
@@ -9,6 +10,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -1029,6 +1031,88 @@ class AuditBefunde(unittest.TestCase):
             r = export(src, "html", out)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertTrue(out.is_file())
+
+    # --- export.sh: nur Bilder des Dokuments, keine anderen Dateien -----------------------
+    GEHEIM = "LECKTEST-4711"
+
+    def _export_mit_geheimnis(self, d, md, fmt):
+        """Exportiert md (GEHEIMPFAD wird ersetzt) und gibt (Lauf, sichtbarer Inhalt samt Meldungen) zurück."""
+        geheim = Path(d) / "geheim.txt"
+        geheim.write_text(self.GEHEIM + "\n", encoding="utf-8")
+        (Path(d) / "projekt").mkdir()
+        src, out = Path(d) / "projekt" / "a.md", Path(d) / f"a.{fmt}"
+        src.write_text(md.replace("GEHEIMPFAD", str(geheim)), encoding="utf-8")
+        r = export(src, fmt, out)
+        inhalt = r.stdout + r.stderr
+        if out.is_file() and fmt == "pdf":
+            inhalt += subprocess.run(["pdftotext", str(out), "-"], capture_output=True, text=True).stdout
+        elif out.is_file() and fmt == "docx":
+            with zipfile.ZipFile(out) as z:
+                inhalt += "".join(z.read(n).decode("utf-8", "replace") for n in z.namelist())
+        elif out.is_file():
+            html = out.read_text(encoding="utf-8")
+            inhalt += html + "".join(base64.b64decode(b).decode("utf-8", "replace")
+                                     for b in re.findall(r"base64,([A-Za-z0-9+/]+=*)", html))
+        return r, inhalt
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_pdf_liest_keine_fremden_dateien(self):
+        for name, md in {
+            "Block": '# 1 T\n\n```{=typst}\n#read("GEHEIMPFAD")\n```\n',
+            "Inline": '# 1 T\n\nText `#read("GEHEIMPFAD")`{=typst}\n',
+            "Front-Matter": "---\nrand: '`panic(read(\"GEHEIMPFAD\"))`{=typst}'\n---\n\n# 1 T\n\nText\n",
+        }.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                r, inhalt = self._export_mit_geheimnis(d, md, "pdf")
+                self.assertEqual(r.returncode, 1, r.stderr)
+                self.assertNotIn(self.GEHEIM, inhalt)
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_html_bettet_nur_bilder_ein(self):
+        for name, md in {
+            "iframe": '# 1 T\n\n<iframe src="GEHEIMPFAD"></iframe>\n',
+            "script": '# 1 T\n\n<script src="GEHEIMPFAD"></script>\n',
+            "css": "---\ncss: GEHEIMPFAD\n---\n\n# 1 T\n\nText\n",
+        }.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as d:
+                r, inhalt = self._export_mit_geheimnis(d, md, "html")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertNotIn(self.GEHEIM, inhalt)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_textdatei_als_bild_bricht_ab(self):
+        for fmt in ("pdf", "docx", "html"):
+            for name, md in {"direkt": "# 1 T\n\n![x](GEHEIMPFAD)\n",
+                             "Referenz": "# 1 T\n\n![x][r]\n\n[r]: GEHEIMPFAD\n"}.items():
+                with self.subTest(fmt=fmt, name=name), tempfile.TemporaryDirectory() as d:
+                    r, inhalt = self._export_mit_geheimnis(d, md, fmt)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn("keine Bilddatei", r.stderr)
+                    self.assertFalse((Path(d) / f"a.{fmt}").exists())
+                    self.assertNotIn(self.GEHEIM, inhalt)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_bilder_kommen_weiter_an(self):
+        """PNG und SVG, auch über ../ und mit Leerzeichen, landen in jedem Format; <img> nur in HTML."""
+        png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+        svg = '<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><rect width="9" height="9"/></svg>'
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "bilder").mkdir()
+            (Path(d) / "projekt").mkdir()
+            (Path(d) / "bilder" / "mein plan.png").write_bytes(png)
+            (Path(d) / "projekt" / "b.svg").write_text(svg, encoding="utf-8")
+            src = Path(d) / "projekt" / "a.md"
+            src.write_text('# 1 T\n\n![eins](../bilder/mein%20plan.png)\n\n![zwei](b.svg)\n\n<img src="b.svg" alt="c">\n',
+                           encoding="utf-8")
+            for fmt in ("pdf", "docx", "html"):
+                r = export(src, fmt, Path(d) / f"a.{fmt}")
+                self.assertEqual(r.returncode, 0, r.stderr)
+            html = (Path(d) / "a.html").read_text(encoding="utf-8")
+            daten = [base64.b64decode(b) for b in re.findall(r'src="data:image/[^;]+;base64,([^"]+)"', html)]
+            self.assertEqual(daten, [png, svg.encode(), svg.encode()])
+            with zipfile.ZipFile(Path(d) / "a.docx") as z:
+                self.assertIn(png, [z.read(n) for n in z.namelist() if n.startswith("word/media/")])
+            self.assertEqual(sorted(p.name for p in (Path(d) / "projekt").iterdir()), ["a.md", "b.svg"])
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf_column_widths_follow_content(self):
