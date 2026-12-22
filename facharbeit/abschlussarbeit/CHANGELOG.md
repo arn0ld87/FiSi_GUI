@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_antrag.py` – Stundenspalte (#142):** Minuten zählen als Minuten („30 min“, „1 h 30 min“, Spalte „Dauer (min)“), bisher galten sie als Stunden. Negative Werte, Bereiche („8-10 h“), „1:30“ und andere Einheiten („2 Tage“) meldet der neue Befund `rechnen.stunden_unlesbar`, statt still eine Zahl daraus zu lesen. „1.1 Ist“ ist eine Unterzeile von „1 Analyse“ und zählt nicht mehr doppelt; weicht ihre Summe von der Oberzeile ab, gibt es einen Befund.
 - **`export.sh` – Sicherheit:** Aus dem Dateisystem kommen nur noch die Bilder des Dokuments (und die mit `ANTRAG_PDF`/`NACHWEIS_PDF` genannten PDF) ins Ergebnis. Bisher konnte eine fremde Markdown-Datei beim Export andere Dateien des Nutzers einbetten: im PDF über Typst-Rohblöcke, in HTML über `<iframe>`, `<script>` oder `css:`, in HTML und DOCX über einen Bildverweis auf eine Textdatei. Typst liest jetzt nur einen temporären Ordner, HTML bettet nur Bilder ein, und ein Bildverweis auf etwas anderes als ein Bild bricht mit Exit 2 ab.
 - **`AGENTS.md`:** Angaben zu Symlink, aktiver CI und Lage der Oberfläche an den heutigen Aufbau des Repositorys angepasst.
 - **`check_pdf.py` (#93)** meldet jetzt alle Platzhalter des Skills im PDF-Text: `[[OFFEN]]` auch ohne Doppelpunkt, dazu `[[NACHWEIS …]]`, `[[QUELLE …]]` und `[[PRÜFEN …]]`. Bisher zählte nur `[[OFFEN: …]]`. X-Folgen wie `XXX` gelten wie in `check_doc.py` als mögliche Schwärzung und sind kein Befund mehr.

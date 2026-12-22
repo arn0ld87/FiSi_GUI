@@ -154,7 +154,17 @@ STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan
 KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNORECASE)
 # Teilaufgabe mit Stunden in Klammern innerhalb einer Tabellenzelle: „Ist-Prozess aufnehmen (2 h)“.
 # Nur Klammerangaben, damit „Wiederherstellung in unter 2 Stunden“ nicht als Teilaufgabe zählt.
-ZELLEN_TEILAUFGABE_RE = re.compile(r"\((\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)\)", re.IGNORECASE)
+ZELLEN_TEILAUFGABE_RE = re.compile(r"\((\d+(?:[.,]\d+)?\s*(?:h|std\.?|stunden?|min\.?|minuten?))\)", re.IGNORECASE)
+# Stundenspalte einer Tabelle: erste Zahl der Zelle und was direkt danach steht.
+STUNDENZAHL_RE = re.compile(r"\d+(?:[.,]\d+)?")
+NEGATIV_RE = re.compile(r"[-−–]\s*\d")
+BEREICH_ODER_UHRZEIT_RE = re.compile(r"\s*(?:[-−–]|bis)\s*\d|:\d")  # „8-10 h“, „8 bis 10“, „1:30“
+MINUTEN_RE = re.compile(r"\s*min(?:uten?)?\b", re.IGNORECASE)
+STUNDEN_RE = re.compile(r"\s*(?:h|std|stunden?)\b\.?", re.IGNORECASE)
+UND_MINUTEN_RE = re.compile(r"\s*(?:und\s*)?(\d+)\s*min(?:uten?)?\b", re.IGNORECASE)  # „1 h 30 min“
+FREMDE_EINHEIT_RE = re.compile(r"\s*(?:tagen?|pt|wochen?|monaten?|sek(?:unden?)?|s)\b", re.IGNORECASE)
+MINUTENSPALTE_RE = re.compile(r"\bmin(?:uten?)?\b", re.IGNORECASE)
+NUMMER_RE = re.compile(r"(\d+(?:\.\d+)*)[.)]?(?=\s|$)")  # „1 Analyse“, „1.1 Ist“, „1.1.“
 LEERZEILE_RE = re.compile(r"\s*(?:([-*_])\s*){3,}")  # Trennlinie zählt nicht als Inhalt
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
 DOUBLE_WORD_RE = re.compile(r"\b([A-Za-zÄÖÜäöüß]{3,})\s+\1\b", re.IGNORECASE)
@@ -421,12 +431,63 @@ def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
     return False
 
 
+def stunden_aus_zelle(zelle: str, minutenspalte: bool = False) -> tuple[float | None, bool]:
+    """(Stunden, lesbar) einer Zelle der Stundenspalte.
+
+    Ohne Zahl (leer, Platzhalter) ist die Zelle lesbar und ohne Stunden. Negatives, Bereiche,
+    Uhrzeitform und andere Einheiten sind nicht lesbar: Dann wird gemeldet statt geraten.
+    """
+    t = re.sub(r"[*_`]", "", zelle).strip()
+    m = STUNDENZAHL_RE.search(t)
+    if not m:
+        return None, True
+    rest = t[m.end():]
+    if NEGATIV_RE.match(t) or BEREICH_ODER_UHRZEIT_RE.match(rest) or FREMDE_EINHEIT_RE.match(rest):
+        return None, False
+    x = zahl(m.group())
+    if x is None:
+        return None, False
+    if MINUTEN_RE.match(rest):
+        return x / 60, True
+    if (std := STUNDEN_RE.match(rest)):
+        minuten = UND_MINUTEN_RE.match(rest, std.end())
+        return x + (int(minuten.group(1)) / 60 if minuten else 0), True
+    return (x / 60 if minutenspalte else x), True
+
+
+def _auswerten(knoten: dict, subtotals: list[dict]) -> dict:
+    """Stunden einer Zeitplanzeile samt Unterzeilen; Abweichungen landen in subtotals.
+
+    „hours“ zählt für die Phase, „summe“ für die Tabelle (bei einer Zwischensumme die Unterzeilen),
+    „teil“ ist die Summe der Teilaufgaben, „blaetter“ sind die nummerierten Zeilen ohne eigene Teilung.
+    """
+    unter = [_auswerten(k, subtotals) for k in knoten["children"]]
+    werte = [u["summe"] for u in unter if u["summe"] is not None]
+    lesbar = knoten["lesbar"] and all(u["lesbar"] for u in unter)
+    h, teil, art = knoten["hours"], None, "Unterzeilen"
+    if werte and knoten["eigene_aufgabe"]:
+        h = summe = sum(werte) + (h or 0)
+    elif werte:
+        summe = teil = sum(werte)
+        h = teil if h is None else h
+    else:
+        summe = h
+        if h is not None and knoten["zellen"]:
+            teil, art = sum(knoten["zellen"]), "Teilaufgaben"
+    if teil is not None and lesbar and abs(h - teil) > 1e-9:
+        subtotals.append({"line": knoten["line"], "label": knoten["label"], "hours": h, "sum": teil, "art": art})
+    blaetter = [b for u in unter for b in u["blaetter"]] if knoten["nummeriert_geteilt"] else [
+        {"text": knoten["label"], "hours": h}] if h is not None else []
+    return {"hours": h, "summe": summe, "teil": teil, "lesbar": lesbar, "blaetter": blaetter}
+
+
 def parse_tables(dok: Dokument) -> list[dict]:
     """Findet Tabellen mit Stundenspalte und Summenzeile.
 
     Liefert je Tabelle auch die Phasen (eine je Gruppe) mit Stunden und, falls vorhanden, der
     Summe der Teilaufgaben: aus Unterzeilen oder aus Klammerangaben in den Textzellen der
     Phasenzeile („| Analyse | Ist-Aufnahme (2 h), Anforderungen (1 h) | 3 h |“).
+    „1.1 Ist“ ist eine Unterzeile von „1 Analyse“, wenn die Oberzeile in derselben Tabelle steht.
     """
     out = []
     for tab in dok.tabellen:
@@ -440,52 +501,55 @@ def parse_tables(dok: Dokument) -> list[dict]:
         #      Zwischensumme der Unterzeilen und zählt nicht doppelt.
         #   b) Phasenzeile nennt schon die erste Aufgabe („| Analyse | Ist-Aufnahme | 5 |“):
         #      die Zahl gehört zu dieser Aufgabe und zählt mit.
-        groups, total = [], None
+        groups, total, unlesbar = [], None, []
+        nummern: dict[str, dict] = {}
+        letzte = None  # Zeile mit Beschriftung, zu der Unterzeilen ohne Beschriftung gehören
+        minutenspalte = bool(MINUTENSPALTE_RE.search(tab.kopf[1][col]))
         for no, cells in tab.zeilen:
             if col >= len(cells):
                 continue
             label = re.sub(r"[*_]", "", cells[0]).strip()
-            num = re.search(r"(\d+(?:[.,]\d+)?)", cells[col].replace("*", ""))
-            hours = zahl(num.group(1)) if num else None
             arten = {summenart(c) for k, c in enumerate(cells) if k != col}
+            if "teil" in arten and "gesamt" not in arten:
+                continue  # Zwischensumme: keine Phase, zählt nicht mit
+            hours, lesbar = stunden_aus_zelle(cells[col], minutenspalte)
+            if not lesbar:
+                unlesbar.append({"line": no, "text": re.sub(r"[*_`]", "", cells[col]).strip()})
             if "gesamt" in arten:
                 if hours is not None:
                     total = {"line": no, "hours": hours}
-            elif "teil" in arten:
-                continue  # Zwischensumme: keine Phase, zählt nicht mit
-            elif label or not groups:
-                eigene_aufgabe = any(c.strip(" *_") for k, c in enumerate(cells) if k not in (0, col))
-                teile = [zahl(m.group(1)) for k, c in enumerate(cells) if k not in (0, col)
-                         for m in ZELLEN_TEILAUFGABE_RE.finditer(c)]
-                groups.append({"line": no, "label": label, "hours": hours, "children": [],
-                               "eigene_aufgabe": eigene_aufgabe, "zellen": teile})
-            elif hours is not None:
-                groups[-1]["children"].append(hours)
+                continue
+            knoten = {"line": no, "label": label, "hours": hours, "lesbar": lesbar, "children": [],
+                      "eigene_aufgabe": False, "zellen": [], "nummeriert_geteilt": False}
+            if not label and letzte is not None:
+                if hours is not None or not lesbar:
+                    letzte["children"].append(knoten)
+                continue
+            knoten["eigene_aufgabe"] = any(c.strip(" *_") for k, c in enumerate(cells) if k not in (0, col))
+            knoten["zellen"] = [stunden_aus_zelle(m.group(1))[0] for k, c in enumerate(cells) if k not in (0, col)
+                                for m in ZELLEN_TEILAUFGABE_RE.finditer(c)]
+            letzte = knoten
+            nummer = NUMMER_RE.match(label)
+            ober = nummern.get(nummer.group(1).rpartition(".")[0]) if nummer else None
+            if nummer:
+                nummern[nummer.group(1)] = knoten
+            if ober is None:
+                groups.append(knoten)
+            else:
+                # Die Nummerierung macht die Oberzeile zur Zwischensumme, auch mit Text in der Tätigkeitsspalte.
+                ober["children"].append(knoten)
+                ober["eigene_aufgabe"], ober["nummeriert_geteilt"] = False, True
         body, subtotals, phases = [], [], []
         for g in groups:
-            teil = None
-            if g["children"] and g["eigene_aufgabe"]:
-                h = sum(g["children"]) + (g["hours"] or 0)
-            elif g["children"]:
-                h = teil = sum(g["children"])
-                if g["hours"] is not None and abs(g["hours"] - teil) > 1e-9:
-                    subtotals.append({"line": g["line"], "label": g["label"], "hours": g["hours"],
-                                      "sum": teil, "art": "Unterzeilen"})
-                    h = g["hours"]
-            elif g["hours"] is not None:
-                h = g["hours"]
-                if g["zellen"]:
-                    teil = sum(g["zellen"])
-                    if abs(h - teil) > 1e-9:
-                        subtotals.append({"line": g["line"], "label": g["label"], "hours": h,
-                                          "sum": teil, "art": "Teilaufgaben"})
-            else:
+            w = _auswerten(g, subtotals)
+            if w["hours"] is None:
                 continue
-            body.append(teil if g["children"] and not g["eigene_aufgabe"] else h)
-            phases.append({"line": g["line"], "text": g["label"], "hours": h, "teil": teil})
-        if body:
+            body.append(w["summe"])
+            phases.append({"line": g["line"], "text": g["label"], "hours": w["hours"], "teil": w["teil"],
+                           "blaetter": w["blaetter"]})
+        if body or unlesbar:
             out.append({"start": tab.kopf[0], "sum": sum(body), "total": total, "subtotals": subtotals,
-                        "phases": phases})
+                        "phases": phases, "unlesbar": unlesbar})
     return out
 
 
@@ -517,7 +581,7 @@ class Antrag:
         if not kandidaten and self.phasen:
             kandidaten = [self.summe]
         if not kandidaten and self.tabellen:
-            kandidaten = [t["sum"] for t in self.tabellen]
+            kandidaten = [t["sum"] for t in self.tabellen if t["phases"]]
         return max(kandidaten) if kandidaten else None
 
     @property
@@ -575,7 +639,13 @@ def regel_summen(a: Antrag, p: Profil):
         for st in t["subtotals"]:
             yield b("tabelle_phase", "P-H", st["line"],
                     f"Tabelle: Phase „{st['label']}“ nennt {fmt(st['hours'])} h, die {st['art']} ergeben {fmt(st['sum'])} h.")
-        if t["total"] and abs(t["total"]["hours"] - t["sum"]) > 1e-9:
+        # Ohne Summenzeile ist die Tabelle nur dann der Zeitplan, wenn es auch sonst keine Gesamtsumme gibt.
+        if t["total"] or not (a.gesamtzeilen or a.phasen or any(x["total"] for x in a.tabellen)):
+            for u in t["unlesbar"]:
+                yield b("stunden_unlesbar", "P-H", u["line"],
+                        f"Tabelle: Stundenangabe „{u['text']}“ ist nicht eindeutig und zählt nicht mit. "
+                        "Eine Zahl in Stunden eintragen (z. B. 1,5).")
+        if t["total"] and not t["unlesbar"] and abs(t["total"]["hours"] - t["sum"]) > 1e-9:
             yield b("tabelle_summe", "P-H", t["total"]["line"],
                     f"Tabelle: Summenzeile {fmt(t['total']['hours'])} h, Zeilen ergeben {fmt(t['sum'])} h.")
 
@@ -652,8 +722,9 @@ REGELN = [regel_summen, regel_rahmen, regel_leere_felder, regel_themen, regel_fe
 
 def kennzahlen(a: Antrag, p: Profil) -> dict:
     tab_phasen = [ph for t in a.tabellen for ph in t["phases"]]
+    tab_blaetter = [bl for ph in tab_phasen for bl in ph["blaetter"]]
     blaetter = [c for ph in a.phasen for c in (ph["children"] or [ph])]
-    doku = sum(c["hours"] for c in [*blaetter, *tab_phasen] if re.search(r"dokumentation", c["text"], re.I))
+    doku = sum(c["hours"] for c in [*blaetter, *tab_blaetter] if re.search(r"dokumentation", c["text"], re.I))
     return {
         "gesamt_stunden": a.gesamt,
         "rahmen_stunden": p.max_stunden,
