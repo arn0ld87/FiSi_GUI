@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_doc.py` – Seitenlimit nur für den Textteil:** `--min-pages` und `--max-pages` gelten für die nummerierten Hauptkapitel, wie bei `check_pdf.py`. Bisher zählten Verzeichnisse, Anlagen und die eigenen Teile mit. Neue Kennzahl `seiten_textteil`; `seiten_geschaetzt` nennt weiter die ganze Datei. Ohne nummerierte Hauptkapitel gilt das Limit für die ganze Datei, und der Befund sagt das.
 - **`check_doc.py` – Nummerierung je Teil:** Kunden- und Administratordokumentation dürfen wieder bei 1 beginnen, wie in ihren Vorlagen. Bisher meldete `gliederung.sprung` dort zum Beispiel „8.3 → 1“. Sprünge innerhalb eines Teils werden weiter gemeldet; `gliederung.einzelnes_unterkapitel` zählt je Teil und nennt ihn.
 - **`assets/fisi.typ` – Kopfzeile der Teile:** Im PDF-Export nennt schon die erste Seite von Kunden- und Administratordokumentation den eigenen Teil. Bisher stand dort noch der Titel des vorherigen Teils.
 
