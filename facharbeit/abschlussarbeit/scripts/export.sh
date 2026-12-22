@@ -30,7 +30,6 @@ set -euo pipefail
 an() { [[ "${1:-}" =~ ^(1|true|yes|ja|on)$ ]]; }
 aus() { [[ "${1:-}" =~ ^(0|false|no|nein|off)$ ]]; }
 ende() { echo "$1" >&2; exit 2; }
-absolut() { (cd "$(dirname "$1")" && printf '%s/%s\n' "$(pwd -P)" "$(basename "$1")"); }
 
 in="${1:?Eingabedatei fehlt}"
 fmt="${2:?Format fehlt (pdf|docx|html)}"
@@ -47,8 +46,7 @@ command -v python3 >/dev/null || ende "python3 nicht gefunden – wird gebraucht
 python3 "$(dirname "$0")/check_ressourcen.py" "$in" || exit 2
 
 tmp="$(mktemp -d -t fisi-export.XXXXXX)"
-typ=""
-trap 'rm -rf "$tmp"; [[ -n "$typ" ]] && rm -f "$typ"' EXIT
+trap 'rm -rf "$tmp"' EXIT
 
 common=(--from=markdown+pipe_tables+grid_tables+yaml_metadata_block+implicit_figures
         --metadata=lang:de-DE --resource-path="$(dirname "$in")")
@@ -68,6 +66,11 @@ if grep -q '^```mermaid' "$in"; then
     echo "Hinweis: Mermaid-Blöcke gefunden, aber mmdc fehlt (npm install -g @mermaid-js/mermaid-cli oder MMDC=/pfad/zu/mmdc) – Diagramme bleiben als Code stehen. Alternativ vorher als Bild rendern und einbinden." >&2
   fi
 fi
+
+# Aus fremden Dateien kommen nur Bilder ins Ergebnis. Nach mermaid.lua, damit auch dessen Bilder dabei sind.
+mkdir "$tmp/satz"
+export MEDIA_DIR="$tmp/satz"
+common+=(--lua-filter="$skill/assets/images.lua")
 
 case "$fmt" in
   docx)
@@ -111,28 +114,28 @@ case "$fmt" in
     fi
 
     # Antrag und Nachweisblatt als PDF-Seiten einbinden.
-    # Als Variable (-V), nicht als Metadatum: Metadaten maskiert Pandoc für Typst (_ wird \_),
-    # der Pfad käme verändert an. Maskiert wird hier nur, was eine Typst-Zeichenkette verlangt.
+    # Als Variable (-V), nicht als Metadatum: Metadaten maskiert Pandoc für Typst (_ wird \_).
     einbinden=""
+    nr=0
     for datei in "${ANTRAG_PDF:-}" "${NACHWEIS_PDF:-}"; do
       [[ -z "$datei" ]] && continue
       [[ -f "$datei" ]] || ende "Einzubindende PDF nicht gefunden: $datei"
       command -v pdfinfo >/dev/null || ende "pdfinfo (poppler) fehlt – wird gebraucht, um die Seitenzahl von $datei zu lesen. Nichts geschrieben."
       seiten="$(pdfinfo "$datei" 2>/dev/null | awk '/^Pages:/ { print $2 }')"
       [[ "$seiten" =~ ^[0-9]+$ ]] || ende "Seitenzahl von $datei nicht lesbar (keine gültige PDF?). Nichts geschrieben."
-      pfad="$(absolut "$datei")"
-      pfad="${pfad//\\/\\\\}"
-      pfad="${pfad//\"/\\\"}"
-      einbinden+="(\"$pfad\", $seiten), "
+      nr=$((nr + 1))
+      cp "$datei" "$tmp/satz/einbinden-$nr.pdf"
+      einbinden+="(\"einbinden-$nr.pdf\", $seiten), "
     done
     [[ -n "$einbinden" ]] && args+=(-V einbinden="$einbinden")
 
-    # Die Typst-Quelle liegt neben der Markdown-Datei, damit relative Bildpfade stimmen.
-    typ="$(dirname "$in")/.fisi-export-$$.typ"
-    pandoc "$in" "${args[@]}" -o "$typ" || { echo "Pandoc konnte die Typst-Quelle nicht erzeugen." >&2; exit 1; }
+    # Typst darf nur diesen Ordner lesen: Rohblöcke ({=typst}) und Front-Matter-Werte sind Code und
+    # könnten sonst mit read() jede Datei des Nutzers ins PDF holen.
+    typ="$tmp/satz/arbeit.typ"
+    pandoc "$in" "${args[@]}" -o "$typ" || { [[ $? -eq 2 ]] && exit 2; echo "Pandoc konnte die Typst-Quelle nicht erzeugen." >&2; exit 1; }
     fonts=(--font-path "$skill/assets/fonts")
     [[ -n "${FONTPATH:-}" ]] && fonts+=(--font-path "$FONTPATH")
-    if ! "$typst" compile --root / "${fonts[@]}" "$typ" "$tmp/out.pdf" 2> "$tmp/typst.log"; then
+    if ! "$typst" compile --root "$tmp/satz" "${fonts[@]}" "$typ" "$tmp/out.pdf" 2> "$tmp/typst.log"; then
       echo "Typst-Lauf fehlgeschlagen:" >&2
       head -40 "$tmp/typst.log" >&2
       exit 1
@@ -142,9 +145,8 @@ case "$fmt" in
     echo "PDF erstellt: $out (prüfen mit: python3 scripts/check_pdf.py \"$out\" --quelle \"$in\")"
     ;;
   html)
-    pandoc "$in" "${common[@]}" --standalone --embed-resources \
-      --metadata=title-prefix:"" -o "$out" 2>/dev/null \
-    || pandoc "$in" "${common[@]}" --standalone -o "$out"
+    # Ohne --embed-resources: das würde auch einbetten, worauf <iframe>, <script> oder „css:“ zeigen.
+    pandoc "$in" "${common[@]}" --standalone --metadata=title-prefix:"" -o "$out"
     echo "HTML erstellt: $out"
     ;;
 esac

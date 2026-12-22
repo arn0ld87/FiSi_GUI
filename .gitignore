@@ -5,11 +5,11 @@
 # Own real exam project (company info, e-mail, lab network inventory, known_hosts)
 facharbeit/Projekt/
 
-# Work and documentation of another trainee (Max Hähnel)
-facharbeit/max h*hnel/
+# Work and documentation of third parties
+facharbeit/m* h*/
 facharbeit/pdf-abgabe/
-facharbeit/Pruefbericht-Max2.md
-facharbeit/Ergaenzung-Sprachpruefung-Max2.md
+facharbeit/Pruefbericht-*.md
+facharbeit/Ergaenzung-*.md
 
 # Reviews of real project applications
 facharbeit/pruefbericht-antraege/
