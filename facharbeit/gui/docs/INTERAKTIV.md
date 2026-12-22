@@ -1,6 +1,6 @@
 # Konzept: FISI-GUI voll interaktiv
 
-Stand 2026-12-16. Das ist ein Konzept mit Stufen als Verlauf der Planung; was heute je Betriebsart gilt (KI, Führung, Schreiben, Export), steht in der Tabelle [Betriebsarten](../../../ARCHITECTURE.md#betriebsarten). Ziel: Ein Prüfling ohne Vorwissen kommt mit dem Programm durch das ganze Abschlussprojekt, von der Themenwahl bis zum Fachgespräch. Das Programm läuft auf alex-schneider.dev, als App für Mac, Windows und Linux und später auf dem iPhone. KI-Läufe nutzen den eigenen API-Schlüssel des Prüflings (BYOK).
+Stand 2026-12-16. Das ist ein Konzept mit Stufen als Verlauf der Planung; was heute je Betriebsart gilt (KI, Führung, Schreiben, Export), steht in der Tabelle [Betriebsarten](../../../ARCHITECTURE.md#betriebsarten). Ziel: Ein Prüfling ohne Vorwissen kommt mit dem Programm durch das ganze Abschlussprojekt, von der Themenwahl bis zum Fachgespräch. Das Programm läuft auf alex-schneider.dev, als App für Mac, Windows und Linux und später auf dem iPhone. KI-Läufe nutzen den eigenen API-Schlüssel des Prüflings (BYOK); die iPhone-App enthält keine KI.
 
 Grundsatz bleibt der des Skills: Das Programm führt, prüft und fragt nach. Es schreibt keine Prüfungsleistung und erfindet keine Messwerte. Der Prüfling bleibt Autor.
 
@@ -58,8 +58,8 @@ Heute arbeitet Claude Code selbst mit Werkzeugen (Read, Grep, Edit). Im Web-Kern
 
 - **Schlüssel im Browser:** Wer Skript in die Seite einschleust, kann den Schlüssel lesen. Gegenmittel: strenge Content-Security-Policy, keine fremden Skripte, Schlüssel nur im Speicher der Sitzung oder ausdrücklich „merken“. Im Web einen Hinweis zeigen, ein eigenes Budget-Limit in der Anthropic-Konsole zu setzen.
 - **Kosten beim Prüfling:** Vor jedem KI-Lauf eine grobe Schätzung anzeigen (Länge der Doku × Modus). Prüfskripte bleiben kostenlos und ohne Netz.
-- **Datenschutz:** Unterlagen enthalten Betriebsdaten. Sie verlassen das Gerät nur bei einem KI-Lauf: zum selbst eingetragenen Endpunkt (Web, iPhone) bzw. zum Anbieter, den die Claude CLI nutzt (lokal, Desktop mit lokalem Server). Das muss vor dem ersten Lauf klar dastehen; Datenschutzerklärung der Website ergänzen.
-- **App Store:** *Annahme, zu prüfen:* Apps, in die Nutzer einen eigenen API-Schlüssel eintragen, sind zulässig, solange kein digitaler Inhalt am In-App-Kauf vorbei verkauft wird. Vor dem iOS-Schritt die App Review Guidelines lesen.
+- **Datenschutz:** Unterlagen enthalten Betriebsdaten. Sie verlassen das Gerät nur bei einem KI-Lauf: zum selbst eingetragenen Endpunkt (Web) bzw. zum Anbieter, den die Claude CLI nutzt (lokal, Desktop mit lokalem Server). Das muss vor dem ersten Lauf klar dastehen; Datenschutzerklärung der Website ergänzen.
+- **App Store** (betrifft die iPhone-App nicht, solange sie ohne KI gebaut wird)**:** *Annahme, zu prüfen:* Apps, in die Nutzer einen eigenen API-Schlüssel eintragen, sind zulässig, solange kein digitaler Inhalt am In-App-Kauf vorbei verkauft wird. Vor dem iOS-Schritt die App Review Guidelines lesen.
 - **Pyodide-Größe:** Der erste Start lädt mehrere MB. Lösung: erst laden, wenn eine Prüfung gebraucht wird, und im Service Worker zwischenspeichern.
 - **Zwei Ausführungswege:** Lokaler Python-Server und Web-Kern parallel zu pflegen kostet Zeit. Entscheidung ([ADR 0002](../../../docs/adr/0002-web-core-no-build-own-origin.md)): Beide bleiben hinter einem gemeinsamen `Backend`-Interface, bis der Web-Kern auch KI, PDF und DOCX kann. Die Python-Tests des Skills bleiben die Referenz.
 

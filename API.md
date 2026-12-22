@@ -111,7 +111,7 @@ Welche Betriebsart was kann, fasst die Tabelle [Betriebsarten](ARCHITECTURE.md#b
 
 Lokale Version und Desktop-App mit lokalem Server: KI über die installierte Claude CLI des Nutzers (#8, eigenes Login und Abo). Ohne Python oder Claude CLI zeigt die Desktop-App die Web-Version (Details: [Betriebsarten](ARCHITECTURE.md#betriebsarten)).
 
-Web-Version, Desktop-App im Web-Modus und iPhone-App: KI über einen Endpunkt, den der Nutzer unter „Deine Dateien“ einträgt, mit eigenem API-Key, wahlweise OpenAI-kompatibel (Chat Completions) oder Anthropic (Messages-API) ([ADR 0004](docs/adr/0004-claude-api-own-endpoint.md), `static/backend/claude-api.js`):
+Web-Version und Desktop-App im Web-Modus (die iPhone-App hat keine KI): KI über einen Endpunkt, den der Nutzer unter „Deine Dateien“ einträgt, mit eigenem API-Key, wahlweise OpenAI-kompatibel (Chat Completions) oder Anthropic (Messages-API) ([ADR 0004](docs/adr/0004-claude-api-own-endpoint.md), `static/backend/claude-api.js`):
 
 - Einstellungen `{format, endpoint, key, model}` liegen nur in `localStorage` dieses Geräts (`fisi-claude-api`). Endpunkt nur `https://`, Modell Pflicht (bei Anthropic Standard `claude-opus-5-5`).
 - OpenAI-kompatibel (`format: "openai"`, Standard): Endpunkt ist die Basis-URL wie in den OpenAI-SDKs (meist mit `/v1`), `…/chat/completions` wird gekürzt. Anfrage `POST {endpoint}/chat/completions`, `Authorization: Bearer`, `stream: true`, Systemtext als erste Nachricht mit Rolle `system`, kein `max_tokens`. `finish_reason: "length"` und `"content_filter"` werden gemeldet.
