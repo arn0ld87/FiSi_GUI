@@ -261,8 +261,8 @@ def make_handler(state: AppState):
                 state.project_dir = p
             return self._json(200, state.info())
 
-        def _file_arg(self, body: dict) -> str | None:
-            rel = str(body.get("file") or "").strip()
+        def _file_arg(self, body: dict, name: str = "file") -> str | None:
+            rel = str(body.get(name) or "").strip()
             if not rel:
                 return None
             runner.resolve_in(state.project_dir, rel)  # validate only
@@ -278,7 +278,8 @@ def make_handler(state: AppState):
             ausschuss = str(body.get("ausschuss") or "")
             if ausschuss and ausschuss not in modes.AUSSCHUSSROLLEN:
                 raise runner.UserError("Unbekannte Rolle des Ausschusses.")
-            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")), rolle, ausschuss)
+            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")), rolle, ausschuss,
+                                      self._file_arg(body, "folien"))
 
         def _script(self, body: dict):
             action = str(body.get("action"))

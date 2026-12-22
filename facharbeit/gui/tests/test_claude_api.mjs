@@ -391,6 +391,27 @@ test("the connection test refuses redirects too", async () => {
   } finally { globalThis.fetch = realFetch; }
 });
 
+test("Präsentation: documentation and slides both reach the endpoint, and the note names both", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://llm.example", key: "test-key", model: "m" });
+  const realFetch = globalThis.fetch;
+  const { runs } = setup({ "doku.md": "# Doku 6,75", "folien.md": "# Folie 6,57" });
+  let sent;
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body).messages[0].content; return answer("Ok."); };
+  try {
+    const req = { mode: "praesentation", file: "doku.md", folien: "folien.md", request: "Passt das?" };
+    assert.match(await runs.outgoingNote(req), /doku\.md und folien\.md an llm\.example/);
+    await until(runs, await runs.startRun(req));
+    assert.match(sent, /Datei: doku\.md\nFolien: folien\.md/);
+    assert.match(sent, /===== Datei: doku\.md =====\n# Doku 6,75/);
+    assert.match(sent, /===== Folien: folien\.md =====\n# Folie 6,57/);
+    // The same file twice goes out once; other modes ignore the field.
+    await until(runs, await runs.startRun({ ...req, folien: "doku.md" }));
+    assert.equal(sent.match(/# Doku 6,75/g).length, 1);
+    await until(runs, await runs.startRun({ ...req, mode: "plan" }));
+    assert.doesNotMatch(sent, /Folie 6,57/);
+  } finally { globalThis.fetch = realFetch; api.clearSettings(); }
+});
+
 test("Fachgespräch: committee role and examiner role are in the web prompt, so the mode does not ask", async () => {
   const { runs } = setup();
   const p = await runs.prompt({ mode: "fachgespraech", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });

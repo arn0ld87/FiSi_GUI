@@ -639,6 +639,13 @@ class Http(unittest.TestCase):
         self.assertTrue(s["connected"])
         self.assertEqual(self.req("/api/claude/status", token="falsch")[0], 403)
 
+    def test_slides_must_lie_in_the_project(self):
+        code, r = self.req("/api/prompt", {"mode": "praesentation", "file": "doku.md", "folien": "../fremd.pdf"})
+        self.assertEqual(code, 400, r)
+        code, r = self.req("/api/prompt", {"mode": "praesentation", "file": "doku.md", "folien": "folien.pdf"})
+        self.assertEqual(code, 200, r)
+        self.assertIn("Folien: folien.pdf", json.dumps(r, ensure_ascii=False))
+
     def test_state_and_files(self):
         code, info = self.req("/api/state")
         self.assertEqual(code, 200)

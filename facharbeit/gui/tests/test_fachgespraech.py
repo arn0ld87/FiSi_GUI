@@ -26,6 +26,11 @@ class FachgespraechRoles(unittest.TestCase):
         self.assertNotIn("Rolle des Ausschusses", modes.build_prompt(SKILL, "fachgespraech", "doku.md", "", "gemischt"))
         self.assertNotIn("Rolle des Ausschusses", modes.build_prompt(SKILL, "review", "doku.md", "", "", "kunde"))
 
+    def test_slides_only_go_to_the_presentation_mode(self):
+        p = modes.build_prompt(SKILL, "praesentation", "doku.md", "", folien="folien.pdf")
+        self.assertIn("Datei: doku.md\nFolien: folien.pdf", p)
+        self.assertNotIn("Folien:", modes.build_prompt(SKILL, "review", "doku.md", "", folien="folien.pdf"))
+
     def test_web_material_carries_the_roles(self):
         self.assertEqual(modes.api_material(SKILL)["ausschuss"], modes.AUSSCHUSSROLLEN)
 

@@ -204,11 +204,14 @@ def api_material(skill_dir: Path) -> dict:
             "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
 
 
-def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "", ausschuss: str = "") -> str:
-    """Fill $ARGUMENTS of the command wrapper with file, examiner role and request."""
+def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "", ausschuss: str = "",
+                 folien: str | None = None) -> str:
+    """Fill $ARGUMENTS of the command wrapper with files, examiner role and request."""
     parts = []
     if file:
         parts.append(f"Datei: {file}")
+    if key == "praesentation" and folien:
+        parts.append(f"Folien: {folien}")
     if key == "fachgespraech" and AUSSCHUSSROLLEN.get(ausschuss):
         parts.append(f"Rolle des Ausschusses: {AUSSCHUSSROLLEN[ausschuss]}")
     if key == "fachgespraech" and PRUEFERROLLEN.get(rolle):

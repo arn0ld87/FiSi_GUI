@@ -205,7 +205,8 @@ async function paintOutgoing(note) {
   const file = state.file;
   const request = String(++outgoingRequest);
   note.dataset.request = request;
-  const text = await backend.outgoingNote({ file }).catch(() => "");
+  const slides = note.closest("form")?.elements.folien?.value || "";
+  const text = await backend.outgoingNote({ mode: note.dataset.fileNote.slice(2), file, folien: slides }).catch(() => "");
   if (!text || note.dataset.request !== request) return;
   note.textContent = file ? text : `${text} Ohne Datei fragt die KI nach, was fehlt.`;
 }
@@ -600,6 +601,10 @@ function buildModePane(key) {
       ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." })]
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
          h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." })]),
+    ...(key === "praesentation"
+      ? [field("Folien", fileSelect("folien", backend.can.aiFiles === false ? [".md", ".txt"] : [".pdf", ".md", ".txt"], "Noch keine Folien"),
+          { hint: "Oben in der Leiste wählst Du die Dokumentation, hier die Folien. So kann die KI beides vergleichen. PowerPoint vorher als PDF speichern." })]
+      : []),
     ...(key === "fachgespraech"
       ? [segmented("ausschuss", [["keine", "Keine besondere Rolle"], ["kunde", "Kunde"], ["geschaeftsleitung", "Geschäftsleitung"],
           ["projektteam", "Projektteam / IT-Betrieb"]], "keine", "Rolle des Ausschusses in Deiner Präsentation"),
@@ -608,6 +613,7 @@ function buildModePane(key) {
          h("p", { class: "field-hint", text: "Nur Texteingabe. Am Ende gibt es Punkte und eine Note als unverbindliche Übungseinschätzung: keine Prognose, kein Bestehen." })]
       : []),
     more(field("Modell", model, { hint: "Leer lassen, wenn Du nichts Bestimmtes brauchst." })));
+  if (key === "praesentation") form.addEventListener("change", updateFileNotes);
   const payload = () => ({ mode: key, file: state.file, ...collect(form) });
   const chat = conversation({ modeKey: key, getPayload: payload });
   const showPrompt = h("button", { type: "button", class: "btn", text: "Prompt anzeigen", onclick: async () => {
