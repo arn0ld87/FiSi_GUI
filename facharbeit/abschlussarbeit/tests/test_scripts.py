@@ -941,7 +941,8 @@ class AuditBefunde(unittest.TestCase):
         self.assertEqual(funde(r, "rechnen."), [], "Teilaufgaben in Klammern dürfen Minuten nennen")
 
     def test_zeitplan_unlesbare_stunden_werden_gemeldet(self):
-        for zelle in ("-10", "\u221210 h", "8-10 h", "8 bis 10", "1:30", "2 Tage", "1 PT"):
+        for zelle in ("-10", "\u221210 h", "8-10 h", "8 bis 10", "1:30", "2 Tage", "1 PT", "1 Tag", "2 Arbeitstage", "1 Monat",
+                      "1/2", "½", "ca. ½ h", "1½", "1 1/2 h"):
             code, r = self._zeitplan(f"Analyse | Ist | {zelle}", "Umsetzung | Aufbau | 30")
             f = funde(r, "rechnen.")
             self.assertEqual([(x["regel"], x["zeile"]) for x in f], [("rechnen.stunden_unlesbar", 5)], (zelle, f))
@@ -951,7 +952,7 @@ class AuditBefunde(unittest.TestCase):
         self.assertEqual(zeilen(r, "rechnen.stunden_unlesbar"), [7], "auch die Summenzeile")
         _, r = self._zeitplan("Analyse | Ist | -10", "Umsetzung | Aufbau | 30", gesamt=None)
         self.assertEqual(zeilen(r, "rechnen.stunden_unlesbar"), [5], "auch ohne Summenzeile")
-        for zelle in ("10", "**10**", "ca. 10 h", "10 h (inkl. Puffer 2 h)", "10,0 Std."):
+        for zelle in ("10", "**10**", "ca. 10 h", "10 h (inkl. Puffer 2 h)", "10,0 Std.", "10 h (Teil 1/2)"):
             _, r = self._zeitplan(f"Analyse | Ist | {zelle}", "Umsetzung | Aufbau | 30")
             self.assertEqual(funde(r, "rechnen."), [], zelle)
 
@@ -1027,6 +1028,23 @@ class AuditBefunde(unittest.TestCase):
         code, r = antrag_text("# Antrag\n\nDer Gesamtaufwand beträgt 40 Stunden." + liste)
         self.assertEqual((code, len(r["phasen"])), (0, 2), "der Satz ist keine Phase")
 
+    def test_gesamtstunden_mit_anderem_bezug_sind_ein_hinweis(self):
+        for satz in ("Die Gesamtdauer der Datensicherung beträgt 5 Stunden.",
+                     "Der Gesamtaufwand des Kunden für Rücksetzungen beträgt 120 Stunden.",
+                     "Die Gesamtstunden der Mitarbeiter sind 1600 Stunden.",
+                     "Der Gesamtaufwand für die Projektdokumentation beträgt 9 Stunden."):
+            code, r = antrag_text("# Antrag\n\n" + satz + self.PLAN_40)
+            f = funde(r, "rechnen.")
+            self.assertEqual([(x["regel"], x["gewicht"]) for x in f], [("rechnen.gesamt_im_text", "hinweis")], satz)
+            self.assertIn("Falls", f[0]["befund"])
+            self.assertEqual(code, 0, satz)
+        for satz in ("Der Gesamtaufwand der Projektarbeit beträgt 55 Stunden.", "Der Gesamtaufwand für das Projekt beträgt 55 Stunden.",
+                     "Der Gesamtaufwand aller Phasen beträgt 55 Stunden.", "Der Gesamtaufwand ohne Analyse beträgt 35 Stunden."):
+            code, r = antrag_text("# Antrag\n\n" + satz + self.PLAN_40)
+            self.assertEqual((code, len(funde(r, "rechnen.gesamt_im_text"))), (0, 1) if "ohne" in satz else (1, 1), satz)
+        code, r = antrag_text("# Antrag\n\nDer Gesamtaufwand ohne Analyse beträgt 30 Stunden." + self.PLAN_40)
+        self.assertEqual((code, funde(r, "rechnen.")), (0, []), "40 h ohne 10 h Analyse")
+
     def test_gesamtzeile_neben_tabelle(self):
         code, r = antrag_text("# Antrag" + self.PLAN_40 + "\nGesamt: 40 Stunden\n")
         self.assertEqual((code, funde(r, "rechnen.")), (0, []))
@@ -1052,6 +1070,24 @@ class AuditBefunde(unittest.TestCase):
         _, r = antrag_text("# Antrag\n\nAm 29.02.2028 startet Version 10.12.2, Build 10.0.2019, Router 192.168.31.2027, "
                            "Paket 31.02.2027.1, Release v31.02.2027." + self.PLAN_40)
         self.assertEqual(funde(r, "text.datum"), [])
+
+    def test_ende_vor_beginn_wird_gemeldet(self):
+        for text in ("Beginn: 15.03.2027 · Ende: 01.02.2027", "Beginn: 15.03.2027\nEnde: 01.02.2027",
+                     "**Beginn:** 15.03.2027\n\n**Ende:** 01.02.2027", "Projektbeginn am 15.03.2027, Projektende am 01.02.2027",
+                     "Beginn: 2027-03-15\nEnde: 2027-02-01", "| Beginn | 15.03.2027 |\n| Ende | 01.02.2027 |",
+                     "15.03.2027 bis 01.02.2027", "vom 15.03.2027 bis zum 01.02.2027",
+                     "Durchführungszeitraum: 15.03.2027 – 01.02.2027"):
+            code, r = antrag_text("# Antrag\n\n" + text + "\n" + self.PLAN_40)
+            f = funde(r, "rechnen.")
+            self.assertEqual([(x["regel"], x["zeile"]) for x in f], [("rechnen.zeitraum", 3)], (text, f))
+            self.assertIn("vor dem Beginn", f[0]["befund"])
+            self.assertEqual(code, 1, text)
+        for text in ("Beginn: 01.02.2027 · Ende: 15.03.2027", "Beginn: 01.02.2027 · Ende: 01.02.2027",
+                     "Beginn: 31.02.2027 · Ende: 15.01.2027", "Beginn: 15.03.2027 · Ende: [[OFFEN: Datum]]\n\nStand 01.02.2027",
+                     "Beginn: 15.03.2027. Am Ende des Vertrags vom 01.02.2020 wechselt der Anbieter.",
+                     "Abgabe 15.03.2027, Antrag 01.02.2027", "Protokolle vom 15.03.2027 - 01.02.2027 nachgereicht"):
+            _, r = antrag_text("# Antrag\n\n" + text + "\n" + self.PLAN_40)
+            self.assertEqual(funde(r, "rechnen."), [], text)
 
     def test_geheimnis_verweis_gegenfaelle(self):
         funde = ["Passwort: $Sommer2026!", "Kennwort: {Sommer2026!}", "Token: abcd1234efgh"]

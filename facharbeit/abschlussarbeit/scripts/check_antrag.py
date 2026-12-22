@@ -161,6 +161,10 @@ TEXT_KEIN_PLAN_RE = re.compile(r"\b(?:höchstens|maximal|max|darf|dürfen|bis zu
                                r"überschr\w+|pro|je|jede\w*|jährlich|monatlich|wöchentlich|täglich|"
                                r"im (?:jahr|monat)|bisher\w*|derzeit\w*|aktuell\w*|heute|"
                                r"\w*(?:spart|sparen|sparung(?:en)?)|ausf[aä]ll\w*)\b", re.IGNORECASE)
+# „Gesamtdauer der Datensicherung“: Ein Bezug direkt hinter dem Gesamtwort, der nicht das Projekt meint.
+TEXT_BEZUG_RE = re.compile(r"\b(?:der|des|dieser|dieses|einer|eines|für|ohne)\s+[^\W\d_]", re.IGNORECASE)
+TEXT_PROJEKTBEZUG_RE = re.compile(r"\b(?:(?:abschluss)?projekt(?!dok)\w*|abschlussarbeit|vorhabens?|zeitplan(?:ung)?|phasen|aller)\b",
+                                  re.IGNORECASE)
 # Stunden, die im selben Satzteil dem Puffer zugeordnet sind: „2 Stunden Puffer“, „eine Reserve von 4 Stunden“.
 PUFFER_STUNDEN_RES = (
     re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)\s+(?:[^\W\d]+\s+){0,2}(?:puffer|reserve)", re.IGNORECASE),
@@ -168,6 +172,13 @@ PUFFER_STUNDEN_RES = (
 KEIN_PHASENNAME = {"stunden", "projekt", "projekts", "projektes", "phase", "gesamtaufwand", "insgesamt"}
 AUSLASSUNG_RE = re.compile(r"[*_`\s]*(?:…|\.{3})[*_`\s]*")  # Zelle, die nur aus „…“ besteht
 DATUM_RE = re.compile(r"(?<![\w.])(\d{1,2})\.(\d{1,2})\.((?:19|20)\d{2})(?!\w|\.\d)")
+# Zeitraum: nur beschriftete Paare („Beginn: … Ende: …“, „Zeitraum: … – …“) und „… bis …“ mit zwei vollen Daten.
+_TAG = r"(?<![\w.])(?:\d{1,2}\.\d{1,2}\.(?:19|20)\d{2}|(?:19|20)\d{2}-\d{2}-\d{2})(?!\w|\.\d)"
+ZEITRAUM_RES = tuple(re.compile(muster, re.IGNORECASE) for muster in (
+    rf"\b(?:projekt)?(?:beginn|start)\b[\s:|*_]{{0,20}}(?:am\s+)?(?P<von>{_TAG})[^\d]{{0,80}}?"
+    rf"\b(?:projekt)?ende\b[\s:|*_]{{0,20}}(?:am\s+)?(?P<bis>{_TAG})",
+    rf"(?P<von>{_TAG})\s+bis\s+(?:zum\s+)?(?P<bis>{_TAG})",
+    rf"zeitraum\b[^\d\n]{{0,40}}(?P<von>{_TAG})\s*[-−–]\s*(?P<bis>{_TAG})"))
 VERSION_DAVOR_RE = re.compile(r"(?:version|release|build|v)\W*$", re.IGNORECASE)
 TEILSUMME_RE = re.compile(r"^\W*(?:zwischensumme|teilsumme)\b", re.IGNORECASE)
 STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan)|^h$|\(h\)", re.IGNORECASE)
@@ -182,7 +193,10 @@ BEREICH_ODER_UHRZEIT_RE = re.compile(r"\s*(?:[-−–]|bis)\s*\d|:\d")  # „8-1
 MINUTEN_RE = re.compile(r"\s*min(?:uten?)?\b", re.IGNORECASE)
 STUNDEN_RE = re.compile(r"\s*(?:h|std|stunden?)\b\.?", re.IGNORECASE)
 UND_MINUTEN_RE = re.compile(r"\s*(?:und\s*)?(\d+)\s*min(?:uten?)?\b", re.IGNORECASE)  # „1 h 30 min“
-FREMDE_EINHEIT_RE = re.compile(r"\s*(?:tagen?|pt|wochen?|monaten?|sek(?:unden?)?|s)\b", re.IGNORECASE)
+FREMDE_EINHEIT_RE = re.compile(r"\s*(?:(?:arbeits|werk|personen)?tag(?:en?)?|pt|wochen?|monat(?:en?)?|sek(?:unden?)?|s)\b",
+                              re.IGNORECASE)
+BRUCH_RE = re.compile(r"[¼½¾⅓⅔⅛]")
+BRUCHREST_RE = re.compile(r"\s*(?:[¼½¾⅓⅔⅛]|/\s*\d|\d+\s*/\s*\d)")  # „1½“, „1/2“, „1 1/2“
 MINUTENSPALTE_RE = re.compile(r"\bmin(?:uten?)?\b", re.IGNORECASE)
 DOKU_RE = re.compile(r"dokumentation", re.IGNORECASE)
 NUMMER_RE = re.compile(r"(\d+(?:\.\d+)*)[.)]?(?=\s|$)")  # „1 Analyse“, „1.1 Ist“, „1.1.“
@@ -344,9 +358,11 @@ def gesamt_im_text(lines: list[str]) -> list[dict]:
                     and (not m.group("insgesamt") or TEXT_PROJEKT_RE.search(satz))):
                 stelle = start + m.start("std")
                 zeile = block[0][0] + text.count("\n", 0, stelle)
+                bezug = satz[m.start():m.start("std")]
+                fremd = bool(TEXT_BEZUG_RE.search(bezug)) and not TEXT_PROJEKTBEZUG_RE.search(bezug)
                 zuschlag = [x for x, stellen in puffer.items() if stellen - {stelle}]
                 out.append({"line": zeile, "hours": zahl(m.group("std")), "text": " ".join(satz.split()),
-                            "puffer": zuschlag})
+                            "puffer": zuschlag, "fremd": fremd, "ohne": bool(re.search(r"\bohne\b", bezug, re.IGNORECASE))})
             start = ende
     return out
 
@@ -497,15 +513,16 @@ def unverneint(abschnitt: str, muster: re.Pattern) -> bool:
 def stunden_aus_zelle(zelle: str, minutenspalte: bool = False) -> tuple[float | None, bool]:
     """(Stunden, lesbar) einer Zelle der Stundenspalte.
 
-    Ohne Zahl (leer, Platzhalter) ist die Zelle lesbar und ohne Stunden. Negatives, Bereiche,
+    Ohne Zahl (leer, Platzhalter) ist die Zelle lesbar und ohne Stunden. Negatives, Bereiche, Brüche,
     Uhrzeitform und andere Einheiten sind nicht lesbar: Dann wird gemeldet statt geraten.
     """
     t = re.sub(r"[*_`]", "", zelle).strip()
     m = STUNDENZAHL_RE.search(t)
     if not m:
-        return None, True
+        return None, not BRUCH_RE.search(t)
     rest = t[m.end():]
-    if NEGATIV_RE.match(t) or BEREICH_ODER_UHRZEIT_RE.match(rest) or FREMDE_EINHEIT_RE.match(rest):
+    if (NEGATIV_RE.match(t) or BEREICH_ODER_UHRZEIT_RE.match(rest) or FREMDE_EINHEIT_RE.match(rest)
+            or BRUCHREST_RE.match(rest)):
         return None, False
     x = zahl(m.group())
     if x is None:
@@ -728,9 +745,16 @@ def regel_summen(a: Antrag, p: Profil):
             worte = set(re.findall(r"[^\W\d_]{4,}", t["text"].lower()))
             gemeint = [h for namen, h in phasen if namen & worte]
             erlaubt = genannt | ({*gemeint, sum(gemeint)} if gemeint else set())
+            if gemeint and t["ohne"]:
+                erlaubt.add(a.gesamt - sum(gemeint))
             if not any(passt(t["hours"] + x, erlaubt) for x in [0, *t["puffer"]]):
-                yield b("gesamt_im_text", "P-H", t["line"],
-                        f"Im Text stehen {fmt(t['hours'])} h Gesamtaufwand, der Zeitplan ergibt {fmt(a.gesamt)} h.")
+                if t["fremd"]:
+                    yield b("gesamt_im_text", "E", t["line"],
+                            f"Im Text stehen {fmt(t['hours'])} h. Falls damit der Gesamtaufwand des Projekts gemeint ist: "
+                            f"Der Zeitplan ergibt {fmt(a.gesamt)} h.")
+                else:
+                    yield b("gesamt_im_text", "P-H", t["line"],
+                            f"Im Text stehen {fmt(t['hours'])} h Gesamtaufwand, der Zeitplan ergibt {fmt(a.gesamt)} h.")
     if len(a.gesamtzeilen) > 1:
         yield b("mehrere_summen", "E", None,
                 "Mehrere Gesamtsummen (" + ", ".join(fmt(t["hours"]) + " h" for t in a.gesamtzeilen) +
@@ -819,8 +843,24 @@ def regel_text(a: Antrag, p: Profil):
                      zeile=a.dok.zeile_von(m.start()), stelle="Antragstext", stufe="E", herkunft="heuristik")
 
 
+def als_datum(s: str) -> date | None:
+    """Datum aus TT.MM.JJJJ oder JJJJ-MM-TT, None bei unmöglichen Tagen."""
+    try:
+        return date(*map(int, s.split("-") if "-" in s else reversed(s.split("."))))
+    except ValueError:
+        return None
+
+
 def regel_datum(a: Antrag, p: Profil):
-    """Kalendertage, die es nicht gibt. Nur ein Hinweis; ob Beginn und Ende passen, wird nicht geraten."""
+    """Kalendertage, die es nicht gibt (Hinweis), und ein Ende vor dem Beginn (Rechenbefund)."""
+    gemeldet = set()
+    for m in (m for muster in ZEITRAUM_RES for m in muster.finditer(a.dok.text)):
+        von, bis = als_datum(m.group("von")), als_datum(m.group("bis"))
+        if von and bis and bis < von and m.start("bis") not in gemeldet:
+            gemeldet.add(m.start("bis"))
+            yield Befund("rechnen.zeitraum", f"Das Ende {m.group('bis')} liegt vor dem Beginn {m.group('von')}.",
+                         zeile=a.dok.zeile_von(m.start("von")), stelle="Durchführungszeitraum", stufe="P-H",
+                         herkunft="arithmetik")
     for m in DATUM_RE.finditer(a.dok.text):
         tag, monat, jahr = map(int, m.groups())
         if not tag or not monat or VERSION_DAVOR_RE.search(a.dok.text[max(0, m.start() - 12):m.start()]):
