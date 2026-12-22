@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.4.0] – 2026-12-22
+
 - „Fachgespräch üben“ hat eine Uhr zum Einblenden. Sie zählt nur Deine Antwortzeit und steht, solange die KI schreibt.
 
 - Neuer Modus „Präsentation vorbereiten“ in der Phase „Fachgespräch“: Gerüst aus der eigenen Dokumentation planen oder vorhandene Folien prüfen lassen, samt Zahlenabgleich.
