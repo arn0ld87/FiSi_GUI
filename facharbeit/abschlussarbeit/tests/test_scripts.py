@@ -1598,6 +1598,47 @@ class RedteamSkripte(unittest.TestCase):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
         self.assertEqual([f["regel"] for f in funde(r, "teil.")], ["teil.leer", "teil.leer"])
 
+    # --- check_doc.py: page limits apply to the main text only ----------------------------
+    @staticmethod
+    def seiten(n):
+        """Prose that is estimated at n pages."""
+        return "Wort " * (330 * n) + "\n\n"
+
+    def umfang(self, text, *grenzen):
+        _, r = doc_text(text, *grenzen)
+        return [f["regel"] for f in funde(r, "umfang.")], r
+
+    def test_seitenlimit_zaehlt_nur_den_textteil(self):
+        haupt = "---\ntitle: X\n---\n\n# 1 Einleitung\n\n" + self.seiten(8) + "# 2 Umsetzung\n\n## 2.1 Aufbau\n\n" + self.seiten(8)
+        rest = "".join(f"# {t}\n\n" + self.seiten(6) for t in ("Quellenverzeichnis", "Anlagen", "Anlage A1: Protokoll"))
+        teile = "# Kundendokumentation\n\n## 1 Zweck\n\n" + self.seiten(6) + "# Administratordokumentation\n\n## 1 Aufbau\n\n" + self.seiten(6)
+        regeln, r = self.umfang(haupt + rest + teile, "--min-pages", "15", "--max-pages", "25")
+        self.assertEqual(regeln, [])
+        self.assertAlmostEqual(r["seiten_textteil"], 16, delta=0.2)
+        self.assertGreater(r["seiten_geschaetzt"], 45, "Die Schätzung der ganzen Datei bleibt sichtbar")
+        # The rest must not hide a main text that is too short.
+        regeln, r = self.umfang(haupt + rest + teile, "--min-pages", "18")
+        self.assertEqual(regeln, ["umfang.unter"])
+        self.assertIn("Textteil", funde(r, "umfang.")[0]["befund"])
+        # A main text that really is too long.
+        self.assertEqual(self.umfang(haupt + rest + teile, "--max-pages", "15")[0], ["umfang.ueber"])
+
+    def test_textteil_endet_vor_nummerierten_teilen(self):
+        haupt = "# 1 Einleitung\n\n" + self.seiten(3) + "# 2 Umsetzung\n\n" + self.seiten(3)
+        # Word import: chapters of a part, or numbered appendices, on heading level 1.
+        for titel in ("Benutzerhandbuch", "Anlagen", "Anhang"):
+            _, r = self.umfang(haupt + f"# {titel}\n\n# 1 Zweck\n\n" + self.seiten(9))
+            self.assertAlmostEqual(r["seiten_textteil"], 6, delta=0.2, msg=titel)
+        # An unnumbered heading between two chapters belongs to the main text, as in check_pdf.py.
+        _, r = self.umfang(haupt + "# Zwischenstand\n\n" + self.seiten(2) + "# 3 Fazit\n\n" + self.seiten(1))
+        self.assertAlmostEqual(r["seiten_textteil"], 9, delta=0.2)
+
+    def test_seitenlimit_ohne_nummerierte_hauptkapitel(self):
+        regeln, r = self.umfang("# Bericht\n\n## Aufbau\n\n" + self.seiten(6), "--max-pages", "5")
+        self.assertEqual(regeln, ["umfang.ueber"])
+        self.assertNotIn("seiten_textteil", r)
+        self.assertIn("ganze Datei", funde(r, "umfang.")[0]["befund"])
+
     # --- check_doc.py: numbering restarts in the separate parts ---------------------------
     @staticmethod
     def vorlagen_mit_teilen():
