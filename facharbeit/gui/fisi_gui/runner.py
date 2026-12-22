@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -399,6 +400,29 @@ def claude_status() -> dict:
             "expires": data.get("loginExpiresAt") if isinstance(data.get("loginExpiresAt"), str) else None}
 
 
+def script_commands(skill_dir: Path) -> list[str]:
+    """How a run starts the skill's scripts: absolute path, quoted for the shell if it needs quotes.
+
+    The permission rules and the text for Claude both come from here. Claude Code compares a rule with the
+    command as written, so any other spelling, such as the skill's own `python3 scripts/…`, is denied.
+    Relative paths stay denied on purpose: they would start a script of that name in the project folder.
+    """
+    scripts = skill_dir / "scripts"
+    return [*(f"python3 {shlex.quote(str(scripts / name))}" for name in CLAUDE_SCRIPTS),
+            f"bash {shlex.quote(str(scripts / 'export.sh'))}"]
+
+
+def script_hint(skill_dir: Path) -> str:
+    """System text for a run: the skill writes its scripts with relative paths, only these commands are allowed."""
+    return "\n".join([
+        "Skripte des Skills `abschlussarbeit`: Freigegeben sind nur die folgenden Aufrufe, genau in dieser Schreibweise. "
+        "Nennt der Skill `python3 scripts/<name>.py` oder `scripts/export.sh`, nimm stattdessen den passenden Aufruf:",
+        *(f"- `{command} …`" for command in script_commands(skill_dir)),
+        "Für „…“ kommen Datei und Optionen; Dateipfade gelten ab dem Projektordner, dem aktuellen Ordner. "
+        "Je Bash-Aufruf nur ein Skript, ohne `cd`, `cat`, Pipe, Umleitung oder weitere Befehle davor oder dahinter. "
+        "Dateien liest Du mit Read."])
+
+
 def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
                      session_id: str | None, model: str | None) -> list[str]:
     if permission not in PERMISSIONS:
@@ -409,16 +433,14 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
         raise UserError("Ungültiger Modellname.")
     if prompt.startswith("-"):
         prompt = " " + prompt  # an answer such as "- Punkt 1" is text, not an option
-    scripts = skill_dir / "scripts"
-    allowed = ["Read", "Glob", "Grep", "Skill",
-               *(f"Bash(python3 {scripts}/{name} *)" for name in CLAUDE_SCRIPTS),
-               f"Bash(bash {scripts}/export.sh *)"]
+    allowed = ["Read", "Glob", "Grep", "Skill", *(f"Bash({command} *)" for command in script_commands(skill_dir))]
     # No settings file is read: not the user's (~/.claude/settings.json: an apiKeyHelper, hooks or plugins
     # there can stall or redirect the run) and not the project folder's (.claude/settings*.json: hooks or
     # MCP servers there would run code from a foreign folder, and `-p` shows no trust prompt).
     # Claude then always uses the stored claude.ai login.
     cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
-           "--setting-sources", "", "--add-dir", str(skill_dir)]
+           "--setting-sources", "", "--add-dir", str(skill_dir),
+           "--append-system-prompt", script_hint(skill_dir)]
     if claude_unsafe():
         cmd += ["--dangerously-skip-permissions"]
     else:

@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- KI-Läufe (lokale Version und Desktop-App) bekommen die genauen Aufrufe der Prüfskripte genannt und können sie so auch mit „nur lesen“ starten. Bisher rief die KI sie oft mit einem Pfad auf, der nicht freigegeben ist („nicht erlaubt: Bash“), und „IHK-Vorgaben prüfen“ lief ohne die mechanische Prüfung. Liegt die App in einem Ordner mit Leerzeichen im Namen, war der Aufruf immer gesperrt. Freigegeben sind weiterhin nur die fünf Skripte des Skills.
+
 - Export (lokale Version und Desktop-App): Ließ sich ein Mermaid-Diagramm nicht zeichnen, steht das jetzt sichtbar im Ergebnis und im Verlauf, mit Grund und Abhilfe. Bisher hieß es nur „Export erstellt“, und im PDF stand Mermaid-Code. „Einrichtung“ probiert mermaid-cli beim Öffnen aus und unterscheidet „Gefunden und funktioniert“ von „Gefunden, funktioniert aber nicht“.
 
 - „Dokument prüfen“ vergleicht Deine Seitengrenzen nur mit dem Textteil, also den nummerierten Hauptkapiteln, und zeigt dessen Umfang an. Bisher zählten Anlagen, Verzeichnisse sowie Kunden- und Administratordokumentation mit, sodass eine passende Arbeit als zu lang galt.
