@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Doku: [Hilfe bei Problemen](docs/HILFE.md) mit den häufigsten Meldungen, Übersicht der [Tests](docs/TESTING.md), der [fremden Komponenten](THIRD_PARTY.md) und der [Architekturentscheidungen](docs/adr/README.md), Einstieg für Coding-Agenten (`AGENTS.md`) und ein größeres Glossar (`CONTEXT.md`).
+
 - KI-Läufe (lokale Version und Desktop-App) bekommen die genauen Aufrufe der Prüfskripte genannt und können sie so auch mit „nur lesen“ starten. Bisher rief die KI sie oft mit einem Pfad auf, der nicht freigegeben ist („nicht erlaubt: Bash“), und „IHK-Vorgaben prüfen“ lief ohne die mechanische Prüfung. Liegt die App in einem Ordner mit Leerzeichen im Namen, war der Aufruf immer gesperrt. Freigegeben sind weiterhin nur die fünf Skripte des Skills.
 
 - Export (lokale Version und Desktop-App): Ließ sich ein Mermaid-Diagramm nicht zeichnen, steht das jetzt sichtbar im Ergebnis und im Verlauf, mit Grund und Abhilfe. Bisher hieß es nur „Export erstellt“, und im PDF stand Mermaid-Code. „Einrichtung“ probiert mermaid-cli beim Öffnen aus und unterscheidet „Gefunden und funktioniert“ von „Gefunden, funktioniert aber nicht“.
