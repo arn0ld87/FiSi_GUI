@@ -32,6 +32,8 @@ docs: describe BYOK data flow
 
 ## Prüfen vor dem Pull Request
 
+Welche Tests zu welcher Änderung gehören, steht in [docs/TESTING.md](docs/TESTING.md). Immer:
+
 ```bash
 python3 facharbeit/gui/tests/test_gui.py
 ```

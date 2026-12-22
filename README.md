@@ -76,6 +76,8 @@ python3 facharbeit/gui/build_web.py --serve 8080
 
 Danach `http://localhost:8080` öffnen. Wie du sie auf einem eigenen Server bereitstellst, steht in [deploy/web](deploy/web/README.md).
 
+Klappt etwas nicht? Die häufigsten Meldungen und was dann hilft, stehen in der [Hilfe](docs/HILFE.md).
+
 ## Was es kann
 
 | Phase | Das machst du damit |
@@ -130,6 +132,9 @@ python3 facharbeit/gui/tests/test_gui.py
 | --- | --- |
 | Aufbau und Betriebsarten | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Schnittstelle des lokalen Servers | [API.md](API.md) |
+| Entscheidungen (ADR) | [docs/adr](docs/adr/README.md) |
+| Begriffe | [CONTEXT.md](CONTEXT.md) |
+| Tests | [docs/TESTING.md](docs/TESTING.md) |
 | Gestaltung | [DESIGN.md](DESIGN.md) |
 | Lokale Bedienung | [facharbeit/gui](facharbeit/gui/README.md) |
 | Desktop-App und iPhone bauen | [facharbeit/desktop](facharbeit/desktop/README.md) |
@@ -142,4 +147,4 @@ Fehler und Abweichungen deiner Kammer nimmt das [Issue-Formular](https://github.
 
 ## Lizenz
 
-FiSi GUI steht unter der [MIT-Lizenz](LICENSE): Du darfst es nutzen, verändern und weitergeben, solange der Copyright-Vermerk erhalten bleibt. Der eingebundene [Skill steht ebenfalls unter MIT](facharbeit/abschlussarbeit/LICENSE); die mitgelieferten Schriften Archivo und Geist Mono unter SIL OFL 1.1, der Editor CodeMirror unter MIT. Deren Lizenztexte liegen bei den jeweiligen Dateien.
+FiSi GUI steht unter der [MIT-Lizenz](LICENSE): Du darfst es nutzen, verändern und weitergeben, solange der Copyright-Vermerk erhalten bleibt. Der eingebundene [Skill steht ebenfalls unter MIT](facharbeit/abschlussarbeit/LICENSE); die mitgelieferten Schriften Archivo und Geist Mono unter SIL OFL 1.1, der Editor CodeMirror unter MIT. Alle fremden Komponenten, auch Pyodide und pdf.js in der Web-Version, stehen mit Lizenz in [THIRD_PARTY.md](THIRD_PARTY.md).

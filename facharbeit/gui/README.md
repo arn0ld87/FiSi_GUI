@@ -55,13 +55,6 @@ Dieselbe Oberfläche ohne Server: Die Prüfskripte laufen per Pyodide im Browser
 
 ```bash
 python3 facharbeit/gui/tests/test_gui.py
-python3 facharbeit/gui/tests/test_haertung.py
-node facharbeit/gui/tests/test_md.mjs
-node facharbeit/gui/tests/test_claude_api.mjs
-python3 facharbeit/gui/build_web.py && node facharbeit/gui/tests/test_web.mjs           # Web-Version gegen python3
-node facharbeit/gui/tests/test_pdf.mjs                                                  # PDF-Text (pdf.js) gegen pdftotext
-python3 facharbeit/gui/tests/test_docx.py                                               # DOCX-Umwandlung
-node facharbeit/gui/tests/test_guide.mjs                                                # Führung: Aufgaben, Projektakte, Export
 ```
 
-Die HTTP-Tests nutzen ein Fake-`claude`; es entstehen keine Kosten.
+Die HTTP-Tests nutzen ein Fake-`claude`; es entstehen keine Kosten. Alle weiteren Tests und ihre Voraussetzungen stehen in [docs/TESTING.md](../../docs/TESTING.md).
