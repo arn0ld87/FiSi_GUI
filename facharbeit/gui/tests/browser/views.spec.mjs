@@ -72,6 +72,19 @@ test("views: an unknown address opens the first phase", async ({ page }) => {
   }
 });
 
+test("views: a view that is still loading does not draw over the one opened after it", async ({ page }) => {
+  await openApp(page);
+  await expect(entries(page).first()).toBeVisible();
+  for (const [view] of [PLAN, ...MATERIAL.filter(([v]) => v !== "calc")]) {
+    await page.evaluate(v => {                             // both clicks in one go: the first view cannot have its data yet
+      for (const key of [v, "calc"]) document.querySelector(`#nav-phases [data-view="${key}"], #nav-material-list [data-view="${key}"]`).click();
+    }, view);
+    await expectView(page, MATERIAL[2]);
+    await page.waitForTimeout(500);                        // time for the late answer to arrive
+    await expect(page.getByRole("tablist", { name: "Rechner" }), `after ${view}`).toBeVisible();
+  }
+});
+
 test("views: when saving fails, Schreiben stays open and keeps the text", async ({ page }) => {
   await openApp(page);
   await seed(page, { files: { "entwurf.md": "Anfang" } });

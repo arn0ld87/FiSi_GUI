@@ -143,7 +143,7 @@ export function barChart(data, { title, unit = "" }) {
 }
 
 export function createCalc(ui) {
-  const { backend, state, refreshFiles } = ui;
+  const { backend, state, refreshFiles, mount } = ui;
 
   const markInput = (el, gate, text) => {
     const v = parseNumber(text);
@@ -380,7 +380,7 @@ export function createCalc(ui) {
     { key: "strom", label: "Stromkosten", sub: "Betriebskosten im Jahr", build: strom },
   ];
 
-  function viewCalc(selected, mount) {
+  function viewCalc(selected) {
     const list = h("div");
     const detail = h("div", { class: "detail-inner" });
     const open = c => {
@@ -399,5 +399,9 @@ export function createCalc(ui) {
     open(CALCS.find(c => c.key === selected) || CALCS[0]);
   }
 
-  return { viewCalc };
+  return {
+    view: "calc", label: "Rechner", icon: "coins", place: "material", available: Boolean(backend.can.write),
+    sub: "Amortisation, Kosten und Nutzwertanalyse mit Reglern",
+    show: () => viewCalc(state.selected.calc),
+  };
 }

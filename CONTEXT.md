@@ -2,6 +2,16 @@
 
 Begriffe, die in Oberfläche, Code, Issues und Dokumentation dasselbe bedeuten sollen. Nur ein Glossar, keine Beschreibung der Umsetzung.
 
+## Oberfläche
+
+**Ansicht**:
+Eine Seite der App mit eigenem Titel und eigener Adresse, zum Beispiel „Rechner“ oder „Verlauf“. Es ist immer genau eine Ansicht offen.
+_Vermeiden_: Seite, Screen, Tab, Panel
+
+**Phase**:
+Ein Abschnitt der Facharbeit von „Antrag“ bis „Fachgespräch“. Jede Phase hat eine eigene Ansicht mit ihren Prüfungen und KI-Aufgaben.
+_Vermeiden_: Schritt (das ist eine einzelne Aufgabe innerhalb einer Phase), Etappe
+
 ## KI-Zugang (Web-Version)
 
 **Endpunkt**:

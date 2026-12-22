@@ -3,9 +3,8 @@ import { FileExistsError, SkippedEntriesError, loadBackend, offered } from "./ba
 import { renderMarkdown } from "./md.js";
 import { createGuide } from "./guide/view.js";
 import { projectProfile } from "./guide/profil.js";
-import { createCalc } from "./calc/view.js";
-import { createEditor } from "./editor/view.js";
-import { createAntrag } from "./antrag/view.js";
+import { createNavigation } from "./navigation.js";
+import { createViews } from "./views.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
 
 import { createConversations } from "./conversation.js";
@@ -16,11 +15,8 @@ let backend;
 let createConversation;
 /** Guide of the web version; null where the backend has none. */
 let guide = null;
-/** Calculators; only where the backend writes files and calculates live. */
-let calc = null;
-/** Editor with findings at the line; same condition as the calculators. */
-let editor = null;
-let antrag = null;
+/** @type {import("./navigation.js").View[]} Every view this backend offers, apart from the phases. */
+let views = [];
 
 const state = {
   info: null, files: [], file: "", view: "", selected: {}, panes: new Map(),
@@ -67,17 +63,18 @@ const FACT = { seiten: ["Seiten", ""], mb: ["Dateigröße", " MB"], woerter_quel
 const COVER = { abgrenzung: "Abgrenzung", schnittstellen: "Schnittstellen", alternativen: "Alternativen",
   wirtschaftlichkeit: "Wirtschaftlichkeit", testdoku: "Testdokumentation", kundendoku: "Kundendokumentation",
   intern_extern: "Intern oder extern", mengengeruest: "Mengengerüst", praesentationsmittel: "Präsentationsmittel" };
-const MATERIAL = [
-  { view: "templates", label: "Vorlagen", icon: "stack", sub: "Ausfüllbare Vorlagen als Kopie in Deinen Projektordner legen" },
-  { view: "library", label: "Nachschlagen", icon: "book", sub: "Lernbeispiele und Referenzen des Skills lesen" },
-  { view: "history", label: "Verlauf", icon: "clock", sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
+// Views that still live in this file.
+const ownViews = () => [
+  { view: "templates", label: "Vorlagen", icon: "stack", place: "material", show: viewTemplates,
+    sub: "Ausfüllbare Vorlagen als Kopie in Deinen Projektordner legen" },
+  { view: "library", label: "Nachschlagen", icon: "book", place: "material", show: viewLibrary,
+    sub: "Lernbeispiele und Referenzen des Skills lesen" },
+  { view: "history", label: "Verlauf", icon: "clock", place: "material", show: viewHistory,
+    sub: "Frühere Prüfungen und Gespräche dieses Projekts" },
+  // Two views share one address; the backend decides which one is there.
+  { view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub, available: Boolean(backend.can.projectFolder), show: () => viewSetup() },
+  { view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub, available: !backend.can.projectFolder, show: () => viewFiles() },
 ];
-const CALC_VIEW = { view: "calc", label: "Rechner", icon: "coins", sub: "Amortisation, Kosten und Nutzwertanalyse mit Reglern" };
-const WRITE_VIEW = { view: "write", label: "Schreiben", icon: "pen", sub: "Antrag und Doku im Programm schreiben, Befunde an der Zeile" };
-const ANTRAG_VIEW = { view: "antrag-form", label: "Antrag geführt", icon: "list", sub: "Projektantrag Feld für Feld, mit Erwartung der IHK und Live-Summe" };
-const materialViews = () => (calc ? [ANTRAG_VIEW, WRITE_VIEW, CALC_VIEW, ...MATERIAL] : MATERIAL);
-const PLAN_VIEW = { view: "plan", label: "Fahrplan", sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen" };
-const setupView = () => ({ view: "setup", label: backend.texts.setup, sub: backend.texts.setupSub });
 const TOOLS = [
   ["claude", "Claude Code", "Alle Aufgaben „Mit Claude“. Ohne Claude Code kannst Du den Prompt kopieren."],
   ["pandoc", "pandoc", "DOCX, ODT, RTF und HTML lesen; jeder Export."],
@@ -791,11 +788,11 @@ async function showTemplate(item) {
   } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
 }
 
-async function viewTemplates() {
+async function viewTemplates(isOpen) {
   mount(h("div", {}, h("p", { class: "list-empty", text: "Vorlagen werden geladen …" })), h("div", { class: "detail-inner" }));
   let lib;
-  try { lib = await loadLibrary(); } catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
-  if (state.view !== "templates") return;
+  try { lib = await loadLibrary(); } catch (e) { if (isOpen()) setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
+  if (!isOpen()) return;
   const items = lib.templates;
   const list = $("#main .list");
   list.replaceChildren(tabs("Vorlagen", items.map(it => row({ id: `t:${it.name}`, title: it.title, sub: it.name, iconName: "stack", onselect: () => showTemplate(it) }))));
@@ -820,11 +817,11 @@ async function showDoc(kind, item) {
   } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
 }
 
-async function viewLibrary() {
+async function viewLibrary(isOpen) {
   mount(h("div", {}, h("p", { class: "list-empty", text: "Wird geladen …" })), h("div", { class: "detail-inner" }));
   let lib;
-  try { lib = await loadLibrary(); } catch (e) { setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
-  if (state.view !== "library") return;
+  try { lib = await loadLibrary(); } catch (e) { if (isOpen()) setDetail(h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
+  if (!isOpen()) return;
   const list = $("#main .list");
   const rows = (kind, iconName) => lib[kind].map(it => row({ id: `${kind}:${it.name}`, title: it.title, sub: it.name, iconName, onselect: () => showDoc(kind, it) }));
   list.replaceChildren(h("h2", { class: "list-heading", text: "Referenzen" }), tabs("Referenzen", rows("references", "book")),
@@ -941,7 +938,7 @@ async function reloadProject(origin) {
   setFile("");
   paintFiles();
   const [fileError, history] = await Promise.all([refreshFiles(), refreshHistory()]);
-  if (loading.isConnected) show(state.view);
+  if (loading.isConnected) redraw();
   return [fileError && "Dateiliste", history.error && "Verlauf"].filter(Boolean).join(" und ");
 }
 
@@ -1290,15 +1287,13 @@ function renderChrome() {
   $("#reload-files").hidden = !backend.can.projectFolder;
   $("#add-file").hidden = backend.can.projectFolder;
   $("#project-button").title = info.project_dir;
-  const planItem = guide ? [h("li", {}, h("button", { type: "button", class: "side-item", dataset: { view: "plan" }, onclick: () => go("plan") },
-    icon("plan"), h("span", { text: "Fahrplan" })))] : [];
-  $("#nav-phases").replaceChildren(...planItem, ...info.phases.map((p, i) => h("li", {},
+  const item = v => h("li", {}, h("button", { type: "button", class: "side-item", dataset: { view: v.view }, onclick: () => go(v.view) },
+    icon(v.icon), h("span", { text: v.label }),
+    v.view === "history" ? h("span", { class: "side-count", id: "count-history" }) : null));
+  $("#nav-phases").replaceChildren(...views.filter(v => v.place === "phases").map(item), ...info.phases.map((p, i) => h("li", {},
     h("button", { type: "button", class: "side-item", dataset: { view: `phase:${p.key}` }, onclick: () => go(`phase:${p.key}`) },
       h("span", { class: "step", "aria-hidden": "true", text: String(i + 1) }), h("span", { text: p.label })))));
-  $("#nav-material-list").replaceChildren(...materialViews().map(m => h("li", {},
-    h("button", { type: "button", class: "side-item", dataset: { view: m.view }, onclick: () => go(m.view) },
-      icon(m.icon), h("span", { text: m.label }),
-      m.view === "history" ? h("span", { class: "side-count", id: "count-history" }) : null))));
+  $("#nav-material-list").replaceChildren(...views.filter(v => v.place === "material").map(item));
   markNav();
 }
 
@@ -1309,47 +1304,30 @@ function markNav() {
   });
 }
 
-let navigation = 0;        // the newest request to change the view
-function go(view) {
-  // Leaving the editor: unsaved text is written before another view reads or replaces the files.
-  // If saving fails, the editor stays open and keeps the text.
-  // A click that a newer one has overtaken does not switch the view any more.
-  const mine = ++navigation;
-  if (state.view === "write" && view !== "write" && editor) {
-    editor.close().then(ok => { if (ok && mine === navigation) show(view); });
-    return;
-  }
-  show(view);
+/** The view for an address: a phase or an entry of the list. An unknown address leads to the first phase. */
+function findView(view) {
+  const listed = views.find(v => v.view === view);
+  if (listed) return listed;
+  const p = (view.startsWith("phase:") && phase(view.slice(6))) || state.info.phases[0];
+  return { view: `phase:${p.key}`, label: p.label, sub: p.hint, phase: p, show: () => viewPhase(p) };
 }
 
-function show(view) {
-  const p = view.startsWith("phase:") ? phase(view.slice(6)) : null;
-  const material = [...materialViews(), setupView(), ...(guide ? [PLAN_VIEW] : [])].find(m => m.view === view);
-  if (!p && !material) return go(`phase:${state.info.phases[0].key}`);
-  const entering = Boolean(p) && state.view !== view;
-  state.view = view;
+function enter(target, isOpen) {
+  const entering = Boolean(target.phase) && state.view !== target.view;
+  state.view = target.view;
   $("#app").dataset.sidebar = "closed";
   $("#toggle-sidebar").setAttribute("aria-expanded", "false");
-  $("#view-title").textContent = p ? p.label : material.label;
-  $("#view-sub").textContent = p ? p.hint : material.sub;
-  document.title = `${p ? p.label : material.label} · FISI-GUI`;
-  $("#tb-file").hidden = !p;
-  history.replaceState(null, "", `?view=${encodeURIComponent(view)}`);
+  $("#view-title").textContent = target.label;
+  $("#view-sub").textContent = target.sub;
+  document.title = `${target.label} · FISI-GUI`;
+  $("#tb-file").hidden = !target.phase;
+  history.replaceState(null, "", `?view=${encodeURIComponent(target.view)}`);
   markNav();
-  if (p) {
-    viewPhase(p);
-    if (entering) guide?.preselect(p.key).catch(() => {});   // only on entering: a file picked by hand stays within the phase
-  } else if (view === "plan") guide.viewPlan();
-  else if (view === "calc") calc.viewCalc(state.selected.calc, mount);
-  else if (view === "write") editor.viewWrite().catch(e => toast(e.message));
-  else if (view === "antrag-form") antrag.viewAntrag().catch(e => toast(e.message));
-  else if (view === "templates") viewTemplates();
-  else if (view === "library") viewLibrary();
-  else if (view === "history") viewHistory();
-  else if (backend.can.projectFolder) viewSetup();
-  else viewFiles();
-  return undefined;
+  Promise.resolve(target.show(isOpen)).catch(e => { if (isOpen()) toast(e.message); });
+  if (entering) guide?.preselect(target.phase.key).catch(() => {});   // only on entering: a file picked by hand stays within the phase
 }
+
+const { go, redraw } = createNavigation({ find: findView, enter });
 
 function bindChrome() {
   $("#file").addEventListener("change", ev => { setFile(ev.target.value); guide?.handPicked(); });
@@ -1388,11 +1366,7 @@ function bindChrome() {
         openTool, go, claudeStatusLine, rerender: () => go(state.view) });
       await guide.load();
     }
-    if (backend.can.write) {
-      calc = createCalc({ backend, state, refreshFiles });
-      editor = createEditor({ backend, state, refreshFiles, mount });
-      antrag = createAntrag({ backend, state, refreshFiles, mount });
-    }
+    views = createViews({ backend, state, refreshFiles, mount }, { plan: guide?.planView, own: ownViews() });
   } catch (e) {
     $("#boot").textContent = e.message;
     return;

@@ -256,8 +256,9 @@ export function createGuide(ui) {
   }
 
   // ---------------------------------------------------------------- screens
-  async function viewIntake(focus = "") {
+  async function viewIntake(focus = "", isOpen = () => true) {
     const ctx = await context();
+    if (!isOpen()) return;
     const f = ctx.fakten;
     const p = state.info.profiles;
     const beruf = h("select", { class: "select", name: "beruf" }, h("option", { value: "", text: "Noch nicht sicher" }),
@@ -307,18 +308,18 @@ export function createGuide(ui) {
     if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
   }
 
-  async function viewPlan() {
+  async function viewPlan(isOpen) {
     ui.mount(null, h("div", { class: "detail-inner" }, h("p", { class: "aside-line", text: "Fahrplan wird geladen …" })));
     let ctx;
-    try { ctx = await context(); } catch (e) { ui.mount(null, h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
-    if (state.view !== "plan") return;
-    if (!progress.gestartet) { viewIntake(); return; }
+    try { ctx = await context(); } catch (e) { if (isOpen()) ui.mount(null, h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
+    if (!isOpen()) return;
+    if (!progress.gestartet) { viewIntake("", isOpen); return; }
     const phases = plan(ctx);
     const current = phases.find(p => !p.erledigt);
     const inner = h("div", { class: "detail-inner" }, h("h2", { text: "Dein Fahrplan" }),
       h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }));
     if (progress.ki.length) inner.append(await reviewTasks());
-    if (state.view !== "plan") return;
+    if (!isOpen()) return;
     inner.append(current ? stepCard(current.next, current.label, current.key)
       : notice("Alle Phasenschritte sind erledigt.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
     if (current) inner.append(...exportHint(current.key), ...claudeBlock(current.key));
@@ -483,5 +484,9 @@ export function createGuide(ui) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
-  return { get epoch() { return epoch; }, recordReview, viewPlan, viewIntake, phasePane, preselect, handPicked, afterRun, exportCheck, exportProject, reset, load };
+  /** @type {import("../navigation.js").View} */
+  const planView = { view: "plan", label: "Fahrplan", icon: "plan", place: "phases",
+    sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen", show: viewPlan };
+
+  return { get epoch() { return epoch; }, recordReview, planView, viewIntake, phasePane, preselect, handPicked, afterRun, exportCheck, exportProject, reset, load };
 }

@@ -206,9 +206,10 @@ export function createEditor(ui) {
     return true;
   }
 
-  async function viewWrite() {
+  async function viewWrite(isOpen) {
     const files = (await backend.listFiles()).filter(f => /\.(md|txt)$/i.test(f));
     const rollen = await rollenOf();
+    if (!isOpen()) return;
     const detail = h("div", { class: "detail-inner" });
     const list = h("div");
     const mark = path => {
@@ -226,7 +227,7 @@ export function createEditor(ui) {
       if (!name) return;
       const path = /\.(md|txt)$/i.test(name) ? name : `${name}.md`;
       if (files.includes(path)) { toast(`„${path}“ gibt es schon.`); return; }
-      try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; viewWrite(); } catch (e) { toast(e.message); }
+      try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; await viewWrite(isOpen); } catch (e) { toast(e.message); }
     };
     list.append(tabs("Dateien zum Schreiben", files.map(f => row({ id: `w:${f}`, title: f, sub: kindLabel(f, rollen), iconName: "pen", selected: false, onselect: () => select(f) }))),
       h("div", { class: "list-foot" }, h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: newFile })));
@@ -235,5 +236,10 @@ export function createEditor(ui) {
     select(files.includes(state.selected.write) ? state.selected.write : files[0]);
   }
 
-  return { viewWrite, close };
+  return {
+    view: "write", label: "Schreiben", icon: "pen", place: "material", available: Boolean(backend.can.write),
+    sub: "Antrag und Doku im Programm schreiben, Befunde an der Zeile",
+    show: viewWrite,
+    leave: close,   // unsaved text is written before another view reads or replaces the files
+  };
 }

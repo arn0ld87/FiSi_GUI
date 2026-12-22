@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Wer direkt nach „Schreiben“ oder „Antrag geführt“ eine andere Ansicht öffnet, sieht jetzt auch deren Inhalt. Bisher konnte die noch ladende Ansicht den neuen Inhalt überschreiben.
+
 - Rechner und KI-Anbindung: Ein Posten „Summe Lizenzen“ oder ein Kriterium „Nutzwert Alt“ verschwindet nicht mehr aus dem Diagramm. Zeichenfolgen wie `$$` und `$&` im Anliegen kommen unverändert beim KI-Dienst an (#147).
 
 - Word-Import (Web-Version): Über Spalten verbundene Zellen verschieben die folgenden Spalten nicht mehr, die Stunden eines Zeitplans landen also in der Stundenspalte. Unterlisten beginnen nach jedem Oberpunkt wieder bei 1 (#144).

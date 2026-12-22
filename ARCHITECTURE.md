@@ -3,7 +3,7 @@
 ## Heute: lokale Variante
 
 ```
-Browser (static/: index.html, app.js, md.js, style.css)
+Browser (static/: index.html, app.js, views.js, navigation.js, ui.js, md.js, style.css)
    │  HTTP, Token im Header X-Fisi-Token
    ▼
 fisi_gui.server (http.server, 127.0.0.1)
