@@ -96,6 +96,16 @@ test("numbered lists keep their numbers across interruptions", () => {
   assert.equal(md("- a\n  1. x\n\n2. b"), '<ul><li>a<ol><li>x</li></ol></li></ul>\n<ol start="2"><li>b</li></ol>');
 });
 
+test("bullets directly below a numbered item belong to it", () => {
+  assert.equal(md("1. a\n- x\n- y\n2. b"), "<ol><li>a<ul><li>x</li><li>y</li></ul></li><li>b</li></ol>");
+  assert.equal(md("1. a\n- x\n  - z\n\n2. b"), "<ol><li>a<ul><li>x<ul><li>z</li></ul></li></ul></li><li>b</li></ol>");
+  assert.equal(md("- a\n  1. x\n  - y\n  2. z\n- b"),
+    "<ul><li>a<ol><li>x<ul><li>y</li></ul></li><li>z</li></ol></li><li>b</li></ul>");
+  assert.equal(md("- a\n    1. x\n  - c\n- d"), "<ul><li>a<ol><li>x</li></ol><ul><li>c</li></ul></li><li>d</li></ul>");
+  assert.equal(md("- a\n1. x\n2. y"), "<ul><li>a</li></ul>\n<ol><li>x</li><li>y</li></ol>");
+  assert.equal(md("1. a\n\n- b\n\n2. c"), '<ol><li>a</li></ol>\n<ul><li>b</li></ul>\n<ol start="2"><li>c</li></ol>');
+});
+
 test("flat lists and task lists stay flat", () => {
   assert.equal(md("1. a\n2. b\n3. c"), "<ol><li>a</li><li>b</li><li>c</li></ol>");
   assert.equal(md("  - a\n  - b"), "<ul><li>a</li><li>b</li></ul>");

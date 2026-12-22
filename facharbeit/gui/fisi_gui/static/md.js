@@ -36,6 +36,7 @@ const BLOCK_START = /^(#{1,4}\s|```|\s*\||\s*([-*]|\d+\.)\s|>)/;
 const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
 const indent = line => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
 
+const isNumbered = line => /^\s*\d+\./.test(line);
 const itemNumber = line => Number(line.match(/^\s*(\d{1,9})\./)?.[1] ?? NaN);
 
 // Index of the list item at line i or after the blank lines there; i itself if something else follows.
@@ -47,23 +48,28 @@ function nextItem(lines, i) {
 
 // Renders the list starting at line i and returns [html, next line]. An item indented two or more columns
 // deeper than the one above becomes a list inside it; an item indented less than min belongs to the enclosing list.
-// After blank lines a numbered list only goes on with the number that follows; anything else is a new list.
+// Bullets directly below a numbered item belong to it even without indentation; otherwise a change between
+// bullets and numbers ends the list. After blank lines a numbered list only goes on with the number that follows;
+// anything else is a new list.
 function list(lines, i, min) {
-  const tag = /^\s*\d+\./.test(lines[i]) ? "ol" : "ul";
-  const first = tag === "ol" ? itemNumber(lines[i]) : NaN;
+  const numbered = isNumbered(lines[i]);
+  const tag = numbered ? "ol" : "ul";
+  const first = itemNumber(lines[i]);
   const start = first >= 0 && first !== 1 ? ` start="${first}"` : "";
   let number = first;
   let html = "";
-  while (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= min) {
-    const childMin = indent(lines[i]) + 2;
+  while (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= min && isNumbered(lines[i]) === numbered) {
+    const own = indent(lines[i]);
     const item = lines[i++].replace(LIST_ITEM, "");
     const box = item.match(/^\[([ xX])\]\s+(.*)$/);
     html += box
       ? `<li class="task"><input type="checkbox" disabled${box[1] === " " ? "" : " checked"}> ${inline(box[2])}`
       : `<li>${inline(item)}`;
     let k = nextItem(lines, i);
-    while (k < lines.length && LIST_ITEM.test(lines[k]) && indent(lines[k]) >= childMin) {
-      const [nested, next] = list(lines, k, childMin);
+    while (k < lines.length && LIST_ITEM.test(lines[k])) {
+      const flatBullet = numbered && k === i && !isNumbered(lines[k]) && indent(lines[k]) >= own;
+      if (indent(lines[k]) < own + 2 && !flatBullet) break;
+      const [nested, next] = list(lines, k, flatBullet ? own : own + 2);
       html += nested;
       i = next;
       k = nextItem(lines, i);
