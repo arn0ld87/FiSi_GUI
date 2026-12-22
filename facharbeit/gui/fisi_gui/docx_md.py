@@ -73,6 +73,26 @@ def _ordered_lists(numbering: bytes | None) -> set[tuple[str, str]]:
     return out
 
 
+def _restarts(numbering: bytes | None) -> dict[tuple[str, str], int]:
+    """(numId, ilvl) -> w:lvlRestart: an entry on a level below this value restarts the numbering, 0 never does."""
+    if not numbering:
+        return {}
+    root = ET.fromstring(numbering)
+    by_abstract: dict[str | None, dict[str, int]] = {}
+    for abstract in root.iter(f"{W}abstractNum"):
+        for lvl in abstract.iter(f"{W}lvl"):
+            el = lvl.find(f"{W}lvlRestart")
+            value = (el.get(f"{W}val") or "") if el is not None else ""
+            if re.fullmatch(r"[0-9]", value):
+                by_abstract.setdefault(abstract.get(f"{W}abstractNumId"), {})[lvl.get(f"{W}ilvl") or "0"] = int(value)
+    out = {}
+    for num in root.iter(f"{W}num"):
+        ref = num.find(f"{W}abstractNumId")
+        for ilvl, value in by_abstract.get(ref.get(f"{W}val") if ref is not None else None, {}).items():
+            out[(num.get(f"{W}numId") or "", ilvl)] = value
+    return out
+
+
 def _count(z: zipfile.ZipFile, part: str, tag: str) -> int:
     """Real notes or comments; Word always writes two separator notes."""
     data = _read(z, part)
@@ -94,8 +114,9 @@ def _has_text(z: zipfile.ZipFile, part: str) -> bool:
 
 
 class _Converter:
-    def __init__(self, headings: dict[str, int], ordered: set[tuple[str, str]]):
-        self.headings, self.ordered = headings, ordered
+    def __init__(self, headings: dict[str, int], ordered: set[tuple[str, str]],
+                 restarts: dict[tuple[str, str], int] | None = None):
+        self.headings, self.ordered, self.restarts = headings, ordered, restarts or {}
         self.lines: list[str] = []
         self.counter: dict[tuple[str, str], int] = {}
         self.skipped = {"bilder": 0, "geloescht": 0}
@@ -150,9 +171,11 @@ class _Converter:
             ilvl = ilvl_el.get(f"{W}val") if ilvl_el is not None else "0"
             nid = nid_el.get(f"{W}val") if nid_el is not None else "0"
             if nid != "0":
-                # An entry starts the numbering of its sub-lists anew.
-                for deeper in range(int(ilvl or 0) + 1, 9):  # Word has nine levels
-                    self.counter.pop((nid, str(deeper)), None)
+                # An entry starts the numbering of its sub-lists anew, unless the list says otherwise.
+                own = int(ilvl or 0)
+                for deeper in range(own + 1, 9):  # Word has nine levels
+                    if own < self.restarts.get((nid, str(deeper)), deeper):
+                        self.counter.pop((nid, str(deeper)), None)
                 indent = "  " * int(ilvl or 0)
                 if (nid, ilvl) in self.ordered:
                     n = self.counter.get((nid, ilvl), 0) + 1
@@ -223,7 +246,8 @@ def convert(data: bytes) -> tuple[str, list[str]]:
             raise DocxError("Die Datei ist kein DOCX-Dokument (word/document.xml fehlt).")
         try:
             root = ET.fromstring(document)
-            conv = _Converter(_heading_styles(_read(z, "word/styles.xml")), _ordered_lists(_read(z, "word/numbering.xml")))
+            numbering = _read(z, "word/numbering.xml")
+            conv = _Converter(_heading_styles(_read(z, "word/styles.xml")), _ordered_lists(numbering), _restarts(numbering))
         except ET.ParseError as exc:
             raise DocxError(f"Das DOCX-Dokument ist beschädigt: {exc}") from exc
         body = root.find(f"{W}body")

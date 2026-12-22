@@ -104,6 +104,19 @@ class Convert(unittest.TestCase):
         text, _ = docx_md.convert(docx(p("A", num=one) + p("a1", num=sub) + p("a2", num=sub) + p("B", num=one) + p("b1", num=sub)))
         self.assertEqual(text.splitlines()[1:], ["1. A", "  1. a1", "  2. a2", "2. B", "  1. b1"])
 
+    def test_sub_lists_follow_the_restart_setting(self):
+        def numbering(restart: str) -> dict[str, str]:
+            level = lambda i, extra="": f'<w:lvl w:ilvl="{i}"><w:numFmt w:val="decimal"/>{extra}</w:lvl>'  # noqa: E731
+            return {"word/numbering.xml": f'<w:numbering {NS}><w:abstractNum w:abstractNumId="0">{level(0)}{level(1)}'
+                    + level(2, f'<w:lvlRestart w:val="{restart}"/>' if restart else "")
+                    + '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>'}
+        body = "".join(p(t, num=("1", str(level))) for t, level in (("A", 0), ("a", 1), ("x", 2), ("b", 1), ("y", 2), ("B", 0), ("z", 2)))
+        # Third level: 0 never restarts, 1 only after a first-level entry, 2 or no setting after any higher entry.
+        for restart, want in (("0", "1 2 3"), ("1", "1 2 1"), ("2", "1 1 1"), ("", "1 1 1"), ("x", "1 1 1")):
+            text, _ = docx_md.convert(docx(body, numbering(restart)))
+            got = " ".join(line.strip().split(".")[0] for line in text.splitlines() if line.startswith("    "))
+            self.assertEqual(got, want, f"lvlRestart {restart!r}")
+
     def test_left_out_parts_are_named(self):
         body = (p("Text") + '<w:p><w:r><w:drawing/></w:r></w:p>'
                 + '<w:p><w:del><w:r><w:delText>weg</w:delText></w:r></w:del><w:r><w:t>bleibt</w:t></w:r></w:p>')
