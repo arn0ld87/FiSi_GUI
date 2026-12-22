@@ -1,4 +1,7 @@
-// Shared helpers: read and seed the browser storage the web version keeps in IndexedDB (database "fisi").
+// Shared helpers: read and seed the browser storage the web version keeps in IndexedDB (database "fisi"),
+// and start the local server.
+import { spawn } from "node:child_process";
+import path from "node:path";
 import { expect } from "@playwright/test";
 
 /** Opens the app and waits until it has created its database. */
@@ -41,4 +44,22 @@ export async function seed(page, { files = {}, history = [], progress } = {}) {
     };
   }), { files, history, progress });
   await page.reload();
+}
+
+const SERVER = path.resolve(import.meta.dirname, "../../fisi-gui.py");
+
+/** Starts the local server for a project folder; resolves with the URL it prints (token included). */
+export function startServer(project) {
+  const proc = spawn("python3", ["-u", SERVER, "--project", project, "--port", "0", "--no-browser"], { stdio: ["ignore", "pipe", "pipe"] });
+  const url = new Promise((resolve, reject) => {
+    let out = "";
+    proc.stdout.on("data", chunk => {
+      out += chunk;
+      const m = out.match(/https?:\/\/127\.0\.0\.1:\d+\/#t=\S+/);
+      if (m) resolve(m[0]);
+    });
+    proc.on("exit", code => reject(new Error(`server exited early (${code}): ${out}`)));
+    setTimeout(() => reject(new Error(`server did not print its URL: ${out}`)), 30_000);
+  });
+  return { proc, url };
 }
