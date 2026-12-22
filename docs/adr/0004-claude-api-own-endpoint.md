@@ -4,6 +4,7 @@
 - Datum: 2026-12-16
 - Ändert: [ADR 0001](0001-byok-browser-first.md) (BYOK nur gegen `api.anthropic.com`) und die Entscheidung aus #8 (Web und iPhone ohne KI)
 - Geändert durch: [ADR 0006](0006-system-text-per-mode.md) (Punkt 4: Systemtext je Modus statt des ganzen Skills)
+- Nachtrag vom 22.12.2026: gilt nicht mehr für das iPhone (siehe unten)
 
 ## Kontext
 
@@ -22,3 +23,7 @@ Auf dem iPhone gibt es keine Claude CLI. Die App lief dort deshalb ohne KI. Der 
 - Ein Endpunkt, der keine CORS-Antworten schickt, funktioniert nicht; die App meldet das ausdrücklich.
 - Die gelockerte CSP erlaubt Verbindungen zu beliebigen https-Zielen. Weil keine fremden Skripte laden können, bleibt das Risiko bei einem Fehler im eigenen Code.
 - Lokale Version und Desktop-App bleiben bei der Claude CLI.
+
+## Nachtrag (22.12.2026): iPhone ohne KI
+
+Seit PR #138 (#6) baut das iOS-Ziel eine Fassung ohne KI: Sie zeigt keine API-Einstellungen (`can.ai: false` in `backend/browser.js`), und ihre Content Security Policy erlaubt keine externen Endpunkte (`tauri.ios.conf.json`). Die Entscheidung oben gilt damit nur noch für die Web-Version und die Desktop-App im Web-Modus.

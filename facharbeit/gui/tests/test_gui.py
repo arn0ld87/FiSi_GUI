@@ -539,6 +539,47 @@ class Http(unittest.TestCase):
         finally:
             akte.unlink(missing_ok=True)
 
+    def test_failed_save_keeps_the_old_file(self):
+        akte, folder = self.project / "projektakte.md", self.project / runner.HISTORY_DIR
+        project = str(self.state.project_dir)
+        saves = {akte: ("/api/akte", {"text": "neu"}),
+                 folder / server.PROGRESS_FILE: ("/api/progress", {"progress": {"neu": True}, "project": project})}
+        try:
+            self.assertEqual(self.req("/api/akte", {"text": "alt"})[0], 200)
+            self.assertEqual(self.req("/api/progress", {"progress": {"alt": True}, "project": project})[0], 200)
+            for path, (url, body) in saves.items():
+                before, names = path.read_bytes(), sorted(p.name for p in path.parent.iterdir())
+                for broken in ("os.replace", "os.fdopen"):
+                    with self.subTest(url=url, broken=broken), unittest.mock.patch(broken, side_effect=OSError(28, "No space left on device")):
+                        code, answer = self.req(url, body)
+                        self.assertEqual(code, 500)
+                        self.assertIn("nicht gespeichert", answer["error"])
+                    self.assertEqual(path.read_bytes(), before)
+                    self.assertEqual(sorted(p.name for p in path.parent.iterdir()), names, "a temporary file is left")
+        finally:
+            akte.unlink(missing_ok=True)
+            (folder / server.PROGRESS_FILE).unlink(missing_ok=True)
+
+    @unittest.skipIf(os.name == "nt", "POSIX file modes")
+    def test_saving_keeps_the_file_mode(self):
+        akte = self.project / "projektakte.md"
+        try:
+            self.assertEqual(self.req("/api/akte", {"text": "neu"})[0], 200)
+            plain = self.project / "vergleich.txt"
+            plain.write_text("x", encoding="utf-8")
+            self.assertEqual(akte.stat().st_mode, plain.stat().st_mode, "a new file gets the usual mode, not 0600")
+            plain.unlink()
+            for mode in (0o600, 0o664):
+                akte.chmod(mode)
+                self.assertEqual(self.req("/api/akte", {"text": "wieder"})[0], 200)
+                self.assertEqual(akte.stat().st_mode & 0o777, mode)
+            akte.chmod(0o444)
+            if not os.access(akte, os.W_OK):   # root may write anyway
+                self.assertEqual(self.req("/api/akte", {"text": "gesperrt"})[0], 500)
+                self.assertEqual(akte.read_text(encoding="utf-8"), "wieder", "a read-only file stays as it is")
+        finally:
+            akte.unlink(missing_ok=True)
+
     def test_progress_stays_with_its_project(self):
         a, b = (Path(self.tmp.name) / n for n in ("fortschritt-a", "fortschritt-b"))
         a.mkdir()

@@ -667,6 +667,41 @@ class RechnerZahlen(unittest.TestCase):
             self.assertIn(wort, p.stderr, spec)
             self.assertNotIn("Traceback", p.stderr, spec)
 
+    def test_kaufmaennisch_gerundet_und_zeilen_gehen_auf(self):
+        self.assertIn("| A | Betrag | 1,01 € |", wirt("kosten", "--posten", "A:1,005"))
+        aus = wirt("kosten", "--posten", "A:1,005", "B:1,005", "C:0,5h*0,01")
+        self.assertIn("| 0,5 h × 0,01 € | 0,01 € |", aus)
+        self.assertIn("**2,03 €**", aus, "die Summe zählt die angezeigten Beträge")
+        self.assertIn("= 0,13 € pro Jahr", wirt("strom", "--watt", "1000", "--stunden", "1", "--preis", "0,125"))
+        self.assertIn("| 1,01 € | 2,68 € | 9,05 € |", wirt("tco", "--jahre", "3", "--alt", "A:einmalig=1,005,jaehrlich=2,675"))
+        aus = wirt("amort", "--investition", "1,005", "--einsparung", "1,005")
+        self.assertIn("Investition: 1,01 €", aus)
+        self.assertNotIn("-0,00", aus)
+        aus = self.nwa_roh("Kriterium;Gewicht;A;B\nX;1;4,5;1\nY;99;1;1\n").stdout
+        self.assertIn("| X | 1 % | 4,5 / 0,05 |", aus)
+        self.assertIn("1.234.567.890.123,46 €", wirt("kosten", "--posten", "A:1234567890123,455"))
+
+    def test_negative_eingaben_werden_abgewiesen(self):
+        for args in (["amort", "--investition=-500", "--einsparung", "100"], ["amort", "--investition", "500", "--einsparung=-100"],
+                     ["amort", "--investition", "500", "--einsparung", "100", "--laufend=-5"],
+                     ["strom", "--watt=-100", "--preis", "0,3"], ["strom", "--watt", "100", "--preis=-0,3"],
+                     ["strom", "--watt", "100", "--preis", "0,3", "--stunden=-1"],
+                     ["tco", "--jahre=-3", "--alt", "A:einmalig=1"], ["tco", "--jahre", "0", "--alt", "A:einmalig=1"],
+                     ["tco", "--jahre", "3", "--alt", "A:einmalig=-1"], ["tco", "--jahre", "3", "--alt", "A:einmalig=1,jaehrlich=-2"],
+                     ["kosten", "--posten", "A:100", "Gutschrift:-20"],
+                     ["kosten", "--posten", "A:100", "Gutschrift:-0,001"]):
+            p = wirt_roh(*args)
+            self.assertEqual((p.returncode, p.stdout), (2, ""), args)
+            self.assertNotIn("Traceback", p.stderr, args)
+        self.assertIn("Betrag des Postens abziehen", p.stderr)
+        self.assertIn("Keine monetäre Amortisation", wirt("amort", "--investition", "0", "--einsparung", "0"))
+
+    def test_tco_dezimalkomma(self):
+        for spec in ("A:einmalig=100,jaehrlich=1200,50", "A: jaehrlich = 1200,50 , einmalig = 100,00", "A:einmalig=100,jährlich=1.200,50"):
+            self.assertIn("| A | 100,00 € | 1.200,50 € | 2.501,00 € |", wirt("tco", "--jahre", "2", "--alt", spec), spec)
+        for spec in ("A:einmalig=1,2,3", "A:einmalig=100,quatsch", "A:einmalig=1=2"):
+            self.assertEqual(wirt_roh("tco", "--jahre", "2", "--alt", spec).returncode, 2, spec)
+
     def nwa_roh(self, inhalt):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
@@ -954,6 +989,69 @@ class AuditBefunde(unittest.TestCase):
             _, r = self._zeitplan("1 Umsetzung | | 30", "2 Dokumentation | | 10", f"2.1 {teile[0]} | | 8",
                                   f"2.2 {teile[1]} | | 2")
             self.assertEqual(r["doku_stunden"], 10, teile)
+
+    # --- check_antrag.py: Widersprüche im Antrag (#143) ----------------------------------
+    PLAN_40 = ("\n\n| Phase | Tätigkeit | Stunden |\n|---|---|---|\n| Analyse | Ist | 10 |\n"
+               "| Umsetzung | Aufbau | 28 |\n| Puffer | Reserve | 2 |\n| Gesamt | | 40 |\n")
+
+    def test_gesamtstunden_im_fliesstext_gegen_zeitplan(self):
+        liste = "\n\nAnalyse – 10 Stunden\nUmsetzung – 30 Stunden\nGesamt: 40 Stunden\n"
+        for satz in ("Der Gesamtaufwand beträgt 55 Stunden.",
+                     "Für das Projekt in der Kanzlei ist ein Gesamtaufwand\nvon 55 Stunden vorgesehen.",
+                     "Das Projekt umfasst insgesamt 55 h und wird im Haus durchgeführt."):
+            for plan in (self.PLAN_40, liste):
+                code, r = antrag_text("# Antrag\n\n" + satz + plan)
+                f = funde(r, "rechnen.")
+                self.assertEqual([x["regel"] for x in f], ["rechnen.gesamt_im_text"], (satz, f))
+                self.assertIn("55 h", f[0]["befund"])
+                self.assertEqual((code, r["gesamt_stunden"]), (1, 40), satz)
+        for satz in ("Der Gesamtaufwand des Projekts beträgt 10 Stunden.", "Der Gesamtaufwand des Projekts beträgt 0 Stunden.",
+                     "Der Gesamtaufwand des Projekts beträgt 20 Stunden. Zusätzlich sind 2 Stunden Reserve eingeplant.",
+                     "Der Gesamtaufwand des Projekts beträgt 20 Stunden ohne Puffer.",
+                     "Der Gesamtaufwand beträgt 55 Stunden inklusive Analyse."):
+            code, r = antrag_text("# Antrag\n\n" + satz + self.PLAN_40)
+            self.assertEqual((code, len(funde(r, "rechnen.gesamt_im_text"))), (1, 1), satz)
+        for satz in ("Der Gesamtaufwand beträgt 40 Stunden.", "Der Gesamtaufwand der Umsetzung beträgt 28 Stunden.",
+                     "Der Gesamtaufwand für Analyse und Umsetzung beträgt 38 Stunden.",
+                     "Der Gesamtaufwand beträgt 36 Stunden, dazu kommt als Reserve ein Block von 4 Stunden.",
+                     "Das Projekt umfasst insgesamt 38 Stunden zuzüglich 2 Stunden Puffer.",
+                     "Die Phasen umfassen einen Gesamtaufwand von 36 Stunden. Zusätzlich ist eine Reserve von 4 Stunden "
+                     "eingeplant.",
+                     "Der Gesamtaufwand des Projekts darf höchstens 80 Stunden betragen.",
+                     "Die Techniker verbringen insgesamt 6 Stunden pro Woche mit der Ablage.",
+                     "Bisher liegt der Gesamtaufwand für eine Einrichtung bei 4 Stunden.",
+                     "Durch das Projekt werden insgesamt 120 Stunden im Jahr eingespart.",
+                     "Der Ausfall dauerte insgesamt 9 Stunden."):
+            code, r = antrag_text("# Antrag\n\n" + satz + self.PLAN_40)
+            self.assertEqual((code, funde(r, "rechnen.")), (0, []), satz)
+        code, r = antrag_text("# Antrag\n\nDer Gesamtaufwand beträgt 40 Stunden." + liste)
+        self.assertEqual((code, len(r["phasen"])), (0, 2), "der Satz ist keine Phase")
+
+    def test_gesamtzeile_neben_tabelle(self):
+        code, r = antrag_text("# Antrag" + self.PLAN_40 + "\nGesamt: 40 Stunden\n")
+        self.assertEqual((code, funde(r, "rechnen.")), (0, []))
+        code, r = antrag_text("# Antrag" + self.PLAN_40 + "\nGesamt: 36 Stunden\n")
+        self.assertEqual(code, 1)
+        self.assertIn("Gesamtsumme 36 h passt nicht zur Tabelle (40 h)",
+                      funde(r, "rechnen.gesamtsumme")[0]["befund"])
+
+    def test_auslassungspunkte_in_tabellenzelle_sind_offen(self):
+        tab = ("# Antrag\n\nServer, Clients … und Drucker.\n\n| Phase | Tätigkeit | Stunden |\n|---|---|---|\n"
+               "| Analyse | … | 10 |\n| Umsetzung | **...** | 30 |\n| Test | Prüfen, … | 0 |\n| Gesamt | | 40 |\n")
+        code, r = antrag_text(tab)
+        self.assertEqual([(p["typ"], p["zeile"]) for p in r["platzhalter"]], [("OFFEN", 7), ("OFFEN", 8)])
+        self.assertEqual(code, 0)
+
+    def test_unmoegliches_datum_ist_ein_hinweis(self):
+        code, r = antrag_text("# Antrag\n\nBeginn 31.02.2027, Ende 15.01.2027, Abgabe 29.02.2027 oder 31.13.2027."
+                              + self.PLAN_40)
+        f = funde(r, "text.datum")
+        self.assertEqual([x["befund"].split("„")[1].split("“")[0] for x in f], ["31.02.2027", "29.02.2027", "31.13.2027"])
+        self.assertEqual({(x["zeile"], x["gewicht"]) for x in f}, {(3, "hinweis")})
+        self.assertEqual(code, 0)
+        _, r = antrag_text("# Antrag\n\nAm 29.02.2028 startet Version 10.12.2, Build 10.0.2019, Router 192.168.31.2027, "
+                           "Paket 31.02.2027.1, Release v31.02.2027." + self.PLAN_40)
+        self.assertEqual(funde(r, "text.datum"), [])
 
     def test_geheimnis_verweis_gegenfaelle(self):
         funde = ["Passwort: $Sommer2026!", "Kennwort: {Sommer2026!}", "Token: abcd1234efgh"]
