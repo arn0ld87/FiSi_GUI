@@ -138,7 +138,7 @@ export function exportCheckFor(progress, file, content) {
   return /antrag/i.test(name) || /^projektantrag\b/i.test(title) ? "check_antrag" : "check_doc";
 }
 // Filling gaps belongs to writing, everything else to checking.
-export const isGap = task => task.kind === "platzhalter" || task.kind === "leeres_feld";
+export const isGap = task => ["platzhalter", "leeres_feld", "teil"].includes(task.kind);
 
 const hasFile = (ctx, name) => ctx.files.some(f => f.split("/").pop() === name);
 

@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- „Dokument prüfen“ meldet, wenn einer Projektdokumentation die Kunden- oder Administratordokumentation fehlt oder unter der Überschrift nichts steht. Der Fahrplan führt das als Aufgabe in der Phase „Dokumentation“. „Abschnitt schreiben“ bekommt in der Web-Version jetzt die Vorlagen für beide Teile und das Testprotokoll mit.
+
 - Wer direkt nach „Schreiben“ oder „Antrag geführt“ eine andere Ansicht öffnet, sieht jetzt auch deren Inhalt. Bisher konnte die noch ladende Ansicht den neuen Inhalt überschreiben.
 
 - Rechner und KI-Anbindung: Ein Posten „Summe Lizenzen“ oder ein Kriterium „Nutzwert Alt“ verschwindet nicht mehr aus dem Diagramm. Zeichenfolgen wie `$$` und `$&` im Anliegen kommen unverändert beim KI-Dienst an (#147).

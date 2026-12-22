@@ -84,9 +84,12 @@ test("system text per mode: templates the mode names go with it (#126)", () => {
   assert.match(own.split("\n")[1], /Vorlagen `templates\/ihk-projektantrag\.md`/);
   assert.match(api.systemBlocks(material, "plan")[1], /===== templates\/ihk-projektantrag\.md =====/);
   const write = api.systemBlocks(material, "write")[1];
-  assert.doesNotMatch(write, /===== templates\//);
-  assert.doesNotMatch(write.split("\n")[1], /Vorlagen/);
-  assert.match(write.split("\n")[2], /die übrigen Vorlagen/);
+  for (const name of ["kunden-dokumentation", "admin-dokumentation", "testprotokoll"])
+    assert.ok(write.includes(`===== templates/${name}.md =====`), name);
+  const style = api.systemBlocks(material, "style")[1];   // names no template
+  assert.doesNotMatch(style, /===== templates\//);
+  assert.doesNotMatch(style.split("\n")[1], /Vorlagen/);
+  assert.match(style.split("\n")[2], /die übrigen Vorlagen/);
 });
 
 test("Anthropic: a run streams text, sends file and Projektakte, and can be continued", async () => {

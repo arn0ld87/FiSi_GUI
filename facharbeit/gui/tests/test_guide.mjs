@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportCheckFor, exportGate, plan, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportCheckFor, exportGate, isGap, plan, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { chapters, compare, findingKey, findingsOf, fingerprint, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -169,6 +169,16 @@ test("a heading line full of spaces is read in linear time (red-team 2026-12)", 
   assert.ok(Date.now() - t < 200, "took too long");
   assert.deepEqual(list.map(c => c.title.trim().slice(0, 1)), ["E", "a"]);
   assert.deepEqual(chapters("## Titel ##\n\n## A#B\n").map(c => c.title), ["Titel", "A#B"]);
+});
+
+test("missing customer and administrator documentation is one gap task in the documentation phase", () => {
+  const found = ["Kundendokumentation", "Administratordokumentation"].map(name =>
+    ({ regel: "teil.fehlt", abschnitt: "Ganzes Dokument", gewicht: "hinweis", befund: `Die ${name} ist in dieser Datei nicht enthalten.`, stelle: "" }));
+  const tasks = tasksOf(found);
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].titel, "2 eigene Dokumentteile ergänzen");
+  assert.ok(isGap(tasks[0]));
+  assert.notEqual(findingKey(found[0]), findingKey(found[1]), "hiding one part must not hide the other");
 });
 
 test("rule ids that name Object.prototype members are unknown, not a crash", () => {

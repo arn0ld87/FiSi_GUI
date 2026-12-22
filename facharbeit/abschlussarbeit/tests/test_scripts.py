@@ -1567,6 +1567,52 @@ class RedteamSkripte(unittest.TestCase):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
         self.assertEqual(funde(r, "kopf."), [])
 
+    # --- check_doc.py: Kunden- und Administratordokumentation als eigene Teile ------------
+    TEIL_BASIS = "# Projektdokumentation\n\n# 1 Einleitung\n\nText.\n\n# 2 Umsetzung\n\nText.\n\n"
+
+    def teile(self, text):
+        code, r = doc_text(self.TEIL_BASIS + text)
+        self.assertEqual(code, 0, "Hinweise ändern den Exit-Code nicht")
+        self.assertEqual({f["gewicht"] for f in funde(r, "teil.")} - {"hinweis"}, set())
+        return [(f["regel"], "Kunden" if "Kundendokumentation" in f["befund"].split(".")[0] else "Admin") for f in funde(r, "teil.")]
+
+    def test_fehlende_teile_werden_gemeldet(self):
+        self.assertEqual(self.teile(""), [("teil.fehlt", "Kunden"), ("teil.fehlt", "Admin")])
+        self.assertEqual(self.teile("# Kundendokumentation\n\nSo melden Sie sich an.\n"), [("teil.fehlt", "Admin")])
+        # Mentioning the part in a sentence is not the part.
+        self.assertEqual(len(self.teile("Die Kundendokumentation liegt dem Kunden vor.\n")), 2)
+        code, _ = doc_text(self.TEIL_BASIS, "--strict")
+        self.assertEqual(code, 0, "--strict zählt nur Platzhalter und Geheimnisse")
+
+    def test_vorhandene_teile_in_ueblichen_schreibweisen(self):
+        for a, b in (("Kundendokumentation", "Administratordokumentation"), ("Benutzerhandbuch", "Admin-Dokumentation"),
+                     ("A Anwenderanleitung", "B Betriebshandbuch"), ("Dokumentation für die Anwender", "Anleitung für Administratoren")):
+            self.assertEqual(self.teile(f"# {a}\n\nText.\n\n# {b}\n\n## Aufbau\n\nText.\n"), [], a)
+        self.assertEqual(self.teile("# Kunden- und Administratordokumentation\n\nText.\n"), [])
+
+    def test_ueberschrift_ohne_inhalt(self):
+        leer = "# Kundendokumentation\n<!-- Vorlage: … -->\n\n## 1 Zweck\n\n# Administratordokumentation\n\nText.\n"
+        self.assertEqual(self.teile(leer), [("teil.leer", "Kunden")])
+        # An open placeholder is already reported by platzhalter.offen, not twice.
+        self.assertEqual(self.teile("# Kundendokumentation\n\n[[OFFEN: folgt]]\n\n# Administratordokumentation\n\nText.\n"), [])
+        _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
+        self.assertEqual([f["regel"] for f in funde(r, "teil.")], ["teil.leer", "teil.leer"])
+
+    def test_begruendeter_entfall(self):
+        satz = "Die Kundendokumentation entfällt, weil das Projekt keine Benutzer hat.\n\n"
+        self.assertEqual(self.teile(satz + "# Administratordokumentation\n\nText.\n"), [])
+        # Only the customer documentation may be left out.
+        self.assertEqual(self.teile("Die Administratordokumentation entfällt.\n\n# Kundendokumentation\n\nText.\n"),
+                         [("teil.fehlt", "Admin")])
+
+    def test_teile_nur_bei_projektdokumentation(self):
+        for name in ("projektakte.md", "facharbeit-schule.md", "ihk-projektantrag.md", "kunden-dokumentation.md"):
+            _, r = doc(ROOT / "templates" / name)
+            self.assertEqual(funde(r, "teil."), [], name)
+        for f in (ROOT / "examples").glob("*.md"):
+            _, r = doc(f)
+            self.assertEqual(funde(r, "teil."), [], f.name)
+
     # --- leere Eingabe (S16) -------------------------------------------------------------
     def test_leere_datei_ist_exit2(self):
         for inhalt in ("", "\n\n  \n"):

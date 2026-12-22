@@ -3,6 +3,7 @@
 
 Prüft: offene Platzhalter, Floskeln, Absätze ohne prüfbaren Beleg, Überschriftennummerierung,
 Abbildungs-/Tabellenbeschriftungen und Verweise, Summenzeilen in Tabellen,
+Kunden- und Administratordokumentation als eigene Teile (nur bei einer Projektdokumentation),
 mögliche Geheimnisse, Umfang (Wörter, geschätzte Seiten).
 
 Ersetzt kein fachliches Review – liefert Befunde, die ein Mensch bewertet.
@@ -196,6 +197,13 @@ KOPF_KAPITEL = ("projektumfeld", "projektziel", "projektabgrenzung", "projektpla
                 "analysephase", "ist-analyse", "wirtschaftlichkeitsanalyse", "entwurfsphase",
                 "nutzwertanalyse", "soll-konzept", "testkonzept", "soll-ist-vergleich")
 KOPF_MIN_KAPITEL = 3
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+
+
+def ist_projektdokumentation(dok: Dokument) -> bool:
+    titel = " ".join(m.group(2).lower() for z in dok.zeilen
+                     if not z.code and not z.kopf and (m := HEADING_RE.match(z.text)))
+    return "projektdokumentation" in titel or sum(1 for k in KOPF_KAPITEL if k in titel) >= KOPF_MIN_KAPITEL
 
 
 def check_kopf(dok: Dokument) -> list[Befund]:
@@ -203,9 +211,7 @@ def check_kopf(dok: Dokument) -> list[Befund]:
     # Converted input (DOCX, ODT, HTML, the browser's Word import) never has YAML; that says nothing about its cover page.
     if dok.konvertiert or any(z.kopf for z in dok.zeilen):
         return []
-    titel = " ".join(m.group(1).lower() for z in dok.zeilen
-                     if not z.code and (m := re.match(r"^#{1,6}\s+(.*)$", z.text)))
-    if "projektdokumentation" not in titel and sum(1 for k in KOPF_KAPITEL if k in titel) < KOPF_MIN_KAPITEL:
+    if not ist_projektdokumentation(dok):
         return []
     return [Befund("kopf.ohne_frontmatter",
                    "Kein Front-Matter am Dateianfang: Der PDF-Export hat dann kein Deckblatt und eine leere Kopfzeile. "
@@ -213,8 +219,59 @@ def check_kopf(dok: Dokument) -> list[Befund]:
                    zeile=1, gewicht="hinweis", daten={})]
 
 
+# Separate parts of an IHK Leipzig project documentation (references/ihk-anforderungen.md §4, L-149).
+_LESER = r"(?:kunden|benutzer|anwender|nutzer)"
+_ART = r"(?:doku|handbuch|anleitung)"
+TEILE = {
+    "Kundendokumentation": re.compile(rf"\b{_LESER}(?:\w*{_ART}|-)|{_ART}\w* für (?:den |die |das )?{_LESER}"),
+    "Administratordokumentation": re.compile(rf"\badmin\w*(?:{_ART}|-)|\bbetriebs(?:handbuch|doku)|{_ART}\w* für (?:den |die |das )?admin"),
+}
+# Only the customer documentation may be left out, and only with a reason.
+ENTFALL_RE = re.compile(r"entfällt|entfallen|verzicht|nicht (?:erforderlich|nötig|notwendig)")
+
+
+def check_teile(dok: Dokument) -> list[Befund]:
+    """Hint when the customer or administrator documentation is missing or has a heading without content."""
+    if not ist_projektdokumentation(dok):
+        return []
+    # Without comments: the template's heading carries only a comment, which is no content.
+    zeilen = [z for z in dok.ohne_kommentare().zeilen if not z.kopf]
+    offen: list[tuple[str, int, int]] = []  # headings without content so far: (part, line, level)
+    gefunden: dict[str, int] = {}  # part -> line of its first heading
+    gefuellt: set[str] = set()
+    for z in zeilen:
+        if not z.code and (m := HEADING_RE.match(z.text)):
+            ebene, titel = len(m.group(1)), m.group(2).lower()
+            offen = [o for o in offen if o[2] < ebene]
+            for teil, muster in TEILE.items():
+                if muster.search(titel):
+                    gefunden.setdefault(teil, z.nr)
+                    offen.append((teil, z.nr, ebene))
+        elif z.text.strip():
+            gefuellt.update(o[0] for o in offen)
+            offen = []
+    kunde = "Kundendokumentation"
+    if kunde not in gefuellt and any(not z.code and TEILE[kunde].search(low := z.text.lower()) and ENTFALL_RE.search(low)
+                                     for z in zeilen):
+        gefuellt.add(kunde)
+    out = []
+    for teil in TEILE:
+        vorlage = "kunden-dokumentation.md" if teil == kunde else "admin-dokumentation.md"
+        entfall = " Sie entfällt nur bei einem rein technischen Projekt ohne Benutzer, mit Begründung." if teil == kunde else ""
+        massstab = "Die IHK zu Leipzig verlangt sie als eigenen Teil; bei anderer Kammer im Merkblatt nachsehen. " \
+                   f"Vorlage: templates/{vorlage}.{entfall}"
+        if teil in gefuellt:
+            continue
+        if teil in gefunden:
+            out.append(Befund("teil.leer", f"Unter „{teil}“ steht noch kein Inhalt. {massstab}", zeile=gefunden[teil]))
+        else:
+            out.append(Befund("teil.fehlt", f"Die {teil} ist in dieser Datei nicht enthalten. {massstab}"))
+    return out
+
+
 GRUPPEN = {
     "platzhalter": "Offene Platzhalter",
+    "teil": "Eigene Teile der Projektdokumentation (Kunden- und Administratordokumentation)",
     "geheimnis": "Mögliche Geheimnisse / sensible Daten",
     "beleg": "Behauptungen und Absätze ohne prüfbaren Beleg (Heuristik: Was ist die Aussage, was der Beleg?)",
     "rechnen": "Rechenfehler in Summenzeilen",
@@ -315,6 +372,10 @@ def regel_kopf(dok: Dokument, prose: list[tuple[int, str]]):
     yield from check_kopf(dok)
 
 
+def regel_teile(dok: Dokument, prose: list[tuple[int, str]]):
+    yield from check_teile(dok)
+
+
 def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
     """Überschriften: Nummerierung, Sprünge, einzelne Unterkapitel."""
     headings = [(n, len(m.group(1)), m.group(2).strip()) for n, l in prose if (m := re.match(r"^(#{1,6})\s+(.*)$", l))]
@@ -384,7 +445,7 @@ def regel_floskeln(dok: Dokument, prose: list[tuple[int, str]]):
 
 
 REGELN = [regel_platzhalter, regel_geheimnisse, regel_belege, regel_absaetze, regel_tabellen, regel_kopf,
-          regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
+          regel_teile, regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
 
 
 def regel_umfang(pages: float, min_pages: float | None, max_pages: float | None):

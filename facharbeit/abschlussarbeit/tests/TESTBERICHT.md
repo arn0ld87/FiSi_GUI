@@ -508,3 +508,18 @@ S6 bleibt ungewertet (mehrzügig, siehe 8.2): Der Lauf stellte Rahmen und Einsti
 - **Andere Laufanweisung als in Abschnitt 8** („genau eine Antwort“). Die Spalten 1.5.0 und 2.0.0 sind nicht streng vergleichbar.
 - **Trigger-Set nicht wiederholt.** Die Beschreibung in `SKILL.md`, die das Auslösen steuert, ist seit 1.6.0 unverändert; die Läufe von damals stehen ebenfalls noch aus (Abschnitt 9).
 - **`check_pdf.py` kam in keinem Lauf vor:** S15 und S17 hatten kein PDF, S12 exportierte nach DOCX.
+
+## 12 Kundendokumentation: S18 und Regression S11 (22.12.2026)
+
+Anlass: `modes/write.md` nennt drei Vorlagen beim Namen und klärt bei der Kundendokumentation zuerst Leser und Aufgaben; `templates/kunden-dokumentation.md` hat Leitfragen.
+
+Durchführung wie in 11.1 (Claude Sonnet, eigene Kopie ohne `evals/`, `tests/`, `research/` und `CHANGELOG.md`, eine Antwort). S18 lief zusätzlich gegen den Stand davor. Ein Prüfer (Sonnet) bewertete alle drei Antworten, ohne zu wissen, welche von welchem Stand stammt.
+
+| Szenario | Kriterien | Stand davor | neuer Stand |
+|---|---|---|---|
+| S18 Kundendokumentation | 9 | 8 | 9 |
+| S11 Schreiben | 7 | – | 7 |
+
+- Der Stand davor verfehlte Kriterium 5: Er fragte nicht nach den Aufgaben der Anwender. Die Vorlage fand er im Dateisystem auch ohne Dateinamen. In der Web-Version ging sie bisher nicht mit; dort lief kein Modell.
+- S11, Kriterium 6 gilt mit Zweifel als erfüllt: Die Antwort nennt die KI-Angaben als Zeile zum Festhalten, weil keine Projektakte vorlag. Im Entwurf steht außerdem „Alle drei Nodes erscheinen im Cluster als online“ mit `[[NACHWEIS: …]]`, obwohl die Notizen das nicht sagen.
+- Grenzen: ein Lauf je Stand, ein Prüfer. Ein Punkt Unterschied kann Streuung sein.
