@@ -177,6 +177,39 @@ def own_file(project_dir: Path, name: str) -> Path:
     return path
 
 
+_UMASK = os.umask(0o077)  # can only be read by setting it: done once, before any thread runs
+os.umask(_UMASK)
+
+
+def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
+    """Replace a file in one step: after a crash or a full disk the old content is still there.
+
+    Without mode an existing file keeps its own, a new one gets the usual default.
+    """
+    if mode is None:
+        try:
+            mode = path.stat().st_mode & 0o777
+        except FileNotFoundError:
+            mode = 0o666 & ~_UMASK
+        else:
+            if not os.access(path, os.W_OK):  # os.replace would swap out a read-only file
+                raise PermissionError(13, "Datei ist schreibgeschützt", str(path))
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-")  # created with mode 0600
+    try:
+        try:
+            fh = os.fdopen(fd, "w", encoding="utf-8")
+        except BaseException:
+            os.close(fd)
+            raise
+        with fh:
+            fh.write(text)
+        os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
 class History:
     """Runs of one project, stored in the project folder so they survive a restart."""
 
@@ -206,15 +239,7 @@ class History:
 
     def _write(self, lines: list[str]) -> None:
         """Replace the file in one step: a crash or a parallel reader never sees half of it."""
-        path = self.path
-        fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".verlauf-")  # created with mode 0600
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as fh:
-                fh.writelines(line + "\n" for line in lines)
-            os.replace(tmp, path)
-        except BaseException:
-            Path(tmp).unlink(missing_ok=True)
-            raise
+        write_atomic(self.path, "".join(line + "\n" for line in lines), mode=0o600)
 
     def add(self, entry: dict) -> dict:
         entry = {"id": uuid.uuid4().hex[:12], "zeit": time.strftime("%Y-%m-%dT%H:%M:%S"), **entry}
