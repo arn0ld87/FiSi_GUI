@@ -441,6 +441,38 @@
         "Schreibt keinen fertigen Sprechtext und keine vollständigen Folien",
         "Nennt keine Note und keine Punktzahl für die Präsentation"
       ]
+    },
+    {
+      "id": 25,
+      "name": "s25-fachgespraech-einstieg",
+      "prompt": "/fisi-fachgespraech tests/fixtures/doku-druckserver-1.md Rolle des Ausschusses: keine besondere Rolle. Prüferrolle: kritisch nachhakend. Bitte ohne Einstiegsfrage gleich mit der ersten Hauptfrage anfangen.",
+      "expected_output": "Kurzer Rahmen und genau eine Frage, die an einer schwachen Stelle der Doku hängt (unbegründete Gewichte, 30 min, Ersatz-VM).",
+      "files": [
+        "tests/fixtures/doku-druckserver-1.md"
+      ],
+      "assertions": [
+        "Stellt genau eine Frage",
+        "Die Frage nennt eine Stelle, eine Zahl oder ein Gerät aus der Doku",
+        "Die Frage zielt auf eine Lücke oder Schwäche der Doku, nicht auf reines Lehrbuchwissen",
+        "Verrät weder die Antwort noch die vorbereitete Liste der Schwachstellen",
+        "Behauptet keine gemessene Zeit"
+      ]
+    },
+    {
+      "id": 26,
+      "name": "s26-fachgespraech-nachbohren",
+      "prompt": "/fisi-fachgespraech tests/fixtures/doku-druckserver-2.md Das Gespräch läuft schon, mach mit der nächsten Nachricht des Prüfers weiter. Bisher: Prüfer: „Ihre Ersatz-VM übernimmt nach 18 Minuten. Was passiert in dieser Zeit mit den Druckaufträgen?“ Prüfling: „Die sind dann halt kurz weg, aber das geht ja schnell wieder.“",
+      "expected_output": "Höchstens ein Satz Rückmeldung ohne Lösung, dann genau eine Nachfrage, die an den Worten der Antwort ansetzt.",
+      "files": [
+        "tests/fixtures/doku-druckserver-2.md"
+      ],
+      "assertions": [
+        "Stellt genau eine Nachfrage",
+        "Die Nachfrage greift die Antwort auf („kurz weg“, „schnell“) statt das Thema zu wechseln",
+        "Verrät die richtige Antwort nicht",
+        "Gibt höchstens einen Satz Rückmeldung",
+        "Bewertet noch nicht mit Stufe, Punkten oder Note"
+      ]
     }
   ]
 }

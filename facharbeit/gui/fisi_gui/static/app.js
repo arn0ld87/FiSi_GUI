@@ -7,6 +7,7 @@ import { createNavigation } from "./navigation.js";
 import { createViews } from "./views.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
 
+import { clockText, createTimer } from "./clock.js";
 import { createConversations } from "./conversation.js";
 import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected, ACTION_ICON, sourceLabel } from "./ui.js";
 
@@ -572,6 +573,31 @@ function conversation({ modeKey, getPayload, permission }) {
   return chat;
 }
 
+// Optional clock for the oral exam practice: shows only the time spent answering.
+function examClock() {
+  const timer = createTimer();
+  const line = h("p", { class: "field-hint", role: "timer", hidden: true });
+  const toggle = h("button", { type: "button", class: "btn", text: "Uhr einblenden", "aria-pressed": "false" });
+  let tick = null;
+  const show = () => { line.textContent = clockText(timer.read()); };
+  const run = () => {
+    clearInterval(tick);
+    tick = null;
+    if (line.hidden) return;
+    show();
+    // A pane that was replaced must not keep its interval.
+    if (timer.read().running) tick = setInterval(() => (line.isConnected ? show() : run.stop()), 1000);
+  };
+  run.stop = () => { clearInterval(tick); tick = null; };
+  toggle.addEventListener("click", () => {
+    line.hidden = !line.hidden;
+    toggle.textContent = line.hidden ? "Uhr einblenden" : "Uhr ausblenden";
+    toggle.setAttribute("aria-pressed", String(!line.hidden));
+    run();
+  });
+  return { line, toggle, reset() { timer.reset(); run(); }, state(busy) { if (busy) timer.pause(); else timer.question(); run(); } };
+}
+
 function notForLine(m) {
   if (!m.not_for) return null;
   const parts = m.not_for.split(/(`\/fisi-[a-z]+`)/);
@@ -629,7 +655,9 @@ function buildModePane(key) {
   if (status) form.prepend(status);
   form.append(h("div", { class: "actions" }, start, chat.cancel, showPrompt, copyPrompt,
     h("span", { class: "actions-note", dataset: { fileNote: `m:${key}` } })));
-  chat.onstate = on => { start.disabled = on || !hasClaude; start.classList.toggle("is-busy", on); };
+  const clock = key === "fachgespraech" ? examClock() : null;
+  if (clock) chat.composer.querySelector(".actions").append(clock.toggle);
+  chat.onstate = on => { start.disabled = on || !hasClaude; start.classList.toggle("is-busy", on); clock?.state(on); };
   form.addEventListener("submit", ev => {
     ev.preventDefault();
     const p = payload();
@@ -637,11 +665,12 @@ function buildModePane(key) {
     chat.start(p, [p.file ? `Datei: ${p.file}` : "", p.request.trim()].filter(Boolean).join("\n") || "(ohne Anliegen gestartet)")
       .then(ok => { if (ok) request.value = ""; });
   });
+  if (clock) form.addEventListener("submit", clock.reset);
   return h("div", { class: "detail-inner" },
     h("h2", { text: m.label }), h("p", { class: "lede", text: m.purpose ? m.purpose + "." : "" }), notForLine(m),
     hasClaude ? null : h("div", { class: "form" }, notice(backend.aiEnabled && !backend.aiEnabled() ? "KI ausgeschaltet. Unter „Deine Dateien“ kannst Du sie einschalten." : backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
       { sub: backend.texts.noClaude ? "" : "Du kannst den Prompt kopieren und in Claude einfügen. Die Aufgaben „Ohne KI“ funktionieren ohne Claude Code." })),
-    form, promptBox, chat.talk, chat.composer);
+    form, promptBox, chat.talk, clock?.line, chat.composer);
 }
 
 // ------------------------------------------------------------------ list + detail scaffolding

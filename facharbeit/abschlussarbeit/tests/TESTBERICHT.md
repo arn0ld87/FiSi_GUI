@@ -570,3 +570,16 @@ Anlass: neuer Modus `/fisi-praesentation`. Durchführung wie in Abschnitt 13, ab
 - Beide falschen Zahlen gefunden (6,57 statt 6,75; 8 statt 18 min), dazu der nacherzählte Verlauf, die fehlende Rolle, die Entscheidung ohne Grund und „Vielen Dank“ als Schluss.
 - Nicht prüfbare Kriterien sind als solche ausgewiesen; Punkte oder Note nennt die Antwort nicht.
 - Nicht gelaufen: der Zweig „Planen“ und Folien als PDF.
+
+## 16 Fachgespräch: S25 und S26 (22.12.2026)
+
+Anlass: Die Fragen kommen aus Schwächen der eigenen Dokumentation, nachgebohrt wird in drei Stufen. Durchführung wie in Abschnitt 15 (ohne Vergleichslauf und ohne blinden Prüfer, gegen die Kriterien selbst gelesen).
+
+| Szenario | Kriterien | erfüllt |
+|---|---|---|
+| S25 Einstieg | 5 | 5 (zweiter Lauf) |
+| S26 Nachbohren | 5 | 5 |
+
+- S25 traf im ersten Lauf die richtige Stelle (unbegründete Gewichte), bündelte aber drei Fragen in einer Nachricht. Seitdem gilt: genau ein Fragezeichen je Nachricht. Der zweite Lauf stellt eine Frage, allerdings mit zwei Teilen („Wie sind Sie auf … gekommen und wer hat sie festgelegt?“).
+- S26 greift „kurz weg“ aus der Antwort auf und verrät die Lösung nicht.
+- S6 (ganzes Gespräch) bleibt ungewertet: Ein Lauf mit mehreren Zügen und einem Gegenüber fehlt weiterhin.
