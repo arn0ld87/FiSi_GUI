@@ -59,10 +59,23 @@ Bewertet wird der Stand nach eventuellen Nachfragen; die Einzelstufen dürfen in
 
 | Stufe | Beschreibung |
 |---|---|
-| 3 – sicher | Fachlich korrekt, vollständig, Begriffe sicher, Bezug zum Projekt |
+| 3 – sicher | Fachlich korrekt, vollständig, Begriffe sicher, Bezug zum Projekt; bei Entscheidungs- und Bewertungsfragen dazu ein klares Urteil mit Grund und eine Grenze oder Alternative |
 | 2 – solide | Im Kern korrekt, kleine Lücken oder ungenaue Begriffe |
 | 1 – lückenhaft | Teilweise richtig, wesentliche Lücken, braucht Hilfe |
 | 0 – nicht ausreichend | Falsch, keine Antwort oder Widerspruch zur eigenen Doku |
+
+L-111 nennt zwei Kriterien: Beherrschung des Fachhintergrundes sowie Argumentation, Begründung und Gesprächsführung. Bewerte beide je Antwort einzeln mit 0 bis 3; als Stufe der Antwort gilt die niedrigere (Empfehlung, E). Bei reinen Wissensfragen („Erklären Sie DORA“) zählt für die Argumentation nur, ob die Erklärung geordnet und verständlich ist; Grenze oder Alternative verlangst du dort nicht.
+
+**Anker** (fiktiv; Frage: „Warum sichern Sie auf einen eigenen Backup-Server und nicht auf das vorhandene NAS?“):
+
+| Stufe | Antwort | Warum |
+|---|---|---|
+| 3 | „Das NAS steht im selben Raum wie die Server und hängt in derselben Domäne. Ein Verschlüsselungstrojaner hätte beides erreicht. Der eigene Server hat getrennte Konten und prüft die Sicherungen selbst. Gegen einen Brand hilft er allein nicht, dafür haben wir die Kopie in der Außenstelle.“ | Urteil, Grund aus dem Projekt, Grenze benannt |
+| 2 | „Weil der Backup-Server deduplizieren und die Sicherungen prüfen kann, das NAS nicht.“ | richtig, aber ohne Bezug zum Risiko im Betrieb |
+| 1 | „Das ist die bessere Lösung, die ist extra für Backups gemacht.“ | Richtung stimmt, kein Grund |
+| 0 | „Ein RAID im NAS ist ja schon ein Backup.“ | fachlich falsch |
+
+Eine knappe Antwort auf eine enge Frage ist kein Mangel: Bewertet wird, was gefragt war.
 
 ## Punkte je Antwort (nur für die Übungseinschätzung)
 
@@ -74,8 +87,8 @@ Die Stufe wird für die Einschätzung in Punkte übersetzt, innerhalb der Spanne
 # Auswertung Fachgespräch-Simulation
 > Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose.
 
-| # | Frage (kurz) | Stufe | Punkte (0–100) | Was gut war | Was fehlte |
-|---|---|---|---|---|---|
+| # | Frage (kurz) | Fach | Argumentation | Stufe | Punkte (0–100) | Was gut war | Was fehlte |
+|---|---|---|---|---|---|---|---|
 
 **Unverbindliche Übungseinschätzung:** Gesamt [Mittelwert] von 100 Punkten, das entspräche [Note] nach dem 100-Punkte-Schlüssel (`ihk-anforderungen.md` §7, L-PO § 24). Keine Prognose und keine Aussage über das Bestehen: Das echte Fachgespräch bewertet der Ausschuss zusammen mit der Präsentation, im Merkblatt ohne eigene Punkte (L-111).
 

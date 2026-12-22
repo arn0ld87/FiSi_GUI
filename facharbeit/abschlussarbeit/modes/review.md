@@ -9,4 +9,5 @@ Lade: `references/qualitaetspruefung.md`, `references/checklisten.md`, `referenc
 1. `check_doc.py` ausführen; die gemeldeten „Absätze ohne prüfbaren Beleg“ bei Kriterium 9 einzeln ansehen (Kandidaten, kein Urteil) (liegt die Doku als DOCX/PDF vor, liest das Skript sie direkt; Konvertierungswarnung an den Nutzer weitergeben, bei Exit 2 den Fehler melden und anderes Format erbitten).
 2. Unabhängig prüfen lassen (siehe SKILL.md „Unabhängige Qualitätsprüfung“), Rubrik `qualitaetspruefung.md`. Für Kriterium 1 (Fachlichkeit) zusätzlich `techcheck.md` laden und die technischen Aussagen gegen dessen Prüfregeln lesen (z. B. Verfahrenswahl bei WLAN/802.1X, Subnetze, Backup, Cluster).
 3. Alle 12 Kriterien bewerten, Befunde nach Schweregrad, Bericht im festen Format. Prüfpunkt „KI-Kennzeichnung“ aus `qualitaetspruefung.md` anwenden.
-4. Am Ende: die drei wirksamsten nächsten Schritte.
+4. Abschnitt „Was zur Stufe 3 fehlt“ ausfüllen: nur Leitfragen, keine Begründung und keinen Formulierungsvorschlag liefern.
+5. Am Ende: die drei wirksamsten nächsten Schritte.
