@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 - **`export.sh` – Mermaid:** Scheitert `mmdc`, nennt der Export `Grund:` und `Abhilfe:` statt eines Stacktrace, zum Beispiel den fehlenden Browser `chrome-headless-shell` mit dem passenden Installationsbefehl.
+- **`assets/table-captions.lua` – Tabellenbeschriftung:** Im PDF-Export bleibt eine Zeile „Tabelle 3: …“ oder „Tab. 3: …“ direkt über einer Tabelle auf der Seite, auf der die Tabelle beginnt. Bisher konnte sie allein am Seitenende stehen. Lange Tabellen brechen weiter um; DOCX und HTML bleiben gleich.
 - **`check_pdf.py` – Platzhalter am Seitenumbruch:** `platzhalter.offen` meldet auch einen Platzhalter, durch den ein Seitenumbruch geht: einmal, mit der Seite, auf der er beginnt, und ohne Kopf- und Fußzeile im Befund. Auch am Zeilenende getrennte Schlüsselwörter („[[QUEL-LE: …]]“) werden erkannt, in Tabellenzellen ebenso.
 - **`check_doc.py` – Nummerierung je Teil:** Kunden- und Administratordokumentation dürfen wieder bei 1 beginnen, wie in ihren Vorlagen. Bisher meldete `gliederung.sprung` dort zum Beispiel „8.3 → 1“. Sprünge innerhalb eines Teils werden weiter gemeldet; `gliederung.einzelnes_unterkapitel` zählt je Teil und nennt ihn.
 - **`assets/fisi.typ` – Kopfzeile der Teile:** Im PDF-Export nennt schon die erste Seite von Kunden- und Administratordokumentation den eigenen Teil. Bisher stand dort noch der Titel des vorherigen Teils.

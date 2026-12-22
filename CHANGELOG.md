@@ -6,6 +6,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - Export (lokale Version und Desktop-App): Ließ sich ein Mermaid-Diagramm nicht zeichnen, steht das jetzt sichtbar im Ergebnis und im Verlauf, mit Grund und Abhilfe. Bisher hieß es nur „Export erstellt“, und im PDF stand Mermaid-Code. „Einrichtung“ probiert mermaid-cli beim Öffnen aus und unterscheidet „Gefunden und funktioniert“ von „Gefunden, funktioniert aber nicht“.
 
+- PDF-Export: Eine Beschriftung wie „Tabelle 16: Gefundene Fehler“ steht jetzt immer auf der Seite, auf der ihre Tabelle beginnt. Bisher konnte sie allein am Seitenende stehen bleiben. Die Seitenzahl kann sich dadurch leicht ändern.
+
 - Die PDF-Prüfung meldet offene Platzhalter wie `[[QUELLE: …]]` auch dann, wenn ein Seitenumbruch mitten hindurchgeht oder das Schlüsselwort am Zeilenende getrennt ist („QUEL-LE“). Bisher blieben sie unerwähnt und konnten so in die Abgabe geraten.
 
 - „Dokument prüfen“ meldet keinen Nummerierungssprung mehr, wenn Kunden- und Administratordokumentation wieder bei 1 beginnen. Bisher standen dafür Aufgaben im Fahrplan, die sich nicht erledigen ließen.

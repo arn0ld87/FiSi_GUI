@@ -2247,6 +2247,57 @@ class TypstExport(unittest.TestCase):
             self.assertAlmostEqual(haeufigster, 20.14, delta=0.25, msg=str(abstaende.most_common(5)))
 
     @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP + " (oder pdfinfo)")
+    def test_table_caption_stays_with_its_table(self):
+        """A "Tabelle N:" line never ends a page while its table starts on the next one."""
+        # One section per filler length, so the caption meets every position near the page end.
+        fillers = range(16, 26)
+        sections = []
+        for n in fillers:
+            caption = f"**Tabelle {n}: Titel{n}**" if n % 2 else f"Tabelle {n}: Titel{n}"
+            rows = "".join(f"| Zeile{n}x{i} | Wert |\n" for i in range(1, 61))
+            sections.append("Fülltext.\n\n" * n + f"{caption}\n\n| Kopf{n} | Inhalt |\n|---|---|\n{rows}")
+        with tempfile.TemporaryDirectory() as d:
+            md, pdf = Path(d) / "a.md", Path(d) / "a.pdf"
+            md.write_text("\n```{=typst}\n#pagebreak()\n```\n\n".join(sections), encoding="utf-8")
+            r = export(md, "pdf", pdf)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            pages = [seitentext(pdf, s).split() for s in range(1, seiten(pdf) + 1)]
+
+        def pages_with(word):
+            return [i for i, words in enumerate(pages) if word in words]
+
+        for n in fillers:
+            with self.subTest(filler=n):
+                start = pages_with(f"Titel{n}")
+                self.assertEqual(len(start), 1)
+                self.assertEqual(pages_with(f"Zeile{n}x1"), start, "first row is on the caption's page")
+                header = pages_with(f"Kopf{n}")
+                self.assertEqual(header[0], start[0], "table header is on the caption's page")
+                self.assertGreater(len(header), 1, "a long table still breaks and repeats its header")
+                self.assertEqual(header[-1], pages_with(f"Zeile{n}x60")[0])
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_only_table_captions_are_bound(self):
+        """Plain paragraphs, and captions without a table, reach Typst unchanged; so do DOCX and HTML."""
+        table = "| A | B |\n|---|---|\n| 1 | 2 |\n"
+        bound = ["Tabelle 1: Titel", "**Tabelle 2: Titel**", "Tab. 3: Titel", "Tabelle N+1: Titel"]
+        plain = ["Tabelle 1 zeigt die Werte: siehe unten.", "Die Werte in Tabelle 1: siehe unten.", "Tabellen: zwei"]
+        lua = ROOT / "assets/table-captions.lua"
+
+        def typst(text, to="typst"):
+            return subprocess.run(["pandoc", "-f", "markdown", "-t", to, f"--lua-filter={lua}"], input=text,
+                                  capture_output=True, text=True, check=True).stdout
+
+        for line in bound:
+            self.assertIn("#fisi-tabellentitel[", typst(f"{line}\n\n{table}"), line)
+            self.assertNotIn("#fisi-tabellentitel[", typst(f"{line}\n\nText.\n\n{table}"), line)
+        self.assertIn("#fisi-tabellentitel[", typst(f"> {bound[0]}\n>\n> " + table.replace("\n", "\n> ")))
+        for line in plain:
+            self.assertNotIn("#fisi-tabellentitel[", typst(f"{line}\n\n{table}"), line)
+        script = (ROOT / "scripts/export.sh").read_text(encoding="utf-8")
+        self.assertEqual(script.count("table-captions.lua"), 1, "the filter belongs to the PDF export only")
+
+    @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP + " (oder pdfinfo)")
     def test_antrag_einbinden(self):
         with tempfile.TemporaryDirectory() as d:
             d = Path(d)

@@ -57,6 +57,10 @@
   pagebreak(weak: true)
 }
 
+// Caption line above a table (set by table-captions.lua): stays on the page where the table
+// starts. No spacing here: an explicit value would widen the gap to the table.
+#let fisi-tabellentitel(body) = block(sticky: true, body)
+
 #let fisi(
   titel: none,
   untertitel: none,
