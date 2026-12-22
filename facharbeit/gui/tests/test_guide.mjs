@@ -171,6 +171,16 @@ test("a heading line full of spaces is read in linear time (red-team 2026-12)", 
   assert.deepEqual(chapters("## Titel ##\n\n## A#B\n").map(c => c.title), ["Titel", "A#B"]);
 });
 
+test("measuring the starting values comes after approval and is not asked for a finished project", () => {
+  const phases = [{ key: "durchfuehrung", label: "Durchführung" }];
+  const steps = schritte => plan({ files: [], progress: { ...emptyProgress(), schritte }, fakten: readAkte(""), guide: { fristen: {}, checklisten: {} }, phases })[0].steps;
+  const ids = steps({}).map(s => s.id);
+  assert.ok(ids.indexOf("genehmigt") < ids.indexOf("ausgangswert"));
+  assert.ok(ids.indexOf("ausgangswert") < ids.indexOf("durchgefuehrt"));
+  assert.equal(steps({}).find(s => s.id === "ausgangswert").fertig, false);
+  assert.equal(steps({ durchgefuehrt: true }).find(s => s.id === "ausgangswert").fertig, true);
+});
+
 test("missing customer and administrator documentation is one gap task in the documentation phase", () => {
   const found = ["Kundendokumentation", "Administratordokumentation"].map(name =>
     ({ regel: "teil.fehlt", abschnitt: "Ganzes Dokument", gewicht: "hinweis", befund: `Die ${name} ist in dieser Datei nicht enthalten.`, stelle: "" }));

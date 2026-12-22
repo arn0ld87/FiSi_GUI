@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Der Fahrplan erinnert in der Phase „Durchführung“ daran, Ausgangswerte vor dem Umbau zu messen. Wer die Durchführung schon abgehakt hat, bekommt den Schritt nicht nachträglich.
+
 - „Dokument prüfen“ meldet, wenn einer Projektdokumentation die Kunden- oder Administratordokumentation fehlt oder unter der Überschrift nichts steht. Der Fahrplan führt das als Aufgabe in der Phase „Dokumentation“. „Abschnitt schreiben“ bekommt in der Web-Version jetzt die Vorlagen für beide Teile und das Testprotokoll mit.
 
 - Wer direkt nach „Schreiben“ oder „Antrag geführt“ eine andere Ansicht öffnet, sieht jetzt auch deren Inhalt. Bisher konnte die noch ladende Ansicht den neuen Inhalt überschreiben.

@@ -197,6 +197,8 @@ function steps(key, ctx) {
     confirm("genehmigt", "Auf die Genehmigung warten", "Fang erst an, wenn der Antrag genehmigt ist. Bei einer Ablehnung nennt Dir der Bescheid, wie es weitergeht.", "Ja, ist genehmigt"),
     fact("abgabe", "Abgabetag eintragen", "Er steht im Genehmigungsbescheid."),
     template("tagebuch", "projekttagebuch.md", "Projekttagebuch anlegen", "Schreib jeden Tag auf, was Du wie lange gemacht hast. Daraus entstehen später Zeitvergleich und Umsetzungskapitel."),
+    { ...confirm("ausgangswert", "Ausgangswerte messen", "Miss vor dem Umbau, was besser werden soll, und trag es ins Projekttagebuch ein. Danach ist der alte Zustand weg und Dein Vergleich nicht mehr belegbar.", "Ja, ist festgehalten"),
+      fertig: own("ausgangswert") || own("durchgefuehrt") },   // projects already carried out are not sent back
     template("testprotokoll", "testprotokoll.md", "Testprotokoll anlegen", "Halte Tests fest, während Du sie machst, mit Datum, Ergebnis und Screenshot. Nachträglich lassen sie sich nicht belegen."),
     confirm("durchgefuehrt", "Projekt durchführen und abnehmen lassen", "Arbeite nach Deinem Zeitplan. Weichst Du ab, notiere warum.", "Ja, ist abgeschlossen"),
   ];

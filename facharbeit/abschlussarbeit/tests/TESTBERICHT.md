@@ -542,3 +542,19 @@ Durchführung wie in Abschnitt 12, ein Lauf je Szenario und Stand, ein Prüfer (
 - S21, Kriterium 5: Der Prüfer kannte die Punktspannen nicht und wertete „nicht erfüllt“. Nachgerechnet liegen die Punkte beider Antworten in den Spannen; die Tabelle zählt das.
 - S21 lief zweimal: Beim ersten Mal glich eine Frage dem Ankerbeispiel, dieser Lauf zählt nicht.
 - Grenzen: je ein Lauf, der Unterschied kann zum Teil Streuung sein.
+
+## 14 Ausgangswerte und Begründungsfragen: S22 und S23 (22.12.2026)
+
+Anlass: `/fisi-write` fragt fehlende Gründe ab und stellt vor dem Fazit Ziele und Ergebnisse gegenüber.
+
+Durchführung wie in Abschnitt 13.
+
+| Szenario | Kriterien | Stand davor | neuer Stand |
+|---|---|---|---|
+| S22 Fazit widerspricht dem Test | 6 | 5 | 6 |
+| S23 Begründung fehlt | 6 | 5 | 5 |
+
+- S22: Auch der Stand davor erkannte den Widerspruch. Er formulierte aber einen Ausblick, den der Prüfling nicht genannt hatte.
+- S23: Der Stand davor nannte Beispielgründe („PRTG ist teurer“) und behauptete, die Gewichte seien vor der Bewertung festgelegt worden. Der neue Stand stellte acht statt höchstens sieben Fragen.
+- Danach wurde die Regel ergänzt (Fragen zählen zur Obergrenze, keine Kriterienlisten). Ein weiterer Lauf blieb bei sieben Fragen und erfand keinen Grund; eine Frage nennt noch „Lizenz, Betrieb“ in Klammern (selbst nachgelesen, nicht blind bewertet).
+- Die geänderten Schritte in `/fisi-plan` und `/fisi-antrag` haben keinen eigenen Lauf.
