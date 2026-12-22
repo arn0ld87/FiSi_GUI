@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_doc.py` – Nummerierung je Teil:** Kunden- und Administratordokumentation dürfen wieder bei 1 beginnen, wie in ihren Vorlagen. Bisher meldete `gliederung.sprung` dort zum Beispiel „8.3 → 1“. Sprünge innerhalb eines Teils werden weiter gemeldet; `gliederung.einzelnes_unterkapitel` zählt je Teil und nennt ihn.
 - **`assets/fisi.typ` – Kopfzeile der Teile:** Im PDF-Export nennt schon die erste Seite von Kunden- und Administratordokumentation den eigenen Teil. Bisher stand dort noch der Titel des vorherigen Teils.
 
 ## 2.1.0 – 2026-12-22
