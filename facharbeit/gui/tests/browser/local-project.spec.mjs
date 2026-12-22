@@ -1,27 +1,9 @@
 // Local version (python server): progress belongs to the project folder it was made in (#44).
-import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, realpath, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
-
-const SERVER = path.resolve(import.meta.dirname, "../../fisi-gui.py");
-
-/** Starts the local server for a project folder; resolves with the URL it prints (token included). */
-function startServer(project) {
-  const proc = spawn("python3", ["-u", SERVER, "--project", project, "--port", "0", "--no-browser"], { stdio: ["ignore", "pipe", "pipe"] });
-  const url = new Promise((resolve, reject) => {
-    let out = "";
-    proc.stdout.on("data", chunk => {
-      out += chunk;
-      const m = out.match(/https?:\/\/127\.0\.0\.1:\d+\/#t=\S+/);
-      if (m) resolve(m[0]);
-    });
-    proc.on("exit", code => reject(new Error(`server exited early (${code}): ${out}`)));
-    setTimeout(() => reject(new Error(`server did not print its URL: ${out}`)), 30_000);
-  });
-  return { proc, url };
-}
+import { startServer } from "./helpers.mjs";
 
 const progressOf = async dir => JSON.parse(await readFile(path.join(dir, ".fisi-verlauf", "fortschritt.json"), "utf8"));
 
