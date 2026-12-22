@@ -933,6 +933,11 @@ class AuditBefunde(unittest.TestCase):
         _, r = self._zeitplan("1 Umsetzung | | 30", "2 Abschluss | | 10", "2.1 Projektdokumentation | | 8",
                               "2.2 Übergabe | | 2")
         self.assertEqual(r["doku_stunden"], 8)
+        for teile in (("Erstellen", "Korrektur"), ("Projektdokumentation", "Kundendokumentation"),
+                      ("Projektdokumentation", "Korrektur")):
+            _, r = self._zeitplan("1 Umsetzung | | 30", "2 Dokumentation | | 10", f"2.1 {teile[0]} | | 8",
+                                  f"2.2 {teile[1]} | | 2")
+            self.assertEqual(r["doku_stunden"], 10, teile)
 
     def test_geheimnis_verweis_gegenfaelle(self):
         funde = ["Passwort: $Sommer2026!", "Kennwort: {Sommer2026!}", "Token: abcd1234efgh"]

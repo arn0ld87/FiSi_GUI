@@ -164,6 +164,7 @@ STUNDEN_RE = re.compile(r"\s*(?:h|std|stunden?)\b\.?", re.IGNORECASE)
 UND_MINUTEN_RE = re.compile(r"\s*(?:und\s*)?(\d+)\s*min(?:uten?)?\b", re.IGNORECASE)  # „1 h 30 min“
 FREMDE_EINHEIT_RE = re.compile(r"\s*(?:tagen?|pt|wochen?|monaten?|sek(?:unden?)?|s)\b", re.IGNORECASE)
 MINUTENSPALTE_RE = re.compile(r"\bmin(?:uten?)?\b", re.IGNORECASE)
+DOKU_RE = re.compile(r"dokumentation", re.IGNORECASE)
 NUMMER_RE = re.compile(r"(\d+(?:\.\d+)*)[.)]?(?=\s|$)")  # „1 Analyse“, „1.1 Ist“, „1.1.“
 LEERZEILE_RE = re.compile(r"\s*(?:([-*_])\s*){3,}")  # Trennlinie zählt nicht als Inhalt
 PUFFER_RE = re.compile(r"puffer|reserve", re.IGNORECASE)
@@ -460,6 +461,7 @@ def _auswerten(knoten: dict, subtotals: list[dict]) -> dict:
 
     „hours“ zählt für die Phase, „summe“ für die Tabelle (bei einer Zwischensumme die Unterzeilen),
     „teil“ ist die Summe der Teilaufgaben, „blaetter“ sind die nummerierten Zeilen ohne eigene Teilung.
+    Eine Phase „Dokumentation“ bleibt ganz: „2.1 Korrektur“ allein verrät nicht, wozu sie gehört.
     """
     unter = [_auswerten(k, subtotals) for k in knoten["children"]]
     werte = [u["summe"] for u in unter if u["summe"] is not None]
@@ -476,7 +478,8 @@ def _auswerten(knoten: dict, subtotals: list[dict]) -> dict:
             teil, art = sum(knoten["zellen"]), "Teilaufgaben"
     if teil is not None and lesbar and abs(h - teil) > 1e-9:
         subtotals.append({"line": knoten["line"], "label": knoten["label"], "hours": h, "sum": teil, "art": art})
-    blaetter = [b for u in unter for b in u["blaetter"]] if knoten["nummeriert_geteilt"] else [
+    blaetter = [b for u in unter for b in u["blaetter"]] if (
+        knoten["nummeriert_geteilt"] and not DOKU_RE.search(knoten["label"])) else [
         {"text": knoten["label"], "hours": h}] if h is not None else []
     return {"hours": h, "summe": summe, "teil": teil, "lesbar": lesbar, "blaetter": blaetter}
 
@@ -724,7 +727,7 @@ def kennzahlen(a: Antrag, p: Profil) -> dict:
     tab_phasen = [ph for t in a.tabellen for ph in t["phases"]]
     tab_blaetter = [bl for ph in tab_phasen for bl in ph["blaetter"]]
     blaetter = [c for ph in a.phasen for c in (ph["children"] or [ph])]
-    doku = sum(c["hours"] for c in [*blaetter, *tab_blaetter] if re.search(r"dokumentation", c["text"], re.I))
+    doku = sum(c["hours"] for c in [*blaetter, *tab_blaetter] if DOKU_RE.search(c["text"]))
     return {
         "gesamt_stunden": a.gesamt,
         "rahmen_stunden": p.max_stunden,
