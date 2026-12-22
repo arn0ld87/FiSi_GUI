@@ -161,6 +161,11 @@ TEXT_KEIN_PLAN_RE = re.compile(r"\b(?:höchstens|maximal|max|darf|dürfen|bis zu
                                r"überschr\w+|pro|je|jede\w*|jährlich|monatlich|wöchentlich|täglich|"
                                r"im (?:jahr|monat)|bisher\w*|derzeit\w*|aktuell\w*|heute|"
                                r"\w*(?:spart|sparen|sparung(?:en)?)|ausf[aä]ll\w*)\b", re.IGNORECASE)
+# Stunden, die im selben Satzteil dem Puffer zugeordnet sind: „2 Stunden Puffer“, „eine Reserve von 4 Stunden“.
+PUFFER_STUNDEN_RES = (
+    re.compile(r"(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:h|std\.?|stunden?)\s+(?:[^\W\d]+\s+){0,2}(?:puffer|reserve)", re.IGNORECASE),
+    re.compile(r"(?:puffer|reserve)[^\d.!?|]{0,60}?(\d+(?:[.,]\d+)?)\s*(?:h|std|stunden?)\b", re.IGNORECASE))
+KEIN_PHASENNAME = {"stunden", "projekt", "projekts", "projektes", "phase", "gesamtaufwand", "insgesamt"}
 AUSLASSUNG_RE = re.compile(r"[*_`\s]*(?:…|\.{3})[*_`\s]*")  # Zelle, die nur aus „…“ besteht
 DATUM_RE = re.compile(r"(?<![\w.])(\d{1,2})\.(\d{1,2})\.((?:19|20)\d{2})(?!\w|\.\d)")
 VERSION_DAVOR_RE = re.compile(r"(?:version|release|build|v)\W*$", re.IGNORECASE)
@@ -325,15 +330,23 @@ def gesamt_im_text(lines: list[str]) -> list[dict]:
         text, start = "\n".join(line for _, line in block), 0
         # „36 Stunden. Zusätzlich 4 Stunden Reserve“: Der Puffer steht oft im selben Absatz daneben.
         # Höchstens 20 verschiedene Werte, sonst wächst der Vergleich in langen Absätzen quadratisch.
-        puffer = list(dict.fromkeys(zahl(m.group(1)) for m in HOURS_RE.finditer(text)))[:20] if PUFFER_RE.search(text) else []
+        puffer: dict[float, set[int]] = {}  # Stunden -> bis zu zwei Fundstellen
+        for m in (m for muster in PUFFER_STUNDEN_RES for m in muster.finditer(text)):
+            stellen = puffer.setdefault(zahl(m.group(1)), set())
+            if len(stellen) < 2:
+                stellen.add(m.start(1))
+            if len(puffer) == 20:
+                break
         for ende in [*(m.end() for m in re.finditer(r"[.!?](?=\s)", text)), len(text)]:
             satz = text[start:ende]
             m = TEXT_GESAMT_RE.search(satz)
             if (m and TEXT_VERB_RE.search(satz) and not TEXT_KEIN_PLAN_RE.search(satz)
                     and (not m.group("insgesamt") or TEXT_PROJEKT_RE.search(satz))):
-                zeile = block[0][0] + text.count("\n", 0, start + m.start("std"))
+                stelle = start + m.start("std")
+                zeile = block[0][0] + text.count("\n", 0, stelle)
+                zuschlag = [x for x, stellen in puffer.items() if stellen - {stelle}]
                 out.append({"line": zeile, "hours": zahl(m.group("std")), "text": " ".join(satz.split()),
-                            "puffer": puffer})
+                            "puffer": zuschlag})
             start = ende
     return out
 
@@ -705,11 +718,17 @@ def regel_summen(a: Antrag, p: Profil):
             yield b("gesamtsumme", "P-H", t["line"],
                     f"Gesamtsumme {fmt(t['hours'])} h passt nicht zu den Phasen ({erwartet}).")
     if a.gesamt is not None:
-        # Ein Satz über eine einzelne Phase nennt deren Stunden; auch das ist kein Widerspruch.
-        genannt = {a.gesamt, a.summe, a.summe_ohne_puffer, *a.tabellensummen, *(t["hours"] for t in a.gesamtzeilen),
-                   *(ph["hours"] for ph in [*a.phasen, *(ph for t in a.tabellen for ph in t["phases"])])}
+        genannt = {a.gesamt, *a.tabellensummen, *(t["hours"] for t in a.gesamtzeilen)}
+        if a.phasen:
+            genannt |= {a.summe, a.summe_ohne_puffer}
+        phasen = [({w for w in re.findall(r"[^\W\d_]{4,}", ph["text"].lower())} - KEIN_PHASENNAME, ph["hours"])
+                  for ph in [*a.phasen, *(ph for t in a.tabellen for ph in t["phases"])]]
         for t in a.im_text:
-            if not any(passt(t["hours"] + x, genannt) for x in [0, *t["puffer"]]):
+            # Nennt der Satz Phasen beim Namen („Gesamtaufwand der Umsetzung“), darf er deren Stunden meinen.
+            worte = set(re.findall(r"[^\W\d_]{4,}", t["text"].lower()))
+            gemeint = [h for namen, h in phasen if namen & worte]
+            erlaubt = genannt | ({*gemeint, sum(gemeint)} if gemeint else set())
+            if not any(passt(t["hours"] + x, erlaubt) for x in [0, *t["puffer"]]):
                 yield b("gesamt_im_text", "P-H", t["line"],
                         f"Im Text stehen {fmt(t['hours'])} h Gesamtaufwand, der Zeitplan ergibt {fmt(a.gesamt)} h.")
     if len(a.gesamtzeilen) > 1:

@@ -954,7 +954,15 @@ class AuditBefunde(unittest.TestCase):
                 self.assertEqual([x["regel"] for x in f], ["rechnen.gesamt_im_text"], (satz, f))
                 self.assertIn("55 h", f[0]["befund"])
                 self.assertEqual((code, r["gesamt_stunden"]), (1, 40), satz)
-        for satz in ("Der Gesamtaufwand beträgt 40 Stunden.",
+        for satz in ("Der Gesamtaufwand des Projekts beträgt 10 Stunden.", "Der Gesamtaufwand des Projekts beträgt 0 Stunden.",
+                     "Der Gesamtaufwand des Projekts beträgt 20 Stunden. Zusätzlich sind 2 Stunden Reserve eingeplant.",
+                     "Der Gesamtaufwand des Projekts beträgt 20 Stunden ohne Puffer.",
+                     "Der Gesamtaufwand beträgt 55 Stunden inklusive Analyse."):
+            code, r = antrag_text("# Antrag\n\n" + satz + self.PLAN_40)
+            self.assertEqual((code, len(funde(r, "rechnen.gesamt_im_text"))), (1, 1), satz)
+        for satz in ("Der Gesamtaufwand beträgt 40 Stunden.", "Der Gesamtaufwand der Umsetzung beträgt 28 Stunden.",
+                     "Der Gesamtaufwand für Analyse und Umsetzung beträgt 38 Stunden.",
+                     "Der Gesamtaufwand beträgt 36 Stunden, dazu kommt als Reserve ein Block von 4 Stunden.",
                      "Das Projekt umfasst insgesamt 38 Stunden zuzüglich 2 Stunden Puffer.",
                      "Die Phasen umfassen einen Gesamtaufwand von 36 Stunden. Zusätzlich ist eine Reserve von 4 Stunden "
                      "eingeplant.",
