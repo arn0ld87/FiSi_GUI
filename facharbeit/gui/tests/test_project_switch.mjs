@@ -55,8 +55,9 @@ test("a read that was started for A and answers after the switch is not kept by 
   srv.store.A = { erledigt: { a1: true } };
   srv.store.B = { erledigt: { b1: true } };
   const backend = createBackend();
-  const el = () => { const e = { append() {}, firstChild: null }; e.firstChild = { lastChild: e }; return e; };
-  const guide = createGuide({ backend, state: { files: [] }, toast() {}, h: el, icon: el, notice: el, field: el, input: el, STUFE: {} });
+  const el = () => { const e = { append() {}, setAttribute() {}, addEventListener() {}, dataset: {}, firstChild: null }; e.firstChild = { lastChild: e }; return e; };
+  globalThis.document = { createElement: el, createElementNS: el, querySelector: el };
+  const guide = createGuide({ backend, state: { files: [] } });
   backend.guide = async () => ({});
   const g = gate();
   srv.holdReads = g.p;

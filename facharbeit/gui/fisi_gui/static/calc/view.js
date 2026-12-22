@@ -3,6 +3,7 @@
 // source of truth for every figure the learner copies into the documentation.
 
 import { FileExistsError } from "../backend/backend.js";
+import { field, h, input, mdEl, notice, row, tabs, toast } from "../ui.js";
 
 /** German number for the script: no thousands separator, decimal comma. */
 export const de = n => String(n).replace(".", ",");
@@ -142,7 +143,7 @@ export function barChart(data, { title, unit = "" }) {
 }
 
 export function createCalc(ui) {
-  const { h, field, input, notice, backend, toast, mdEl, refreshFiles, tabs } = ui;
+  const { backend, state, refreshFiles } = ui;
 
   const markInput = (el, gate, text) => {
     const v = parseNumber(text);
@@ -379,11 +380,11 @@ export function createCalc(ui) {
     { key: "strom", label: "Stromkosten", sub: "Betriebskosten im Jahr", build: strom },
   ];
 
-  function viewCalc(selected, rowFn, mount) {
+  function viewCalc(selected, mount) {
     const list = h("div");
     const detail = h("div", { class: "detail-inner" });
     const open = c => {
-      ui.state.selected.calc = c.key;
+      state.selected.calc = c.key;
       detail.replaceChildren(h("h2", { text: c.label }), h("p", { class: "lede", text: c.sub }),
         notice("Die Zahlen rechnet das Prüfskript nach. Die Annahmen dahinter musst Du in der Doku begründen und belegen."),
         ...c.build());
@@ -393,7 +394,7 @@ export function createCalc(ui) {
         b.tabIndex = on ? 0 : -1;
       });
     };
-    list.append(tabs("Rechner", CALCS.map(c => rowFn({ id: `c:${c.key}`, title: c.label, sub: c.sub, iconName: "coins", selected: false, onselect: () => open(c) }))));
+    list.append(tabs("Rechner", CALCS.map(c => row({ id: `c:${c.key}`, title: c.label, sub: c.sub, iconName: "coins", selected: false, onselect: () => open(c) }))));
     mount(list, detail);
     open(CALCS.find(c => c.key === selected) || CALCS[0]);
   }

@@ -9,6 +9,7 @@ import { createAntrag } from "./antrag/view.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
 
 import { createConversations } from "./conversation.js";
+import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected } from "./ui.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
@@ -21,7 +22,6 @@ let calc = null;
 let editor = null;
 let antrag = null;
 
-const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
   info: null, files: [], file: "", view: "", selected: {}, panes: new Map(),
   busy: 0, preview: { path: "", loaded: "", pending: null }, markers: new Map(),
@@ -29,57 +29,9 @@ const state = {
 };
 
 // ------------------------------------------------------------------ helpers
-function h(tag, props, ...children) {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) {
-    if (v === false || v === null || v === undefined) continue;
-    if (k === "class") el.className = v;
-    else if (k === "text") el.textContent = v;
-    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "dataset") Object.assign(el.dataset, v);
-    else if (v === true) el.setAttribute(k, "");
-    else el.setAttribute(k, v);
-  }
-  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c);
-  return el;
-}
-
-// Markdown container: the only place besides the reader that sets innerHTML, always from renderMarkdown.
-function mdEl(text, cls = "md") {
-  const el = document.createElement("div");
-  el.className = cls;
-  el.innerHTML = renderMarkdown(text);
-  return el;
-}
-
-function icon(name) {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("class", "icon");
-  svg.setAttribute("aria-hidden", "true");
-  const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-  use.setAttribute("href", `#i-${name}`);
-  svg.append(use);
-  return svg;
-}
-
 function setBusy(delta) {
   state.busy = Math.max(0, state.busy + delta);
   $("#progress").hidden = state.busy === 0;
-}
-
-let toastTimer;
-function toast(text) {
-  const t = $("#toast");
-  t.textContent = text;
-  t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2600);
-}
-
-function notice(text, { error = false, sub = "" } = {}) {
-  return h("div", { class: `notice${error ? " is-error" : ""}`, role: error ? "alert" : null },
-    icon(error ? "alert" : "note"),
-    h("div", {}, h("p", { text }), sub ? h("p", {}, h("small", { text: sub })) : null));
 }
 
 // Login state of Claude Code (local version only). Checked once; "Erneut prüfen" asks again.
@@ -103,10 +55,6 @@ function claudeStatusLine() {
   return line;
 }
 
-const fmtTime = iso => {
-  const d = iso ? new Date(iso) : new Date();
-  return d.toLocaleString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
-};
 const fmtNum = n => (typeof n === "number" ? n.toLocaleString("de-DE", { maximumFractionDigits: 2 }) : String(n));
 const pretty = key => key.replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const suffix = path => (path.match(/\.[^./]+$/) || [""])[0].toLowerCase();
@@ -115,9 +63,6 @@ const suffix = path => (path.match(/\.[^./]+$/) || [""])[0].toLowerCase();
 const MODE_ICON = { plan: "plan", antrag: "pen", write: "pen", style: "quote", ihk: "scale", techcheck: "search",
   review: "eye", redteam: "alert", check: "list", fachgespraech: "chat", sources: "book", export: "export" };
 const ACTION_ICON = { check_antrag: "sum", check_doc: "doc", check_pdf: "pdf", wirtschaftlichkeit: "coins", export: "export" };
-// Wording follows the status legend in references/ihk-anforderungen.md.
-const STUFE = { "V": "verbindlich", "V (soll)": "Soll-Vorgabe", "E": "Empfehlung", "P": "Prüferpraxis",
-  "P-A": "Prüferpraxis: Ablehnungsgrund", "P-H": "Prüferpraxis: Hinweis", "A": "andere IHK", "NV": "nicht verifiziert" };
 const FACT = { seiten: ["Seiten", ""], mb: ["Dateigröße", " MB"], woerter_quelle: ["Wörter in der Quelle", ""] };
 const COVER = { abgrenzung: "Abgrenzung", schnittstellen: "Schnittstellen", alternativen: "Alternativen",
   wirtschaftlichkeit: "Wirtschaftlichkeit", testdoku: "Testdokumentation", kundendoku: "Kundendokumentation",
@@ -162,29 +107,6 @@ function fillFileSelect(sel, emptyLabel) {
   sel.dataset.empty = emptyLabel || sel.dataset.empty || "Keine";
   if (list.includes(keep)) sel.value = keep;
 }
-
-function field(label, control, { hint = "", wide = false } = {}) {
-  const id = `f-${Math.random().toString(36).slice(2, 9)}`;
-  control.id = id;
-  return h("div", { class: `field${wide ? " is-wide" : ""}` },
-    h("label", { for: id, text: label }), control, hint ? h("p", { class: "field-hint", text: hint }) : null);
-}
-const input = (name, attrs = {}) => h("input", { class: "input", name, type: "text", autocomplete: "off", ...attrs });
-const select = (name, options, value) => {
-  const sel = h("select", { class: "select", name }, options.map(([v, t]) => h("option", { value: v, text: t })));
-  if (value !== undefined) sel.value = value;
-  return sel;
-};
-function check(name, label, sub) {
-  return h("label", { class: "check" }, h("input", { type: "checkbox", name }),
-    h("span", { class: "check-text" }, h("span", { text: label }), sub ? h("small", { text: sub }) : null));
-}
-function segmented(name, options, value, legend) {
-  return h("div", { class: "field" }, h("span", { class: "label", text: legend }),
-    h("div", { class: "segmented", role: "radiogroup", "aria-label": legend }, options.map(([v, t]) =>
-      h("label", {}, h("input", { type: "radio", name, value: v, checked: v === value }), h("span", { text: t })))));
-}
-const more = (...children) => h("details", { class: "more" }, h("summary", { text: "Weitere Optionen" }), h("div", { class: "fields" }, children));
 
 function actionFields(key) {
   const p = state.info.profiles;
@@ -321,7 +243,6 @@ function updateFileNotes() {
 }
 
 // ------------------------------------------------------------------ results of local checks
-
 
 function findingRow(b, file, hints) {
   const w = weightKey(b);
@@ -742,21 +663,6 @@ function buildModePane(key) {
 }
 
 // ------------------------------------------------------------------ list + detail scaffolding
-function row({ id, title, sub, meta, iconName, selected, onselect }) {
-  return h("button", { type: "button", class: "row", role: "tab", id: `row-${id.replace(/[^\w-]/g, "-")}`,
-    "aria-selected": selected ? "true" : "false", tabindex: selected ? "0" : "-1", dataset: { id }, onclick: onselect },
-    icon(iconName), h("span", { class: "row-title", text: title }),
-    sub ? h("span", { class: "row-sub", text: sub }) : null,
-    meta ? h("span", { class: "row-meta" }, meta.map(t => h("span", { text: t }))) : null);
-}
-
-// A tablist holds tabs and nothing else; headings, notes and buttons sit beside it in the .list container.
-function tabs(label, ...rows) {
-  const all = rows.flat();
-  if (!all.length) return h("div", { hidden: true });   // a tablist without a tab is not valid: no role then
-  return h("div", { role: "tablist", "aria-orientation": "vertical", "aria-label": label }, ...all);
-}
-
 function listKeys(list) {
   list.addEventListener("keydown", ev => {
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(ev.key)) return;
@@ -797,13 +703,6 @@ function syncRun() {
   btn.textContent = target.textContent;
   btn.disabled = target.disabled;
   btn.classList.toggle("is-busy", target.classList.contains("is-busy"));
-}
-function markSelected(id) {
-  document.querySelectorAll("#main .row").forEach(r => {
-    const on = r.dataset.id === id;
-    r.setAttribute("aria-selected", on ? "true" : "false");
-    r.tabIndex = on ? 0 : -1;
-  });
 }
 
 // ------------------------------------------------------------------ view: phase
@@ -1441,7 +1340,7 @@ function show(view) {
     viewPhase(p);
     if (entering) guide?.preselect(p.key).catch(() => {});   // only on entering: a file picked by hand stays within the phase
   } else if (view === "plan") guide.viewPlan();
-  else if (view === "calc") calc.viewCalc(state.selected.calc, row, mount);
+  else if (view === "calc") calc.viewCalc(state.selected.calc, mount);
   else if (view === "write") editor.viewWrite().catch(e => toast(e.message));
   else if (view === "antrag-form") antrag.viewAntrag().catch(e => toast(e.message));
   else if (view === "templates") viewTemplates();
@@ -1485,14 +1384,14 @@ function bindChrome() {
     });
     state.info = offered(await backend.state(), backend.can);
     if (backend.can.guide) {
-      guide = createGuide({ h, icon, notice, field, input, backend, state, STUFE, fmtTime, toast, refreshFiles, mount, setFile, jumpTo,
+      guide = createGuide({ backend, state, refreshFiles, mount, setFile, jumpTo,
         openTool, go, claudeStatusLine, rerender: () => go(state.view) });
       await guide.load();
     }
     if (backend.can.write) {
-      calc = createCalc({ h, field, input, notice, backend, state, toast, mdEl, refreshFiles, tabs });
-      editor = createEditor({ h, field, notice, backend, state, toast, refreshFiles, mount, row, tabs });
-      antrag = createAntrag({ h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl, tabs });
+      calc = createCalc({ backend, state, refreshFiles });
+      editor = createEditor({ backend, state, refreshFiles, mount });
+      antrag = createAntrag({ backend, state, refreshFiles, mount });
     }
   } catch (e) {
     $("#boot").textContent = e.message;

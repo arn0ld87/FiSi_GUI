@@ -7,13 +7,14 @@ import { plain, STUFE_LAIE } from "../guide/plan.js";
 import { practiceApplies, profileFor } from "../guide/profil.js";
 import { findingsOf, statusText } from "../findings.js";
 import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./form.js";
+import { field, h, mdEl, notice, row, tabs, toast } from "../ui.js";
 
 const PAUSE_MS = 900;
 const OWN_PATH = "projektantrag-gefuehrt.md";
 const OWN_COPY = /^projektantrag-gefuehrt-(\d+)\.md$/;
 
 export function createAntrag(ui) {
-  const { h, field, notice, backend, state, toast, refreshFiles, mount, row, mdEl, tabs } = ui;
+  const { backend, state, refreshFiles, mount } = ui;
   let data = null;
 
   async function load() {
