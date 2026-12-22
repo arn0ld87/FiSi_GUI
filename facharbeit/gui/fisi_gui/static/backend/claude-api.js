@@ -245,7 +245,7 @@ export function createApiRuns({ material, fileText, history }) {
     if (String(req.request || "").trim()) args.push(String(req.request).trim());
     const argText = args.join("\n") || "(kein Anliegen angegeben – frag nach, was fehlt)";
     const t = m.commands[key];
-    return t.includes("$ARGUMENTS") ? t.replace("$ARGUMENTS", argText) : `${t}\n\nAnliegen/Datei: ${argText}`;
+    return t.includes("$ARGUMENTS") ? t.replace("$ARGUMENTS", () => argText) : `${t}\n\nAnliegen/Datei: ${argText}`;
   };
 
   /** The files that go out with the first message of a run. The note at the start button uses the same list. */

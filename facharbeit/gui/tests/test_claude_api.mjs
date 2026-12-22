@@ -159,6 +159,16 @@ test("the note at the start button names what the request really holds (#149)", 
   assert.equal(await setup(all).runs.outgoingNote({ mode: "plan", file: "antrag.md" }), "", "nothing is sent without an endpoint");
 });
 
+test("dollar signs in the request reach the model unchanged (#147)", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://llm.example", key: "k", model: "m" });
+  const { runs } = setup();
+  let body;
+  globalThis.fetch = async (url, init) => { body = JSON.parse(init.body); return answer("Ok."); };
+  const request = "Kostet 5$$ und $& sowie $` und $' im Skript $ARGUMENTS";
+  await until(runs, await runs.startRun({ mode: "plan", request }));
+  assert.ok(body.messages[0].content.includes(request), body.messages[0].content.slice(0, 300));
+});
+
 test("a history entry names the model and the host, never key or path", async () => {
   api.saveSettings({ format: "anthropic", endpoint: "https://llm.example:8443", key: "secret-key-123", model: "mein-modell" });
   const { runs, stored } = setup();

@@ -4,7 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
-- Web-Version: Unter dem Startknopf eines KI-Modus steht jetzt, was an welchen Host geht, zum Beispiel „Gesendet werden Dein Anliegen, antrag.md und die Projektakte an api.example.com.“ Bisher ging die Projektakte ohne Hinweis an dieser Stelle mit (#149).
+- Rechner und KI-Anbindung: Ein Posten „Summe Lizenzen“ oder ein Kriterium „Nutzwert Alt“ verschwindet nicht mehr aus dem Diagramm. Zeichenfolgen wie `$$` und `$&` im Anliegen kommen unverändert beim KI-Dienst an (#147).
 
 - Bei schneller Auswahl im Verlauf bleibt der zuletzt gewählte Eintrag sichtbar. Lesefehler erscheinen als Fehlermeldung. Nach Import, Löschen oder Ordnerwechsel meldet die Oberfläche getrennt, falls sie Dateiliste oder Verlauf nicht neu laden konnte.
 
@@ -21,6 +21,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 - Export (lokale Version und Desktop-App): Die Rückfrage vor dem Export kennt jetzt auch Dateien, die geprüft wurden, aber im Fahrplan keine Rolle haben. Bisher galten sie als „kein Prüfergebnis“. „Erst prüfen“ öffnet beim Projektantrag „Antrag nachrechnen“ statt „Dokument prüfen“.
 - Web-Version, KI-Anbindung: Das Feld für den Schlüssel zeigte als Beispiel `sk-ant-…`, obwohl „OpenAI-kompatibel“ vorbelegt ist. Dort steht jetzt ein neutraler Hinweis.
+
+- Web-Version: Unter dem Startknopf eines KI-Modus steht jetzt, was an welchen Host geht, zum Beispiel „Gesendet werden Dein Anliegen, antrag.md und die Projektakte an api.example.com.“ Bisher ging die Projektakte ohne Hinweis an dieser Stelle mit (#149).
 
 ## [0.3.0] – 2026-12-21
 
