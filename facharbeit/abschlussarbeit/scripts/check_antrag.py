@@ -2,7 +2,7 @@
 """Mechanische Prüfung eines IHK-Projektantrags (Markdown, Text, DOCX, ODT, PDF mit Textebene).
 
 Prüft: Stundensummen (Teilaufgaben -> Phase -> Gesamt), Überschreitung des Rahmens,
-mehrere Gesamtsummen ("ODER"), Pufferzeile, leere Felder, Stichwort-Abdeckung der Punkte,
+mehrere Gesamtsummen ("ODER"), Gesamtstunden im Fließtext, Pufferzeile, leere Felder, unmögliche Daten, Stichwort-Abdeckung der Punkte,
 die Prüfer in Leipzig häufig beanstanden (references/antragspruefung-leipzig.md),
 Präsentationsmittel (Smartphone, WLAN), doppelte Wörter, Zweifel im Antragstext.
 
@@ -42,13 +42,14 @@ import argparse
 import json
 import math
 from dataclasses import dataclass, replace
+from datetime import date
 import re
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import PLACEHOLDER_RE, Dokument, LoadError, aus_text, lade, summenart, zahl, zahl_option  # noqa: E402
+from _markdown import PLACEHOLDER_RE, Dokument, LoadError, Platzhalter, aus_text, lade, summenart, zahl, zahl_option  # noqa: E402
 
 PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
 KAT_CALC = {"rechnen", "rahmen"}  # Feststellungen dieser Kategorien zählen auch ohne --strict
@@ -149,6 +150,20 @@ _TOTAL_WORT = r"(?:gesamt(?:summe|aufwand|stunden|zeit|dauer)?|summe|total|insge
 TOTAL_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r"\b|zeitplanung\s*:)", re.IGNORECASE)
 # Gesamtzeile ohne Einheit („Gesamt: 45“): nur wenn die Zeile aus Beschriftung und Zahl besteht.
 TOTAL_OHNE_EINHEIT_RE = re.compile(r"^\W*(?:[∑Σ]|" + _TOTAL_WORT + r")\W*(\d+(?:[.,]\d+)?)\W*$", re.IGNORECASE)
+# Gesamtstunden mitten im Fließtext („Der Gesamtaufwand beträgt 55 Stunden“). Bewusst eng: „insgesamt“ nur mit
+# Projektbezug, und keine Obergrenzen, Raten, Ist-Zustände oder Einsparungen.
+TEXT_GESAMT_RE = re.compile(r"\b(?:gesamt(?:aufwand|stunden|zeit|dauer|summe)|(?P<insgesamt>insgesamt))\b[^\d|]{0,60}?"
+                            r"(?<![\d.,])(?P<std>\d+(?:[.,]\d+)?)\s*(?:h\b|std\b|stunden?\b)", re.IGNORECASE)
+TEXT_VERB_RE = re.compile(r"\b(?:ist|sind|wird|werden|beträgt|betragen|umfasst|umfassen|liegt|dauert|benötigt|ergibt|"
+                          r"ergeben|beläuft|belaufen|plane|geplant|veranschlagt|vorgesehen)\b", re.IGNORECASE)
+TEXT_PROJEKT_RE = re.compile(r"\b(?:(?:abschluss)?projekt(?:e?s)?|vorhaben|zeitplan(?:ung)?)\b", re.IGNORECASE)
+TEXT_KEIN_PLAN_RE = re.compile(r"\b(?:höchstens|maximal|max|darf|dürfen|bis zu|unter|rahmen|stundenrahmen|obergrenze|"
+                               r"überschr\w+|pro|je|jede\w*|jährlich|monatlich|wöchentlich|täglich|"
+                               r"im (?:jahr|monat)|bisher\w*|derzeit\w*|aktuell\w*|heute|"
+                               r"\w*(?:spart|sparen|sparung(?:en)?)|ausf[aä]ll\w*)\b", re.IGNORECASE)
+AUSLASSUNG_RE = re.compile(r"[*_`\s]*(?:…|\.{3})[*_`\s]*")  # Zelle, die nur aus „…“ besteht
+DATUM_RE = re.compile(r"(?<![\w.])(\d{1,2})\.(\d{1,2})\.((?:19|20)\d{2})(?!\w|\.\d)")
+VERSION_DAVOR_RE = re.compile(r"(?:version|release|build|v)\W*$", re.IGNORECASE)
 TEILSUMME_RE = re.compile(r"^\W*(?:zwischensumme|teilsumme)\b", re.IGNORECASE)
 STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan)|^h$|\(h\)", re.IGNORECASE)
 KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNORECASE)
@@ -293,6 +308,36 @@ def is_prose(text: str, m: re.Match) -> bool:
     return len(re.findall(r"[^\W\d_]+", rest)) >= 2
 
 
+def gesamt_im_text(lines: list[str]) -> list[dict]:
+    """Sätze im Fließtext, die den Gesamtaufwand des Projekts nennen, auch über einen Zeilenumbruch hinweg."""
+    absaetze, block = [], []
+    for no, line in enumerate([*lines, ""], 1):
+        if line.strip() and not line.lstrip().startswith(("|", "#")) and not TOTAL_RE.match(line.strip()):
+            if BULLET_RE.match(line) and block:
+                absaetze.append(block)
+                block = []
+            block.append((no, line))
+        elif block:
+            absaetze.append(block)
+            block = []
+    out = []
+    for block in absaetze:
+        text, start = "\n".join(line for _, line in block), 0
+        # „36 Stunden. Zusätzlich 4 Stunden Reserve“: Der Puffer steht oft im selben Absatz daneben.
+        # Höchstens 20 verschiedene Werte, sonst wächst der Vergleich in langen Absätzen quadratisch.
+        puffer = list(dict.fromkeys(zahl(m.group(1)) for m in HOURS_RE.finditer(text)))[:20] if PUFFER_RE.search(text) else []
+        for ende in [*(m.end() for m in re.finditer(r"[.!?](?=\s)", text)), len(text)]:
+            satz = text[start:ende]
+            m = TEXT_GESAMT_RE.search(satz)
+            if (m and TEXT_VERB_RE.search(satz) and not TEXT_KEIN_PLAN_RE.search(satz)
+                    and (not m.group("insgesamt") or TEXT_PROJEKT_RE.search(satz))):
+                zeile = block[0][0] + text.count("\n", 0, start + m.start("std"))
+                out.append({"line": zeile, "hours": zahl(m.group("std")), "text": " ".join(satz.split()),
+                            "puffer": puffer})
+            start = ende
+    return out
+
+
 def parse_hours(lines: list[str]) -> dict:
     """Sammelt Phasen, Teilaufgaben und Gesamtzeilen aus Listen-/Fließtextformat.
 
@@ -303,6 +348,8 @@ def parse_hours(lines: list[str]) -> dict:
     """
     phases: list[dict] = []
     totals: list[dict] = []
+    im_text = gesamt_im_text(lines)
+    satzzeilen = {t["line"] for t in im_text}
     neu_beginnen = True  # nach einer Überschrift ohne Stunden gehört ein Punkt nicht zur vorigen Phase
 
     def phase(no, hours, text, bullet, indent):
@@ -314,6 +361,8 @@ def parse_hours(lines: list[str]) -> dict:
             continue  # Tabellen separat
         if re.match(r"^#\s", line):
             continue  # Dokumenttitel (Überschrift Ebene 1) ist keine Phase
+        if no in satzzeilen:
+            continue  # „Der Gesamtaufwand beträgt 40 Stunden.“ ist keine Phase
         text = line.strip()
         if TEILSUMME_RE.match(text):
             continue  # Zwischensumme: weder Phase noch Gesamtzeile
@@ -348,7 +397,7 @@ def parse_hours(lines: list[str]) -> dict:
         else:
             phase(no, hours, text, False, -1)
             neu_beginnen = False
-    return {"phases": phases, "totals": totals}
+    return {"phases": phases, "totals": totals, "im_text": im_text}
 
 
 def empty_sections(lines: list[str]) -> list[tuple[int, str]]:
@@ -564,6 +613,19 @@ class Antrag:
     phasen: list[dict]
     gesamtzeilen: list[dict]
     tabellen: list[dict]
+    im_text: list[dict]  # Gesamtstunden, die ein Satz im Fließtext nennt
+
+    @property
+    def tabellensummen(self) -> list[float]:
+        """Summen des Zeitplans aus Tabellen: Summenzeile, errechnete Summe und diese ohne Puffer."""
+        out = []
+        for t in self.tabellen:
+            if t["total"]:
+                out.append(t["total"]["hours"])
+            if t["phases"] and not t["unlesbar"]:
+                puffer = sum(ph["hours"] for ph in t["phases"] if PUFFER_RE.search(ph["text"]))
+                out += [t["sum"], t["sum"] - puffer]
+        return out
 
     @property
     def puffer(self) -> list[dict]:
@@ -611,7 +673,10 @@ def lies_antrag(dok: Dokument) -> Antrag:
     sichtbar = dok.ohne_kommentare()
     text = sichtbar.ohne_code()
     stunden = parse_hours(text.text.splitlines())
-    return Antrag(text, sichtbar.platzhalter, stunden["phases"], stunden["totals"], parse_tables(text))
+    offen = [Platzhalter(no, "OFFEN", c.strip(" *_`")) for t in text.tabellen for no, cells in t.zeilen for c in cells
+             if AUSLASSUNG_RE.fullmatch(c)]
+    return Antrag(text, sorted([*sichtbar.platzhalter, *offen], key=lambda x: x.zeile), stunden["phases"],
+                  stunden["totals"], parse_tables(text), stunden["im_text"])
 
 
 # --- Regeln: jede liefert Befunde aus Antrag und Profil. Die Herkunft entscheidet, ob ein Befund
@@ -627,11 +692,26 @@ def regel_summen(a: Antrag, p: Profil):
             if abs(s - ph["hours"]) > 1e-9:
                 yield b("phase_teilaufgaben", "P-H", ph["line"],
                         f"Phase „{ph['text']}“ nennt {fmt(ph['hours'])} h, die Teilaufgaben ergeben {fmt(s)} h.")
+    def passt(hours, summen):
+        return any(abs(hours - x) <= 1e-9 for x in summen)
+
     for t in a.gesamtzeilen:
-        if abs(t["hours"] - a.summe) > 1e-9 and abs(t["hours"] - a.summe_ohne_puffer) > 1e-9:
+        if not a.phasen and a.tabellensummen:
+            if not passt(t["hours"], a.tabellensummen):
+                yield b("gesamtsumme", "P-H", t["line"],
+                        f"Gesamtsumme {fmt(t['hours'])} h passt nicht zur Tabelle ({fmt(a.tabellensummen[0])} h).")
+        elif abs(t["hours"] - a.summe) > 1e-9 and abs(t["hours"] - a.summe_ohne_puffer) > 1e-9:
             erwartet = f"{fmt(a.summe_ohne_puffer)} h" + (f" (mit Puffer {fmt(a.summe)} h)" if a.puffer else "")
             yield b("gesamtsumme", "P-H", t["line"],
                     f"Gesamtsumme {fmt(t['hours'])} h passt nicht zu den Phasen ({erwartet}).")
+    if a.gesamt is not None:
+        # Ein Satz über eine einzelne Phase nennt deren Stunden; auch das ist kein Widerspruch.
+        genannt = {a.gesamt, a.summe, a.summe_ohne_puffer, *a.tabellensummen, *(t["hours"] for t in a.gesamtzeilen),
+                   *(ph["hours"] for ph in [*a.phasen, *(ph for t in a.tabellen for ph in t["phases"])])}
+        for t in a.im_text:
+            if not any(passt(t["hours"] + x, genannt) for x in [0, *t["puffer"]]):
+                yield b("gesamt_im_text", "P-H", t["line"],
+                        f"Im Text stehen {fmt(t['hours'])} h Gesamtaufwand, der Zeitplan ergibt {fmt(a.gesamt)} h.")
     if len(a.gesamtzeilen) > 1:
         yield b("mehrere_summen", "E", None,
                 "Mehrere Gesamtsummen (" + ", ".join(fmt(t["hours"]) + " h" for t in a.gesamtzeilen) +
@@ -720,7 +800,21 @@ def regel_text(a: Antrag, p: Profil):
                      zeile=a.dok.zeile_von(m.start()), stelle="Antragstext", stufe="E", herkunft="heuristik")
 
 
-REGELN = [regel_summen, regel_rahmen, regel_leere_felder, regel_themen, regel_feldqualitaet, regel_praesentation, regel_text]
+def regel_datum(a: Antrag, p: Profil):
+    """Kalendertage, die es nicht gibt. Nur ein Hinweis; ob Beginn und Ende passen, wird nicht geraten."""
+    for m in DATUM_RE.finditer(a.dok.text):
+        tag, monat, jahr = map(int, m.groups())
+        if not tag or not monat or VERSION_DAVOR_RE.search(a.dok.text[max(0, m.start() - 12):m.start()]):
+            continue
+        try:
+            date(jahr, monat, tag)
+        except ValueError:
+            yield Befund("text.datum_ungueltig", f"Das Datum „{m.group()}“ gibt es nicht.",
+                         zeile=a.dok.zeile_von(m.start()), stelle="Antragstext", stufe="E", herkunft="heuristik")
+
+
+REGELN = [regel_summen, regel_rahmen, regel_leere_felder, regel_themen, regel_feldqualitaet, regel_praesentation, regel_text,
+          regel_datum]
 
 
 def kennzahlen(a: Antrag, p: Profil) -> dict:
