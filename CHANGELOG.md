@@ -9,6 +9,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - „Dokument prüfen“ meldet keinen Nummerierungssprung mehr, wenn Kunden- und Administratordokumentation wieder bei 1 beginnen. Bisher standen dafür Aufgaben im Fahrplan, die sich nicht erledigen ließen.
 
 - KI-Antworten, Vorlagen und Nachschlagetexte zeigen eingerückte Unterpunkte als Unterliste. Bisher bekamen sie eigene Nummern, sodass Verweise wie „Nr. 3“ auf den falschen Punkt zeigten.
+- Nummerierte Listen in KI-Antworten, Vorlagen und Nachschlagetexten zählen nach einer Leerzeile oder einem Absatz weiter. Bisher begann die Nummerierung dort wieder bei 1.
 
 - Der Fahrplan hakt „Gefundene Aufgaben erledigen“ erst ab, wenn die Datei geprüft ist und keine Aufgabe offen bleibt. Bisher galt der Schritt schon vor der ersten Prüfung als erledigt.
 

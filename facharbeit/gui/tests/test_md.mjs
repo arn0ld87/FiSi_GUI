@@ -83,6 +83,19 @@ test("indented lists nest instead of being flattened", () => {
     '<ul><li class="task"><input type="checkbox" disabled> a<ul><li class="task"><input type="checkbox" disabled checked> b</li></ul></li></ul>');
 });
 
+test("numbered lists keep their numbers across interruptions", () => {
+  assert.equal(md("1. a\n\n2. b\n\n\n3. c"), "<ol><li>a</li><li>b</li><li>c</li></ol>");
+  assert.equal(md("1. a\n\n   - x\n   - y\n\n2. b"), "<ol><li>a<ul><li>x</li><li>y</li></ul></li><li>b</li></ol>");
+  assert.equal(md("- a\n\n  1. x\n\n  2. y"), "<ul><li>a<ol><li>x</li><li>y</li></ol></li></ul>");
+  assert.equal(md("1. a\n   - x\n\n   1. y\n2. b"), "<ol><li>a<ul><li>x</li></ul><ol><li>y</li></ol></li><li>b</li></ol>");
+  assert.equal(md("1. a\n\nText\n\n2. b"), '<ol><li>a</li></ol>\n<p>Text</p>\n<ol start="2"><li>b</li></ol>');
+  assert.equal(md("1. a\n\n5. b"), '<ol><li>a</li></ol>\n<ol start="5"><li>b</li></ol>');
+  assert.equal(md("1. a\n2. b\n\n1. c"), "<ol><li>a</li><li>b</li></ol>\n<ol><li>c</li></ol>");
+  assert.equal(md("1. a\n\n- b"), "<ol><li>a</li></ol>\n<ul><li>b</li></ul>");
+  assert.equal(md("1. a\n\n"), "<ol><li>a</li></ol>");
+  assert.equal(md("- a\n  1. x\n\n2. b"), '<ul><li>a<ol><li>x</li></ol></li></ul>\n<ol start="2"><li>b</li></ol>');
+});
+
 test("flat lists and task lists stay flat", () => {
   assert.equal(md("1. a\n2. b\n3. c"), "<ol><li>a</li><li>b</li><li>c</li></ol>");
   assert.equal(md("  - a\n  - b"), "<ul><li>a</li><li>b</li></ul>");
