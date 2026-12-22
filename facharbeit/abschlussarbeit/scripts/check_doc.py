@@ -386,18 +386,28 @@ def regel_teile(dok: Dokument, prose: list[tuple[int, str]]):
 
 
 def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
-    """Überschriften: Nummerierung, Sprünge, einzelne Unterkapitel."""
+    """Überschriften: Nummerierung, Sprünge, einzelne Unterkapitel.
+
+    A separate part (TEILE) under an unnumbered heading may restart at 1, as its template does.
+    """
     headings = [(n, len(m.group(1)), m.group(2).strip()) for n, l in prose if (m := re.match(r"^(#{1,6})\s+(.*)$", l))]
-    numbered = []
+    numbered = []  # (line, numbers, part whose heading stands directly before this number)
+    neuer_teil = None
     for n, lvl, title in headings:
         mm = re.match(r"^(\d+(?:\.\d+)*)\.?\s+", title)
         if mm:
-            numbered.append((n, [int(x) for x in mm.group(1).split(".")], title))
-        elif lvl > 1 and title.lower().strip(" :") not in UNNUMBERED_OK and numbered:
+            numbered.append((n, [int(x) for x in mm.group(1).split(".")], neuer_teil))
+            neuer_teil = None
+            continue
+        neuer_teil = next((teil for teil, muster in TEILE.items() if muster.search(title.lower())), neuer_teil)
+        if lvl > 1 and title.lower().strip(" :") not in UNNUMBERED_OK and numbered:
             yield _befund("gliederung.unnummeriert", n, f"Unnummerierte Überschrift: '{title[:60]}'")
-    prev = None
-    for n, nums, title in numbered:
-        if prev is not None:
+    prev, zaehlung = None, ""  # zaehlung: part with its own numbering, "" for the main text
+    parents: Counter[tuple[str, tuple[int, ...]]] = Counter()
+    for n, nums, teil in numbered:
+        if prev is not None and teil and set(nums) == {1}:
+            zaehlung = teil
+        elif prev is not None:
             ok = len(nums) == len(prev) + 1 and nums[:-1] == prev and nums[-1] == 1
             for depth in range(min(len(prev), len(nums))):
                 if nums[:depth] == prev[:depth] and len(nums) == depth + 1 and nums[depth] == prev[depth] + 1:
@@ -407,11 +417,13 @@ def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
         elif nums != [1] and nums[-1] != 1:
             yield _befund("gliederung.beginn", n, f"Gliederung beginnt bei {'.'.join(map(str, nums))} – Auszug? Sonst Nummerierung prüfen")
         prev = nums
-    parents = Counter(tuple(nums[:-1]) for _, nums, _ in numbered if len(nums) > 1)
-    for parent, cnt in parents.items():
+        if len(nums) > 1:
+            parents[zaehlung, tuple(nums[:-1])] += 1
+    for (teil, parent), cnt in parents.items():
         if cnt == 1:
+            wo = f" ({teil})" if teil else ""
             yield _befund("gliederung.einzelnes_unterkapitel", None,
-                          f"Kapitel {'.'.join(map(str, parent))} hat nur ein Unterkapitel (Gliederungsregel: mind. zwei)")
+                          f"Kapitel {'.'.join(map(str, parent))}{wo} hat nur ein Unterkapitel (Gliederungsregel: mind. zwei)")
 
 
 def regel_abbildungen_tabellen(dok: Dokument, prose: list[tuple[int, str]]):

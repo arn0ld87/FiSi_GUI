@@ -1598,6 +1598,45 @@ class RedteamSkripte(unittest.TestCase):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
         self.assertEqual([f["regel"] for f in funde(r, "teil.")], ["teil.leer", "teil.leer"])
 
+    # --- check_doc.py: numbering restarts in the separate parts ---------------------------
+    @staticmethod
+    def vorlagen_mit_teilen():
+        """Main template up to its customer part, followed by the two part templates."""
+        haupt, kunde, admin = ((ROOT / "templates" / f"{n}.md").read_text(encoding="utf-8")
+                               for n in ("ihk-projektdokumentation", "kunden-dokumentation", "admin-dokumentation"))
+        return haupt[:haupt.index("# Kundendokumentation")] + kunde + "\n\n" + admin
+
+    def gliederung(self, text):
+        _, r = doc_text(text)
+        return [(f["regel"].split(".")[1], f["befund"]) for f in funde(r, "gliederung.") if "unnummeriert" not in f["regel"]]
+
+    def test_nummerierung_beginnt_je_teil_neu(self):
+        self.assertEqual(self.gliederung(self.vorlagen_mit_teilen()), [])
+        # Word import: part and its chapters on the same heading level.
+        self.assertEqual(self.gliederung(self.TEIL_BASIS + "# Benutzerhandbuch\n\n# 1 Zweck\n\n# 2 Anmeldung\n"), [])
+        # One numbering through the whole file stays valid.
+        self.assertEqual(self.gliederung(self.TEIL_BASIS + "# Kundendokumentation\n\n## 3 Zweck\n\n## 4 Hilfe\n"), [])
+
+    def test_echter_sprung_trotz_teilen(self):
+        text = self.vorlagen_mit_teilen()
+        for alt, neu, sprung in (("## 2 Voraussetzungen", "## 3 Voraussetzungen", "1 → 3"),
+                                 ("## 2 Zugänge", "## 3 Zugänge", "1 → 3"),
+                                 ("## 1.2 Projektziel", "## 1.4 Projektziel", "1.1 → 1.4")):
+            self.assertIn(alt, text)
+            self.assertIn(("sprung", f"Nummerierungssprung: {sprung}"), self.gliederung(text.replace(alt, neu)))
+        # Only the start of a part may restart, and only at 1.
+        teil = self.TEIL_BASIS + "# Kundendokumentation\n\n"
+        self.assertEqual(self.gliederung(teil + "## 4 Zweck\n"), [("sprung", "Nummerierungssprung: 2 → 4")])
+        self.assertEqual(self.gliederung(teil + "## 1 Zweck\n\n## 1 Hilfe\n"), [("sprung", "Nummerierungssprung: 1 → 1")])
+        # A numbered chapter about the documentation is no separate part.
+        self.assertEqual(self.gliederung(self.TEIL_BASIS + "# 3 Kundendokumentation\n\n# 1 Zweck\n"),
+                         [("sprung", "Nummerierungssprung: 3 → 1")])
+
+    def test_einzelnes_unterkapitel_je_teil(self):
+        teile = "# Kundendokumentation\n\n## 1 Zweck\n\n### 1.1 A\n\n# Administratordokumentation\n\n## 1 Aufbau\n\n### 1.1 B\n"
+        self.assertEqual([b.split(" hat ")[0] for _, b in self.gliederung(self.TEIL_BASIS + teile)],
+                         ["Kapitel 1 (Kundendokumentation)", "Kapitel 1 (Administratordokumentation)"])
+
     def test_begruendeter_entfall(self):
         satz = "Die Kundendokumentation entfällt, weil das Projekt keine Benutzer hat.\n\n"
         self.assertEqual(self.teile(satz + "# Administratordokumentation\n\nText.\n"), [])
