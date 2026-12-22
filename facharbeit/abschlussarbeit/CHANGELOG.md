@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`assets/fisi.typ` – Kopfzeile der Teile:** Im PDF-Export nennt schon die erste Seite von Kunden- und Administratordokumentation den eigenen Teil. Bisher stand dort noch der Titel des vorherigen Teils.
 
 ## 2.1.0 – 2026-12-22
 - **`/fisi-fachgespraech` – näher am Ausschuss:** Die meisten Fragen hängen jetzt an Widersprüchen, unbegründeten Entscheidungen und Testlücken der eigenen Dokumentation. Nachgebohrt wird in drei Stufen (Grund, Grenze, Grundlage), höchstens zweimal je Frage; 6 bis 8 statt 8 bis 12 Hauptfragen. „Auswertung“ oder „Zeit um“ beendet das Gespräch. Neue Szenarien S25 und S26.
