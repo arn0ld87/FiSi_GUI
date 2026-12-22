@@ -1640,6 +1640,47 @@ class RedteamSkripte(unittest.TestCase):
         _, r = doc(ROOT / "templates" / "ihk-projektdokumentation.md")
         self.assertEqual([f["regel"] for f in funde(r, "teil.")], ["teil.leer", "teil.leer"])
 
+    # --- check_doc.py: page limits apply to the main text only ----------------------------
+    @staticmethod
+    def seiten(n):
+        """Prose that is estimated at n pages."""
+        return "Wort " * (330 * n) + "\n\n"
+
+    def umfang(self, text, *grenzen):
+        _, r = doc_text(text, *grenzen)
+        return [f["regel"] for f in funde(r, "umfang.")], r
+
+    def test_seitenlimit_zaehlt_nur_den_textteil(self):
+        haupt = "---\ntitle: X\n---\n\n# 1 Einleitung\n\n" + self.seiten(8) + "# 2 Umsetzung\n\n## 2.1 Aufbau\n\n" + self.seiten(8)
+        rest = "".join(f"# {t}\n\n" + self.seiten(6) for t in ("Quellenverzeichnis", "Anlagen", "Anlage A1: Protokoll"))
+        teile = "# Kundendokumentation\n\n## 1 Zweck\n\n" + self.seiten(6) + "# Administratordokumentation\n\n## 1 Aufbau\n\n" + self.seiten(6)
+        regeln, r = self.umfang(haupt + rest + teile, "--min-pages", "15", "--max-pages", "25")
+        self.assertEqual(regeln, [])
+        self.assertAlmostEqual(r["seiten_textteil"], 16, delta=0.2)
+        self.assertGreater(r["seiten_geschaetzt"], 45, "Die Schätzung der ganzen Datei bleibt sichtbar")
+        # The rest must not hide a main text that is too short.
+        regeln, r = self.umfang(haupt + rest + teile, "--min-pages", "18")
+        self.assertEqual(regeln, ["umfang.unter"])
+        self.assertIn("Textteil", funde(r, "umfang.")[0]["befund"])
+        # A main text that really is too long.
+        self.assertEqual(self.umfang(haupt + rest + teile, "--max-pages", "15")[0], ["umfang.ueber"])
+
+    def test_textteil_endet_vor_nummerierten_teilen(self):
+        haupt = "# 1 Einleitung\n\n" + self.seiten(3) + "# 2 Umsetzung\n\n" + self.seiten(3)
+        # Word import: chapters of a part, or numbered appendices, on heading level 1.
+        for titel in ("Benutzerhandbuch", "Anlagen", "Anhang"):
+            _, r = self.umfang(haupt + f"# {titel}\n\n# 1 Zweck\n\n" + self.seiten(9))
+            self.assertAlmostEqual(r["seiten_textteil"], 6, delta=0.2, msg=titel)
+        # An unnumbered heading between two chapters belongs to the main text, as in check_pdf.py.
+        _, r = self.umfang(haupt + "# Zwischenstand\n\n" + self.seiten(2) + "# 3 Fazit\n\n" + self.seiten(1))
+        self.assertAlmostEqual(r["seiten_textteil"], 9, delta=0.2)
+
+    def test_seitenlimit_ohne_nummerierte_hauptkapitel(self):
+        regeln, r = self.umfang("# Bericht\n\n## Aufbau\n\n" + self.seiten(6), "--max-pages", "5")
+        self.assertEqual(regeln, ["umfang.ueber"])
+        self.assertNotIn("seiten_textteil", r)
+        self.assertIn("ganze Datei", funde(r, "umfang.")[0]["befund"])
+
     # --- check_doc.py: numbering restarts in the separate parts ---------------------------
     @staticmethod
     def vorlagen_mit_teilen():
@@ -2245,6 +2286,57 @@ class TypstExport(unittest.TestCase):
             abstaende = collections.Counter(round(b - a, 2) for a, b in zip(ys, ys[1:]) if b > a)
             haeufigster = abstaende.most_common(1)[0][0]
             self.assertAlmostEqual(haeufigster, 20.14, delta=0.25, msg=str(abstaende.most_common(5)))
+
+    @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP + " (oder pdfinfo)")
+    def test_table_caption_stays_with_its_table(self):
+        """A "Tabelle N:" line never ends a page while its table starts on the next one."""
+        # One section per filler length, so the caption meets every position near the page end.
+        fillers = range(16, 26)
+        sections = []
+        for n in fillers:
+            caption = f"**Tabelle {n}: Titel{n}**" if n % 2 else f"Tabelle {n}: Titel{n}"
+            rows = "".join(f"| Zeile{n}x{i} | Wert |\n" for i in range(1, 61))
+            sections.append("Fülltext.\n\n" * n + f"{caption}\n\n| Kopf{n} | Inhalt |\n|---|---|\n{rows}")
+        with tempfile.TemporaryDirectory() as d:
+            md, pdf = Path(d) / "a.md", Path(d) / "a.pdf"
+            md.write_text("\n```{=typst}\n#pagebreak()\n```\n\n".join(sections), encoding="utf-8")
+            r = export(md, "pdf", pdf)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            pages = [seitentext(pdf, s).split() for s in range(1, seiten(pdf) + 1)]
+
+        def pages_with(word):
+            return [i for i, words in enumerate(pages) if word in words]
+
+        for n in fillers:
+            with self.subTest(filler=n):
+                start = pages_with(f"Titel{n}")
+                self.assertEqual(len(start), 1)
+                self.assertEqual(pages_with(f"Zeile{n}x1"), start, "first row is on the caption's page")
+                header = pages_with(f"Kopf{n}")
+                self.assertEqual(header[0], start[0], "table header is on the caption's page")
+                self.assertGreater(len(header), 1, "a long table still breaks and repeats its header")
+                self.assertEqual(header[-1], pages_with(f"Zeile{n}x60")[0])
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_only_table_captions_are_bound(self):
+        """Plain paragraphs, and captions without a table, reach Typst unchanged; so do DOCX and HTML."""
+        table = "| A | B |\n|---|---|\n| 1 | 2 |\n"
+        bound = ["Tabelle 1: Titel", "**Tabelle 2: Titel**", "Tab. 3: Titel", "Tabelle N+1: Titel"]
+        plain = ["Tabelle 1 zeigt die Werte: siehe unten.", "Die Werte in Tabelle 1: siehe unten.", "Tabellen: zwei"]
+        lua = ROOT / "assets/table-captions.lua"
+
+        def typst(text, to="typst"):
+            return subprocess.run(["pandoc", "-f", "markdown", "-t", to, f"--lua-filter={lua}"], input=text,
+                                  capture_output=True, text=True, check=True).stdout
+
+        for line in bound:
+            self.assertIn("#fisi-tabellentitel[", typst(f"{line}\n\n{table}"), line)
+            self.assertNotIn("#fisi-tabellentitel[", typst(f"{line}\n\nText.\n\n{table}"), line)
+        self.assertIn("#fisi-tabellentitel[", typst(f"> {bound[0]}\n>\n> " + table.replace("\n", "\n> ")))
+        for line in plain:
+            self.assertNotIn("#fisi-tabellentitel[", typst(f"{line}\n\n{table}"), line)
+        script = (ROOT / "scripts/export.sh").read_text(encoding="utf-8")
+        self.assertEqual(script.count("table-captions.lua"), 1, "the filter belongs to the PDF export only")
 
     @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP + " (oder pdfinfo)")
     def test_antrag_einbinden(self):

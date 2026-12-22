@@ -469,13 +469,38 @@ REGELN = [regel_platzhalter, regel_geheimnisse, regel_belege, regel_absaetze, re
           regel_teile, regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
 
 
-def regel_umfang(pages: float, min_pages: float | None, max_pages: float | None):
+def textteil(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """Lines of the numbered level-1 chapters, or [] without such a chapter.
+
+    Same span as in check_pdf.py: from the first numbered chapter to the first unnumbered heading after the last one.
+    Directories, appendices and separate parts end it for good, even if their own chapters are numbered on level 1.
+    """
+    start = ende = None
+    for i, (_, zeile) in enumerate(prose):
+        if not (m := re.match(r"^#\s+(.*)$", zeile)):
+            continue
+        titel = m.group(1).strip()
+        if re.match(r"\d+(?:\.\d+)*\.?\s", titel):
+            start, ende = i if start is None else start, None
+        elif start is not None:
+            ende = i if ende is None else ende
+            klein = titel.lower().strip(" :")
+            if klein in UNNUMBERED_OK or any(muster.search(klein) for muster in TEILE.values()):
+                break
+    return [] if start is None else prose[start:ende]
+
+
+def zaehle_woerter(prose: list[tuple[int, str]]) -> int:
+    return len(re.findall(r"\b\w+\b", re.sub(r"[#|*_`>\-]", " ", "\n".join(l for _, l in prose))))
+
+
+def regel_umfang(pages: float, bezug: str, min_pages: float | None, max_pages: float | None):
     """Umfang gegen die Grenzen; die Grenzen gehören nicht zum Dokument, daher nicht in REGELN."""
     if max_pages and pages > max_pages:
-        yield _befund("umfang.ueber", None, f"Geschätzt {pages} Seiten > Limit {max_pages} (Schätzung, im exportierten PDF prüfen)")
+        yield _befund("umfang.ueber", None, f"{bezug}: geschätzt {pages} Seiten > Limit {max_pages} (Schätzung, im exportierten PDF prüfen)")
     if min_pages and pages < min_pages:
         yield _befund("umfang.unter", None,
-                      f"Geschätzt {pages} Seiten, unter dem Mindestumfang {min_pages} (Schätzung, im exportierten PDF prüfen)")
+                      f"{bezug}: geschätzt {pages} Seiten, unter dem Mindestumfang {min_pages} (Schätzung, im exportierten PDF prüfen)")
 
 
 def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None) -> tuple[list[Befund], dict]:
@@ -483,19 +508,25 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
     befunde = [b for regel in REGELN for b in regel(dok, prose)]
     body_text = "\n".join(l for _, l in prose)
-    words = len(re.findall(r"\b\w+\b", re.sub(r"[#|*_`>\-]", " ", body_text)))
+    words = zaehle_woerter(prose)
     pages = round(words / WORDS_PER_PAGE, 1)
-    befunde += regel_umfang(pages, min_pages, max_pages)
+    umfang = {"woerter": words, "seiten_geschaetzt": pages}
+    # The chambers limit the main text, not appendices, directories and separate parts (ihk-anforderungen.md §4).
+    if haupt := textteil(prose):
+        umfang["seiten_textteil"] = round(zaehle_woerter(haupt) / WORDS_PER_PAGE, 1)
+        befunde += regel_umfang(umfang["seiten_textteil"], "Textteil (nummerierte Hauptkapitel)", min_pages, max_pages)
+    else:
+        befunde += regel_umfang(pages, "Textteil nicht abgrenzbar, ganze Datei", min_pages, max_pages)
     ich = len(re.findall(r"\b(ich|mir|mich|meine?[nmrs]?)\b", body_text, re.I))
     neutral = len(re.findall(r"\b(der prüfling|der auszubildende|die auszubildende|der umschüler|die umschülerin|der autor)\b", body_text, re.I))
-    return befunde, {"woerter": words, "seiten_geschaetzt": pages, "perspektive": {"ich_form": ich, "neutral": neutral}}
+    return befunde, {**umfang, "perspektive": {"ich_form": ich, "neutral": neutral}}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("file")
-    ap.add_argument("--max-pages", help="Seitenlimit (nur wenn verifiziert/vorgegeben)")
-    ap.add_argument("--min-pages", help="Mindestumfang (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--max-pages", help="Seitenlimit des Textteils (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--min-pages", help="Mindestumfang des Textteils (nur wenn verifiziert/vorgegeben)")
     ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
     ap.add_argument("--strict", action="store_true", help="Exit 1 bei offenen Platzhaltern oder Geheimnissen")
     args = ap.parse_args()
@@ -511,7 +542,8 @@ def main() -> int:
     p = kz["perspektive"]
     kopf = [f"# check_doc: {path.name}\n", *(f"WARNUNG: {w}" for w in dok.warnungen),
             f"Umfang: {kz['woerter']} Wörter, ca. {kz['seiten_geschaetzt']} Seiten Fließtext "
-            f"(Schätzung, {WORDS_PER_PAGE} Wörter/Seite)",
+            f"(Schätzung, {WORDS_PER_PAGE} Wörter/Seite)"
+            + (f", davon Textteil ca. {kz['seiten_textteil']}" if "seiten_textteil" in kz else ""),
             f"Perspektive: Ich-Form {p['ich_form']}× / neutrale Form {p['neutral']}×"
             + (" – uneinheitlich?" if p["ich_form"] and p["neutral"] else "")]
     return melde(befunde, datei=str(path), als_json=args.json, strict=args.strict, gruende=GRUENDE, schluss=SCHLUSS,
