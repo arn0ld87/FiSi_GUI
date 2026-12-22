@@ -92,17 +92,38 @@ def check_mmdc(skill_dir: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="fisi-mmdc-") as tmp:
         env = {**os.environ, "MMDC": os.environ.get("MMDC") or shutil.which("mmdc") or "", "MERMAID_DIR": tmp,
                "MERMAID_FORMAT": "svg"}
+        proc = subprocess.Popen(["pandoc", "--from=markdown", "--to=native",
+                                 f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"],
+                                cwd=tmp, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
+                                start_new_session=True)
         try:
-            proc = subprocess.run(["pandoc", "--from=markdown", "--to=native",
-                                   f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"],
-                                  input="```mermaid\nflowchart LR\n  A --> B\n```\n", cwd=tmp, env=env,
-                                  capture_output=True, text=True, encoding="utf-8", errors="replace",
-                                  timeout=MMDC_TIMEOUT)
+            _, stderr = proc.communicate("```mermaid\nflowchart LR\n  A --> B\n```\n", timeout=MMDC_TIMEOUT)
         except subprocess.TimeoutExpired:
+            # The whole group: pandoc alone would leave mmdc behind. SIGTERM first, on which mmdc closes its browser.
+            signal_group(proc, "SIGTERM")
+            try:
+                proc.communicate(timeout=KILL_GRACE)
+            except subprocess.TimeoutExpired:
+                signal_group(proc, "SIGKILL")
+                proc.wait()   # not communicate(): a detached browser could hold the pipes open
             return {"ok": False, "reason": f"mermaid-cli antwortet nicht (Abbruch nach {MMDC_TIMEOUT} s)."}
-    if proc.returncode == 0 and "ließ sich nicht rendern" not in proc.stderr:
+    if proc.returncode == 0 and "ließ sich nicht rendern" not in stderr:
         return {"ok": True, "reason": ""}
-    return {"ok": False, "reason": diagram_reason(proc.stderr) or proc.stderr.strip()[:500]}
+    return {"ok": False, "reason": diagram_reason(stderr) or stderr.strip()[:500]}
+
+
+def signal_group(proc: subprocess.Popen, name: str) -> None:
+    """Signal a process started with start_new_session=True together with everything it started."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, getattr(signal, name))
+        elif name == "SIGTERM":
+            proc.terminate()
+        else:
+            proc.kill()
+    except OSError:
+        pass  # already gone
 
 
 # --------------------------------------------------------------------------- library
@@ -565,15 +586,7 @@ class Job:
             self._kill()
 
     def _signal(self, name: str) -> None:
-        try:
-            if hasattr(os, "killpg"):
-                os.killpg(self._proc.pid, getattr(signal, name))
-            elif name == "SIGTERM":
-                self._proc.terminate()
-            else:
-                self._proc.kill()
-        except OSError:
-            pass  # already gone
+        signal_group(self._proc, name)
 
     def _kill(self) -> None:
         """Ask the whole process group to stop, then insist."""
