@@ -1,0 +1,8 @@
+flowchart LR
+    accTitle: Neuer Ablauf einer PC-Installation
+    accDescr: Sechs Schritte, davon drei von Hand und drei automatisch durch opsi.
+    s1["PC in opsi<br/>anlegen"] --> s2["Secure Boot aus,<br/>Netzwerkstart"] --> s3["Windows und<br/>Treiber"] --> s4["opsi-Agent und<br/>Domäne"] --> s5["5 Programme"] --> s6["Secure Boot ein,<br/>Checkliste"]
+    classDef hand fill:#ffffff,stroke:#000000,stroke-width:4px,color:#000000
+    classDef auto fill:#e0e0e0,stroke:#666666,stroke-width:1px,color:#000000
+    class s1,s2,s6 hand
+    class s3,s4,s5 auto

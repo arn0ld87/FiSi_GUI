@@ -1,0 +1,18 @@
+flowchart TB
+    accTitle: Netzplan mit dem neuen Server opsi01
+    accDescr: Der Hyper-V-Host trägt den vorhandenen Server dc01 und den neuen Server opsi01. Beide sind über den Switch mit den PCs verbunden.
+    subgraph host["Hyper-V-Host, Windows Server 2022"]
+        dc["dc01, 192.168.10.10<br/>AD, DNS, DHCP"]
+        opsi["opsi01, 192.168.10.20<br/>neu: opsi 4.3, Debian 13"]
+    end
+    sw["sw01<br/>Switch"]
+    pilot["Pilotgruppe<br/>8 PCs"]
+    rest["übrige 40 PCs<br/>nach dem Projekt"]
+    dc --- sw
+    opsi --- sw
+    sw --- pilot
+    sw -.- rest
+    classDef alt fill:#ffffff,stroke:#000000,stroke-width:1px,color:#000000
+    classDef neu fill:#e5e5e5,stroke:#000000,stroke-width:3px,color:#000000
+    class dc,sw,rest alt
+    class opsi,pilot neu
