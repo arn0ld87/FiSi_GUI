@@ -36,20 +36,20 @@ const BLOCK_START = /^(#{1,4}\s|```|\s*\||\s*([-*]|\d+\.)\s|>)/;
 const LIST_ITEM = /^\s*([-*]|\d+\.)\s+/;
 const indent = line => line.match(/^\s*/)[0].replace(/\t/g, "    ").length;
 
-// Renders the list starting at line i and returns [html, next line]. Items indented by two or more columns
-// become a list inside the item above; an item indented less than min belongs to the enclosing list.
+// Renders the list starting at line i and returns [html, next line]. An item indented two or more columns
+// deeper than the one above becomes a list inside it; an item indented less than min belongs to the enclosing list.
 function list(lines, i, min) {
-  const base = indent(lines[i]);
   const tag = /^\s*\d+\./.test(lines[i]) ? "ol" : "ul";
   let html = "";
   while (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= min) {
+    const childMin = indent(lines[i]) + 2;
     const item = lines[i++].replace(LIST_ITEM, "");
     const box = item.match(/^\[([ xX])\]\s+(.*)$/);
     html += box
       ? `<li class="task"><input type="checkbox" disabled${box[1] === " " ? "" : " checked"}> ${inline(box[2])}`
       : `<li>${inline(item)}`;
-    if (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= base + 2) {
-      const [nested, next] = list(lines, i, base + 2);
+    if (i < lines.length && LIST_ITEM.test(lines[i]) && indent(lines[i]) >= childMin) {
+      const [nested, next] = list(lines, i, childMin);
       html += nested;
       i = next;
     }

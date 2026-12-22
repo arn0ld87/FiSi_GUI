@@ -75,6 +75,8 @@ test("indented lists nest instead of being flattened", () => {
   assert.equal(md("- a\n  1. b\n  2. c\n- d"), "<ul><li>a<ol><li>b</li><li>c</li></ol></li><li>d</li></ul>");
   assert.equal(md("- a\n\t- b\n\t\t- c\n- d"), "<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li><li>d</li></ul>");
   assert.equal(md("- a\n    - b\n  - c\n- d"), "<ul><li>a<ul><li>b</li><li>c</li></ul></li><li>d</li></ul>");
+  assert.equal(md("- a\n    - b\n  - c\n    - d"), "<ul><li>a<ul><li>b</li><li>c<ul><li>d</li></ul></li></ul></li></ul>");
+  assert.equal(md("  - a\n- b\n  - c"), "<ul><li>a</li><li>b<ul><li>c</li></ul></li></ul>");
   assert.equal(md("1. <b>\n   - <img src=x> **f**"),
     "<ol><li>&lt;b&gt;<ul><li>&lt;img src=x&gt; <strong>f</strong></li></ul></li></ol>");
   assert.equal(md("- [ ] a\n  - [x] b"),
