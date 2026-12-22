@@ -2399,6 +2399,22 @@ class TypstExport(unittest.TestCase):
             self.assertNotIn("bleiben als Code", r.stderr)
             text = subprocess.run(["pdftotext", str(mit), "-"], capture_output=True, text=True).stdout
             self.assertNotIn("flowchart", text)
+            # mmdc vorhanden, aber defekt: Grund und Abhilfe statt eines Stacktrace
+            for meldung, erwartet in [
+                    ("Error: Could not find chrome-headless-shell (ver. 156.0.8078.47). This can occur if",
+                     "npx puppeteer browsers install chrome-headless-shell@156.0.8078.47"),
+                    ("Error: Failed to launch the browser process!", "PUPPETEER_EXECUTABLE_PATH"),
+                    ("Error: Parse error on line 2:", "Parse error on line 2")]:
+                kaputt = d / "mmdc-kaputt"
+                kaputt.write_text(f"#!/bin/sh\necho >&2\necho '{meldung}' >&2\necho '    at run (file:///x.js:1)' >&2\nexit 1\n",
+                                  encoding="utf-8")
+                kaputt.chmod(0o755)
+                r = export(md, "html", d / "kaputt.html", MMDC=str(kaputt), FORCE="1")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("Mermaid-Diagramm 1 ließ sich nicht rendern", r.stderr)
+                self.assertIn("Grund: ", r.stderr)
+                self.assertIn(erwartet, r.stderr)
+                self.assertNotIn("file:///x.js", r.stderr)
             # ohne mmdc: PATH nur aus Verweisen auf die nötigen Werkzeuge
             bin_ = d / "bin"
             bin_.mkdir()

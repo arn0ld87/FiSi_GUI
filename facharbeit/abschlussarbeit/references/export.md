@@ -2,7 +2,7 @@
 
 ## Werkzeuge
 
-`scripts/export.sh` nutzt Pandoc. PDF braucht zusätzlich Typst (ab 0.14); die Schrift Carlito liegt dem Skill bei. Fehlt Typst oder liegt es nicht im `PATH`, endet der Export mit Exit 2 und der Meldung, `TYPST=/pfad/zu/typst` zu setzen. Mermaid-Diagramme brauchen `mmdc` (mermaid-cli): Sie werden vorab als Bild gerendert; fehlt `mmdc`, bleiben die Blöcke als Code stehen und das Skript sagt es.
+`scripts/export.sh` nutzt Pandoc. PDF braucht zusätzlich Typst (ab 0.14); die Schrift Carlito liegt dem Skill bei. Fehlt Typst oder liegt es nicht im `PATH`, endet der Export mit Exit 2 und der Meldung, `TYPST=/pfad/zu/typst` zu setzen. Mermaid-Diagramme brauchen `mmdc` (mermaid-cli): Sie werden vorab als Bild gerendert; fehlt `mmdc`, bleiben die Blöcke als Code stehen und das Skript sagt es. Scheitert `mmdc`, etwa weil ihm sein Browser (`chrome-headless-shell`) fehlt, entsteht die Datei trotzdem; auf stderr stehen je Diagramm eine Zeile sowie `Grund:` und `Abhilfe:`. Dann sind die Diagramme im Ergebnis nur Code: beheben und neu exportieren.
 
 ```bash
 scripts/export.sh dokument.md pdf    # PDF über Typst: Deckblatt, Inhaltsverzeichnis, Kopf- und Fußzeile

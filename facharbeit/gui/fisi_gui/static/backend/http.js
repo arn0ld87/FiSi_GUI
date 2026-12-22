@@ -59,6 +59,7 @@ export function createBackend() {
     setProject: path => api("/api/project", { path }),
     prompt: async request => (await api("/api/prompt", request)).prompt,
     startRun: async request => (await api("/api/claude", request)).job,
+    checkMmdc: () => api("/api/tools/mmdc"),
     claudeStatus: () => api("/api/claude/status"),
     async runStatus(id, since) {
       const snap = await api(`/api/job/${q(id)}?since=${since}`);

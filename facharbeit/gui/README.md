@@ -33,7 +33,7 @@ Umgebungsvariable `FISI_CLAUDE_BIN` setzt den Pfad zu `claude`, falls es nicht i
 - **Vorlagen:** Vorschau und Kopie in den Projektordner; vorhandene Dateien werden nie überschrieben.
 - **Nachschlagen:** Referenzen und die fiktiven Lernbeispiele des Skills lesen.
 - **Verlauf:** Jede Prüfung und jedes Gespräch liegt in `<projekt>/.fisi-verlauf/verlauf.jsonl`; Gespräche lassen sich fortsetzen. Der Ordner enthält Auszüge Deiner Unterlagen und gehört nicht in ein öffentliches Repository.
-- **Einrichtung:** Projektordner wechseln, gefundene Programme (`claude`, `pandoc`, `typst`, `pdftotext`, `pdfinfo`, `mmdc`) und Berufsprofile ansehen.
+- **Einrichtung:** Projektordner wechseln, gefundene Programme (`claude`, `pandoc`, `typst`, `pdftotext`, `pdfinfo`, `mmdc`) und Berufsprofile ansehen. Für `mmdc` zeichnet die Ansicht beim Öffnen ein Probe-Diagramm und zeigt, ob es funktioniert.
 
 ## Sicherheit
 
