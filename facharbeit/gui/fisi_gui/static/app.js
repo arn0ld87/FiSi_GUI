@@ -585,10 +585,12 @@ function examClock() {
     tick = null;
     if (line.hidden) return;
     show();
-    // A pane that was replaced must not keep its interval.
-    if (timer.read().running) tick = setInterval(() => (line.isConnected ? show() : run.stop()), 1000);
+    // A cached pane comes back when the learner returns to it, so its clock goes on; a discarded pane stops for good.
+    if (timer.read().running) tick = setInterval(() => {
+      if (line.isConnected || [...state.panes.values()].some(pane => pane.contains(line))) show();
+      else clearInterval(tick);
+    }, 1000);
   };
-  run.stop = () => { clearInterval(tick); tick = null; };
   toggle.addEventListener("click", () => {
     line.hidden = !line.hidden;
     toggle.textContent = line.hidden ? "Uhr einblenden" : "Uhr ausblenden";
