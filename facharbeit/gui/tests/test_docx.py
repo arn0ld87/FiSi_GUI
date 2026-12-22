@@ -30,10 +30,17 @@ def p(text: str, style: str = "", num: tuple[str, str] | None = None) -> str:
     return f"<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r></w:p>"
 
 
+def table(*rows: list) -> str:
+    """Cells are texts or (text, properties), e.g. ("Analyse", '<w:gridSpan w:val="2"/>')."""
+    cell = lambda c: f"<w:tc><w:tcPr>{c[1]}</w:tcPr>{p(c[0])}</w:tc>" if isinstance(c, tuple) else f"<w:tc>{p(c)}</w:tc>"  # noqa: E731
+    return "<w:tbl>" + "".join("<w:tr>" + "".join(cell(c) for c in row) + "</w:tr>" for row in rows) + "</w:tbl>"
+
+
 def docx(body: str, extra: dict[str, str] | None = None) -> bytes:
     styles = (f'<w:styles {NS}><w:style w:styleId="berschrift1"><w:name w:val="heading 1"/></w:style>'
               f'<w:style w:styleId="berschrift2"><w:name w:val="heading 2"/></w:style></w:styles>')
-    numbering = (f'<w:numbering {NS}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
+    numbering = (f'<w:numbering {NS}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl>'
+                 f'<w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
                  f'<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
                  f'<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>')
     buf = io.BytesIO()
@@ -59,6 +66,43 @@ class Convert(unittest.TestCase):
                          "- Punkt", "| Phase | Stunden |", "| Analyse \\| Ist | 4 h |"):
             self.assertIn(expected, lines)
         self.assertEqual(notes, [])
+
+    def schedule(self, *rows: list) -> tuple[list[str], dict]:
+        """Table lines of a converted schedule and the report check_antrag gives for it."""
+        text, _ = docx_md.convert(docx(p("Antrag", "berschrift1") + table(["Phase", "Tätigkeit", "Stunden"], *rows)))
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "antrag.md"
+            path.write_text(text, encoding="utf-8")
+            out = subprocess.run([sys.executable, str(SCRIPTS / "check_antrag.py"), str(path), "--json"], capture_output=True, text=True).stdout
+        return [line for line in text.splitlines() if line.startswith("|")], json.loads(out)
+
+    def test_cells_merged_across_columns_keep_the_columns(self):
+        two = '<w:gridSpan w:val="2"/>'
+        lines, report = self.schedule([("Analyse", two), "10"], ["Umsetzung", "Aufbau", "30"], [("Summe", two), "40"])
+        self.assertEqual(lines[2:], ["| Analyse |  | 10 |", "| Umsetzung | Aufbau | 30 |", "| Summe |  | 40 |"])
+        self.assertEqual([(x["text"], x["stunden"]) for x in report["phasen"]], [("Analyse", 10), ("Umsetzung", 30)])
+        self.assertEqual((report["gesamt_stunden"], report["exit_code"]), (40, 0))
+        _, report = self.schedule([("Analyse", two), "10"], ["Umsetzung", "Aufbau", "30"], [("Summe", two), "38"])
+        self.assertEqual(report["exit_code"], 1, "a wrong sum is found")
+
+    def test_cells_merged_across_rows_become_sub_rows(self):
+        first, rest = '<w:vMerge w:val="restart"/>', "<w:vMerge/>"
+        lines, report = self.schedule([("Analyse", first), "Ist", "4"], [("Rest", rest), "Soll", "6"], ["Umsetzung", "Aufbau", "30"],
+                                      ["Summe", "", "40"])
+        self.assertEqual(lines[2:4], ["| Analyse | Ist | 4 |", "|  | Soll | 6 |"], "Word hides text in a continued cell")
+        self.assertEqual([(x["text"], x["stunden"]) for x in report["phasen"]], [("Analyse", 10), ("Umsetzung", 30)])
+        self.assertEqual(report["exit_code"], 0)
+
+    def test_absurd_span_does_not_blow_up(self):
+        for span in ("999999999", "0", "-3", "x", ""):
+            text, _ = docx_md.convert(docx(table([("a", f'<w:gridSpan w:val="{span}"/>'), "b"])))
+            self.assertLess(len(text), 500, span)
+            self.assertIn("| a |", text)
+
+    def test_sub_lists_start_again(self):
+        one, sub = ("1", "0"), ("1", "1")
+        text, _ = docx_md.convert(docx(p("A", num=one) + p("a1", num=sub) + p("a2", num=sub) + p("B", num=one) + p("b1", num=sub)))
+        self.assertEqual(text.splitlines()[1:], ["1. A", "  1. a1", "  2. a2", "2. B", "  1. b1"])
 
     def test_left_out_parts_are_named(self):
         body = (p("Text") + '<w:p><w:r><w:drawing/></w:r></w:p>'

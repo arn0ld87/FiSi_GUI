@@ -16,6 +16,7 @@ import xml.etree.ElementTree as ET
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 MAX_UNPACKED = 50 * 1024 * 1024   # a small file must not unpack into gigabytes
 MAX_XML_TOTAL = 120 * 1024 * 1024  # all XML parts that are read, together
+MAX_SPAN = 63  # Word allows at most 63 columns
 MARKER = "<!-- fisi:umgewandelt DOCX -->"
 
 
@@ -149,6 +150,9 @@ class _Converter:
             ilvl = ilvl_el.get(f"{W}val") if ilvl_el is not None else "0"
             nid = nid_el.get(f"{W}val") if nid_el is not None else "0"
             if nid != "0":
+                # An entry starts the numbering of its sub-lists anew.
+                for deeper in range(int(ilvl or 0) + 1, 9):  # Word has nine levels
+                    self.counter.pop((nid, str(deeper)), None)
                 indent = "  " * int(ilvl or 0)
                 if (nid, ilvl) in self.ordered:
                     n = self.counter.get((nid, ilvl), 0) + 1
@@ -166,7 +170,15 @@ class _Converter:
         for tr in tbl.findall(f"{W}tr"):
             cells = []
             for tc in tr.findall(f"{W}tc"):
-                cells.append(" ".join(self.text_of(p) for p in tc.iter(f"{W}p") if self.text_of(p)).replace("|", "\\|"))
+                merged = tc.find(f"{W}tcPr/{W}vMerge")
+                if merged is not None and merged.get(f"{W}val") != "restart":
+                    cells.append("")  # continues the cell above; Word does not show its text
+                else:
+                    cells.append(" ".join(self.text_of(p) for p in tc.iter(f"{W}p") if self.text_of(p)).replace("|", "\\|"))
+                span = tc.find(f"{W}tcPr/{W}gridSpan")
+                columns = (span.get(f"{W}val") or "") if span is not None else ""
+                if re.fullmatch(r"[0-9]{1,9}", columns):
+                    cells += [""] * (min(int(columns), MAX_SPAN) - 1)
             if cells:
                 rows.append(cells)
         if not rows:
