@@ -39,9 +39,8 @@ def table(*rows: list) -> str:
 def docx(body: str, extra: dict[str, str] | None = None) -> bytes:
     styles = (f'<w:styles {NS}><w:style w:styleId="berschrift1"><w:name w:val="heading 1"/></w:style>'
               f'<w:style w:styleId="berschrift2"><w:name w:val="heading 2"/></w:style></w:styles>')
-    numbering = (f'<w:numbering {NS}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl>'
-                 f'<w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
-                 f'<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
+    numbering = (f'<w:numbering {NS}><w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="decimal"/></w:lvl><w:lvl w:ilvl="2"><w:numFmt w:val="decimal"/></w:lvl></w:abstractNum>'
+                 f'<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="bullet"/></w:lvl><w:lvl w:ilvl="2"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum>'
                  f'<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>')
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
@@ -116,6 +115,11 @@ class Convert(unittest.TestCase):
             text, _ = docx_md.convert(docx(body, numbering(restart)))
             got = " ".join(line.strip().split(".")[0] for line in text.splitlines() if line.startswith("    "))
             self.assertEqual(got, want, f"lvlRestart {restart!r}")
+    def test_list_levels_are_indented_by_two_spaces(self):
+        body = "".join(p(f"e{n}", num=(nid, str(n))) for nid in ("1", "2") for n in (0, 1, 2))
+        lines = docx_md.convert(docx(body))[0].splitlines()
+        for expected in ("1. e0", "  1. e1", "    1. e2", "- e0", "  - e1", "    - e2"):
+            self.assertIn(expected, lines)
 
     def test_left_out_parts_are_named(self):
         body = (p("Text") + '<w:p><w:r><w:drawing/></w:r></w:p>'

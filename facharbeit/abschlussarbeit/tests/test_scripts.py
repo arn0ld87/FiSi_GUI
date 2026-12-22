@@ -262,6 +262,14 @@ class CheckAntrag(unittest.TestCase):
                 self.assertTrue(b["zeile"] is None or isinstance(b["zeile"], int))
                 self.assertNotRegex(b["stelle"], r"^Zeile \d", "die Zeile steht im Feld zeile")
 
+    def test_stundenrahmen_grenzwerte(self):
+        # Rahmen genau erreicht ist erlaubt, schon eine halbe Stunde mehr ist ein Befund (FISI 40 h, FIAE 80 h).
+        for beruf, grenze in [("fisi", 40), ("fiae", 80)]:
+            for stunden, erwartet in [(grenze, False), (grenze + 0.5, True), (grenze + 1, True)]:
+                text = str(stunden).replace(".", ",")
+                _, r = antrag_text(f"# Antrag\n\nAnalyse – {text} Stunden\nGesamt: {text} Stunden\n", "--beruf", beruf)
+                self.assertEqual("rahmen.ueberschritten" in regeln(r), erwartet, f"{beruf} {text} h")
+
     # --- Verhalten seit dem gemeinsamen Dokument-Modul (2.0.0) -------------------------
     def test_tausenderpunkt_in_stunden_faellt_auf(self):
         code, r = antrag_text("# Antrag\n\nAnalyse – 1.200 Stunden\nGesamt: 1.200 Stunden\n")
@@ -553,6 +561,14 @@ class Wirtschaftlichkeit(unittest.TestCase):
             self.assertIn("90", r.stderr)
         finally:
             p.unlink()
+
+    def test_nwa_gewichtssumme_grenzwerte(self):
+        # 100 ist die einzige gültige Summe; 99 und 101 werden mit Exit 2 abgelehnt.
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "nwa.csv"
+            for zweites, code in [(50, 0), (49, 2), (51, 2)]:
+                p.write_text(f"Kriterium;Gewicht;A;B\nX;50;5;6\nY;{zweites};7;3\n", encoding="utf-8")
+                self.assertEqual(wirt_roh("nwa", str(p)).returncode, code, f"Summe {50 + zweites}")
 
     def test_mengengeruest_kennt_endgeraete_und_switches(self):
         self.assertIn("inhalt.mengengeruest", regeln(antrag_text("Projekt ohne Zahlen zum Umfang.")[1]))

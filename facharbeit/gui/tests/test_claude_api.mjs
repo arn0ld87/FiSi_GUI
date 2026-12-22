@@ -262,6 +262,20 @@ test("OpenAI-compatible: 404 names the interface, content_filter is a refusal", 
   assert.match(done.all.find(e => e.kind === "error").text, /abgelehnt/);
 });
 
+test("HTTP 429: one request, no retry, German hint with status and detail, Retry-After is not shown", async () => {
+  for (const [format, endpoint] of [["anthropic", "https://api.anthropic.com"], ["openai", "https://llm.example/v1"]]) {
+    api.saveSettings({ format, endpoint, key: "k", model: "m" });
+    const { runs } = setup();
+    let calls = 0;
+    globalThis.fetch = async () => { calls++; return new Response(JSON.stringify({ error: { message: "rate limited" } }), { status: 429, headers: { "retry-after": "30" } }); };
+    const done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
+    const text = done.all.find(e => e.kind === "error").text;
+    assert.match(text, /Zu viele Anfragen oder kein Guthaben\. Später noch einmal versuchen\. \(HTTP 429: rate limited\)/, format);
+    assert.doesNotMatch(text, /30/, format);
+    assert.equal(calls, 1, `${format}: the run is not retried`);
+  }
+});
+
 test("a stored key stays with its origin and never follows the endpoint to another one", async () => {
   const realFetch = globalThis.fetch;
   const sent = [];

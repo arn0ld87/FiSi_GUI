@@ -501,6 +501,23 @@ class Http(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
 
+    def test_request_size_limit_is_exact(self):
+        limit = 200
+        def post(size):
+            raw = b'{"a":"' + b"x" * (size - 8) + b'"}'
+            r = urllib.request.Request(self.base + "/api/prompt", data=raw, headers={"X-Fisi-Token": "tok"})
+            try:
+                with urllib.request.urlopen(r, timeout=10) as resp:
+                    return resp.status, json.loads(resp.read())
+            except urllib.error.HTTPError as e:
+                with e:
+                    return e.code, json.loads(e.read())
+        with unittest.mock.patch.object(server, "MAX_BODY", limit):
+            self.assertNotIn("Anfrage zu groß", str(post(limit)[1]), "genau am Limit wird angenommen")
+            code, body = post(limit + 1)
+            self.assertEqual(code, 400)
+            self.assertIn("Anfrage zu groß", str(body), "ein Byte darüber wird abgelehnt")
+
     def test_index_served(self):
         with urllib.request.urlopen(self.base + "/", timeout=5) as resp:
             self.assertIn(b"FISI", resp.read())
