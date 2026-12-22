@@ -53,10 +53,10 @@ test("only the newest drawing is open, also when the same view is drawn twice", 
 });
 
 test("the list drops what the backend does not offer and keeps the order", () => {
-  const own = [{ view: "x" }, { view: "setup", available: false, sub: "1" }, { view: "setup", available: true, sub: "2" }];
-  const keys = (can, plan) => createViews({ backend: { can }, state: { selected: {} } }, { plan, own }).map(v => v.view + (v.sub === "2" ? "2" : ""));
-  assert.deepEqual(keys({ write: true }, { view: "plan" }), ["plan", "antrag-form", "write", "calc", "x", "setup2"]);
-  assert.deepEqual(keys({}, undefined), ["x", "setup2"]);
+  const list = (can, guide) => createViews({ backend: { can, texts: {} }, state: { selected: {} }, guide, historyView: { view: "history" } }).map(v => v.view);
+  assert.deepEqual(list({ write: true }, { planView: { view: "plan" } }),
+    ["plan", "antrag-form", "write", "calc", "templates", "library", "history", "setup"]);
+  assert.deepEqual(list({ projectFolder: true }, null), ["templates", "library", "history", "setup"]);   // one of the two under setup
 });
 
 let failed = 0;

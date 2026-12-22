@@ -2,19 +2,25 @@
 import { createAntrag } from "./antrag/view.js";
 import { createCalc } from "./calc/view.js";
 import { createEditor } from "./editor/view.js";
+import { createFiles } from "./files/view.js";
+import { createLibrary, createTemplates } from "./library/view.js";
+import { createSetup } from "./setup/view.js";
 
 /**
  * The views this backend offers, in the order of the sidebar.
- * @param {Object} app     backend, state and actions of app.js
- * @param {Object} parts   the guide's view (null without a guide) and the views that still live in app.js
+ * @param {Object} app     backend, state and actions of app.js; guide (null without one) and historyView already exist there
  * @returns {import("./navigation.js").View[]}
  */
-export function createViews(app, { plan, own }) {
+export function createViews(app) {
   return [
-    plan,
+    app.guide?.planView,
     createAntrag(app),
     createEditor(app),
     createCalc(app),
-    ...own,
+    createTemplates(app),
+    createLibrary(app),
+    app.historyView,
+    createFiles(app),
+    createSetup(app),
   ].filter(v => v && v.available !== false);
 }

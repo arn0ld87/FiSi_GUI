@@ -61,6 +61,10 @@ export const fmtTime = iso => {
 export const STUFE = { "V": "verbindlich", "V (soll)": "Soll-Vorgabe", "E": "Empfehlung", "P": "Prüferpraxis",
   "P-A": "Prüferpraxis: Ablehnungsgrund", "P-H": "Prüferpraxis: Hinweis", "A": "andere IHK", "NV": "nicht verifiziert" };
 
+export const ACTION_ICON = { check_antrag: "sum", check_doc: "doc", check_pdf: "pdf", wirtschaftlichkeit: "coins", export: "export" };
+/** Who answered: model and host of an AI run, as far as they are known. */
+export const sourceLabel = e => e.model && e.host ? `${e.model} (${e.host})` : e.model || e.host;
+
 // ------------------------------------------------------------------ forms
 export function field(label, control, { hint = "", wide = false } = {}) {
   const id = `f-${Math.random().toString(36).slice(2, 9)}`;
