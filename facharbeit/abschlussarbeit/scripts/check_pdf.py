@@ -13,6 +13,7 @@ Braucht poppler (pdfinfo, pdftotext, pdffonts).
 """
 import argparse
 import collections
+import itertools
 import re
 import shutil
 import sys
@@ -24,7 +25,13 @@ from _markdown import LoadError, ersetze_kommentare, lauf_extern, pruefe_groesse
 
 # Leave TODO: visible as a standalone marker if the opening bracket never closes.
 # Same markers as _markdown.PLACEHOLDER_RE and EINFACH_RE; runs of X are redactions, not open questions.
-PLACEHOLDER_START = re.compile(r"\[\[(?:OFFEN|NACHWEIS|QUELLE|PRÜFEN|PRUEFEN)(?=[\s:\]])|\[(?=TODO\b)|\bTODO:|\?{3,}")
+KEYWORDS = ("OFFEN", "NACHWEIS", "QUELLE", "PRÜFEN", "PRUEFEN")
+# The typesetter may hyphenate a keyword. In a table row the text of other columns stands between the
+# halves: after the hyphen and before the rest of the word (bounded, so that long lines stay cheap).
+LINE_BREAK = r"(?:[-‐\u00ad](?:[ \t]{2}[^\n]*)?\n[^\n]{0,400}?(?<!\S))?"
+KEYWORD_RE = {word: LINE_BREAK.join(word) for word in (*KEYWORDS, "TODO")}
+PLACEHOLDER_START = re.compile(rf"\[\[(?:{'|'.join(KEYWORD_RE[w] for w in KEYWORDS)})(?=[\s:\]])"
+                               rf"|\[(?={KEYWORD_RE['TODO']}\b)|\b{KEYWORD_RE['TODO']}:|\?{{3,}}")
 GRUENDE = {"immer": "offene Platzhalter im PDF",
            "strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
@@ -33,11 +40,13 @@ SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefer
 A4 = (595.276, 841.89)
 FUSS = re.compile(r"Seite\s+(\d+)\s+von\s+(\d+)")
 MAX_SEITEN = 500   # Obergrenze für die Seitenformat-Prüfung je Seite (pdfinfo -f/-l)
+EDGE_LINES = 4     # lines at the top and bottom of a page that can be running header or footer
+MAX_SPLIT_LENGTH = 2000   # characters of a placeholder across a page break, layout spaces included
 ALS_JSON = False   # von main() gesetzt, damit ein Abbruch in lauf() im gewählten Format meldet
 
 
-def placeholders(text):
-    """Yield non-overlapping markers in a single forward pass over a PDF page."""
+def _placeholder_spans(text):
+    """Yield (start, end) of non-overlapping markers in a single forward pass over a PDF page."""
     consumed = 0
     bracket = -1
     for match in PLACEHOLDER_START.finditer(text):
@@ -45,7 +54,7 @@ def placeholders(text):
             continue
         token = match.group()
         if not token.startswith("["):
-            yield token
+            yield match.span()
             continue
 
         # All openers before the next closing bracket share the same candidate.
@@ -57,7 +66,89 @@ def placeholders(text):
         closing = "]]" if token.startswith("[[") else "]"
         if text.startswith(closing, bracket):
             consumed = bracket + len(closing)
-            yield text[match.start():consumed]
+            yield match.start(), consumed
+
+
+def placeholders(text):
+    """Yield the markers of one PDF page as text."""
+    for start, end in _placeholder_spans(text):
+        yield text[start:end]
+
+
+def _body_ranges(pages):
+    """Return (start, end) of each page's text without running header and footer.
+
+    A line at the page edge is a running line if another page has it at the same edge; digits are
+    ignored because of the page number. Lines with an unbalanced bracket stay: they may open or
+    close a split placeholder."""
+    def key(line):
+        return re.sub(r"\d+", "#", " ".join(line.split()))
+
+    lines = [[m for m in re.finditer(r"[^\n]+", page) if m.group().strip()] for page in pages]
+    tops = [found[:EDGE_LINES] for found in lines]
+    bottoms = [found[:-EDGE_LINES - 1:-1] for found in lines]          # from the page end upwards
+    top_count, bottom_count = (collections.Counter(k for edge in edges for k in {key(m.group()) for m in edge})
+                               for edges in (tops, bottoms))
+
+    def running(edge, count):
+        def is_running(m):
+            line = m.group()
+            return count[key(line)] > 1 and line.count("[") == line.count("]")
+        return list(itertools.takewhile(is_running, edge))
+
+    for page, top, bottom in zip(pages, tops, bottoms):
+        header, footer = running(top, top_count), running(bottom, bottom_count)
+        start = header[-1].end() if header else 0
+        yield start, max(start, footer[-1].start() if footer else len(page))
+
+
+def _split_placeholder(page, body, following, following_body):
+    """Return (start on page, end on following page) of a marker that a page break splits, or None."""
+    # Only a marker without any closing bracket after it can continue on the next page.
+    tail = max(body[0], page.rfind("]", *body) + 1)
+    bracket = following.find("]", *following_body)
+    if bracket == -1 or "[" in following[following_body[0]:bracket]:
+        return None
+    # Search across the break: it can fall inside the keyword.
+    first = page[tail:body[1]].rstrip()
+    joined = first + "\n" + following[following_body[0]:bracket + 1].lstrip()
+    for match in PLACEHOLDER_START.finditer(joined):
+        if match.start() >= len(first):
+            break
+        if not match.group().startswith("["):
+            continue
+        closing = "]]" if match.group().startswith("[[") else "]"
+        if following.startswith(closing, bracket) and len(joined) - match.start() <= MAX_SPLIT_LENGTH:
+            return tail + match.start(), bracket + len(closing)
+    return None
+
+
+def _marker_text(text):
+    """Return a marker on one line with its keyword in one piece."""
+    for word, pattern in KEYWORD_RE.items():
+        match = re.match(rf"(\[{{0,2}}){pattern}", text)
+        if match:
+            text = match.group(1) + word + text[match.end():]
+            break
+    return " ".join(text.split())
+
+
+def page_placeholders(pages):
+    """Return (page number, marker) for all markers; one split by a page break counts for its first page."""
+    spans = [list(_placeholder_spans(page)) for page in pages]
+    texts = [{span: page[slice(*span)] for span in found} for page, found in zip(pages, spans)]
+    bodies = list(_body_ranges(pages))
+    for i in range(len(pages) - 1):
+        split = _split_placeholder(pages[i], bodies[i], pages[i + 1], bodies[i + 1])
+        if not split:
+            continue
+        start, end = split
+        # Markers inside the split one („TODO:“, „???“) belong to it, as within a page.
+        texts[i] = {s: t for s, t in texts[i].items() if not start <= s[0] < bodies[i][1]}
+        texts[i + 1] = {s: t for s, t in texts[i + 1].items() if not bodies[i + 1][0] <= s[0] < end}
+        texts[i][(start, bodies[i][1])] = (pages[i][start:bodies[i][1]].rstrip() + "\n"
+                                           + pages[i + 1][bodies[i + 1][0]:end].lstrip())
+    return [(nr, _marker_text(found[span])) for nr, found in enumerate(texts, 1) for span in sorted(found)]
 
 
 def lauf(*cmd):
@@ -316,7 +407,7 @@ def messe(pdf, quelle):
         nichts(f"pdftotext konnte {pdf.name} nicht lesen: {gelesen.stderr.strip()[:300] or 'unbekannter Fehler'}")
     text = gelesen.stdout
     seiten = text.split("\f")[:seitenzahl]
-    platzhalter = [(page, " ".join(p.split())) for page, content in enumerate(seiten, 1) for p in placeholders(content)]
+    platzhalter = page_placeholders(seiten)
     teile = teile_aus_fusszeilen(seiten)
 
     messung = {"pdf": pdf, "seitenzahl": seitenzahl, "mb": pdf.stat().st_size / 1_000_000, "fmt": fmt, "ist_a4": ist_a4,

@@ -603,6 +603,48 @@ print(list(check_pdf.placeholders(page)))
                          ["[[OFFEN]]", "[[NACHWEIS: Screenshot\n MDM]]", "[[QUELLE: a]]", "[[PRÜFEN]]",
                           "[[PRUEFEN: b]]", "[TODO: c]"])
 
+    def test_pdf_placeholder_page_break_boundaries(self):
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+
+        def pages(*bodies):
+            return [f"Kopf\n\n{body}\n\nFuß   Seite {n} von 9\n" for n, body in enumerate(bodies, 1)]
+
+        cases = {
+            "unclosed marker, complete one on the next page":
+                (pages("[[QUELLE: a", "Text [[OFFEN: b]]"), [(2, "[[OFFEN: b]]")]),
+            "unclosed marker, reference on the next page": (pages("[TODO a", "Text [1]"), []),
+            "markers inside the split one": (pages("[[OFFEN: ??? a", "TODO: b]] ???"),
+                                            [(1, "[[OFFEN: ??? a TODO: b]]"), (2, "???")]),
+            "repeated edge lines that open and close": (pages("[[QUELLE: a", "b]]", "[[QUELLE: a", "b]]"),
+                                                        [(1, "[[QUELLE: a b]]"), (3, "[[QUELLE: a b]]")]),
+            "no header or footer": (["Text [[QUELLE: a\n", "b]] Text\n"], [(1, "[[QUELLE: a b]]")]),
+            "marker in the footer": (["Text\n\n[[OFFEN: Name]]\n"] * 2, [(1, "[[OFFEN: Name]]"), (2, "[[OFFEN: Name]]")]),
+            "empty page": (["[[QUELLE: a\n", "", "b]]\n"], []),
+        }
+        for name, (given, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(check_pdf.page_placeholders(given), expected)
+
+    def test_pdf_placeholder_hyphenated_keyword(self):
+        """The typesetter may hyphenate the keyword itself, also in a table cell or at a page break."""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import check_pdf
+        cases = {
+            "running text": (["hat [[OF\u00ad\nFEN: Modell]]. Text"], [(1, "[[OFFEN: Modell]]")]),
+            "indented": (["hat [[QUEL\u00ad\n     LE: Learn]] Text"], [(1, "[[QUELLE: Learn]]")]),
+            "hard hyphen": (["[[NACH-\nWEIS: Foto]]"], [(1, "[[NACHWEIS: Foto]]")]),
+            "table cell": (["A6  Foto [[NACH\u00ad      4.3\n         WEIS]]\n A7  Plan"], [(1, "[[NACHWEIS]]")]),
+            "second column": (["A6 lang   [[NACH\u00ad   4.3\n   Text   WEIS]]"], [(1, "[[NACHWEIS]]")]),
+            "TODO": (["[TO\u00ad\nDO Ort] TO\u00ad\nDO: Zeit"], [(1, "[TODO Ort]"), (1, "TODO:")]),
+            "page break": (["Kopf\n\nhat [[QUEL\u00ad\n\nSeite 1\n", "Kopf\n\nLE: Learn]] Text\n\nSeite 2\n"],
+                           [(1, "[[QUELLE: Learn]]")]),
+            "other words": (["[[OF\u00ad\nFENBAR]] [[QUEL\u00ad\nText]] TO\u00ad\nDOS:"], []),
+        }
+        for name, (given, expected) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(check_pdf.page_placeholders(given), expected)
+
     def test_pdf_wortabgleich_trennung(self):
         sys.path.insert(0, str(ROOT / "scripts"))
         import check_pdf
@@ -2138,6 +2180,27 @@ class TypstExport(unittest.TestCase):
         code, result, _ = check_pdf(pdf)
         findings = [b for b in result["befunde"] if b["regel"] == "platzhalter.offen"]
         self.assertEqual([(b["stelle"], b["gewicht"]) for b in findings], [("Seite 2", "immer")] * 8)
+        self.assertEqual(code, 1)
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_pdf_placeholder_across_page_break(self):
+        """A placeholder split by a page break is reported once, on its first page, without header and footer."""
+        source = Path(self.tmp.name) / "split.typ"
+        pdf = source.with_suffix(".pdf")
+        source.write_text(
+            '#set page(header: [Kurztitel #h(1fr) Name, Vorname], '
+            'footer: context [Fusstext #h(1fr) Seite #counter(page).display() von 4])\n'
+            '`Text [[OFFEN: Ort]] [[QUELLE: Microsoft Learn –`#pagebreak()'
+            '`NPS; URL, Abrufdatum]] Text [[NACHWEIS: Bild]] [TODO: Datum`#pagebreak()'
+            '`eintragen] Text`#pagebreak()`Text`',
+            encoding="utf-8")
+        subprocess.run([TYPST, "compile", str(source), str(pdf)], check=True)
+        code, result, _ = check_pdf(pdf)
+        self.assertEqual([(b["stelle"], b["befund"]) for b in funde(result, "platzhalter.offen")],
+                         [("Seite 1", "Offener Platzhalter: [[OFFEN: Ort]]"),
+                          ("Seite 1", "Offener Platzhalter: [[QUELLE: Microsoft Learn – NPS; URL, Abrufdatum]]"),
+                          ("Seite 2", "Offener Platzhalter: [[NACHWEIS: Bild]]"),
+                          ("Seite 2", "Offener Platzhalter: [TODO: Datum eintragen]")])
         self.assertEqual(code, 1)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
