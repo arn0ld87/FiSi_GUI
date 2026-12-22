@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **Neuer Modus `/fisi-praesentation`:** plant die Präsentation aus der eigenen Dokumentation oder prüft Folien (PDF, Markdown) gegen das Leipziger Raster, gleicht Zahlen mit der Dokumentation ab und nennt drei Fragen für das Fachgespräch. Was an Folien nicht prüfbar ist (Ausdruck, Körpersprache, Zeit), weist er so aus. Keine fertigen Folientexte, keine Punktzahl. Neues Szenario S24.
 - **`/fisi-write` – Begründungen erfragen:** Fehlt der Grund einer Entscheidung, fragt der Modus gezielt nach und bietet keine Gründe zur Auswahl an. Vor einem Fazit stellt er Ziele und Testergebnisse gegenüber und benennt Widersprüche wie „alle Ziele erreicht“ bei gescheitertem Test.
 - **`/fisi-plan`, `/fisi-antrag`, `templates/projekttagebuch.md` – Ausgangswerte:** Zu jedem Ziel wird festgelegt, was vor dem Umbau und nach der Genehmigung gemessen wird. Der Zeitplan zeigt Ausgangsmessung, Tests, Abnahme und beide Dokumentationen.
 - **`references/wirtschaftlichkeit.md`, `references/techcheck.md`:** Rechnung mit halber Einsparung; Fragen zur Betriebsübergabe neuer Komponenten.

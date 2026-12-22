@@ -1,6 +1,6 @@
 ---
 name: abschlussarbeit
-description: "Begleiter für FISI-Prüflinge (Fachinformatiker/-in Systemintegration, IHK zu Leipzig; andere Fachrichtungen und Kammern über Profile) bei Projektantrag, Projektdoku, Präsentation und Fachgespräch sowie bei FISI-Facharbeit der Berufsschule und technischer Dokumentation: planen, schreiben helfen, fachlich und formal prüfen, Quellen prüfen, Fachgespräch üben, exportieren. Nutzen bei Facharbeit, Projektantrag, Projektdoku, Abschlussprojekt, Lernfeldarbeit, Nutzwertanalyse, Amortisation, Fachgespräch (jeweils im FISI-/IHK-Kontext) und bei /fisi-plan, -antrag, -write, -style, -ihk, -techcheck, -review, -redteam, -check, -fachgespraech, -sources, -export. Nicht für Bewerbungen, Studien-/Bachelorarbeiten, Facharbeiten anderer Fächer oder Schulformen oder reine Administration ohne Dokumentationsbezug."
+description: "Begleiter für FISI-Prüflinge (Fachinformatiker/-in Systemintegration, IHK zu Leipzig; andere Fachrichtungen und Kammern über Profile) bei Projektantrag, Projektdoku, Präsentation und Fachgespräch sowie bei FISI-Facharbeit der Berufsschule und technischer Dokumentation: planen, schreiben helfen, fachlich und formal prüfen, Quellen prüfen, Fachgespräch üben, exportieren. Nutzen bei Facharbeit, Projektantrag, Projektdoku, Abschlussprojekt, Lernfeldarbeit, Nutzwertanalyse, Amortisation, Fachgespräch (jeweils im FISI-/IHK-Kontext) und bei /fisi-plan, -antrag, -write, -style, -ihk, -techcheck, -review, -redteam, -check, -praesentation, -fachgespraech, -sources, -export. Nicht für Bewerbungen, Studien-/Bachelorarbeiten, Facharbeiten anderer Fächer oder Schulformen oder reine Administration ohne Dokumentationsbezug."
 ---
 
 # Abschlussarbeit – FISI-Facharbeit & IHK-Projekt
@@ -50,7 +50,7 @@ Steigt der Nutzer mitten ein („prüf meinen Antrag“), beginne beim passenden
 
 ## Modi
 
-Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache auf. Ohne Angabe wählst du den Modus aus dem Anliegen und nennst ihn in einem Satz. Ablauf und Ladeliste stehen nur in `modes/<name>.md`.
+Aufruf per Stichwort (`/fisi-review`) oder frei formuliert.
 
 <!-- MODI -->
 | Modus | Zweck | Nicht dafür |
@@ -64,6 +64,7 @@ Der Nutzer ruft Modi per Stichwort (`/fisi-review`) oder in natürlicher Sprache
 | `/fisi-review` | Fachliches und formales Review einer Dokumentation | Projektantrag → `/fisi-ihk` |
 | `/fisi-redteam` | Besonders kritischer Prüfer, Widersprüche, Prüferfragen | erstes Feedback auf einen Rohentwurf → `/fisi-review` |
 | `/fisi-check` | Abschlusskontrolle vor der Abgabe, „abgabebereit: ja/nein“ | inhaltliche Bewertung |
+| `/fisi-praesentation` | Präsentation planen und Folien gegen das Raster prüfen | Fragen des Ausschusses üben → `/fisi-fachgespraech` |
 | `/fisi-fachgespraech` | Fachgespräch simulieren, Antworten bewerten | – |
 | `/fisi-sources` | Quellen, Zitate, Aktualität | – |
 | `/fisi-export` | PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen | – |

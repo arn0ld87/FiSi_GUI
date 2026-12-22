@@ -38,7 +38,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/progress` | `{"progress": {…}}` | `{"ok": true}`; speichert den Fahrplan-Fortschritt im Projektordner |
 | `/api/akte` | `{"text": "<Markdown>"}` | `{"file": "projektakte.md"}`; die einzige Datei, die der Fahrplan schreibt (max. 200 000 Zeichen) |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
-| `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "rolle"?, "ausschuss"?}` | `{"job": "<id>"}` |
+| `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "rolle"?, "ausschuss"?, "folien"?}` | `{"job": "<id>"}` |
 | `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
 
 ### Aktionen von `/api/script`

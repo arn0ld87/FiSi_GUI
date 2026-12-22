@@ -639,10 +639,17 @@ class Http(unittest.TestCase):
         self.assertTrue(s["connected"])
         self.assertEqual(self.req("/api/claude/status", token="falsch")[0], 403)
 
+    def test_slides_must_lie_in_the_project(self):
+        code, r = self.req("/api/prompt", {"mode": "praesentation", "file": "doku.md", "folien": "../fremd.pdf"})
+        self.assertEqual(code, 400, r)
+        code, r = self.req("/api/prompt", {"mode": "praesentation", "file": "doku.md", "folien": "folien.pdf"})
+        self.assertEqual(code, 200, r)
+        self.assertIn("Folien: folien.pdf", json.dumps(r, ensure_ascii=False))
+
     def test_state_and_files(self):
         code, info = self.req("/api/state")
         self.assertEqual(code, 200)
-        self.assertEqual(len(info["modes"]), 12)
+        self.assertEqual(len(info["modes"]), 13)
         self.assertEqual([p["key"] for p in info["phases"]], ["antrag", "doku", "pruefen", "abgabe", "fachgespraech"])
         self.assertIn("fisi", [b["key"] for b in info["profiles"]["berufe"]])
         self.assertTrue(info["skill_version"])
@@ -793,7 +800,8 @@ class SystemPerMode(unittest.TestCase):
         self.assertEqual(self.m["templates_by_mode"]["plan"], plan)
         write = ["admin-dokumentation.md", "kunden-dokumentation.md", "testprotokoll.md"]
         self.assertEqual(self.m["templates_by_mode"]["write"], write)
-        self.assertEqual(set(self.m["templates"]), {*plan, *write}, "only templates a mode names are shipped")
+        self.assertEqual(self.m["templates_by_mode"]["praesentation"], ["praesentation.md"])
+        self.assertEqual(set(self.m["templates"]), {*plan, *write, "praesentation.md"}, "only templates a mode names are shipped")
 
     def test_unknown_template_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:

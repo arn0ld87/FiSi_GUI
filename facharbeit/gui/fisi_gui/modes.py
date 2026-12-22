@@ -50,6 +50,7 @@ MODES: tuple[Mode, ...] = (
     Mode("review", "Review"),
     Mode("redteam", "Kritischer Prüfer"),
     Mode("check", "Abschlusskontrolle"),
+    Mode("praesentation", "Präsentation vorbereiten", chat=True),
     Mode("fachgespraech", "Fachgespräch üben", chat=True),
     Mode("sources", "Quellen prüfen"),
     Mode("export", "Abgabe-PDF bauen"),
@@ -77,7 +78,7 @@ PHASES: tuple[Phase, ...] = (
     Phase("abgabe", "Abgabe", "Abgabe-PDF bauen, messen und die Abschlusskontrolle durchlaufen",
           ("check", "export"), (EXPORT, CHECK_PDF, CHECK_DOC)),
     Phase("fachgespraech", "Fachgespräch", "Präsentation und Fragen des Prüfungsausschusses üben",
-          ("fachgespraech",), ()),
+          ("praesentation", "fachgespraech"), ()),
 )
 
 _FRONTMATTER = re.compile(r"\A---\n.*?\n---\n", re.S)
@@ -203,11 +204,14 @@ def api_material(skill_dir: Path) -> dict:
             "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
 
 
-def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "", ausschuss: str = "") -> str:
-    """Fill $ARGUMENTS of the command wrapper with file, examiner role and request."""
+def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "", ausschuss: str = "",
+                 folien: str | None = None) -> str:
+    """Fill $ARGUMENTS of the command wrapper with files, examiner role and request."""
     parts = []
     if file:
         parts.append(f"Datei: {file}")
+    if key == "praesentation" and folien:
+        parts.append(f"Folien: {folien}")
     if key == "fachgespraech" and AUSSCHUSSROLLEN.get(ausschuss):
         parts.append(f"Rolle des Ausschusses: {AUSSCHUSSROLLEN[ausschuss]}")
     if key == "fachgespraech" and PRUEFERROLLEN.get(rolle):

@@ -20,7 +20,7 @@ FELDER = ("Zweck", "Eingabe", "Ohne Eingabe", "Lade")
 WAHLFELDER = ("Nicht dafür",)
 # Reihenfolge der Tabellen: der Weg durch das Projekt, nicht das Alphabet
 REIHENFOLGE = ("plan", "antrag", "write", "style", "ihk", "techcheck", "review", "redteam", "check",
-               "fachgespraech", "sources", "export")
+               "praesentation", "fachgespraech", "sources", "export")
 MARKEN = ("<!-- MODI -->", "<!-- /MODI -->")
 
 VORLAGE = """---

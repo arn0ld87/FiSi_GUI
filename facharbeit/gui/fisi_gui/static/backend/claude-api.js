@@ -234,12 +234,16 @@ export function createApiRuns({ material, fileText, history }) {
     return messages?.length && messages.at(-1).role === "assistant" ? messages : null;
   }
 
+  // The presentation mode compares slides with the documentation, so it takes a second file.
+  const slidesOf = req => (req.mode === "praesentation" && req.folien && req.folien !== req.file && req.folien !== AKTE ? req.folien : "");
+
   const prompt = async req => {
     const m = await material();
     const key = String(req.mode || "");
     if (!m.commands[key]) throw new Error(`Unbekannter Modus: ${key}`);
     const args = [];
     if (req.file) args.push(`Datei: ${req.file}`);
+    if (slidesOf(req)) args.push(`Folien: ${slidesOf(req)}`);
     if (key === "fachgespraech" && m.ausschuss?.[req.ausschuss]) args.push(`Rolle des Ausschusses: ${m.ausschuss[req.ausschuss]}`);
     if (key === "fachgespraech" && m.rollen[req.rolle]) args.push(`Prüferrolle: ${m.rollen[req.rolle]}`);
     if (String(req.request || "").trim()) args.push(String(req.request).trim());
@@ -249,8 +253,9 @@ export function createApiRuns({ material, fileText, history }) {
   };
 
   /** The files that go out with the first message of a run. The note at the start button uses the same list. */
-  const attachments = async file => {
-    const wanted = [...(file ? [[file, "Datei"]] : []), ...(file !== AKTE ? [[AKTE, "Projektakte (Kontext)"]] : [])];
+  const attachments = async req => {
+    const { file } = req, slides = slidesOf(req);
+    const wanted = [...(file ? [[file, "Datei"]] : []), ...(slides ? [[slides, "Folien"]] : []), ...(file !== AKTE ? [[AKTE, "Projektakte (Kontext)"]] : [])];
     const read = await Promise.all(wanted.map(async ([name, label]) => ({ name, label, text: await fileText(name) })));
     return read.filter(a => a.text != null).map(a => ({ ...a, cut: a.text.length > FILE_MAX }));
   };
@@ -260,7 +265,7 @@ export function createApiRuns({ material, fileText, history }) {
   const outgoingNote = async req => {
     const s = aiEnabled() && getSettings();
     if (!s) return "";
-    const parts = ["Dein Anliegen", ...(await attachments(req.file)).map(a => (a.name === AKTE ? "die Projektakte" : a.name) + (a.cut ? " (gekürzt)" : ""))];
+    const parts = ["Dein Anliegen", ...(await attachments(req)).map(a => (a.name === AKTE ? "die Projektakte" : a.name) + (a.cut ? " (gekürzt)" : ""))];
     const last = parts.pop();
     return `Gesendet ${parts.length ? `werden ${parts.join(", ")} und` : "wird"} ${last} an ${where(s)}.`;
   };
@@ -282,7 +287,7 @@ export function createApiRuns({ material, fileText, history }) {
       messages = [...before, { role: "user", content: echo }];
     } else {
       let content = await prompt(req);
-      content += (await attachments(req.file)).map(attached).join("");
+      content += (await attachments(req)).map(attached).join("");
       messages = [{ role: "user", content }];
     }
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.

@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Neuer Modus „Präsentation vorbereiten“ in der Phase „Fachgespräch“: Gerüst aus der eigenen Dokumentation planen oder vorhandene Folien prüfen lassen, samt Zahlenabgleich.
 - Der Fahrplan erinnert in der Phase „Durchführung“ daran, Ausgangswerte vor dem Umbau zu messen. Wer die Durchführung schon abgehakt hat, bekommt den Schritt nicht nachträglich.
 
 - „Dokument prüfen“ meldet, wenn einer Projektdokumentation die Kunden- oder Administratordokumentation fehlt oder unter der Überschrift nichts steht. Der Fahrplan führt das als Aufgabe in der Phase „Dokumentation“. „Abschnitt schreiben“ bekommt in der Web-Version jetzt die Vorlagen für beide Teile und das Testprotokoll mit.
