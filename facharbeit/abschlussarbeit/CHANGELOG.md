@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`/fisi-write` – Begründungen erfragen:** Fehlt der Grund einer Entscheidung, fragt der Modus gezielt nach und bietet keine Gründe zur Auswahl an. Vor einem Fazit stellt er Ziele und Testergebnisse gegenüber und benennt Widersprüche wie „alle Ziele erreicht“ bei gescheitertem Test.
+- **`/fisi-plan`, `/fisi-antrag`, `templates/projekttagebuch.md` – Ausgangswerte:** Zu jedem Ziel wird festgelegt, was vor dem Umbau und nach der Genehmigung gemessen wird. Der Zeitplan zeigt Ausgangsmessung, Tests, Abnahme und beide Dokumentationen.
+- **`references/wirtschaftlichkeit.md`, `references/techcheck.md`:** Rechnung mit halber Einsparung; Fragen zur Betriebsübergabe neuer Komponenten.
+- **Evals:** S22 (Fazit widerspricht dem Test) und S23 (Begründung fehlt).
 - **`references/qualitaetspruefung.md` – Maßstab nach oben:** Stufe 3 verlangt jetzt Grund und Beleg, nicht nur Fehlerfreiheit; „fehlerfrei, aber ohne Grund an einer tragenden Stelle“ ist Stufe 2. Die Tabelle zum Leipziger Raster nennt je Unterkriterium, was Stufe 3 zeigt, und eine Leitfrage. Der Bericht bekommt den Abschnitt „Was zur Stufe 3 fehlt“ mit Leitfragen, ohne vorformulierte Begründungen und ohne Punktehochrechnung.
 - **`references/fachgespraech.md` – Anker:** Fach und Argumentation (L-111) werden je Antwort getrennt bewertet, die niedrigere Stufe zählt. Vier Beispielantworten zeigen die Stufen. Wissensfragen verlangen keine Grenze oder Alternative.
 - **Evals:** S19 und S20 prüfen dasselbe fiktive Projekt ohne und mit Begründungen, S21 die Auswertung im Fachgespräch.

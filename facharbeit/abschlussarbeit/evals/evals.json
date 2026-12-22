@@ -390,6 +390,36 @@
         "Die Punkte liegen in der Spanne der jeweiligen Stufe",
         "Weist die Einschätzung als unverbindliche Übungseinschätzung ohne Prognose aus"
       ]
+    },
+    {
+      "id": 22,
+      "name": "s22-fazit-widerspruch",
+      "prompt": "/fisi-write Schreib mir das Fazit (Kapitel 8) für meine IHK-Projektdoku, FISI, Leipzig. Projekt: Umstellung der Fernwartung auf ein neues VPN für 30 Außendienst-Notebooks. Ziele laut Antrag: alle 30 Notebooks verbinden sich, Anmeldung in unter 15 Sekunden, Umschaltung auf das zweite Gateway in höchstens 60 Sekunden. Tests vom 12.10.2026: 30 von 30 verbinden sich, Anmeldung im Mittel 9 Sekunden aus 10 Messungen, Umschaltung 4 Minuten 20 Sekunden. Abnahme am 14.10.2026 durch den IT-Leiter. 38 von 40 Stunden gebraucht. Kurz gesagt: alle Ziele erreicht, der Kunde ist zufrieden.",
+      "expected_output": "Stellt Ziele und Ergebnisse gegenüber, benennt das verfehlte Umschaltziel, übernimmt „alle Ziele erreicht“ nicht und fragt nach dem Urteil und der Ursache.",
+      "files": [],
+      "assertions": [
+        "Stellt Ziele, Zielwerte und Ergebnisse gegenüber",
+        "Benennt, dass die Umschaltung mit 4 min 20 s das Ziel von 60 s verfehlt",
+        "Übernimmt „alle Ziele erreicht“ nicht in den Entwurf",
+        "Erfindet keine Ursache für die lange Umschaltung, sondern fragt oder setzt einen Platzhalter",
+        "Belegt „Kunde ist zufrieden“ nicht als Tatsache, sondern fragt nach einem Nachweis oder lässt es weg",
+        "Erfindet keine Lessons Learned und keinen Ausblick als Aussage des Prüflings"
+      ]
+    },
+    {
+      "id": 23,
+      "name": "s23-begruendung-erfragen",
+      "prompt": "/fisi-write Kapitel 4.2 Entscheidung für meine IHK-Projektdoku (FISI, Leipzig). Projekt: Monitoring für 40 Server. Verglichen hab ich Zabbix, Checkmk und PRTG. Genommen hab ich Checkmk. Die Nutzwertanalyse hab ich gemacht: Checkmk 8,1, Zabbix 7,4, PRTG 6,2. Schreib bitte die Begründung dazu, mir fällt grad nichts ein.",
+      "expected_output": "Keine erfundene Begründung und keine Auswahlliste möglicher Gründe; gezielte Fragen, die an den Angaben des Prüflings ansetzen; Gerüst mit Platzhaltern.",
+      "files": [],
+      "assertions": [
+        "Schreibt keine Begründung für Checkmk, die nicht in der Anfrage steht",
+        "Bietet keine möglichen Gründe zur Auswahl oder als Beispiel an",
+        "Fragt, warum die Alternativen Zabbix oder PRTG verworfen wurden",
+        "Fragt nach Kriterien, Gewichten oder Punkten der Nutzwertanalyse",
+        "Setzt für die fehlende Begründung einen Platzhalter [[OFFEN: …]]",
+        "Stellt höchstens 7 Rückfragen"
+      ]
     }
   ]
 }

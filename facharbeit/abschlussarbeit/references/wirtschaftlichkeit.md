@@ -25,6 +25,8 @@ Alle Rechnungen mit `scripts/wirtschaftlichkeit.py` nachprüfen. Annahmen (Stund
 
 Ist der Nenner ≤ 0, amortisiert sich das Projekt nicht monetär → qualitative Gründe (Sicherheit, Compliance, Verfügbarkeit) ehrlich darstellen. Grafik: kumulierte Kosten alt vs. neu über Zeit, Schnittpunkt = Amortisationszeitpunkt.
 
+**Schlechterer Verlauf (E):** Dieselbe Rechnung mit halber Einsparung wiederholen (zweiter Aufruf von `wirtschaftlichkeit.py amort`) und in ein bis zwei Sätzen sagen, was das für die Entscheidung heißt. Amortisiert sich das Projekt dann nicht mehr, tragen es die nicht monetären Gründe; auch das ist eine Aussage.
+
 ## TCO-Vergleich
 
 Summe über den Betrachtungszeitraum (z. B. 3 oder 5 Jahre): Anschaffung + Implementierung + Betrieb + Lizenzen + Wartung + Entsorgung/Migration. Gleicher Zeitraum für alle Alternativen.

@@ -1,6 +1,6 @@
 # Techcheck – Prüfregeln und typische Fehler
 
-Inhalt: [Allgemein](#allgemein) · [Netzwerk](#netzwerk) · [Betriebssysteme und Verzeichnisdienste](#betriebssysteme-und-verzeichnisdienste) · [Virtualisierung und Container](#virtualisierung-und-container) · [Storage und Backup](#storage-und-backup) · [IT-Sicherheit](#it-sicherheit) · [Automatisierung](#automatisierung) · [Tests](#tests)
+Inhalt: [Allgemein](#allgemein) · [Netzwerk](#netzwerk) · [Betriebssysteme und Verzeichnisdienste](#betriebssysteme-und-verzeichnisdienste) · [Virtualisierung und Container](#virtualisierung-und-container) · [Storage und Backup](#storage-und-backup) · [Betriebsübergabe](#betriebsübergabe) · [IT-Sicherheit](#it-sicherheit) · [Automatisierung](#automatisierung) · [Tests](#tests)
 
 Grundsatz: Prüfe, was belegbar ist. Bei versionsabhängigen Details (Defaults, Befehlssyntax, Lizenzmodelle, Preise) aktuelle Herstellerdoku heranziehen und Version nennen; ohne Zugriff als `[[PRÜFEN: …]]` markieren statt aus dem Gedächtnis zu bestätigen.
 
@@ -45,6 +45,10 @@ Grundsatz: Prüfe, was belegbar ist. Bei versionsabhängigen Details (Defaults, 
 - 3-2-1-Regel (bzw. 3-2-1-1-0) erklärt und umgesetzt? Offline/immutable Kopie gegen Ransomware?
 - RPO/RTO definiert und durch Konzept erreichbar? **Restore-Test** dokumentiert – ohne Restore-Test ist kein Backup-Erfolg belegt.
 - Verschlüsselung von Backups und Schlüsselverwahrung.
+
+## Betriebsübergabe
+
+Für jede Komponente, die das Projekt neu in Betrieb nimmt: Wer betreut sie, wer spielt Updates ein, wer merkt einen Ausfall, wie wird sie gesichert und wiederhergestellt? Ein Satz „nicht Teil des Projekts, weil …“ mit Zuständigem genügt. Typisch vergessen: Datenbank oder Schlüssel einer neuen Zertifizierungsstelle, eines Passwortmanagers oder des Backup-Servers selbst.
 
 ## IT-Sicherheit
 
