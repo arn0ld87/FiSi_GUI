@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Der Fahrplan hakt „Gefundene Aufgaben erledigen“ erst ab, wenn die Datei geprüft ist und keine Aufgabe offen bleibt. Bisher galt der Schritt schon vor der ersten Prüfung als erledigt.
+
 ## [0.4.0] – 2026-12-22
 
 - „Fachgespräch üben“ hat eine Uhr zum Einblenden. Sie zählt nur Deine Antwortzeit und steht, solange die KI schreibt.

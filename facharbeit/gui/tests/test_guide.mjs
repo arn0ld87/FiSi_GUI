@@ -181,6 +181,18 @@ test("measuring the starting values comes after approval and is not asked for a 
   assert.equal(steps({ durchgefuehrt: true }).find(s => s.id === "ausgangswert").fertig, true);
 });
 
+test("the step for found tasks is done only after a check without open tasks", () => {
+  const phases = ["antrag", "doku", "pruefen"].map(key => ({ key, label: key }));
+  const guide = { fristen: {}, checklisten: { antrag: [], doku: [] } };
+  const taskSteps = laeufe => plan({ files: [], progress: { ...emptyProgress(), laeufe }, fakten: readAkte(""), guide, geaendert: {}, phases })
+    .map(p => p.steps.find(s => s.id.startsWith("aufgaben:")).fertig);
+  const run = befunde => ({ datei: "a.md", hash: "x", zeit: "2026-12-22T12:00:00Z", befunde });
+  const gap = { regel: "platzhalter.offen", befund: "[[OFFEN]] Ziel", abschnitt: "1 Ziel", gewicht: "strict", stelle: "", zeile: 3 };
+  assert.deepEqual(taskSteps({}), [false, false, false], "ohne Prüfung ist nichts erledigt");
+  assert.deepEqual(taskSteps({ antrag: run([]), doku: run([]) }), [true, true, true]);
+  assert.deepEqual(taskSteps({ antrag: run([gap]), doku: run([gap]) }), [false, false, false]);
+});
+
 test("missing customer and administrator documentation is one gap task in the documentation phase", () => {
   const found = ["Kundendokumentation", "Administratordokumentation"].map(name =>
     ({ regel: "teil.fehlt", abschnitt: "Ganzes Dokument", gewicht: "hinweis", befund: `Die ${name} ist in dieser Datei nicht enthalten.`, stelle: "" }));
