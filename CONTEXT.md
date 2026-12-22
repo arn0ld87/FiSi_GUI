@@ -2,7 +2,7 @@
 
 Begriffe, die in Oberfläche, Code, Issues und Dokumentation dasselbe bedeuten sollen. Nur ein Glossar, keine Beschreibung der Umsetzung.
 
-## KI-Zugang (Web und iPhone)
+## KI-Zugang (Web-Version)
 
 **Endpunkt**:
 Die Basis-URL, die der Nutzer für seinen KI-Zugang einträgt, zum Beispiel `https://mein-server.example/v1`.

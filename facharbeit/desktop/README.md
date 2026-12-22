@@ -32,7 +32,7 @@ Fehlt eins von beiden, oder ist `FISI_DESKTOP_WEB_ONLY=1` gesetzt, zeigt die App
 
 ## iPhone (kostenloser Apple-Account)
 
-Gleicher Kern wie Web und Desktop. Claude läuft dort über einen eigenen Endpunkt mit API-Key (OpenAI-kompatibel oder Anthropic), einzutragen unter „Deine Dateien“ (ADR 0004); eine Claude CLI gibt es auf iOS nicht. Nur für das eigene Gerät, keine Verteilung (#6).
+Gleicher Kern wie Web und Desktop, aber ohne KI (siehe nächster Abschnitt). Nur für das eigene Gerät, keine Verteilung (#6).
 
 Voraussetzungen: Xcode mit iOS-Plattform, `rustup` mit Ziel `aarch64-apple-ios` (bei Homebrew-Rust: `brew install rustup`, dann `rustup target add aarch64-apple-ios`), Apple-ID in Xcode → Settings → Accounts.
 
