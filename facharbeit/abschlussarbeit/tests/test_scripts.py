@@ -651,6 +651,40 @@ class RechnerZahlen(unittest.TestCase):
             self.assertIn(wort, p.stderr, spec)
             self.assertNotIn("Traceback", p.stderr, spec)
 
+    def test_kaufmaennisch_gerundet_und_zeilen_gehen_auf(self):
+        self.assertIn("| A | Betrag | 1,01 € |", wirt("kosten", "--posten", "A:1,005"))
+        aus = wirt("kosten", "--posten", "A:1,005", "B:1,005", "C:0,5h*0,01")
+        self.assertIn("| 0,5 h × 0,01 € | 0,01 € |", aus)
+        self.assertIn("**2,03 €**", aus, "die Summe zählt die angezeigten Beträge")
+        self.assertIn("= 0,13 € pro Jahr", wirt("strom", "--watt", "1000", "--stunden", "1", "--preis", "0,125"))
+        self.assertIn("| 1,01 € | 2,68 € | 9,05 € |", wirt("tco", "--jahre", "3", "--alt", "A:einmalig=1,005,jaehrlich=2,675"))
+        aus = wirt("amort", "--investition", "1,005", "--einsparung", "1,005")
+        self.assertIn("Investition: 1,01 €", aus)
+        self.assertNotIn("-0,00", aus)
+        aus = self.nwa_roh("Kriterium;Gewicht;A;B\nX;1;4,5;1\nY;99;1;1\n").stdout
+        self.assertIn("| X | 1 % | 4,5 / 0,05 |", aus)
+        self.assertIn("1.234.567.890.123,46 €", wirt("kosten", "--posten", "A:1234567890123,455"))
+
+    def test_negative_eingaben_werden_abgewiesen(self):
+        for args in (["amort", "--investition=-500", "--einsparung", "100"], ["amort", "--investition", "500", "--einsparung=-100"],
+                     ["amort", "--investition", "500", "--einsparung", "100", "--laufend=-5"],
+                     ["strom", "--watt=-100", "--preis", "0,3"], ["strom", "--watt", "100", "--preis=-0,3"],
+                     ["strom", "--watt", "100", "--preis", "0,3", "--stunden=-1"],
+                     ["tco", "--jahre=-3", "--alt", "A:einmalig=1"], ["tco", "--jahre", "0", "--alt", "A:einmalig=1"],
+                     ["tco", "--jahre", "3", "--alt", "A:einmalig=-1"], ["tco", "--jahre", "3", "--alt", "A:einmalig=1,jaehrlich=-2"],
+                     ["kosten", "--posten", "A:100", "Gutschrift:-20"]):
+            p = wirt_roh(*args)
+            self.assertEqual((p.returncode, p.stdout), (2, ""), args)
+            self.assertNotIn("Traceback", p.stderr, args)
+        self.assertIn("Betrag des Postens abziehen", p.stderr)
+        self.assertIn("Keine monetäre Amortisation", wirt("amort", "--investition", "0", "--einsparung", "0"))
+
+    def test_tco_dezimalkomma(self):
+        for spec in ("A:einmalig=100,jaehrlich=1200,50", "A: jaehrlich = 1200,50 , einmalig = 100,00", "A:einmalig=100,jährlich=1.200,50"):
+            self.assertIn("| A | 100,00 € | 1.200,50 € | 2.501,00 € |", wirt("tco", "--jahre", "2", "--alt", spec), spec)
+        for spec in ("A:einmalig=1,2,3", "A:einmalig=100,quatsch", "A:einmalig=1=2"):
+            self.assertEqual(wirt_roh("tco", "--jahre", "2", "--alt", spec).returncode, 2, spec)
+
     def nwa_roh(self, inhalt):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
