@@ -269,29 +269,12 @@ def ueberschrift_seiten(md, seiten):
     return fund
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("pdf")
-    ap.add_argument("--quelle", help="Markdown-Quelle für den Wortbestand und die Kapitelseiten")
-    ap.add_argument("--max-mb", type=float, help="Dateigröße, ab der ein Befund gemeldet wird")
-    ap.add_argument("--min-pages", help="Mindestumfang des Textteils (braucht --quelle)")
-    ap.add_argument("--max-pages", help="Höchstumfang des Textteils (braucht --quelle)")
-    ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden mit Gewicht strict")
-    ap.add_argument("--json", action="store_true")
-    a = ap.parse_args()
-    global ALS_JSON
-    ALS_JSON = a.json
+def nichts(grund):
+    sys.exit(nichts_geprueft(grund, ALS_JSON))
 
-    def nichts(grund):
-        sys.exit(nichts_geprueft(grund, a.json))
 
-    try:
-        a.min_pages = zahl_option(a.min_pages, "--min-pages", ganz=True)
-        a.max_pages = zahl_option(a.max_pages, "--max-pages", ganz=True)
-    except LoadError as e:
-        nichts(str(e))
-
-    pdf = Path(a.pdf)
+def messe(pdf, quelle):
+    """Messwerte aus der PDF (und der Quelle) lesen, ohne zu urteilen. Bricht mit Exit 2 ab, wenn nichts zu prüfen ist."""
     if not pdf.is_file():
         nichts(f"Datei nicht gefunden: {pdf}")
     for werkzeug in ("pdfinfo", "pdftotext", "pdffonts"):
@@ -305,91 +288,52 @@ def main():
         nichts(f"{pdf} ist keine lesbare PDF")
     if len(m.group(1)) > 9:
         nichts(f"{pdf}: pdfinfo meldet eine nicht plausible Seitenzahl")
-    if a.quelle and not Path(a.quelle).is_file():
-        nichts(f"Quelle nicht gefunden: {a.quelle}")
-    if a.quelle:
+    if quelle and not Path(quelle).is_file():
+        nichts(f"Quelle nicht gefunden: {quelle}")
+    if quelle:
         try:
-            pruefe_groesse(Path(a.quelle))
+            pruefe_groesse(Path(quelle))
         except LoadError as e:
             nichts(str(e))
 
-    befunde = []
-
-    def add(regel, text, gewicht="strict"):
-        befunde.append(Befund(regel, text, gewicht=gewicht))
-
-    def hinweis(regel, text):
-        add(regel, text, "hinweis")  # etwas war nicht prüfbar; ändert den Exit-Code nie
-
     seitenzahl = int(m.group(1))
-    mb = pdf.stat().st_size / 1_000_000
     groesse = re.search(r"^Page size:\s+([\d.]+) x ([\d.]+)", info.stdout, re.M)
     fmt = (float(groesse.group(1)), float(groesse.group(2))) if groesse else None
     ist_a4 = bool(fmt) and abs(fmt[0] - A4[0]) < 1.5 and abs(fmt[1] - A4[1]) < 1.5
-    if not ist_a4:
-        add("format.nicht_a4", f"Seitenformat ist nicht A4 hoch: {fmt}")
-    geprueft = min(seitenzahl, MAX_SEITEN)
-    seiteninfo = lauf("pdfinfo", "-f", "1", "-l", str(geprueft), pdfarg)
-    alle = seiteninfo.stdout
-    if seiteninfo.returncode != 0:
-        hinweis("format.seiten_nicht_pruefbar", "Seitenformat je Seite nicht lesbar (pdfinfo schlug fehl) – Abweichungen nicht geprüft.")
-    elif seitenzahl > MAX_SEITEN:
-        hinweis("format.seiten_gekuerzt", f"Die PDF hat {seitenzahl} Seiten; das Seitenformat wurde nur für die ersten {MAX_SEITEN} Seiten je Seite geprüft.")
-    abweichend = [z for z in re.findall(r"^Page\s+\d+ size:\s+([\d.]+ x [\d.]+)", alle, re.M)
+    seiteninfo = lauf("pdfinfo", "-f", "1", "-l", str(min(seitenzahl, MAX_SEITEN)), pdfarg)
+    abweichend = [z for z in re.findall(r"^Page\s+\d+ size:\s+([\d.]+ x [\d.]+)", seiteninfo.stdout, re.M)
                   if abs(float(z.split(" x ")[0]) - A4[0]) > 1.5 or abs(float(z.split(" x ")[1]) - A4[1]) > 1.5]
-    if ist_a4 and abweichend:
-        add("format.seiten_abweichend", f"{len(abweichend)} Seite(n) weichen von A4 hoch ab")
-    if a.max_mb is not None and mb > a.max_mb:
-        add("groesse.ueberschritten", f"Datei hat {mb:.2f} MB, Grenze {a.max_mb:g} MB")
 
     schriften = []
     fonts = lauf("pdffonts", pdfarg)
-    if fonts.returncode != 0:
-        hinweis("schrift.nicht_pruefbar", "Schriften nicht lesbar (pdffonts schlug fehl) – Einbettung nicht geprüft.")
     for z in fonts.stdout.splitlines()[2:]:
         m2 = re.match(r"^(.+?)\s+(Type 1C?|Type 3|TrueType|CID \S+(?: \S+)?|OpenType)?\s+\S.*?\s+(yes|no)\s+(yes|no)\s+(yes|no)\s+\d+\s+\d+\s*$", z)
         if m2:
             schriften.append({"name": re.sub(r"^[A-Z]{6}\+", "", m2.group(1).strip()), "eingebettet": m2.group(3) == "yes"})
-    fehlend = sorted({s["name"] for s in schriften if not s["eingebettet"]})
-    if fehlend:
-        add("schrift.nicht_eingebettet", "Nicht eingebettete Schriften: " + ", ".join(fehlend))
-    if not schriften and fonts.returncode == 0:
-        hinweis("schrift.keine", "Keine Schriften gefunden – die PDF enthält vermutlich nur Bilder (keine Textebene).")
 
     gelesen = lauf("pdftotext", "-layout", pdfarg, "-")
     if gelesen.returncode != 0:
         nichts(f"pdftotext konnte {pdf.name} nicht lesen: {gelesen.stderr.strip()[:300] or 'unbekannter Fehler'}")
     text = gelesen.stdout
     seiten = text.split("\f")[:seitenzahl]
-    for page, content in enumerate(seiten, 1):
-        for placeholder in placeholders(content):
-            marker = " ".join(placeholder.split())
-            befunde.append(Befund("platzhalter.offen", f"Offener Platzhalter: {marker}",
-                                  stelle=f"Seite {page}", gewicht="immer"))
+    platzhalter = [(page, " ".join(p.split())) for page, content in enumerate(seiten, 1) for p in placeholders(content)]
     teile = teile_aus_fusszeilen(seiten)
-    for i, t in enumerate(teile, 1):
-        if t["summe_laut_fuss"] != t["seiten"]:
-            add("zaehlung.fusszeile", f"Teil {i} (PDF-Seiten {t['ab']}–{t['bis']}): Fußzeile nennt {t['summe_laut_fuss']} Seiten, gezählt {t['seiten']}")
-    if not teile:
-        hinweis("zaehlung.keine_fusszeile", "Keine Fußzeile „Seite x von y“ gefunden – Teile und Seitenzählung nicht prüfbar.")
 
-    ergebnis = {"seiten": seitenzahl, "mb": round(mb, 2), "a4": ist_a4,
-                "schriften": sorted({s["name"] for s in schriften}), "teile": teile}
+    messung = {"pdf": pdf, "seitenzahl": seitenzahl, "mb": pdf.stat().st_size / 1_000_000, "fmt": fmt, "ist_a4": ist_a4,
+               "seiteninfo_ok": seiteninfo.returncode == 0, "abweichend": abweichend,
+               "schriften": schriften, "fonts_ok": fonts.returncode == 0,
+               "platzhalter": platzhalter, "teile": teile, "quelle": bool(quelle)}
 
-    if a.quelle:
-        md = Path(a.quelle).read_text(encoding="utf-8", errors="replace")
+    if quelle:
+        md = Path(quelle).read_text(encoding="utf-8", errors="replace")
         soll = quelle_woerter(einheit_abtrennen(md))
         roh = lauf("pdftotext", "-raw", pdfarg, "-")
         if roh.returncode != 0:
             nichts(f"pdftotext (-raw) konnte {pdf.name} nicht lesen: {roh.stderr.strip()[:300] or 'unbekannter Fehler'}")
-        fehlt = fehlende_woerter(soll, [text, roh.stdout])
-        ergebnis["woerter_quelle"] = sum(soll.values())
-        ergebnis["woerter_fehlen"] = dict(sorted(fehlt.items()))
-        if fehlt:
-            liste = ", ".join(f"{w} ({n}×)" if n > 1 else w for w, n in sorted(fehlt.items())[:25])
-            add("wortbestand.fehlt", f"{sum(fehlt.values())} Wort/Wörter der Quelle fehlen im PDF: {liste}")
+        messung["woerter_quelle"] = sum(soll.values())
+        messung["fehlt"] = fehlende_woerter(soll, [text, roh.stdout])
         kapitel = ueberschrift_seiten(md, seiten)
-        ergebnis["kapitel"] = kapitel
+        messung["kapitel"] = kapitel
         nummeriert = [k for k in kapitel if re.match(r"\d", k["titel"]) and k["seite"]]
         danach = [k for k in kapitel if nummeriert and k["seite"] and not re.match(r"\d", k["titel"])
                   and kapitel.index(k) > kapitel.index(nummeriert[-1])]
@@ -397,31 +341,140 @@ def main():
             # Der Textteil endet auf der Seite, auf der der erste unnummerierte Teil danach beginnt;
             # beginnt dieser auf einer neuen Seite, wird dennoch die Übergangsseite mitgezählt (vorsichtige Zählung).
             ende = danach[0]["seite"] if danach else (teile[0]["bis"] if teile else seitenzahl)
-            umfang = ende - nummeriert[0]["seite"] + 1
-            ergebnis["textteil"] = {"ab": nummeriert[0]["seite"], "bis": ende, "seiten": umfang}
-            if a.max_pages is not None and umfang > a.max_pages:
-                add("umfang.ueber", f"Textteil hat {umfang} Seiten, Höchstwert {a.max_pages}")
-            if a.min_pages is not None and umfang < a.min_pages:
-                add("umfang.unter", f"Textteil hat {umfang} Seiten, Mindestwert {a.min_pages}")
-        elif a.min_pages is not None or a.max_pages is not None:
-            hinweis("umfang.nicht_bestimmbar", "Textteil nicht bestimmbar: keine nummerierte Überschrift der Ebene 1 im PDF gefunden.")
-    elif a.min_pages is not None or a.max_pages is not None:
-        hinweis("umfang.quelle_fehlt", "--min-pages/--max-pages brauchen --quelle, um den Textteil abzugrenzen.")
+            messung["textteil"] = {"ab": nummeriert[0]["seite"], "bis": ende, "seiten": ende - nummeriert[0]["seite"] + 1}
+    return messung
 
-    kopf = [f"# PDF-Prüfung: {pdf.name}",
-            f"- Seiten gesamt: {seitenzahl} · Dateigröße: {mb:.2f} MB · Format: {'A4 hoch' if ist_a4 else fmt}",
+
+# Urteil: Jede Regel liest die Messwerte und die Optionen und liefert Befunde (Reihenfolge = Reihenfolge von REGELN).
+
+def _befund(regel, text, gewicht="strict"):
+    return Befund(regel, text, gewicht=gewicht)
+
+
+def _hinweis(regel, text):
+    return _befund(regel, text, "hinweis")  # etwas war nicht prüfbar; ändert den Exit-Code nie
+
+
+def regel_format(m, a):
+    if not m["ist_a4"]:
+        yield _befund("format.nicht_a4", f"Seitenformat ist nicht A4 hoch: {m['fmt']}")
+    if not m["seiteninfo_ok"]:
+        yield _hinweis("format.seiten_nicht_pruefbar", "Seitenformat je Seite nicht lesbar (pdfinfo schlug fehl) – Abweichungen nicht geprüft.")
+    elif m["seitenzahl"] > MAX_SEITEN:
+        yield _hinweis("format.seiten_gekuerzt", f"Die PDF hat {m['seitenzahl']} Seiten; das Seitenformat wurde nur für die ersten {MAX_SEITEN} Seiten je Seite geprüft.")
+    if m["ist_a4"] and m["abweichend"]:
+        yield _befund("format.seiten_abweichend", f"{len(m['abweichend'])} Seite(n) weichen von A4 hoch ab")
+
+
+def regel_groesse(m, a):
+    if a.max_mb is not None and m["mb"] > a.max_mb:
+        yield _befund("groesse.ueberschritten", f"Datei hat {m['mb']:.2f} MB, Grenze {a.max_mb:g} MB")
+
+
+def regel_schriften(m, a):
+    if not m["fonts_ok"]:
+        yield _hinweis("schrift.nicht_pruefbar", "Schriften nicht lesbar (pdffonts schlug fehl) – Einbettung nicht geprüft.")
+    fehlend = sorted({s["name"] for s in m["schriften"] if not s["eingebettet"]})
+    if fehlend:
+        yield _befund("schrift.nicht_eingebettet", "Nicht eingebettete Schriften: " + ", ".join(fehlend))
+    if not m["schriften"] and m["fonts_ok"]:
+        yield _hinweis("schrift.keine", "Keine Schriften gefunden – die PDF enthält vermutlich nur Bilder (keine Textebene).")
+
+
+def regel_platzhalter(m, a):
+    for page, marker in m["platzhalter"]:
+        yield Befund("platzhalter.offen", f"Offener Platzhalter: {marker}", stelle=f"Seite {page}", gewicht="immer")
+
+
+def regel_zaehlung(m, a):
+    for i, t in enumerate(m["teile"], 1):
+        if t["summe_laut_fuss"] != t["seiten"]:
+            yield _befund("zaehlung.fusszeile", f"Teil {i} (PDF-Seiten {t['ab']}–{t['bis']}): Fußzeile nennt {t['summe_laut_fuss']} Seiten, gezählt {t['seiten']}")
+    if not m["teile"]:
+        yield _hinweis("zaehlung.keine_fusszeile", "Keine Fußzeile „Seite x von y“ gefunden – Teile und Seitenzählung nicht prüfbar.")
+
+
+def regel_wortbestand(m, a):
+    fehlt = m.get("fehlt")
+    if fehlt:
+        liste = ", ".join(f"{w} ({n}×)" if n > 1 else w for w, n in sorted(fehlt.items())[:25])
+        yield _befund("wortbestand.fehlt", f"{sum(fehlt.values())} Wort/Wörter der Quelle fehlen im PDF: {liste}")
+
+
+def regel_umfang(m, a):
+    grenzen = a.min_pages is not None or a.max_pages is not None
+    t = m.get("textteil")
+    if not m["quelle"]:
+        if grenzen:
+            yield _hinweis("umfang.quelle_fehlt", "--min-pages/--max-pages brauchen --quelle, um den Textteil abzugrenzen.")
+    elif t:
+        if a.max_pages is not None and t["seiten"] > a.max_pages:
+            yield _befund("umfang.ueber", f"Textteil hat {t['seiten']} Seiten, Höchstwert {a.max_pages}")
+        if a.min_pages is not None and t["seiten"] < a.min_pages:
+            yield _befund("umfang.unter", f"Textteil hat {t['seiten']} Seiten, Mindestwert {a.min_pages}")
+    elif grenzen:
+        yield _hinweis("umfang.nicht_bestimmbar", "Textteil nicht bestimmbar: keine nummerierte Überschrift der Ebene 1 im PDF gefunden.")
+
+
+REGELN = [regel_format, regel_groesse, regel_schriften, regel_platzhalter, regel_zaehlung, regel_wortbestand, regel_umfang]
+
+
+def urteile(m, a):
+    return [b for regel in REGELN for b in regel(m, a)]
+
+
+def kennzahlen(m):
+    ergebnis = {"seiten": m["seitenzahl"], "mb": round(m["mb"], 2), "a4": m["ist_a4"],
+                "schriften": sorted({s["name"] for s in m["schriften"]}), "teile": m["teile"]}
+    if m["quelle"]:
+        ergebnis["woerter_quelle"] = m["woerter_quelle"]
+        ergebnis["woerter_fehlen"] = dict(sorted(m["fehlt"].items()))
+        ergebnis["kapitel"] = m["kapitel"]
+        if "textteil" in m:
+            ergebnis["textteil"] = m["textteil"]
+    return ergebnis
+
+
+def gib_aus(befunde, m, ergebnis, a):
+    """Kopfzeilen aufbauen und den Bericht ausgeben; liefert den Exit-Code."""
+    nicht_eingebettet = any(not s["eingebettet"] for s in m["schriften"])
+    kopf = [f"# PDF-Prüfung: {m['pdf'].name}",
+            f"- Seiten gesamt: {m['seitenzahl']} · Dateigröße: {m['mb']:.2f} MB · Format: {'A4 hoch' if m['ist_a4'] else m['fmt']}",
             f"- Schriften: {', '.join(ergebnis['schriften']) or 'keine'}"
-            + ("" if fehlend else " (alle eingebettet)" if schriften else "")]
+            + ("" if nicht_eingebettet else " (alle eingebettet)" if m["schriften"] else "")]
     kopf += [f"- Teil {i} mit eigener Zählung: PDF-Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten"
-             for i, t in enumerate(teile, 1)]
+             for i, t in enumerate(m["teile"], 1)]
     if "textteil" in ergebnis:
         t = ergebnis["textteil"]
         kopf.append(f"- Textteil (erste bis letzte nummerierte Hauptüberschrift): Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten")
     if a.quelle:
         kopf.append(f"- Wortbestand: {ergebnis['woerter_quelle']} Wörter in der Quelle, "
                     f"{sum(ergebnis['woerter_fehlen'].values())} fehlen im PDF")
-    sys.exit(melde(befunde, datei=str(pdf), als_json=a.json, strict=a.strict, gruende=GRUENDE, schluss=SCHLUSS,
-                   quelle={"format": "PDF", "konvertiert": False, "warnungen": []}, kennzahlen=ergebnis, kopf=kopf))
+    return melde(befunde, datei=str(m["pdf"]), als_json=a.json, strict=a.strict, gruende=GRUENDE, schluss=SCHLUSS,
+                 quelle={"format": "PDF", "konvertiert": False, "warnungen": []}, kennzahlen=ergebnis, kopf=kopf)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("pdf")
+    ap.add_argument("--quelle", help="Markdown-Quelle für den Wortbestand und die Kapitelseiten")
+    ap.add_argument("--max-mb", type=float, help="Dateigröße, ab der ein Befund gemeldet wird")
+    ap.add_argument("--min-pages", help="Mindestumfang des Textteils (braucht --quelle)")
+    ap.add_argument("--max-pages", help="Höchstumfang des Textteils (braucht --quelle)")
+    ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden mit Gewicht strict")
+    ap.add_argument("--json", action="store_true")
+    a = ap.parse_args()
+    global ALS_JSON
+    ALS_JSON = a.json
+
+    try:
+        a.min_pages = zahl_option(a.min_pages, "--min-pages", ganz=True)
+        a.max_pages = zahl_option(a.max_pages, "--max-pages", ganz=True)
+    except LoadError as e:
+        nichts(str(e))
+
+    messung = messe(Path(a.pdf), a.quelle)
+    sys.exit(gib_aus(urteile(messung, a), messung, kennzahlen(messung), a))
 
 
 if __name__ == "__main__":
