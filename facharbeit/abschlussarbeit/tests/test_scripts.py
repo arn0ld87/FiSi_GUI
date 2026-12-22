@@ -2026,6 +2026,26 @@ class TypstExport(unittest.TestCase):
         self.assertNotIn("1 1 Einleitung", gesamt)
 
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
+    def test_running_header_names_the_part_from_its_first_page(self):
+        """Every page of a part, including its first, carries that part's title in the header."""
+        with tempfile.TemporaryDirectory() as d:
+            md, pdf = Path(d) / "a.md", Path(d) / "a.pdf"
+            md.write_text('---\ntitle: "Testtitel"\nsubtitle: "Kurztitel"\n---\n\n# 1 Einleitung\n\nText.\n\n'
+                          "# Kundendokumentation\n\n" + "Wort " * 900 + "\n\n"
+                          "# Administratordokumentation\n\nText.\n", encoding="utf-8")
+            r = export(md, "pdf", pdf, DECKBLATT="0", TOC="0")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            pages = [[z.strip() for z in seitentext(pdf, n).splitlines() if z.strip()]
+                     for n in range(1, seiten(pdf) + 1)]
+        customer = len(pages) - 2
+        self.assertGreater(customer, 1, "the customer part must span several pages")
+        self.assertEqual([p[0] for p in pages],
+                         ["Kurztitel"] + ["Kundendokumentation"] * customer + ["Administratordokumentation"])
+        self.assertEqual([p[-1] for p in pages],
+                         ["Seite 1 von 1"] + [f"Seite {n} von {customer}" for n in range(1, customer + 1)]
+                         + ["Seite 1 von 1"])
+
+    @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_pdf_placeholders(self):
         source = Path(self.tmp.name) / "markers.typ"
         pdf = source.with_suffix(".pdf")

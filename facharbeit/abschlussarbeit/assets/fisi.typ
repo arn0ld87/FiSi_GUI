@@ -7,7 +7,6 @@
 
 #let fisi-linie = luma(140)          // LaTeX gray 0.55
 #let fisi-strich = 0.4pt + fisi-linie
-#let fisi-teil = state("fisi-teil", none)   // Titel des laufenden Teils mit eigener Seitenzählung
 
 // Inhalt oder Zeichenkette als reinen Text lesen (für Vergleiche mit Überschriften).
 #let fisi-text(x) = {
@@ -37,6 +36,14 @@
     letzte - vor.last() + 1
   }
   [Seite #counter(page).get().first() von #summe]
+}
+
+// Title of the part the current page belongs to, none in the main text. The header is
+// evaluated before the page body, so a state set by the heading would arrive one page late.
+#let fisi-teil() = {
+  let hier = here().page()
+  let vor = query(<fisi-teilbeginn>).filter(m => m.location().page() <= hier)
+  if vor.len() > 0 { vor.last().value } else { none }
 }
 
 // Eine PDF-Datei seitenweise in den Satzspiegel einbinden (Antrag, Nachweisblatt).
@@ -91,7 +98,7 @@
     header: context {
       set text(size: 9pt)
       set par(leading: 2pt, justify: false)
-      let teil = fisi-teil.get()
+      let teil = fisi-teil()
       grid(columns: (1fr, auto), column-gutter: 1em,
         if teil != none { teil } else { kopf-links }, name)
       v(-6pt)
@@ -124,8 +131,7 @@
     if fisi-text(it.body).trim() in eigene-zaehlung {
       pagebreak(weak: true)
       counter(page).update(1)
-      fisi-teil.update(it.body)
-      [#metadata("teil") <fisi-teilbeginn>]
+      [#metadata(it.body) <fisi-teilbeginn>]
     }
     it
   }
