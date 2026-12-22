@@ -4,11 +4,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
-- Word-Import (Web-Version): Eigene Formatvorlagen, die auf einer Überschrift beruhen oder eine Gliederungsebene haben, werden als Überschriften gelesen. Nicht übernommene Formeln und Textfelder nennt der Hinweis mit Anzahl; bisher verschwanden Formeln ohne Meldung (#145).
+- Rechner und KI-Anbindung: Ein Posten „Summe Lizenzen“ oder ein Kriterium „Nutzwert Alt“ verschwindet nicht mehr aus dem Diagramm. Zeichenfolgen wie `$$` und `$&` im Anliegen kommen unverändert beim KI-Dienst an (#147).
 
 - Bei schneller Auswahl im Verlauf bleibt der zuletzt gewählte Eintrag sichtbar. Lesefehler erscheinen als Fehlermeldung. Nach Import, Löschen oder Ordnerwechsel meldet die Oberfläche getrennt, falls sie Dateiliste oder Verlauf nicht neu laden konnte.
 
 - In der Web-Version übernehmen sechs KI-Prüfmodi Befunde zur ausgewählten Datei als Aufgaben in den Fahrplan. Du kannst zur Textstelle springen, Hinweise aufklappen und Aufgaben erledigen oder verwerfen. Die Projektsicherung enthält den Bearbeitungsstand. Unter „Deine Dateien“ kannst Du die KI ausschalten und den Zugang behalten. „Abgabe-PDF vorbereiten“ berät zum lokalen Export (#90).
+
+- Word-Import (Web-Version): Eigene Formatvorlagen, die auf einer Überschrift beruhen oder eine Gliederungsebene haben, werden als Überschriften gelesen. Nicht übernommene Formeln und Textfelder nennt der Hinweis mit Anzahl; bisher verschwanden Formeln ohne Meldung (#145).
 
 - Web-Version, KI-Anbindung: Jeder Lauf schickt nur noch den Teil des Skills mit, den der gewählte Modus braucht: `SKILL.md`, `references/integritaet.md`, das Profil, den Modus und die Referenzen, die er nennt. Der Systemtext sinkt je nach Modus von rund 160.000 auf 32.000 bis 87.000 Zeichen. Bei der Messages-API greift das Caching für den gemeinsamen Teil über alle Modi hinweg (#88, ADR 0006).
 - Web-Version, KI-Anbindung: Nennt ein Modus eine Vorlage aus `templates/`, geht sie jetzt mit. „Antrag schreiben“ und „Planen“ bekommen damit `templates/ihk-projektantrag.md`; bisher kündigte der Modus die Vorlage an, und das Modell sah sie nicht (#126).
