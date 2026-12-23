@@ -13,6 +13,7 @@ import time
 import unittest
 import unittest.mock
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -20,7 +21,8 @@ from pathlib import Path
 GUI = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GUI))
 
-from fisi_gui import modes, runner, server  # noqa: E402
+from fisi_gui import modes, runner, server, textfiles  # noqa: E402
+from fisi_gui.antrag_data import antrag_data  # noqa: E402
 
 SKILL = GUI.parent / "abschlussarbeit"
 EXAMPLES = SKILL / "examples"
@@ -787,6 +789,96 @@ class Http(unittest.TestCase):
             self.state.project_dir = before
         self.assertEqual(victim.read_text(encoding="utf-8"), "ORIGINAL")
         self.assertEqual([p.name for p in outside.iterdir()], ["wichtig.txt"])
+
+    # ---- editor, guided form, calculators
+    def save(self, path, text, version=None, project=None):
+        return self.req("/api/text", {"path": path, "text": text, "version": version,
+                                      "project": project or str(self.state.project_dir)})
+
+    def test_text_is_saved_only_over_the_version_that_was_opened(self):
+        f = self.project / "entwurf.md"
+        try:
+            code, made = self.save("entwurf.md", "eins\n")
+            self.assertEqual((code, made["file"]), (200, "entwurf.md"))
+            self.assertEqual(self.req("/api/text?path=entwurf.md")[1], {"text": "eins\n", "version": made["version"]})
+            code, second = self.save("entwurf.md", "zwei ä\n", made["version"])
+            self.assertEqual((code, f.read_text(encoding="utf-8")), (200, "zwei ä\n"))
+            # Claude or another editor writes meanwhile
+            f.write_text("von Claude\n", encoding="utf-8")
+            code, e = self.save("entwurf.md", "drei\n", second["version"])
+            self.assertEqual((code, e["code"]), (409, "changed"))
+            self.assertEqual(f.read_text(encoding="utf-8"), "von Claude\n")
+            self.assertEqual(self.save("entwurf.md", "neu\n")[1]["code"], "exists")
+            self.assertEqual(f.read_text(encoding="utf-8"), "von Claude\n")
+            self.assertEqual(self.save("entwurf.md", "drei\n", e["version"])[0], 200, "chosen by the learner")
+            f.unlink()
+            code, e = self.save("entwurf.md", "vier\n", second["version"])
+            self.assertEqual((code, e["code"], e["version"]), (409, "changed", None))
+            self.assertFalse(f.exists())
+        finally:
+            f.unlink(missing_ok=True)
+
+    def test_text_goes_only_into_the_project_the_page_shows(self):
+        code, e = self.save("neu.md", "x", project="/anderes/projekt")
+        self.assertEqual(code, 400)
+        self.assertIn("gewechselt", e["error"])
+        self.assertFalse((self.project / "neu.md").exists())
+        self.assertEqual(self.req("/api/text", {"path": "neu.md", "text": "x"})[0], 400)
+        self.assertEqual(self.req("/api/text", {"path": "neu.md", "text": "x"}, token="falsch")[0], 403)
+
+    def test_text_refuses_other_places_and_formats(self):
+        outside = Path(self.tmp.name) / "geheim.md"
+        outside.write_text("ORIGINAL", encoding="utf-8")
+        link, hidden = self.project / "link.md", self.project / "sichtbar.md"
+        link.symlink_to(outside)
+        hidden.symlink_to(self.project / ".versteckt" / "a.md")
+        try:
+            for path in ("../geheim.md", str(outside), "link.md", "sichtbar.md", ".fisi-verlauf/verlauf.md", ".env.md",
+                         "a.py", "ohne-endung", "", "fehlt/neu.md"):
+                with self.subTest(path=path):
+                    self.assertEqual(self.save(path, "ÜBERSCHRIEBEN")[0], 400)
+                    self.assertEqual(self.req("/api/text?path=" + urllib.parse.quote(path))[0], 400)
+            self.assertEqual(outside.read_text(encoding="utf-8"), "ORIGINAL")
+            self.assertEqual(self.save("gross.md", "x" * (textfiles.EDIT_MAX + 1))[0], 400)
+            self.assertFalse((self.project / "gross.md").exists())
+        finally:
+            link.unlink()
+            hidden.unlink()
+
+    def test_text_that_could_not_be_written_back_is_not_opened(self):
+        f = self.project / "alt.md"
+        try:
+            f.write_bytes("Prüfung".encode("cp1252"))
+            code, e = self.req("/api/text?path=alt.md")
+            self.assertEqual(code, 400)
+            self.assertIn("UTF-8", e["error"])
+            f.write_bytes(b"eins\r\nzwei\r\n")
+            _, got = self.req("/api/text?path=alt.md")
+            self.assertEqual(got["text"], "eins\nzwei\n")
+            code, saved = self.save("alt.md", "eins\ndrei\n", got["version"])
+            self.assertEqual((code, f.read_bytes()), (200, b"eins\r\ndrei\r\n"), "Windows line endings stay")
+            self.assertEqual(self.req("/api/text?path=alt.md")[1]["version"], saved["version"])
+        finally:
+            f.unlink(missing_ok=True)
+
+    def test_drafts_and_calculators_leave_no_trace(self):
+        before, files = self.req("/api/history")[1], self.req("/api/files")[1]
+        code, r = self.req("/api/draft", {"action": "check_antrag", "text": "# Antrag\n", "params": {"beruf": "", "kammer": ""}})
+        self.assertEqual(code, 200)
+        self.assertIn("befunde", r["report"])
+        code, r = self.req("/api/draft", {"action": "wirtschaftlichkeit",
+                                          "params": {"sub": "amort", "investition": "1000", "einsparung": "100"}})
+        self.assertEqual((code, r["exit_code"]), (200, 0), r)
+        self.assertEqual(self.req("/api/draft", {"action": "export", "text": "x", "params": {}})[0], 400)
+        self.assertEqual(self.req("/api/draft", {"action": "check_doc", "params": {"file": "doku.md"}})[0], 400,
+                         "a draft never reads a project file")
+        self.assertEqual(self.req("/api/history")[1], before)
+        self.assertEqual(self.req("/api/files")[1], files)
+
+    def test_form_fields_come_from_the_skill(self):
+        code, data = self.req("/api/antrag")
+        self.assertEqual(code, 200)
+        self.assertEqual(data, antrag_data(SKILL))
 
     def test_token_required(self):
         self.assertEqual(self.req("/api/state", token="falsch")[0], 403)

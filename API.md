@@ -18,6 +18,8 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/state` | – | Zustand: Projektordner, Skill-Version, Modi, Profile, gefundene Werkzeuge |
 | `/api/files` | – | `{"files": [<relativer Pfad>, …]}` (max. 500, Dokumentendateien) |
 | `/api/file` | `path` | Dateivorschau (Text, max. 1 MB) |
+| `/api/text` | `path` | `{"text", "version"}`: ganzer Text zum Bearbeiten (`.md`, `.txt`, `.csv`, höchstens 800 KB, nur UTF-8) |
+| `/api/antrag` | – | Felder des geführten Antrags (wie `antrag.json` der Web-Version) |
 | `/api/library` | – | Vorlagen, Beispiele, Referenzen des Skills |
 | `/api/library/doc` | `kind`, `name` | Inhalt eines Bibliotheksdokuments |
 | `/api/guide` | – | Checklisten und Fristen des Skills für den Fahrplan (wie `guide.json` der Web-Version) |
@@ -38,6 +40,8 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/template/copy` | `{"name", "target"}` | `{"file": "<Pfad>"}`; vorhandene Dateien werden nie überschrieben |
 | `/api/progress` | `{"progress": {…}}` | `{"ok": true}`; speichert den Fahrplan-Fortschritt im Projektordner |
 | `/api/akte` | `{"text": "<Markdown>"}` | `{"file": "projektakte.md"}`; die einzige Datei, die der Fahrplan schreibt (max. 200 000 Zeichen) |
+| `/api/text` | `{"path", "text", "version": "<Version>"\|null, "project"}` | `{"file", "version"}`; `version: null` legt eine neue Datei an. Hat die Datei inzwischen eine andere Version: `409` mit `{"error", "code": "exists"\|"changed", "version"}`, nichts wird geschrieben. Ein anderes Projekt → `400` |
+| `/api/draft` | `{"action", "params", "text"?}` | Ergebnis von `check_antrag`, `check_doc` oder `wirtschaftlichkeit` für ungespeicherten Text, ohne Verlaufseintrag |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
 | `/api/claude` | `{"mode", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "rolle"?, "ausschuss"?, "folien"?}` | `{"job": "<id>"}` |
 | `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
@@ -90,11 +94,12 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 |---|---|
 | `state`, `listFiles`, `readFile`, `library`, `libraryDoc`, `copyTemplate`, `runScript`, `history`, `historyEntry`, `clearHistory` | immer |
 | `setProject` | nur bei `can.projectFolder` (Projekt ist ein Ordner auf der Platte) |
-| `addFile`, `fileText`, `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
+| `addFile`, `fileText` | in beiden; `addFile` schreibt in `http` nur die Projektakte |
+| `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
 | `prompt`, `startRun`, `runStatus`, `cancelRun` | nur bei `can.ai` |
 | `guide`, `progress`, `saveProgress` | nur bei `can.guide` (Führung; `http` und `browser`) |
 | `exportProject`, `importProject` | nur bei `can.guide`, bisher nur in `browser` umgesetzt (Projekt-Sicherung) |
-| `calculate`, `checkText`, `saveFile`, `antragFields` | nur bei `can.write` (Rechner, Editor und geführter Antrag; nur `browser` setzt es) |
+| `calculate`, `checkText`, `openText`, `saveFile`, `antragFields` | nur bei `can.write` (Rechner, Editor und geführter Antrag; `http` und `browser`) |
 
 Welche Betriebsart was kann, fasst die Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten) zusammen.
 
@@ -103,9 +108,9 @@ Welche Betriebsart was kann, fasst die Tabelle [Betriebsarten](ARCHITECTURE.md#b
 - `guide` liefert Checklisten und Leipziger Fristen, beim Bauen aus `references/checklisten.md`, `references/ihk-anforderungen.md` und `research/quellen.md` gelesen (`fisi_gui/guide_data.py`). Ändert sich deren Form, bricht der Bau ab.
 - Der Fortschritt (`progress`) enthält keine Fakten. Fakten schreibt die Führung als Zeilen in `projektakte.md` (Status `ANGABE`, `BELEGT` setzt nur der Prüfling). Wiedererkannt wird ein Befund über Regel, Stelle und Text ohne Zahlen, nie über die Zeile. Format der Projektdatei: `{"format": "fisi-projekt", "version": 1, "dateien", "fortschritt", "verlauf"}`; ein Import ersetzt alles oder nichts.
 - `calculate(params, csv?)` rechnet `wirtschaftlichkeit` wie `runScript`, legt aber keinen Verlaufseintrag an (Rechner mit Reglern). Bei `csv` wird daraus die Datei der Nutzwertanalyse. Diagramme lesen ihre Zahlen aus der Markdown-Tabelle des Skripts, es gibt keine zweite Rechenlogik in JavaScript.
-- `antragFields()` liefert die Felder des geführten Antrags (`skill/antrag.json`, beim Bauen aus Vorlage, Leipziger Prüfkatalog und fiktivem Beispiel 4 erzeugt): Kopf, je Feld Nummer, Titel, Erwartung, Beanstandungen, Beispiel; Feld 5 mit den Phasen des Zeitplans.
+- `antragFields()` liefert die Felder des geführten Antrags (`skill/antrag.json` oder `/api/antrag`, aus Vorlage, Leipziger Prüfkatalog und fiktivem Beispiel 4 erzeugt): Kopf, je Feld Nummer, Titel, Erwartung, Beanstandungen, Beispiel; Feld 5 mit den Phasen des Zeitplans.
 - `checkText(action, text)` prüft ungespeicherten Text mit `check_antrag` oder `check_doc`, ohne Verlaufseintrag (Editor, nach einer Pause im Tippen).
-- `saveFile(path, text)` legt eine Textdatei an oder ersetzt sie.
+- `openText(path)` liest eine Datei, die danach gespeichert werden soll. `saveFile(path, text, replace, version)` legt eine Textdatei an oder ersetzt sie. In `http` ersetzt es nur die Version, die `openText` geliefert hat; sonst kommt `FileChangedError` mit der jetzigen Version. Erst wenn der Nutzer entscheidet, geht diese Version als vierter Parameter mit.
 - Fehler kommen als `Error` mit deutscher Meldung. `FileExistsError` heißt: Die Datei gibt es schon, erst nachfragen.
 
 ### KI

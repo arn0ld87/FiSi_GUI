@@ -1,7 +1,8 @@
 // Guided application form: field by field, with what the IHK expects, typical objections of the
 // examiners and a fictitious example. The learner writes; nothing is filled in for them.
-import { FileExistsError } from "../backend/backend.js";
+import { FileChangedError, FileExistsError } from "../backend/backend.js";
 import { freeName } from "../calc/view.js";
+import { conflictNotice, createSaver } from "../editor/view.js";
 import { AKTE, readAkte } from "../guide/akte.js";
 import { plain, STUFE_LAIE } from "../guide/plan.js";
 import { practiceApplies, profileFor } from "../guide/profil.js";
@@ -16,6 +17,7 @@ const OWN_COPY = /^projektantrag-gefuehrt-(\d+)\.md$/;
 export function createAntrag(ui) {
   const { backend, state, refreshFiles, mount } = ui;
   let data = null;
+  let saver = null;   // of the open form; its text is written before anything else is shown
 
   async function load() {
     data ||= await backend.antragFields();
@@ -24,7 +26,7 @@ export function createAntrag(ui) {
     let values = blank(data);
     let blocked = null;   // a file the form cannot rewrite without losing text: it stays untouched
     const read = async p => {
-      const text = await backend.fileText(p);
+      const text = await backend.openText(p);
       return { parsed: parse(data, text), ok: isLossless(data, text) };
     };
     if (files.includes(PATH)) {
@@ -86,6 +88,8 @@ export function createAntrag(ui) {
   }
 
   async function viewAntrag(isOpen) {
+    if (saver && !(await saver.flush())) return undefined;   // the form stays, with its message
+    saver = null;
     const loaded = await load();
     if (!isOpen()) return undefined;
     if (loaded.blocked) return viewBlocked(loaded, isOpen);
@@ -95,7 +99,7 @@ export function createAntrag(ui) {
     const status = h("p", { class: "field-hint", role: "status", text: "" });
     let by = {};
     let checkTotal = null, refreshSum = () => {};
-    let saveTimer = 0, checkTimer = 0, seq = 0;
+    let checkTimer = 0, seq = 0;
 
     const doc = () => compose(data, values);
     const counts = () => list.querySelectorAll(".row").forEach(r => {
@@ -104,10 +108,21 @@ export function createAntrag(ui) {
       if (meta) meta.textContent = n ? `${n}` : "";
     });
 
-    async function save() {
-      try { await backend.saveFile(path, doc().text); await refreshFiles(); }
-      catch (e) { toast(`Nicht gespeichert: ${e.message}`); }
-    }
+    const conflict = h("div", { class: "conflict" });
+    let over;   // the version the learner chose to replace; undefined: the one that was opened
+    const own = saver = createSaver({
+      path, delay: 600,
+      read: () => doc().text,
+      write: async (p, text) => { await backend.saveFile(p, text, true, over); over = undefined; },
+      onState: (s, e) => {
+        if (s === "saved") { conflict.replaceChildren(); refreshFiles(); }
+        if (e instanceof FileChangedError) conflict.replaceChildren(conflictNotice(e, {
+          keep: version => { over = version; own.flush(); },
+          reload: () => { own.discard(); viewAntrag(isOpen).catch(err => toast(err.message)); },
+        }));
+        else if (s === "failed") toast(`Nicht gespeichert: ${e.message}`);
+      },
+    });
     async function check() {
       const mine = ++seq;
       const { text, lines } = doc();
@@ -125,8 +140,8 @@ export function createAntrag(ui) {
       } catch (e) { if (mine === seq) status.textContent = e.message; }
     }
     const changed = () => {
-      clearTimeout(saveTimer); clearTimeout(checkTimer);
-      saveTimer = setTimeout(save, 600);
+      own.touch();
+      clearTimeout(checkTimer);
       checkTimer = setTimeout(check, PAUSE_MS);
     };
 
@@ -206,7 +221,7 @@ export function createAntrag(ui) {
       current = f;
       state.selected.antrag = f.nr;
       list.querySelectorAll(".row").forEach(b => { const on = b.dataset.id === `a:${f.nr}`; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-      const parts = [h("p", { class: "lede", text: `${f.nr}. ${f.titel}` })];
+      const parts = [conflict, h("p", { class: "lede", text: `${f.nr}. ${f.titel}` })];
       if (f.gruppe) {
         parts.push(h("p", { class: "field-hint", text: "Dieser Abschnitt besteht aus den Unterpunkten darunter in der Liste." }));
       } else {
@@ -249,5 +264,10 @@ export function createAntrag(ui) {
     view: "antrag-form", label: "Antrag geführt", icon: "list", place: "material", available: Boolean(backend.can.write),
     sub: "Projektantrag Feld für Feld, mit Erwartung der IHK und Live-Summe",
     show: viewAntrag,
+    leave: async () => {   // a save still waiting must not land in the next project
+      if (saver && !(await saver.flush())) return false;
+      saver = null;
+      return true;
+    },
   };
 }

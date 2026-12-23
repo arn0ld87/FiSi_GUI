@@ -72,15 +72,17 @@
  * @property {(action: string, params: Object, onstatus?: (text: string) => void) => Promise<ScriptResult>} runScript
  * @property {(params: Object, csv?: string) => Promise<ScriptResult>} [calculate]  wirtschaftlichkeit without a history entry
  * @property {(action: string, text: string, profile?: {beruf?: string, kammer?: string}) => Promise<ScriptResult>} [checkText]  check_antrag/check_doc on unsaved text, no history entry; profile: keys from guide/profil.js
- * @property {(path: string, text: string, replace?: boolean) => Promise<string>} [saveFile]  creates or replaces a text file; returns its path. replace=false: FileExistsError if the name is taken
+ * @property {(path: string, text: string, replace?: boolean, version?: string|null) => Promise<string>} [saveFile]  creates or replaces a text file; returns its path. replace=false: FileExistsError if the name is taken.
+ *           Local version: FileChangedError if the file is not the one openText() returned; a fourth argument, the version of that error, replaces it anyway
+ * @property {(path: string) => Promise<string>} [openText]                    only with can.write; whole text of a file that is going to be saved again
  * @property {(id: string|null, answer: Object, text: string) => Promise<void>} [saveAkteAnswer]  confirmed transfer from an AI answer
- * @property {() => Promise<Object>} [antragFields]  fields of the guided application form (antrag.json); only with can.write
+ * @property {() => Promise<Object>} [antragFields]  fields of the guided application form; only with can.write
  * @property {() => Promise<Object[]>} history
  * @property {(id: string) => Promise<Object>} historyEntry
  * @property {() => Promise<void>} clearHistory
  * @property {(path: string) => Promise<Object>} [setProject]                  only with can.projectFolder
  * @property {(file: File|{name: string, text: string}, replace?: boolean, onstatus?: Function) => Promise<{path: string, notes: string[]}>} [addFile]  only without
- * @property {(path: string) => Promise<string>} [fileText]                    only without can.projectFolder
+ * @property {(path: string) => Promise<string>} [fileText]                    text for reading
  * @property {(path: string) => Promise<void>} [removeFile]                    only without can.projectFolder
  * @property {() => Promise<void>} [clearProject]                              only without can.projectFolder
  * @property {() => Promise<Object>} [guide]                                   only with can.guide; checklists and deadlines of the skill
@@ -109,6 +111,10 @@ export async function loadBackend() {
 
 /** Error the UI can react to: the file is already there. */
 export class FileExistsError extends Error {}
+/** Someone else changed the file since it was opened. Nothing was saved; `version` is what is there now (null: deleted). */
+export class FileChangedError extends Error {
+  constructor(message, version) { super(message); this.version = version; }
+}
 /** An imported project holds history entries that cannot be taken over; `count` of them. Thrown before anything is replaced. */
 export class SkippedEntriesError extends Error {
   constructor(count) {

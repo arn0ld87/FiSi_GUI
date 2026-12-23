@@ -11,6 +11,8 @@
 - Server lauscht nur auf `127.0.0.1`; fremde `Host`-Header werden abgewiesen (Schutz vor DNS-Rebinding).
 - Zufallstoken je Start, übergeben im URL-Fragment (landet nicht in Logs), Vergleich in konstanter Zeit.
 - Die Datei-API der Oberfläche ist auf den gewählten Projektordner beschränkt. Der Projektordner darf nicht im Skill-Ordner liegen.
+- Schreiben darf die Oberfläche dort nur Dateien mit der Endung `.md`, `.txt` oder `.csv`, nie in versteckte Dateien oder Ordner und nie über Verknüpfungen aus dem Ordner hinaus. Jeder Speichervorgang nennt Projekt und Version der geöffneten Datei; passt eines nicht mehr, wird nichts geschrieben.
+- Ungespeicherter Text wird für die Prüfung beim Tippen in einen temporären Ordner geschrieben und danach gelöscht.
 - Skripte laufen ohne Shell mit Argumentliste und Zeitlimit (300 s).
 - Die Oberfläche startet Claude Code standardmäßig im Lese-Modus. Bearbeitung wird erst mit „Dateien ändern“ freigegeben. Ein Claude-Lauf ist nicht automatisch offline: Für die Modellverarbeitung gilt der in Claude Code genutzte Anbieter.
 - Claude Code darf in einem Lauf nur die vier Prüf- und Rechenskripte und `export.sh` starten. Unterlagen aus fremder Hand können trotzdem Anweisungen enthalten: solche Dateien nur mit „Nur lesen“ prüfen.

@@ -13,7 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import modes, runner
+from . import modes, runner, textfiles
+from .antrag_data import antrag_data
 from .guide_data import guide_data
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -21,7 +22,7 @@ CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; c
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
                  ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 MAX_BODY = 1_000_000
-AKTE = "projektakte.md"           # the only file the guide writes (static/guide/akte.js)
+AKTE = "projektakte.md"           # the file the guide writes (static/guide/akte.js)
 PROGRESS_FILE = "fortschritt.json"
 
 
@@ -67,6 +68,15 @@ class AppState:
             path.parent.mkdir(parents=True, exist_ok=True)
             runner.write_atomic(path, json.dumps(progress, ensure_ascii=False))
         return True
+
+    def save_text(self, path, text, version, project) -> dict:
+        """Saves a file of the editor, the form or a calculator for the project the page was showing."""
+        if not isinstance(path, str) or not isinstance(text, str) or not isinstance(version, (str, type(None))):
+            raise runner.UserError("Datei oder Text fehlt.")
+        with self.lock:
+            if project != str(self.project_dir):
+                raise runner.UserError("Der Projektordner wurde inzwischen gewechselt. Lade die Seite neu.")
+            return textfiles.save_text(self.project_dir, path, text, version)
 
     def info(self) -> dict:
         return {
@@ -162,6 +172,10 @@ def make_handler(state: AppState):
                     return self._json(200, {"files": runner.list_files(state.project_dir)})
                 if url.path == "/api/file":
                     return self._json(200, runner.read_project_file(state.project_dir, query.get("path", "")))
+                if url.path == "/api/text":
+                    return self._json(200, textfiles.open_text(state.project_dir, query.get("path", "")))
+                if url.path == "/api/antrag":
+                    return self._json(200, antrag_data(state.skill_dir))
                 if url.path == "/api/library":
                     return self._json(200, runner.list_library(state.skill_dir))
                 if url.path == "/api/library/doc":
@@ -217,13 +231,18 @@ def make_handler(state: AppState):
                     saved = state.write_progress(body.get("progress"), body.get("project"))
                     return self._json(200, {"ok": saved, "stale": not saved})
                 if path == "/api/akte":
-                    # The guide writes exactly one file: the project record. Nothing else is writable.
+                    # The guide writes exactly one file: the project record.
                     text = body.get("text")
                     if not isinstance(text, str) or len(text) > 200_000:
                         raise runner.UserError("Projektakte fehlt oder ist zu groß.")
                     # resolve_in: a projektakte.md that links out of the project is refused, as on reading
                     runner.write_atomic(runner.resolve_in(state.project_dir, AKTE), text)
                     return self._json(200, {"file": AKTE})
+                if path == "/api/text":
+                    return self._json(200, state.save_text(body.get("path"), body.get("text"), body.get("version"),
+                                                           body.get("project")))
+                if path == "/api/draft":
+                    return self._draft(body)
                 if path == "/api/history/clear":
                     state.history.clear()
                     return self._json(200, {"ok": True})
@@ -235,6 +254,8 @@ def make_handler(state: AppState):
                         return self._json(404, {"error": "Lauf nicht gefunden"})
                     job.cancel()
                     return self._json(200, {"ok": True})
+            except textfiles.Conflict as exc:
+                return self._json(409, {"error": str(exc), "code": exc.code, "version": exc.version})
             except runner.UserError as exc:
                 return self._json(400, {"error": str(exc)})
             except (ValueError, KeyError, FileNotFoundError) as exc:
@@ -294,6 +315,12 @@ def make_handler(state: AppState):
             entry = history.add(runner.history_entry(res, params))
             data["history_id"] = entry["id"]
             return self._json(200, data)
+
+        def _draft(self, body: dict):
+            params, text = body.get("params") or {}, body.get("text")
+            if not isinstance(params, dict) or not isinstance(text, (str, type(None))):
+                raise runner.UserError("Parameter fehlen.")
+            return self._json(200, textfiles.run_draft(state.skill_dir, str(body.get("action")), params, text))
 
         def _claude(self, body: dict):
             binary = runner.claude_bin()

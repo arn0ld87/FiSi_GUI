@@ -1,4 +1,4 @@
-// Calculators of the web version: sliders and tables, results always from wirtschaftlichkeit.py.
+// Calculators: sliders and tables, results always from wirtschaftlichkeit.py.
 // The numbers in the chart are read back from the script's own Markdown table, so there is one
 // source of truth for every figure the learner copies into the documentation.
 
