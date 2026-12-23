@@ -71,6 +71,11 @@ export function normalEndpoint(raw, format = "openai") {
 export const where = s => new URL(s.endpoint).host;
 const isAnthropicHost = s => new URL(s.endpoint).host === "api.anthropic.com";
 
+// An endpoint may repeat the key in an error or an answer. What it sends is shown, stored and exported, so the key is
+// taken out first. Local servers accept any short word as key; that is no secret and may be part of normal text.
+const KEY_MIN = 8;
+const withoutKey = (text, s) => (s.key.length < KEY_MIN ? text : text.replaceAll(s.key, "[API-Key]"));
+
 const incomplete = () => new Error("Die Antwort ist unvollständig. Prüfe Verbindung, Endpunkt und Schnittstelle und versuche es erneut.");
 
 /** One SSE stream: hands every `data:` payload to `onevent`; stops at [DONE]. */
@@ -169,8 +174,9 @@ async function failure(res, provider, s) {
   let code = "";
   try { const j = await res.json(); detail = j?.error?.message || j?.message || j?.detail || ""; code = String(j?.error?.code ?? ""); } catch { /* no JSON */ }
   if (typeof detail !== "string") detail = JSON.stringify(detail);
+  detail = withoutKey(detail, s);   // before it is cut below: a cut key would no longer be found
   // OpenAI answers an unknown model with 404 and a JSON error about the model: name the model, not the address.
-  const modelMissing = res.status === 404 && s?.model && (/model/i.test(code) || /\bmodel\b/i.test(detail));
+  const modelMissing = res.status === 404 && s.model && (/model/i.test(code) || /\bmodel\b/i.test(detail));
   const hint = modelMissing ? `Das Modell „${s.model}“ gibt es bei diesem Anbieter nicht oder Dein Key darf es nicht nutzen. Prüfe den Modellnamen.`
     : res.status === 401 || res.status === 403 ? "Endpunkt oder API-Key stimmen nicht."
     : res.status === 404 ? `Unter diesem Endpunkt gibt es keine ${provider.label}. Prüfe Adresse und Schnittstelle.`
@@ -194,7 +200,7 @@ export async function testSettings(s) {
   if (!res.ok) throw await failure(res, P, s);
   const j = await res.json().catch(() => null);
   if (j?.error || !P.hasAnswer(j)) throw new Error(`Der Endpunkt liefert keine gültige Antwort der ${P.label}. Prüfe Adresse und Schnittstelle.`);
-  return { model: hasText(j.model) ? j.model : s.model };
+  return { model: hasText(j.model) ? withoutKey(j.model, s) : s.model };
 }
 
 /**
@@ -330,7 +336,7 @@ export function createApiRuns({ material, fileText, history }) {
       if (!res.ok) throw await failure(res, P, s);
       const stop = await P.read(res, (i, t, final) => {
         if (typeof t !== "string") throw incomplete();
-        texts[i] = (texts[i] || "") + t;
+        texts[i] = withoutKey((texts[i] || "") + t, s);
         const now = Date.now();
         if (final || now - last > FLUSH_MS) { last = now; if (texts[i]) push(i, final); }
       }, model => {
@@ -341,7 +347,7 @@ export function createApiRuns({ material, fileText, history }) {
       else if (stop === "length") job.events.push({ kind: "log", text: "Die Antwort wurde an der Längengrenze abgeschnitten. Frag nach dem Rest." });
     } catch (e) {
       failed = true;
-      job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: e.message });
+      job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: withoutKey(e.message, s) });
     }
     const answer = !failed && texts.filter(Boolean).join("\n\n");
     if (answer && info.review) {
