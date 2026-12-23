@@ -93,25 +93,77 @@ def check_mmdc(skill_dir: Path) -> dict:
     with tempfile.TemporaryDirectory(prefix="fisi-mmdc-") as tmp:
         env = {**os.environ, "MMDC": os.environ.get("MMDC") or shutil.which("mmdc") or "", "MERMAID_DIR": tmp,
                "MERMAID_FORMAT": "svg"}
-        proc = subprocess.Popen(["pandoc", "--from=markdown", "--to=native",
-                                 f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"],
-                                cwd=tmp, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace",
-                                start_new_session=True)
         try:
-            _, stderr = proc.communicate("```mermaid\nflowchart LR\n  A --> B\n```\n", timeout=MMDC_TIMEOUT)
+            proc = run_group(["pandoc", "--from=markdown", "--to=native",
+                              f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"], MMDC_TIMEOUT,
+                             text="```mermaid\nflowchart LR\n  A --> B\n```\n", cwd=tmp, env=env, encoding="utf-8")
         except subprocess.TimeoutExpired:
-            # The whole group: pandoc alone would leave mmdc behind. SIGTERM first, on which mmdc closes its browser.
-            signal_group(proc, "SIGTERM")
-            try:
-                proc.communicate(timeout=KILL_GRACE)
-            except subprocess.TimeoutExpired:
-                signal_group(proc, "SIGKILL")
-                proc.wait()   # not communicate(): a detached browser could hold the pipes open
             return {"ok": False, "reason": f"mermaid-cli antwortet nicht (Abbruch nach {MMDC_TIMEOUT} s)."}
-    if proc.returncode == 0 and "ließ sich nicht rendern" not in stderr:
+    if proc.returncode == 0 and "ließ sich nicht rendern" not in proc.stderr:
         return {"ok": True, "reason": ""}
-    return {"ok": False, "reason": diagram_reason(stderr) or stderr.strip()[:500]}
+    return {"ok": False, "reason": diagram_reason(proc.stderr) or proc.stderr.strip()[:500]}
+
+
+# --------------------------------------------------------------------------- processes
+
+_running: set[subprocess.Popen] = set()   # started by run_group and not finished yet
+_running_lock = threading.Lock()
+
+
+def run_group(cmd: list[str], timeout: float, text: str | None = None, **options) -> subprocess.CompletedProcess:
+    """subprocess.run() with captured text output, but a timeout ends everything the command has started.
+
+    subprocess.run() kills only the command itself: export.sh would leave pandoc, typst or mermaid-cli behind.
+    """
+    proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL if text is None else subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True, **options)
+    with _running_lock:
+        _running.add(proc)
+    try:
+        stdout, stderr = proc.communicate(text, timeout=timeout)
+    except BaseException:
+        stop_group(proc)
+        proc.wait()   # not communicate(): a detached browser could hold the pipes open
+        raise
+    finally:
+        with _running_lock:
+            _running.discard(proc)
+    return subprocess.CompletedProcess(cmd, proc.returncode, stdout, stderr)
+
+
+def stop_running() -> None:
+    """End what run_group has started. Its own process group keeps it from ending with the server or on Ctrl+C."""
+    with _running_lock:
+        procs = list(_running)
+    threads = [threading.Thread(target=stop_group, args=(proc,)) for proc in procs]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+
+def stop_group(proc: subprocess.Popen) -> None:
+    """Ask the whole process group to stop, then insist.
+
+    Waits for the group, not only for its first process: mermaid-cli closes its browser on SIGTERM,
+    and that takes longer than pandoc needs to end.
+    """
+    signal_group(proc, "SIGTERM")
+    end = time.monotonic() + KILL_GRACE
+    while _group_alive(proc) and time.monotonic() < end:
+        time.sleep(0.05)
+    signal_group(proc, "SIGKILL")
+
+
+def _group_alive(proc: subprocess.Popen) -> bool:
+    ended = proc.poll() is not None   # also collects the process, which would count as alive otherwise
+    if not hasattr(os, "killpg"):
+        return not ended
+    try:
+        os.killpg(proc.pid, 0)
+    except OSError:
+        return False
+    return True
 
 
 def signal_group(proc: subprocess.Popen, name: str) -> None:
@@ -197,8 +249,7 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
     if action in JSON_ACTIONS:
         cmd.append("--json")
     try:
-        proc = subprocess.run(cmd, cwd=project_dir, capture_output=True, text=True, errors="replace",
-                              timeout=SCRIPT_TIMEOUT, env={**os.environ, **extra})
+        proc = run_group(cmd, SCRIPT_TIMEOUT, cwd=project_dir, env={**os.environ, **extra})
     except subprocess.TimeoutExpired:
         return ScriptResult(action, cmd, 124, "", f"Abbruch nach {SCRIPT_TIMEOUT} s.", extra)
     return ScriptResult(action, cmd, proc.returncode, proc.stdout, proc.stderr, extra)
@@ -388,8 +439,7 @@ def claude_status() -> dict:
     if not binary:
         return {"connected": False, "reason": "Claude Code ist nicht installiert."}
     try:
-        proc = subprocess.run([binary, "auth", "status", "--json"], capture_output=True, text=True,
-                              errors="replace", stdin=subprocess.DEVNULL, timeout=15)
+        proc = run_group([binary, "auth", "status", "--json"], 15)
         data = json.loads(proc.stdout or "{}")
     except subprocess.TimeoutExpired:
         return {"connected": False, "reason": "Claude Code antwortet nicht (Zeitüberschreitung)."}
@@ -568,7 +618,7 @@ class Job:
                                           stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, bufsize=1,
                                           text=True, encoding="utf-8", errors="replace", start_new_session=True)
             if self._stopped:  # cancelled while the process was starting
-                self._kill()
+                stop_group(self._proc)
             timer = threading.Timer(JOB_TIMEOUT, self.stop, args=(f"Abbruch nach {JOB_TIMEOUT // 60} Minuten.",))
             timer.daemon = True
             timer.start()
@@ -590,7 +640,7 @@ class Job:
             if timer:
                 timer.cancel()
             if self._proc and self._proc.poll() is None:
-                self._kill()
+                stop_group(self._proc)
             if self._proc:
                 self._proc.stdout.close()
             self._finish(code)
@@ -616,19 +666,7 @@ class Job:
             self._stopped = True
         self.add({"kind": "log", "text": reason})
         if self._proc and self._proc.poll() is None:
-            self._kill()
-
-    def _signal(self, name: str) -> None:
-        signal_group(self._proc, name)
-
-    def _kill(self) -> None:
-        """Ask the whole process group to stop, then insist."""
-        self._signal("SIGTERM")
-        try:
-            self._proc.wait(timeout=KILL_GRACE)
-        except subprocess.TimeoutExpired:
-            pass
-        self._signal("SIGKILL")
+            stop_group(self._proc)
 
 
 class _Tail:

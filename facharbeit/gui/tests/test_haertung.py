@@ -231,6 +231,73 @@ class WebDeployment(unittest.TestCase):
         self.assertIn("no-cache", sent["Cache-Control"])
 
 
+# A check that starts a tool of its own and waits for it, like export.sh with pandoc and mermaid-cli.
+SLOW_CHECK = """import pathlib, signal, subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", {child!r}], stdout={stdout})
+pathlib.Path({pid!r}).write_text(str(child.pid))
+time.sleep(60)
+"""
+
+
+@unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")
+class ScriptProcesses(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.pid = self.base / "pid"
+        self.skill = self.base / "skill"
+        (self.skill / "scripts").mkdir(parents=True)
+        (self.skill / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+        self.project = self.base / "p"
+        self.project.mkdir()
+        (self.project / "a.md").write_text("# A\n", encoding="utf-8")
+
+    def slow_check(self, child="import time; time.sleep(60)", stdout="None"):
+        (self.skill / "scripts" / "check_doc.py").write_text(
+            SLOW_CHECK.format(child=child, stdout=stdout, pid=str(self.pid)), encoding="utf-8")
+
+    def child(self):
+        self.assertTrue(wait_for(lambda: self.pid.is_file() and self.pid.read_text()), "the check never started")
+        pid = int(self.pid.read_text())
+        self.addCleanup(lambda: alive(pid) and os.kill(pid, 9))
+        return pid
+
+    def test_timeout_reaches_the_tools_of_a_script(self):
+        stubborn = "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)"
+        for name, args in {"plain": {}, "ignores SIGTERM": {"child": stubborn},
+                           "without our pipe": {"child": stubborn, "stdout": "subprocess.DEVNULL"}}.items():
+            with self.subTest(name), mock.patch.object(runner, "SCRIPT_TIMEOUT", 1), \
+                    mock.patch.object(runner, "KILL_GRACE", 0.5):
+                self.pid.unlink(missing_ok=True)
+                self.slow_check(**args)
+                started = time.time()
+                res = runner.run_script(self.skill, self.project, "check_doc", {"file": "a.md"})
+                self.assertEqual(res.exit_code, 124)
+                self.assertIn("Abbruch nach 1 s", res.stderr)
+                self.assertLess(time.time() - started, 6)
+                pid = self.child()
+                self.assertTrue(wait_for(lambda: not alive(pid), 3), "the tool survived the timeout")
+
+    def test_ending_the_server_ends_running_scripts(self):
+        self.slow_check()
+        srv = subprocess.Popen([sys.executable, "-u", str(GUI / "fisi-gui.py"), "--project", str(self.project),
+                                "--skill", str(self.skill), "--no-browser"], stdout=subprocess.PIPE, text=True)
+        try:
+            url = srv.stdout.readline().split()[-1]
+            host, token = url.removeprefix("http://").split("/#t=")
+            con = http.client.HTTPConnection(host, timeout=5)
+            con.request("POST", "/api/script", json.dumps({"action": "check_doc", "params": {"file": "a.md"}}), {"X-Fisi-Token": token})
+            pid = self.child()
+            srv.terminate()
+            srv.wait(timeout=10)
+            con.close()
+            self.assertTrue(wait_for(lambda: not alive(pid), 3), "the tool survived the server")
+        finally:
+            srv.kill()
+            srv.stdout.close()
+
+
 @unittest.skipUnless(hasattr(os, "killpg"), "needs process groups")
 class Shutdown(unittest.TestCase):
     def test_ending_the_server_ends_running_claude(self):

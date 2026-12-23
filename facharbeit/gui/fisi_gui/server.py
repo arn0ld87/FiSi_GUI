@@ -406,5 +406,6 @@ def main(argv: list[str] | None = None) -> int:
         pass
     finally:
         state.jobs.stop_all()
+        runner.stop_running()
         httpd.server_close()
     return 0
