@@ -39,7 +39,6 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/script` | `{"action", "params"}` | Skriptergebnis inkl. `history_id` |
 | `/api/template/copy` | `{"name", "target"}` | `{"file": "<Pfad>"}`; vorhandene Dateien werden nie überschrieben |
 | `/api/progress` | `{"progress": {…}}` | `{"ok": true}`; speichert den Fahrplan-Fortschritt im Projektordner |
-| `/api/akte` | `{"text": "<Markdown>"}` | `{"file": "projektakte.md"}`; die einzige Datei, die der Fahrplan schreibt (max. 200 000 Zeichen) |
 | `/api/text` | `{"path", "text", "version": "<Version>"\|null, "project"}` | `{"file", "version"}`; `version: null` legt eine neue Datei an. Hat die Datei inzwischen eine andere Version: `409` mit `{"error", "code": "exists"\|"changed", "version"}`, nichts wird geschrieben. Ein anderes Projekt → `400` |
 | `/api/draft` | `{"action", "params", "text"?}` | Ergebnis von `check_antrag`, `check_doc` oder `wirtschaftlichkeit` für ungespeicherten Text, ohne Verlaufseintrag |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
@@ -94,8 +93,8 @@ Die Oberfläche fragt nie, welches Backend läuft, sondern was es kann (`can`) u
 |---|---|
 | `state`, `listFiles`, `readFile`, `library`, `libraryDoc`, `copyTemplate`, `runScript`, `history`, `historyEntry`, `clearHistory` | immer |
 | `setProject` | nur bei `can.projectFolder` (Projekt ist ein Ordner auf der Platte) |
-| `addFile`, `fileText` | in beiden; `addFile` schreibt in `http` nur die Projektakte |
-| `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
+| `fileText` | in beiden |
+| `addFile`, `removeFile`, `clearProject` | nur ohne `can.projectFolder` |
 | `prompt`, `startRun`, `runStatus`, `cancelRun` | nur bei `can.ai` |
 | `guide`, `progress`, `saveProgress` | nur bei `can.guide` (Führung; `http` und `browser`) |
 | `exportProject`, `importProject` | nur bei `can.guide`, bisher nur in `browser` umgesetzt (Projekt-Sicherung) |

@@ -22,7 +22,6 @@ CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; c
                  ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml",
                  ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8"}
 MAX_BODY = 1_000_000
-AKTE = "projektakte.md"           # the file the guide writes (static/guide/akte.js)
 PROGRESS_FILE = "fortschritt.json"
 
 
@@ -230,14 +229,6 @@ def make_handler(state: AppState):
                 if path == "/api/progress":
                     saved = state.write_progress(body.get("progress"), body.get("project"))
                     return self._json(200, {"ok": saved, "stale": not saved})
-                if path == "/api/akte":
-                    # The guide writes exactly one file: the project record.
-                    text = body.get("text")
-                    if not isinstance(text, str) or len(text) > 200_000:
-                        raise runner.UserError("Projektakte fehlt oder ist zu groß.")
-                    # resolve_in: a projektakte.md that links out of the project is refused, as on reading
-                    runner.write_atomic(runner.resolve_in(state.project_dir, AKTE), text)
-                    return self._json(200, {"file": AKTE})
                 if path == "/api/text":
                     return self._json(200, state.save_text(body.get("path"), body.get("text"), body.get("version"),
                                                            body.get("project")))
