@@ -528,3 +528,39 @@ test("only the original live answer gets its shortened project-file receipt", as
   const copy = { ...live };
   assert.equal(runs.receipt(done.history_id, copy), copy);
 });
+
+test("an endpoint that repeats the key does not get it into the page, the history or the export", async () => {
+  const key = "sk-invented-0123456789";
+  const hidden = value => assert.ok(!JSON.stringify(value).includes("invented"), JSON.stringify(value));
+  const data = (...events) => new Response(events.map(e => `data: ${JSON.stringify(e)}\n\n`).join("") + "data: [DONE]\n\n", { status: 200 });
+  const delta = content => ({ choices: [{ delta: { content } }] });
+  const replies = {
+    "HTTP error": () => new Response(JSON.stringify({ error: { message: `Invalid key ${key}` } }), { status: 401 }),
+    "nested error": () => new Response(JSON.stringify({ detail: { header: `Bearer ${key}` } }), { status: 400 }),
+    // The message is cut after 300 characters: a cut key must not stay either.
+    "key at the cut": () => new Response(JSON.stringify({ message: `${"x".repeat(285)}${key}` }), { status: 500 }),
+    "error in the stream": () => data(delta("Teil"), { error: { message: `Upstream refused ${key}` } }),
+    "answer in pieces": () => data(delta("Dein Key ist sk-inven"), delta("ted-0123456789."), { choices: [{ delta: {}, finish_reason: "stop" }] }),
+  };
+  api.saveSettings({ format: "openai", endpoint: "https://proxy.example/v1", key, model: "m" });
+  const real = globalThis.fetch;
+  try {
+    for (const [name, reply] of Object.entries(replies)) {
+      globalThis.fetch = async () => reply();
+      const { runs, stored } = setup();
+      const { all } = await until(runs, await runs.startRun({ mode: "review", file: "", request: "x" }));
+      const last = all.at(-1);
+      hidden({ name, last });
+      hidden(stored);
+      assert.match(last.text, /\[API-Key\]|x{200}/, name);
+      hidden(packProject({ files: [], progress: emptyProgress(), history: stored }));
+    }
+    globalThis.fetch = async () => replies["HTTP error"]();
+    const refused = await api.testSettings(api.getSettings()).catch(e => e);
+    assert.match(refused.message, /\[API-Key\]/);
+    hidden(refused.message);
+    // Local servers often take any word as key; hiding that would only garble the message.
+    globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "next text" } }), { status: 400 });
+    await assert.rejects(api.testSettings({ ...api.getSettings(), key: "x" }), /next text/);
+  } finally { globalThis.fetch = real; }
+});

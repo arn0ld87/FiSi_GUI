@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version: Wiederholt ein Endpunkt Deinen API-Key in einer Fehlermeldung oder Antwort, steht dort jetzt „[API-Key]“. Bisher konnte der Key so im Verlauf und in der exportierten Projektdatei landen.
 - „Deine Angaben“ ersetzt die Projektakte nicht mehr durch eine leere Vorlage, wenn sie sich gerade nicht lesen lässt. Das Programm nennt den Grund und schreibt nichts. Gespeichert werden nur die Antworten, die Du geändert hast; was Claude oder Du inzwischen in die Akte geschrieben habt, bleibt stehen.
 - Lokale Version und Desktop-App: Eine Projektakte, die nicht als UTF-8 gespeichert ist, verliert beim Speichern der Angaben keine Umlaute mehr. Das Programm lehnt sie mit einem Hinweis ab. Der Endpunkt `/api/akte` entfällt, geschrieben wird über `/api/text`.
 
