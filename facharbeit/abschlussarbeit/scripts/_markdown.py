@@ -109,6 +109,7 @@ TRENNER_RE = re.compile(r"\s*:?\s*")
 EINFACH_RE = re.compile(r"(?<![\w\[])TODO\s*:([^\n]{0,200})|\?{3,}")
 # A code span closes with a backtick run of the same length as the one that opened it (``a `b` c``).
 INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)[^\n]*?(?<!`)\1(?!`)")
+ZELLE_RE = re.compile(r"(?<!\\)\|")
 # Nur Leerraum, „:“, „-“ und „|“, mindestens ein Zeichen (ohne verschachtelte Wiederholungen: linear).
 TRENNZEILE_RE = re.compile(r"[\s:\-|]+")
 EINHEIT = r"(?:€|eur|%|h|std\.?|stunden?|min\.?|minuten|tage?|pt|stk\.?|stück|gb|tb|mb)"
@@ -165,7 +166,9 @@ def summenart(zelle: str) -> str | None:
 
 
 def zellen(zeile: str) -> list[str]:
-    return [c.strip() for c in zeile.strip().strip("|").split("|")]
+    """Zellen einer Tabellenzeile. „\\|“ gehört zum Text und trennt nicht."""
+    innen = re.sub(r"(?<!\\)\|$", "", zeile.strip().removeprefix("|"))
+    return [c.replace("\\|", "|").strip() for c in ZELLE_RE.split(innen)]
 
 
 @dataclass(frozen=True)
