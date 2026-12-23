@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Lokale Version und Desktop-App: Eine beschädigte Zeile im Verlauf (`.fisi-verlauf/verlauf.jsonl`) legt nicht mehr den ganzen Verlauf und jede Prüfung lahm, die übrigen Einträge bleiben erhalten. Lässt sich die Datei gerade nicht lesen, überschreibt das Programm sie nicht mehr.
+
 - „Antrag prüfen“ und „Dokument prüfen“ lesen Tabellenzeilen mit einem „|“ im Text (`\|`) richtig. Bisher verrutschten dort die Spalten: Aus „RAID 1|5“ in „Antrag geführt“ wurden 5 statt 10 Stunden, und die Prüfung meldete eine falsche Summe.
 
 - Web-Version: Wiederholt ein Endpunkt Deinen API-Key in einer Fehlermeldung oder Antwort, steht dort jetzt „[API-Key]“. Bisher konnte der Key so im Verlauf und in der exportierten Projektdatei landen.

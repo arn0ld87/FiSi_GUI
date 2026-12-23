@@ -275,6 +275,31 @@ class HistoryFile(unittest.TestCase):
         self.assertEqual(self.history.path.read_bytes(), before)
         self.assertEqual(os.listdir(self.history.path.parent), [self.history.path.name])
 
+    def test_a_damaged_line_does_not_take_the_others_with_it(self):
+        damaged = {"invalid UTF-8": b'{"id": "x", "label": "\xff"}', "lone surrogate": b'{"id": "x", "label": "\\ud800"}',
+                   "NaN": b'{"id": "x", "label": "x", "n": NaN}', "half a line": b'{"id": "x", "la', "zero bytes": b"\0" * 20,
+                   "huge number": b'{"id": "x", "label": "x", "n": ' + b"1" * 5000 + b"}",
+                   "deeply nested": b'{"id": "x", "label": "x", "n": ' + b"[" * 100_000 + b"]" * 100_000 + b"}"}
+        intact = self.history.path.read_bytes()
+        for name, line in damaged.items():
+            with self.subTest(name):
+                self.history.path.write_bytes(line + b"\n" + intact)
+                json.dumps(self.history.summaries(), ensure_ascii=False, allow_nan=False).encode()   # what the server sends
+                self.assertEqual(self.history.get(self.first["id"])["label"], "eins")
+                second = self.history.add({"art": "script", "label": "zwei"})
+                self.assertTrue(self.history.extend(second["id"], [{"kind": "text", "text": "mehr"}]))
+                self.assertEqual([e["label"] for e in self.history.summaries()][:2], ["zwei", "eins"])
+                self.assertIn(intact, self.history.path.read_bytes(), "the other entries are kept as they were")
+
+    def test_a_file_that_cannot_be_read_is_not_replaced(self):
+        before = self.history.path.read_bytes()
+        with mock.patch.object(Path, "read_text", side_effect=OSError(5, "Input/output error")), \
+                mock.patch.object(Path, "read_bytes", side_effect=OSError(5, "Input/output error")):
+            self.assertEqual(self.history.summaries(), [])
+            self.assertEqual(self.history.add({"art": "script", "label": "zwei"})["label"], "zwei", "the run itself still works")
+            self.assertFalse(self.history.extend(self.first["id"], [{"kind": "text"}]))
+        self.assertEqual(self.history.path.read_bytes(), before)
+
     @unittest.skipIf(os.name == "nt", "POSIX file modes")
     def test_only_the_owner_can_read_it(self):
         self.assertEqual(stat.S_IMODE(self.history.path.stat().st_mode), 0o600)
