@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Web-Version: Wiederholt ein Endpunkt Deinen API-Key in einer Fehlermeldung oder Antwort, steht dort jetzt „[API-Key]“. Bisher konnte der Key so im Verlauf und in der exportierten Projektdatei landen.
+
 - „Antrag geführt“, „Schreiben“ und „Rechner“ gibt es jetzt auch in der lokalen Version und in der Desktop-App mit lokalem Server. Gespeichert wird im Projektordner. Hat Claude oder ein anderer Editor die Datei inzwischen geändert, überschreibt das Programm nichts, sondern fragt, welche Fassung gelten soll.
 - „Antrag geführt“ speichert sofort, wenn Du die Ansicht wechselst. Bisher wartete es kurz, sodass die letzten Buchstaben fehlen konnten.
 
