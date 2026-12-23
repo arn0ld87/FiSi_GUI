@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- „Antrag prüfen“ und „Dokument prüfen“ lesen Tabellenzeilen mit einem „|“ im Text (`\|`) richtig. Bisher verrutschten dort die Spalten: Aus „RAID 1|5“ in „Antrag geführt“ wurden 5 statt 10 Stunden, und die Prüfung meldete eine falsche Summe.
+
 - „Deine Angaben“ ersetzt die Projektakte nicht mehr durch eine leere Vorlage, wenn sie sich gerade nicht lesen lässt. Das Programm nennt den Grund und schreibt nichts. Gespeichert werden nur die Antworten, die Du geändert hast; was Claude oder Du inzwischen in die Akte geschrieben habt, bleibt stehen.
 - Lokale Version und Desktop-App: Eine Projektakte, die nicht als UTF-8 gespeichert ist, verliert beim Speichern der Angaben keine Umlaute mehr. Das Programm lehnt sie mit einem Hinweis ab. Der Endpunkt `/api/akte` entfällt, geschrieben wird über `/api/text`.
 

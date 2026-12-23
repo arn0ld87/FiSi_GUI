@@ -212,6 +212,12 @@ class Markdown(unittest.TestCase):
         for zelle, erwartet in faelle.items():
             self.assertEqual(self.md.summenart(zelle), erwartet, zelle)
 
+    def test_zellen_trennen_nicht_an_maskierten_strichen(self):
+        faelle = {r"| RAID 1\|5 | 10 |": ["RAID 1|5", "10"], r"| a | b\|": ["a", "b|"], r"| \|a | b |": ["|a", "b"],
+                  "| a | | 4 |": ["a", "", "4"], "| a | |": ["a", ""], "| a | b": ["a", "b"], "|| 4 |": ["", "4"]}
+        for zeile, erwartet in faelle.items():
+            self.assertEqual(self.md.zellen(zeile), erwartet, zeile)
+
     def test_zeilen_tabellen_platzhalter(self):
         dok = self.md.aus_text("---\ntitle: T\n---\n# 1 A\n\n| P | h |\n|---|---|\n| x | 2 |\n\n```\n| kein | Tabellenkopf |\n"
                                "[[OFFEN: im Code]]\n```\n\n[[PRUEFEN: zwei\nZeilen]]\n")
@@ -969,6 +975,12 @@ class AuditBefunde(unittest.TestCase):
         return antrag_text(f"# Antrag\n\n| Phase | Tätigkeit | {kopf} |\n|---|---|---|\n"
                            + "".join(f"| {z} |\n" for z in zeilen)
                            + (f"| Gesamt | | {gesamt} |\n" if gesamt else ""))
+
+    def test_zeitplan_mit_maskiertem_strich_in_der_taetigkeit(self):
+        # Das geführte Formular schreibt „|“ als „\\|“; die Stunden stehen trotzdem in der dritten Spalte.
+        code, r = self._zeitplan(r"Analyse | RAID 1\|5 vergleichen | 10", "Umsetzung | Aufbau | 30")
+        self.assertEqual(code, 0, befund_text(r))
+        self.assertEqual([(p["text"], p["stunden"]) for p in r["phasen"]], [("Analyse", 10), ("Umsetzung", 30)])
 
     def test_zeitplan_minuten_sind_keine_stunden(self):
         code, r = self._zeitplan("Analyse | Ist | 30 min", "Umsetzung | Aufbau | 10 h")
