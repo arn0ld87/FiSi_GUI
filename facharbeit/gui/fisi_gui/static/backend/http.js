@@ -75,7 +75,7 @@ export function createBackend() {
       return snap;
     },
     cancelRun: async id => { await api(`/api/job/${q(id)}/cancel`, {}); },
-    // Guide: progress lives in the project folder (.fisi-verlauf/fortschritt.json); the guide writes only projektakte.md.
+    // Guide: progress lives in the project folder (.fisi-verlauf/fortschritt.json); facts go to projektakte.md through saveFile.
     guide: () => api("/api/guide"),
     progress: async () => {
       const res = await api("/api/progress");
@@ -110,6 +110,5 @@ export function createBackend() {
     checkText: (action, text, profile = {}) => api("/api/draft", { action, text,
       params: action === "check_antrag" ? { beruf: profile.beruf || "", kammer: profile.kammer || "" } : {} }),
     antragFields: () => api("/api/antrag"),
-    addFile: async file => ({ path: (await api("/api/akte", { text: file.text })).file, notes: [] }),
   };
 }

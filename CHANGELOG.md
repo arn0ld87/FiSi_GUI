@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- „Deine Angaben“ ersetzt die Projektakte nicht mehr durch eine leere Vorlage, wenn sie sich gerade nicht lesen lässt. Das Programm nennt den Grund und schreibt nichts. Gespeichert werden nur die Antworten, die Du geändert hast; was Claude oder Du inzwischen in die Akte geschrieben habt, bleibt stehen.
+- Lokale Version und Desktop-App: Eine Projektakte, die nicht als UTF-8 gespeichert ist, verliert beim Speichern der Angaben keine Umlaute mehr. Das Programm lehnt sie mit einem Hinweis ab. Der Endpunkt `/api/akte` entfällt, geschrieben wird über `/api/text`.
+
 - „Antrag geführt“, „Schreiben“ und „Rechner“ gibt es jetzt auch in der lokalen Version und in der Desktop-App mit lokalem Server. Gespeichert wird im Projektordner. Hat Claude oder ein anderer Editor die Datei inzwischen geändert, überschreibt das Programm nichts, sondern fragt, welche Fassung gelten soll.
 - „Antrag geführt“ speichert sofort, wenn Du die Ansicht wechselst. Bisher wartete es kurz, sodass die letzten Buchstaben fehlen konnten.
 

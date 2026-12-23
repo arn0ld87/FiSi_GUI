@@ -685,7 +685,7 @@ class Http(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/", timeout=5) as resp:
             self.assertIn(b"FISI", resp.read())
 
-    def test_guide_progress_and_akte(self):
+    def test_guide_progress(self):
         code, g = self.req("/api/guide")
         self.assertEqual(code, 200)
         self.assertIn("checklisten", g)
@@ -694,21 +694,16 @@ class Http(unittest.TestCase):
         self.assertEqual(self.req("/api/progress", {"progress": {"gestartet": True}, "project": project})[0], 200)
         self.assertEqual(self.req("/api/progress")[1], {"progress": {"gestartet": True}, "project": project})
         self.assertEqual(self.req("/api/progress", {"progress": "kaputt", "project": project})[0], 400)
-        akte = self.project / "projektakte.md"
-        try:
-            self.assertEqual(self.req("/api/akte", {"text": "# Akte\n"})[1], {"file": "projektakte.md"})
-            self.assertEqual(akte.read_text(encoding="utf-8"), "# Akte\n")
-            self.assertEqual(self.req("/api/akte", {"text": 5})[0], 400)
-        finally:
-            akte.unlink(missing_ok=True)
 
     def test_failed_save_keeps_the_old_file(self):
         akte, folder = self.project / "projektakte.md", self.project / runner.HISTORY_DIR
         project = str(self.state.project_dir)
-        saves = {akte: ("/api/akte", {"text": "neu"}),
+        saves = {akte: ("/api/text", {"path": akte.name, "text": "neu", "project": project}),
                  folder / server.PROGRESS_FILE: ("/api/progress", {"progress": {"neu": True}, "project": project})}
         try:
-            self.assertEqual(self.req("/api/akte", {"text": "alt"})[0], 200)
+            code, saved = self.save(akte.name, "alt")
+            self.assertEqual(code, 200)
+            saves[akte][1]["version"] = saved["version"]
             self.assertEqual(self.req("/api/progress", {"progress": {"alt": True}, "project": project})[0], 200)
             for path, (url, body) in saves.items():
                 before, names = path.read_bytes(), sorted(p.name for p in path.parent.iterdir())
@@ -727,18 +722,20 @@ class Http(unittest.TestCase):
     def test_saving_keeps_the_file_mode(self):
         akte = self.project / "projektakte.md"
         try:
-            self.assertEqual(self.req("/api/akte", {"text": "neu"})[0], 200)
+            code, saved = self.save(akte.name, "neu")
+            self.assertEqual(code, 200)
             plain = self.project / "vergleich.txt"
             plain.write_text("x", encoding="utf-8")
             self.assertEqual(akte.stat().st_mode, plain.stat().st_mode, "a new file gets the usual mode, not 0600")
             plain.unlink()
             for mode in (0o600, 0o664):
                 akte.chmod(mode)
-                self.assertEqual(self.req("/api/akte", {"text": "wieder"})[0], 200)
+                code, saved = self.save(akte.name, "wieder", saved["version"])
+                self.assertEqual(code, 200)
                 self.assertEqual(akte.stat().st_mode & 0o777, mode)
             akte.chmod(0o444)
             if not os.access(akte, os.W_OK):   # root may write anyway
-                self.assertEqual(self.req("/api/akte", {"text": "gesperrt"})[0], 500)
+                self.assertEqual(self.save(akte.name, "gesperrt", saved["version"])[0], 500)
                 self.assertEqual(akte.read_text(encoding="utf-8"), "wieder", "a read-only file stays as it is")
         finally:
             akte.unlink(missing_ok=True)
@@ -781,7 +778,7 @@ class Http(unittest.TestCase):
         before = self.state.project_dir
         self.state.project_dir = evil.resolve()
         try:
-            self.assertEqual(self.req("/api/akte", {"text": "ÜBERSCHRIEBEN"})[0], 400)
+            self.assertEqual(self.save("projektakte.md", "ÜBERSCHRIEBEN")[0], 400)
             self.assertEqual(self.req("/api/progress", {"progress": {"x": 1}, "project": str(evil.resolve())})[0], 400)
             self.assertIsNone(self.req("/api/progress")[1]["progress"])
             self.assertEqual(self.req("/api/history/clear", {})[0], 200)
