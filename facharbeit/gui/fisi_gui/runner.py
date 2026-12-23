@@ -269,21 +269,31 @@ class History:
     def path(self) -> Path:
         return own_file(self.project_dir, HISTORY_FILE)  # checked on every access: links may appear later
 
-    def _read(self) -> list[dict]:
+    def _load(self) -> list[tuple[str, dict]]:
+        """Every usable entry with its line. A damaged line is skipped, it must not take the others with it.
+
+        Raises OSError if there is a file that cannot be read: saving would then replace it.
+        """
         try:
-            # not splitlines(): U+2028 and U+0085 stay unescaped inside an entry
-            lines = self.path.read_text(encoding="utf-8").split("\n")
-        except OSError:
+            text = self.path.read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
             return []
         out = []
-        for line in lines:
+        for line in text.split("\n"):  # not splitlines(): U+2028 and U+0085 stay unescaped inside an entry
             try:
                 entry = json.loads(line)
-            except json.JSONDecodeError:
+                json.dumps(entry, ensure_ascii=False, allow_nan=False).encode()  # the page gets it like this
+            except (ValueError, RecursionError):
                 continue
             if isinstance(entry, dict) and entry.get("id"):
-                out.append(entry)
+                out.append((line, entry))
         return out
+
+    def _read(self) -> list[dict]:
+        try:
+            return [entry for _, entry in self._load()]
+        except OSError:
+            return []
 
     def _write(self, lines: list[str]) -> None:
         """Replace the file in one step: a crash or a parallel reader never sees half of it."""
@@ -294,10 +304,10 @@ class History:
         entry = history.capped(entry)
         line = history.encode(entry)
         with self._lock:
-            entries = self._read()[-(HISTORY_LIMIT - 1):]
             try:
+                old = [text for text, _ in self._load()][-(HISTORY_LIMIT - 1):]
                 self.path.parent.mkdir(exist_ok=True)
-                self._write([history.encode(old) for old in entries] + [line])
+                self._write(old + [line])
             except OSError:
                 pass  # a read-only project folder must not break the run itself
         return entry
@@ -305,17 +315,18 @@ class History:
     def extend(self, entry_id: str, events: list[dict], **fields) -> bool:
         """Append the events of a follow-up turn to a stored conversation."""
         with self._lock:
-            entries = self._read()
-            for index, entry in enumerate(entries):
-                if entry.get("id") == entry_id:
-                    entry["events"] = (entry.get("events") or []) + events
-                    entry.update(fields)
-                    entries[index] = history.capped(entry)
-                    break
-            else:
-                return False
             try:
-                self._write([history.encode(entry) for entry in entries])
+                stored = self._load()
+                lines = [text for text, _ in stored]
+                for index, (_, entry) in enumerate(stored):
+                    if entry.get("id") == entry_id:
+                        entry["events"] = (entry.get("events") or []) + events
+                        entry.update(fields)
+                        lines[index] = history.encode(history.capped(entry))
+                        break
+                else:
+                    return False
+                self._write(lines)
             except OSError:
                 return False
         return True
