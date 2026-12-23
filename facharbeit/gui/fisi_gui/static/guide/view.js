@@ -46,13 +46,19 @@ export function createGuide(ui) {
     return { akte, fakten: readAkte(akte), progress, guide: data, files: state.files, geaendert, phases: state.info.phases };
   }
 
-  async function writeFacts(values) {
-    let akte = await text(AKTE);
-    if (!akte) akte = (await backend.libraryDoc("templates", "projektakte.md")).text;
-    const before = akte;
-    for (const [key, value] of Object.entries(values)) akte = writeFeld(akte, key, value);
-    if (akte === before && state.files.includes(AKTE)) return;
-    await backend.addFile({ name: AKTE, text: akte }, true);
+  /** The project record as it is now, null if there is none. A failed read rejects: it must never look like an empty record. */
+  async function openRecord() {
+    await ui.refreshFiles();
+    return state.files.includes(AKTE) ? backend.openText(AKTE) : null;
+  }
+
+  /** Writes the answers that differ from what the form showed; everything else in the record stays, whoever wrote it. */
+  async function writeFacts(values, shown) {
+    const before = await openRecord();
+    let akte = before ?? (await backend.libraryDoc("templates", "projektakte.md")).text;
+    for (const [key, value] of Object.entries(values)) if (before === null || value !== shown[key]) akte = writeFeld(akte, key, value);
+    if (akte === before) return;
+    await backend.saveFile(AKTE, akte, before !== null);
     await ui.refreshFiles();
   }
 
@@ -257,9 +263,15 @@ export function createGuide(ui) {
 
   // ---------------------------------------------------------------- screens
   async function viewIntake(focus = "", isOpen = () => true) {
-    const ctx = await context();
+    let f;
+    try {
+      await load();
+      f = readAkte(await openRecord());
+    } catch (e) {
+      if (isOpen()) ui.mount(null, h("div", { class: "detail-inner" }, notice(e.message, { error: true })));
+      return;
+    }
     if (!isOpen()) return;
-    const f = ctx.fakten;
     const p = state.info.profiles;
     const beruf = h("select", { class: "select", name: "beruf" }, h("option", { value: "", text: "Noch nicht sicher" }),
       p.berufe.map(b => h("option", { value: b.name, text: `${b.kurz} · ${b.name}` })));
@@ -274,6 +286,9 @@ export function createGuide(ui) {
     const thema = input("thema", { value: f.thema.wert, placeholder: "Arbeitstitel genügt, leer lassen, wenn noch offen" });
     const date = key => input(key, { type: "date", value: dayToIso(f[key].wert) });
     const dates = { antragsfrist: date("antragsfrist"), abgabe: date("abgabe"), fachgespraech: date("fachgespraech") };
+    const answers = () => ({ beruf: beruf.value, kammer: kammer.value, pruefung: pruefung.value, betrieb: betrieb.value, thema: thema.value,
+      ...Object.fromEntries(Object.entries(dates).map(([k, el]) => [k, el.value ? isoToDay(el.value) : ""])) });
+    const shown = answers();
     const msg = h("div");
     const form = h("form", { class: "form", novalidate: true },
       h("div", { class: "fields" },
@@ -292,8 +307,7 @@ export function createGuide(ui) {
     form.addEventListener("submit", async ev => {
       ev.preventDefault();
       try {
-        await writeFacts({ beruf: beruf.value, kammer: kammer.value, pruefung: pruefung.value, betrieb: betrieb.value, thema: thema.value,
-          ...Object.fromEntries(Object.entries(dates).map(([k, el]) => [k, el.value ? isoToDay(el.value) : ""])) });
+        await writeFacts(answers(), shown);
         progress.gestartet = true;
         await save();
         ui.go("plan");
