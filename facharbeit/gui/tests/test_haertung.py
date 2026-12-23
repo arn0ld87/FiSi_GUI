@@ -170,7 +170,7 @@ class Http(unittest.TestCase):
             return out
 
     def post(self, *headers: str, body: bytes = b"", token: bytes = b"tok") -> bytes:
-        head = "POST /api/prompt HTTP/1.0\r\nHost: 127.0.0.1\r\n" + "".join(h + "\r\n" for h in headers)
+        head = "POST /api/script HTTP/1.0\r\nHost: 127.0.0.1\r\n" + "".join(h + "\r\n" for h in headers)
         return self.raw(head.encode() + b"X-Fisi-Token: " + token + b"\r\n\r\n" + body)
 
     def test_bad_content_length(self):
@@ -192,7 +192,7 @@ class Http(unittest.TestCase):
     def test_silent_connection_is_closed(self):
         started = time.time()
         self.assertEqual(self.raw(b"GET / HT"), b"")
-        self.raw(b"POST /api/prompt HTTP/1.0\r\nHost: localhost\r\nX-Fisi-Token: tok\r\nContent-Length: 50\r\n\r\n{")
+        self.raw(b"POST /api/script HTTP/1.0\r\nHost: localhost\r\nX-Fisi-Token: tok\r\nContent-Length: 50\r\n\r\n{")
         self.assertLess(time.time() - started, 5)
 
     def test_internal_error_is_answered_without_details(self):
@@ -314,7 +314,7 @@ class Shutdown(unittest.TestCase):
                 url = srv.stdout.readline().split()[-1]
                 host, token = url.removeprefix("http://").split("/#t=")
                 con = http.client.HTTPConnection(host, timeout=5)
-                con.request("POST", "/api/claude", json.dumps({"mode": "review", "request": "x"}), {"X-Fisi-Token": token})
+                con.request("POST", "/api/claude", json.dumps({"mode": "review", "prompt": "x"}), {"X-Fisi-Token": token})
                 self.assertEqual(con.getresponse().status, 200)
                 con.close()
                 self.assertTrue(wait_for(lambda: (base / "pid").is_file() and (base / "pid").read_text()))

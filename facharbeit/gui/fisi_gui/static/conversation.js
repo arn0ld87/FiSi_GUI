@@ -1,5 +1,6 @@
 // One active backend run across all panes. Each pane keeps its own resume identifiers.
-export function createConversations(backend, { epoch, review, busy, refresh, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
+// The prompt of a new run is built here, before the backend (ADR 0008); a follow-up only sends what the learner wrote.
+export function createConversations(backend, { prompt, epoch, review, busy, refresh, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
   let active = null;
 
   return function createConversation(view) {
@@ -42,7 +43,8 @@ export function createConversations(backend, { epoch, review, busy, refresh, del
       active = run;
       busy(1);
       try {
-        run.id = await backend.startRun(followup ? { ...payload, session_id: session, history_id: historyId, followup: true } : payload);
+        run.id = await backend.startRun(followup ? { ...payload, session_id: session, history_id: historyId, followup: true }
+          : { ...payload, prompt: await prompt(payload) });
       } catch (error) {
         active = null;
         busy(-1);

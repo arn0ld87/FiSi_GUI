@@ -3,7 +3,7 @@
 
 /**
  * @typedef {Object} Capabilities
- * @property {boolean} ai             runs with Claude (prompt, startRun, runStatus, cancelRun)
+ * @property {boolean} ai             runs with Claude (prompts, startRun, runStatus, cancelRun)
  * @property {boolean} projectFolder  project is a folder on disk (setProject); otherwise files are added to the browser
  * @property {boolean} guide          plan, next step and tasks (guide, progress, exportProject …)
  * @property {boolean} [write]        writes files and calculates live (saveFile, calculate): calculators and editor
@@ -59,6 +59,11 @@
  */
 
 /**
+ * Commands of the modes and the names of the roles, as modes.prompt_material() writes them.
+ * @typedef {{commands: Object<string,string>, rollen: Object<string,string>, ausschuss: Object<string,string>}} Prompts
+ */
+
+/**
  * Every method rejects with an Error whose message can be shown to the user.
  * @typedef {Object} Backend
  * @property {Capabilities} can
@@ -90,9 +95,9 @@
  * @property {(progress: Object) => Promise<void>} [saveProgress]              only with can.guide
  * @property {() => Promise<string>} [exportProject]                           only with can.guide; files, progress and history as one text
  * @property {(file: File, replace?: boolean, acceptSkipped?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing; throws SkippedEntriesError if entries would be dropped and acceptSkipped is not set
- * @property {(request: Object) => Promise<string>} [prompt]                   only with can.ai
+ * @property {() => Promise<Prompts>} [prompts]                             only with can.ai; what runs/prompt.js builds the prompt from
  * @property {(request: Object) => Promise<string>} [outgoingNote]             only if the page itself sends to the AI host; which files go where, "" if AI is not set up
- * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run
+ * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run. A new run brings its finished `prompt`, a follow-up only `request`
  * @property {(id: string, since: number) => Promise<RunSnapshot>} [runStatus]      only with can.ai
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
  * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string}>} [claudeStatus]

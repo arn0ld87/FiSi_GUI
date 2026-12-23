@@ -76,7 +76,11 @@ _Vermeiden_: Konfiguration, Einstellungen, Preset
 
 **Modus**:
 Eine Aufgabe, die der Skill für die KI beschreibt, zum Beispiel „Antrag schreiben“ oder „Fachgespräch üben“.
-_Vermeiden_: Prompt (das ist der Text, der daraus entsteht), Funktion, Befehl
+_Vermeiden_: Prompt (eigener Begriff), Funktion, Befehl
+
+**Prompt**:
+Der Text, der aus Modus, gewählten Dateien, Rollen und Anliegen entsteht und einen Lauf startet.
+_Vermeiden_: Auftrag, Anfrage; Anliegen (das ist nur, was der Prüfling selbst schreibt)
 
 **Lauf**:
 Eine Anfrage an die KI in einem Modus, vom Start bis zur Antwort. Rückfragen setzen das Gespräch fort.

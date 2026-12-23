@@ -11,6 +11,7 @@ Jede Datei hält eine Entscheidung fest: Kontext, Entscheidung, Folgen. Wird ein
 | [0005](0005-playwright-browser-tests.md) | Playwright für Browser-Tests, nur als Dev-Abhängigkeit | angenommen | 20.12.2026 | ergänzt 0002 |
 | [0006](0006-system-text-per-mode.md) | Systemtext je Modus statt des ganzen Skills | angenommen | 21.12.2026 | ändert 0004 |
 | [0007](0007-fixed-list-of-views.md) | Feste Liste der Ansichten statt Selbstanmeldung | angenommen | 22.12.2026 | ergänzt 0002 |
+| [0008](0008-run-before-backends.md) | Prompt und KI-Befunde eines Laufs vor den Backends | angenommen | 24.12.2026 | ergänzt 0002 |
 
 ## Neue Entscheidung
 

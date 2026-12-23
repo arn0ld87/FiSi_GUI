@@ -64,7 +64,7 @@ export function createBackend() {
     historyEntry: id => api(`/api/history/${q(id)}`),
     clearHistory: async () => { await api("/api/history/clear", {}); },
     setProject: async path => showing(await api("/api/project", { path })),
-    prompt: async request => (await api("/api/prompt", request)).prompt,
+    prompts: () => api("/api/prompts"),
     startRun: async request => (await api("/api/claude", request)).job,
     checkMmdc: () => api("/api/tools/mmdc"),
     claudeStatus: () => api("/api/claude/status"),

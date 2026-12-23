@@ -21,7 +21,6 @@ Nur Python, keine Pakete.
 ```bash
 python3 facharbeit/gui/tests/test_gui.py
 python3 facharbeit/gui/tests/test_haertung.py
-python3 facharbeit/gui/tests/test_fachgespraech.py
 python3 facharbeit/gui/tests/test_docx.py
 ```
 
@@ -29,7 +28,6 @@ python3 facharbeit/gui/tests/test_docx.py
 |---|---|
 | `test_gui.py` | Server, API und Läufe mit nachgebautem `claude` |
 | `test_haertung.py` | Verhalten von Server und Läufen bei Störungen und fehlerhaften Eingaben |
-| `test_fachgespraech.py` | Startoptionen des Fachgesprächs kommen im Prompt an |
 | `test_docx.py` | Umwandlung von Word in Markdown; ohne Pandoc wird der Vergleich übersprungen |
 
 ## Oberfläche: Node
@@ -59,6 +57,7 @@ Ohne Ausgabe sind alle durchgelaufen. Einen einzelnen Test startest Du mit `node
 | `test_claude_api.mjs` | KI-Zugang: Einstellungen, Streaming, Rückfragen, Fehler | |
 | `test_clock.mjs` | Uhr im Fachgespräch | |
 | `test_conversation.mjs` | Ablauf eines Gesprächs mit der KI | |
+| `test_prompt.mjs` | Prompt eines Laufs: Dateien, Rollen, Folien, Fehlermeldungen | |
 | `test_editor.mjs` | Befunde im Editor; eingecheckter CodeMirror passt zu den festen Versionen | |
 | `test_findings.mjs` | Prüfberichte lesen und deuten, am Probelauf 802.1X | |
 | `test_guide.mjs` | Führung: Aufgaben, Projektakte, Frage vor dem Export | ja |

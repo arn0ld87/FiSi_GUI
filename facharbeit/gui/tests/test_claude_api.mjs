@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 const mem = new Map();
 globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k) };
 const api = await import("../fisi_gui/static/backend/claude-api.js");
+const { buildPrompt } = await import("../fisi_gui/static/runs/prompt.js");
 const { packProject, unpackProject, emptyProgress } = await import("../fisi_gui/static/guide/progress.js");
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +37,9 @@ function setup(files = {}) {
       update: async (id, patch) => Object.assign(stored.find(e => e.id === id), patch),
       get: async id => stored.find(e => e.id === id) },
   });
+  // As conversation.js does it: a new run comes with its finished prompt.
+  const { startRun } = runs;
+  runs.startRun = async req => startRun(req.followup ? req : { ...req, prompt: buildPrompt(material, req) });
   return { runs, calls, stored };
 }
 const until = async (runs, id) => {
@@ -404,21 +408,12 @@ test("Präsentation: documentation and slides both reach the endpoint, and the n
     assert.match(sent, /Datei: doku\.md\nFolien: folien\.md/);
     assert.match(sent, /===== Datei: doku\.md =====\n# Doku 6,75/);
     assert.match(sent, /===== Folien: folien\.md =====\n# Folie 6,57/);
-    // The same file twice goes out once; other modes ignore the field.
-    await until(runs, await runs.startRun({ ...req, folien: "doku.md" }));
-    assert.equal(sent.match(/# Doku 6,75/g).length, 1);
+    // The note before the start already says that the slides need a file of their own.
+    await assert.rejects(runs.outgoingNote({ ...req, folien: "doku.md" }), /andere Datei/);
+    // Other modes ignore the field.
     await until(runs, await runs.startRun({ ...req, mode: "plan" }));
     assert.doesNotMatch(sent, /Folie 6,57/);
   } finally { globalThis.fetch = realFetch; api.clearSettings(); }
-});
-
-test("Fachgespräch: committee role and examiner role are in the web prompt, so the mode does not ask", async () => {
-  const { runs } = setup();
-  const p = await runs.prompt({ mode: "fachgespraech", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });
-  assert.match(p, /Rolle des Ausschusses: Kunde/);
-  assert.match(p, /Prüferrolle: gemischt/);
-  const none = await runs.prompt({ mode: "review", file: "doku.md", rolle: "gemischt", ausschuss: "kunde", request: "" });
-  assert.doesNotMatch(none, /Rolle des Ausschusses/);
 });
 
 test("OpenAI-compatible connection test sends no token limit (#79)", async () => {

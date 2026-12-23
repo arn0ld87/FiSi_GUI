@@ -70,23 +70,6 @@ class Modes(unittest.TestCase):
         for m in modes.MODES:
             self.assertIn(f"`/fisi-{m.key}`", skill_md)
 
-    def test_build_prompt_fills_arguments(self):
-        p = modes.build_prompt(SKILL, "review", "doku.md", "Kapitel 3 prüfen")
-        self.assertIn("Modus `/fisi-review`", p)
-        self.assertIn("Datei: doku.md\nKapitel 3 prüfen", p)
-        self.assertNotIn("$ARGUMENTS", p)
-        self.assertFalse(p.startswith("---"))
-
-    def test_fachgespraech_role_goes_into_prompt(self):
-        p = modes.build_prompt(SKILL, "fachgespraech", "doku.md", "", "kritisch")
-        self.assertIn("Prüferrolle: kritisch nachhakend", p)
-        self.assertNotIn("Prüferrolle", modes.build_prompt(SKILL, "fachgespraech", "doku.md", "", "vorschlagen"))
-        self.assertNotIn("Prüferrolle", modes.build_prompt(SKILL, "review", "doku.md", "", "kritisch"))
-
-    def test_unknown_mode(self):
-        with self.assertRaises(KeyError):
-            modes.build_prompt(SKILL, "hack", None, "")
-
     def test_all_skill_modes_are_offered(self):
         on_disk = {p.stem for p in (SKILL / "modes").glob("*.md")}
         self.assertEqual({m.key for m in modes.MODES}, on_disk)
@@ -668,7 +651,7 @@ class Http(unittest.TestCase):
         limit = 200
         def post(size):
             raw = b'{"a":"' + b"x" * (size - 8) + b'"}'
-            r = urllib.request.Request(self.base + "/api/prompt", data=raw, headers={"X-Fisi-Token": "tok"})
+            r = urllib.request.Request(self.base + "/api/script", data=raw, headers={"X-Fisi-Token": "tok"})
             try:
                 with urllib.request.urlopen(r, timeout=10) as resp:
                     return resp.status, json.loads(resp.read())
@@ -889,12 +872,27 @@ class Http(unittest.TestCase):
         self.assertTrue(s["connected"])
         self.assertEqual(self.req("/api/claude/status", token="falsch")[0], 403)
 
-    def test_slides_must_lie_in_the_project(self):
-        code, r = self.req("/api/prompt", {"mode": "praesentation", "file": "doku.md", "folien": "../fremd.pdf"})
-        self.assertEqual(code, 400, r)
-        code, r = self.req("/api/prompt", {"mode": "praesentation", "file": "doku.md", "folien": "folien.pdf"})
-        self.assertEqual(code, 200, r)
-        self.assertIn("Folien: folien.pdf", json.dumps(r, ensure_ascii=False))
+    def test_prompt_material_covers_every_mode(self):
+        code, m = self.req("/api/prompts")
+        self.assertEqual(code, 200)
+        self.assertEqual(set(m["commands"]), {x.key for x in modes.MODES})
+        self.assertEqual(m["rollen"]["kritisch"], "kritisch nachhakend")
+        self.assertEqual(m["ausschuss"]["kunde"], "Kunde")
+        self.assertEqual(self.req("/api/prompts", token="falsch")[0], 403)
+
+    def test_files_of_a_run_must_lie_in_the_project(self):
+        run = {"mode": "praesentation", "prompt": "Los"}
+        with unittest.mock.patch.object(self.state.jobs, "create") as create:
+            for files in ({"file": "../fremd.md"}, {"file": "doku.md", "folien": "../fremd.pdf"}):
+                self.assertEqual(self.req("/api/claude", {**run, **files})[0], 400, files)
+            create.assert_not_called()
+
+    def test_a_run_needs_a_known_mode_and_a_prompt(self):
+        with unittest.mock.patch.object(self.state.jobs, "create") as create:
+            for body in ({"mode": "hack", "prompt": "Los"}, {"mode": "review"}, {"mode": "review", "prompt": "  "},
+                         {"mode": "review", "prompt": ["Los"]}):
+                self.assertEqual(self.req("/api/claude", body)[0], 400, body)
+            create.assert_not_called()
 
     def test_state_and_files(self):
         code, info = self.req("/api/state")
@@ -981,14 +979,15 @@ class Http(unittest.TestCase):
         self.fail("Job wurde nicht fertig")
 
     def test_claude_run_and_followup(self):
-        code, r = self.req("/api/claude", {"mode": "fachgespraech", "file": "doku.md", "request": "Los"})
+        code, r = self.req("/api/claude", {"mode": "fachgespraech", "file": "doku.md", "request": "Los",
+                                           "prompt": "Modus /fisi-fachgespraech\nLos"})
         self.assertEqual(code, 200, r)
         snap = self._wait(r["job"])
         self.assertEqual(snap["exit_code"], 0)
         self.assertEqual(snap["session_id"], "sess-1")
         kinds = [e["kind"] for e in snap["events"]]
         self.assertEqual(kinds, ["session", "tool", "text", "result"])
-        self.assertIn("/fisi-fachgespraech", snap["events"][2]["text"])
+        self.assertEqual(snap["events"][2]["text"], "PROMPT:Modus /fisi-fachgespraech\nLos")
 
         first_entry = snap["history_id"]
         self.assertTrue(first_entry)
