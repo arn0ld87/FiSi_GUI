@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- „Antrag geführt“, „Schreiben“ und „Rechner“ gibt es jetzt auch in der lokalen Version und in der Desktop-App mit lokalem Server. Gespeichert wird im Projektordner. Hat Claude oder ein anderer Editor die Datei inzwischen geändert, überschreibt das Programm nichts, sondern fragt, welche Fassung gelten soll.
+- „Antrag geführt“ speichert sofort, wenn Du die Ansicht wechselst. Bisher wartete es kurz, sodass die letzten Buchstaben fehlen konnten.
+
 - Doku: [Hilfe bei Problemen](docs/HILFE.md) mit den häufigsten Meldungen, Übersicht der [Tests](docs/TESTING.md), der [fremden Komponenten](THIRD_PARTY.md) und der [Architekturentscheidungen](docs/adr/README.md), Einstieg für Coding-Agenten (`AGENTS.md`) und ein größeres Glossar (`CONTEXT.md`).
 
 - KI-Läufe (lokale Version und Desktop-App) bekommen die genauen Aufrufe der Prüfskripte genannt und können sie so auch mit „nur lesen“ starten. Bisher rief die KI sie oft mit einem Pfad auf, der nicht freigegeben ist („nicht erlaubt: Bash“), und „IHK-Vorgaben prüfen“ lief ohne die mechanische Prüfung. Liegt die App in einem Ordner mit Leerzeichen im Namen, war der Aufruf immer gesperrt. Freigegeben sind weiterhin nur die fünf Skripte des Skills.

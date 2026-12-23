@@ -229,10 +229,10 @@ _UMASK = os.umask(0o077)  # can only be read by setting it: done once, before an
 os.umask(_UMASK)
 
 
-def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
+def write_atomic(path: Path, text: str, mode: int | None = None, newline: str | None = None) -> None:
     """Replace a file in one step: after a crash or a full disk the old content is still there.
 
-    Without mode an existing file keeps its own, a new one gets the usual default.
+    Without mode an existing file keeps its own, a new one gets the usual default. newline: as for open().
     """
     if mode is None:
         try:
@@ -245,7 +245,7 @@ def write_atomic(path: Path, text: str, mode: int | None = None) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.stem}-")  # created with mode 0600
     try:
         try:
-            fh = os.fdopen(fd, "w", encoding="utf-8")
+            fh = os.fdopen(fd, "w", encoding="utf-8", newline=newline)
         except BaseException:
             os.close(fd)
             raise

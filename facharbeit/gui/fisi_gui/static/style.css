@@ -644,6 +644,7 @@ details.task { border: 1px solid var(--line); }
 
 /* ---------------------------------------------------------------- editor (web version) */
 .editor-host { margin-block: var(--s-3); }
+.conflict:not(:empty) { margin-block: var(--s-3); }
 .list-foot { padding: var(--s-3); }
 
 /* Guided application form */

@@ -1,5 +1,6 @@
-// Writing in the web version: CodeMirror 6 with findings at the line, checked after a pause in typing.
+// Writing in the program: CodeMirror 6 with findings at the line, checked after a pause in typing.
 // The learner writes; the editor only marks what the check scripts find. No text is suggested.
+import { FileChangedError } from "../backend/backend.js";
 import { AKTE } from "../guide/akte.js";
 import { projectProfile } from "../guide/profil.js";
 import { findingsOf, statusText, WEIGHT, weightKey } from "../findings.js";
@@ -63,8 +64,22 @@ export function createSaver({ path, read, write, delay = SAVE_MS, onState = () =
   return {
     touch() { dirty = true; onState("dirty"); clearTimeout(timer); timer = setTimeout(save, delay); },
     flush,
+    /** Drops what is unsaved. */
+    discard() { dirty = false; clearTimeout(timer); },
     dirty: () => dirty,
   };
+}
+
+/**
+ * The file on disk is no longer the one that was opened: the learner decides which text stays.
+ * keep(version) saves the own text over that version, reload() drops it.
+ */
+export function conflictNotice(e, { keep, reload }) {
+  const note = notice(e.message, { error: true, sub: "Dein Text ist noch nicht gespeichert. Welche Fassung soll gelten?" });
+  note.lastChild.append(h("div", { class: "actions" },
+    h("button", { type: "button", class: "btn", text: "Meinen Text speichern", onclick: () => { note.remove(); keep(e.version); } }),
+    e.version === null ? null : h("button", { type: "button", class: "btn", text: "Meinen Text verwerfen, Datei neu laden", onclick: () => { note.remove(); reload(); } })));
+  return note;
 }
 
 export function createEditor(ui) {
@@ -118,7 +133,7 @@ export function createEditor(ui) {
     }
     let text;
     const rollen = await rollenOf();
-    try { text = await backend.fileText(path); }
+    try { text = await backend.openText(path); }
     catch (e) { if (mine === opening) detail.replaceChildren(notice(e.message, { error: true })); return true; }
     if (mine !== opening) return true;   // a newer click opens another file
     view?.destroy();
@@ -129,13 +144,20 @@ export function createEditor(ui) {
       h("option", { value: "check_antrag", text: "als Projektantrag" }), h("option", { value: "check_doc", text: "als Dokumentation" }));
     actionSel.value = checkFor(path, rollen) || "";
     let own = null;        // this file's EditorView; `view` moves on when another file opens
+    const conflict = h("div", { class: "conflict" });
+    let over;              // the version the learner chose to replace; undefined: the one that was opened
     const saver = createSaver({
       path,
       read: () => own.state.doc.toString(),
-      write: (p, t) => backend.saveFile(p, t),
+      write: async (p, t) => { await backend.saveFile(p, t, true, over); over = undefined; },
       onState: (s, e) => {
         saved.textContent = { dirty: "Ungespeichert …", saved: "Gespeichert", failed: "Nicht gespeichert" }[s];
-        if (s === "failed") toast(`„${path}“ ließ sich nicht speichern: ${e.message} Dein Text bleibt im Editor.`);
+        if (s === "saved") conflict.replaceChildren();
+        if (e instanceof FileChangedError) conflict.replaceChildren(conflictNotice(e, {
+          keep: version => { over = version; saver.flush(); },
+          reload: () => { saver.discard(); openFile(path, detail).catch(err => toast(err.message)); },
+        }));
+        else if (s === "failed") toast(`„${path}“ ließ sich nicht speichern: ${e.message} Dein Text bleibt im Editor.`);
       },
     });
     open = { path, action: actionSel.value, saver, nodes: [] };
@@ -185,7 +207,7 @@ export function createEditor(ui) {
     open.nodes = [h("h2", { text: path }),
       h("p", { class: "lede", text: "Du schreibst, das Programm markiert. Befunde stehen am Zeilenrand; mit der Maus darüber oder Strg/⌘+Umschalt+M liest Du sie." }),
       h("div", { class: "fields" }, field("Prüfen", actionSel)),
-      host, h("div", { class: "actions" }, saved, status)];
+      conflict, host, h("div", { class: "actions" }, saved, status)];
     detail.replaceChildren(...open.nodes);
     if (state.finding?.file === path) {
       const line = view.state.doc.line(Math.min(state.finding.line, view.state.doc.lines));

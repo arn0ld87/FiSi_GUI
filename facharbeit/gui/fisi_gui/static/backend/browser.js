@@ -174,6 +174,7 @@ export function createBackend() {
       return { path, size: new Blob([text]).size, suffix: suffixOf(path), text: text.slice(0, PREVIEW_MAX), truncated: text.length > PREVIEW_MAX };
     },
     fileText: async path => (await needFile(path)).text,
+    openText: async path => (await needFile(path)).text,
     addFile: async (file, replace = false, onstatus) => {
       let path = cleanPath(file.name);
       const suffix = suffixOf(path);

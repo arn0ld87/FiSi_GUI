@@ -18,4 +18,4 @@ Der Editor der Web-Version ([Issue #9](https://github.com/arn0ld87/FiSi_GUI/issu
 
 - Gut 580 KB (gut 200 KB gezippt) zusätzlicher Code, nur beim Schreiben geladen.
 - Ein Update von CodeMirror heißt: Versionen in `package.json` ändern, `npm install`, `npm run build`, Datei und Lock zusammen committen.
-- Die lokale Version (`HttpBackend`) bekommt den Editor nicht: Sie schreibt keine Dateien (`can.write` fehlt).
+- Die lokale Version (`HttpBackend`) bekam den Editor zunächst nicht. Nachtrag 22.12.2026: Sie hat ihn jetzt auch (`can.write`). Weil dort Claude Code und andere Editoren dieselben Dateien ändern, speichert der Server nur über die Version, die geöffnet wurde (`fisi_gui/textfiles.py`).

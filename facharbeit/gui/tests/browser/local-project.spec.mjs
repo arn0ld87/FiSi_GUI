@@ -41,3 +41,33 @@ test("local: ticking in project A, then switching to empty folder B, leaves each
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("local: writing saves into the folder, and a file changed meanwhile is not overwritten", async ({ page }) => {
+  const root = await realpath(await mkdtemp(path.join(tmpdir(), "fisi-browser-")));
+  const file = path.join(root, "doku.md");
+  await writeFile(file, "# 1 Einleitung\n");
+  const { proc, url } = startServer(root);
+  try {
+    await page.goto(await url);
+    await page.getByRole("button", { name: "Überspringen" }).click();
+    await page.getByRole("button", { name: "Schreiben", exact: true }).click();
+    const text = page.getByRole("textbox", { name: "Text von doku.md" });
+    await text.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("Mein Satz.");
+    await expect.poll(() => readFile(file, "utf8")).toContain("Mein Satz.");
+
+    await writeFile(file, "von Claude\n");
+    await page.keyboard.type(" Noch einer.");
+    await expect(page.getByText("wurde inzwischen außerhalb dieser Ansicht geändert")).toBeVisible();
+    expect(await readFile(file, "utf8")).toBe("von Claude\n");
+    await page.getByRole("button", { name: "Meinen Text speichern" }).click();
+    await expect.poll(() => readFile(file, "utf8")).toContain("Mein Satz. Noch einer.");
+
+    await page.getByRole("button", { name: "Rechner", exact: true }).click();
+    await expect(page.locator(".calc-result table").first()).toBeVisible();
+  } finally {
+    proc.kill();
+    await rm(root, { recursive: true, force: true });
+  }
+});
