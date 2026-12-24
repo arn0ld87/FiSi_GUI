@@ -33,8 +33,8 @@ For any other combination the skill applies the regulation, labels chamber-speci
 ## Install
 
 ```bash
-git clone https://github.com/arn0ld87/abschlussarbeit-skill.git
-cd abschlussarbeit-skill
+git clone https://github.com/arn0ld87/FiSi_GUI.git
+cd FiSi_GUI/facharbeit/abschlussarbeit
 ln -s "$(pwd)" ~/.claude/skills/abschlussarbeit
 ```
 
