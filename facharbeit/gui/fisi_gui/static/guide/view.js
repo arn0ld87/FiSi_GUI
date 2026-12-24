@@ -381,7 +381,8 @@ export function createGuide(ui) {
         h("summary", { text: `KI-Befund · ${reviews.get(b.modus)} · Priorität ${b.prioritaet} · ${b.status} — ${b.befund}` }),
         h("div", { class: "task-body" },
         h("p", { text: [b.datei, b.kapitel, target.exact ? "Zeile " + target.line : ""].filter(Boolean).join(" · ") }),
-        target.exact ? null : notice("Textstelle nicht mehr eindeutig auffindbar"),
+        !TEXT_SUFFIX.test(b.datei) ? notice("Bei PDF und Word gibt es keinen Sprung zur Textstelle.", { sub: "Such in der Datei nach Kapitel und Zitat." })
+          : target.exact ? null : notice("Textstelle nicht mehr eindeutig auffindbar"),
         b.zitat ? h("blockquote", { text: b.zitat }) : null,
         h("p", { text: b.hinweis }),
         h("div", { class: "actions" },

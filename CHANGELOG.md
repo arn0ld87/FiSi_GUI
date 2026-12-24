@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Lokale Version und Desktop-App: „IHK-Vorgaben prüfen“, „Technik prüfen“, „Review“, „Kritischer Prüfer“, „Abschlusskontrolle“ und „Quellen prüfen“ schreiben ihre Ergebnisse jetzt auch als KI-Befunde in den Fahrplan, wie bisher schon die Web-Version. Das gilt mit gewählter Datei und „Nur lesen“; mit „Dateien ändern“ nicht, weil Claude eine Stelle dann schon selbst behoben haben kann. Bei PDF und Word stehen Kapitel und Zitat dabei, einen Sprung zur Textstelle gibt es dort nicht (#203).
+
 - Alle Versionen mit KI bauen den Prompt eines Laufs jetzt an derselben Stelle (ADR 0008). Sind in „Präsentation“ die Folien dieselbe Datei wie die Dokumentation oder die Projektakte, startet der Lauf nicht mehr, sondern bittet um eine andere Datei. Bisher ließ die Web-Version solche Folien still weg. Der Endpunkt `/api/prompt` des lokalen Servers entfällt, `/api/prompts` liefert die Vorlagen (#202).
 
 - Lokale Version und Desktop-App (macOS, Linux): Bricht ein Export oder eine Prüfung wegen Zeitüberschreitung ab, enden auch die gestarteten Programme wie Pandoc, Typst oder mermaid-cli. Bisher liefen sie im Hintergrund weiter. Dasselbe gilt, wenn Du das Programm währenddessen beendest.

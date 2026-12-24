@@ -488,6 +488,19 @@ test("continuing a legacy conversation keeps the original first answer's source 
     [["original", "old.example"], ["new", "new.example"]]);
 });
 
+test("the extra system text of a run goes out, and the answer stays as the model wrote it", async () => {
+  const { runs, stored } = setup({ "doku.md": "# Plan" });
+  let sent;
+  const text = "Antwort\n```befunde\n[]\n```";
+  globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body); return answer(text); };
+  const { all } = await until(runs, await runs.startRun({ mode: "review", file: "doku.md", request: "", system: "Zusatz für diesen Lauf" }));
+  assert.match(JSON.stringify(sent.system), /Zusatz für diesen Lauf/);
+  assert.equal(all.at(-1).text, text);
+  assert.equal(stored[0].events.at(-1).text, text);
+  await until(runs, await runs.startRun({ mode: "review", file: "doku.md", request: "" }));
+  assert.doesNotMatch(JSON.stringify(sent), /```befunde/);
+});
+
 test("resume requires a matching session with complete context", async () => {
   const { runs, stored } = setup();
   globalThis.fetch = async () => answer("Hallo");

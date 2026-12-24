@@ -42,7 +42,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/text` | `{"path", "text", "version": "<Version>"\|null, "project"}` | `{"file", "version"}`; `version: null` legt eine neue Datei an. Hat die Datei inzwischen eine andere Version: `409` mit `{"error", "code": "exists"\|"changed", "version"}`, nichts wird geschrieben. Ein anderes Projekt → `400` |
 | `/api/draft` | `{"action", "params", "text"?}` | Ergebnis von `check_antrag`, `check_doc` oder `wirtschaftlichkeit` für ungespeicherten Text, ohne Verlaufseintrag |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
-| `/api/claude` | `{"mode", "prompt", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "folien"?}` | `{"job": "<id>"}` |
+| `/api/claude` | `{"mode", "prompt", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "folien"?, "system"?}` | `{"job": "<id>"}` |
 | `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
 
 ### Aktionen von `/api/script`
@@ -76,9 +76,11 @@ Exit 0 heißt nie „bestanden". Jedes Ergebnis trägt zusätzlich, was **nicht*
 
 ### Ereignisse eines Claude-Laufs
 
-Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Abgelehnte API-Anfragen (z. B. 401) kommen als Ereignis `error`, Wiederholungsversuche der CLI (`api_retry`) als `log`, damit ein hängender Lauf erkennbar ist. Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`. Ein neuer Lauf bringt den fertigen `prompt` mit, eine Folgefrage nur `request`. `request` ist außerdem der Text, der im Verlauf als Nachricht des Prüflings steht. Der Server prüft `mode` und ob `file` und `folien` im Projektordner liegen; andere Werte ergeben 400.
+Aus `claude --output-format stream-json` abgeleitet: Text des Modells, Werkzeugaufrufe als Kurzfassung, Fehler, Sitzungs-ID (für `--resume`). Abgelehnte API-Anfragen (z. B. 401) kommen als Ereignis `error`, Wiederholungsversuche der CLI (`api_retry`) als `log`, damit ein hängender Lauf erkennbar ist. Folgefragen gehen mit `session_id` und `followup: true` an `/api/claude`. Ein neuer Lauf bringt den fertigen `prompt` mit, eine Folgefrage nur `request`. `request` ist außerdem der Text, der im Verlauf als Nachricht des Prüflings steht. `system` ist zusätzlicher Systemtext für diesen Lauf und geht über `--append-system-prompt` an Claude Code. Der Server prüft `mode` und ob `file` und `folien` im Projektordner liegen; andere Werte ergeben 400.
 
 Den Prompt baut für beide Backends `static/runs/prompt.js`. `rolle` gilt nur im Modus `fachgespraech`: `vorschlagen`, `fachlich`, `wirtschaftlich`, `kritisch`, `gemischt` (Auswahl der Oberfläche). `ausschuss` gilt ebenfalls nur dort und nennt die Rolle des Ausschusses in der Präsentation: `keine`, `kunde`, `geschaeftsleitung`, `projektteam`; fehlt der Wert, fragt der Modus selbst nach. `folien` gilt nur im Modus `praesentation` und muss eine andere Datei sein als `file` und die Projektakte. Unbekannte Modi und Rollen und doppelte Dateien sind Fehler, der Lauf startet nicht.
+
+KI-Befunde verlangt und liest für beide Backends `static/conversation.js` mit `static/guide/ai-findings.js` ([ADR 0008](docs/adr/0008-run-before-backends.md)). Neue Läufe in `ihk`, `techcheck`, `review`, `redteam`, `check` und `sources` mit gewählter Datei schicken das Format in `system` mit, außer die KI darf Dateien ändern (`permission: "edit"` oder `FISI_CLAUDE_UNSAFE=1`). Der Block ```` ```befunde ```` am Ende der Antwort bleibt in Ereignissen und Verlauf erhalten, die Oberfläche blendet ihn aus. Ist er nicht lesbar, bleibt er sichtbar und es entstehen keine KI-Befunde.
 
 ## 2. Kern-Schnittstelle
 

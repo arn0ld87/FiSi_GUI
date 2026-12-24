@@ -49,8 +49,8 @@ export async function seed(page, { files = {}, history = [], progress } = {}) {
 const SERVER = path.resolve(import.meta.dirname, "../../fisi-gui.py");
 
 /** Starts the local server for a project folder; resolves with the URL it prints (token included). */
-export function startServer(project) {
-  const proc = spawn("python3", ["-u", SERVER, "--project", project, "--port", "0", "--no-browser"], { stdio: ["ignore", "pipe", "pipe"] });
+export function startServer(project, env = {}) {
+  const proc = spawn("python3", ["-u", SERVER, "--project", project, "--port", "0", "--no-browser"], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...env } });
   const url = new Promise((resolve, reject) => {
     let out = "";
     proc.stdout.on("data", chunk => {

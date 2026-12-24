@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createConversations } from "../fisi_gui/static/conversation.js";
 
-function setup(overrides = {}, prompt = async req => `Prompt für ${req.mode}`) {
+function setup(overrides = {}, prompt = async req => `Prompt für ${req.mode}`, options = {}) {
   const calls = [], events = [], errors = [], states = [], reviews = [];
   let balance = 0, project = 1, blocked = 0;
   const backend = {
@@ -13,7 +13,7 @@ function setup(overrides = {}, prompt = async req => `Prompt für ${req.mode}`) 
   };
   const make = createConversations(backend, {
     prompt, epoch: () => project, review: data => reviews.push(data), delay: async () => {},
-    busy: n => { balance += n; }, refresh() {},
+    busy: n => { balance += n; }, refresh() {}, ...options,
   });
   const pane = () => make({
     events: batch => events.push(...batch), error: e => errors.push(e.message),
@@ -21,6 +21,9 @@ function setup(overrides = {}, prompt = async req => `Prompt für ${req.mode}`) 
   });
   return { pane, calls, events, states, errors, reviews, balance: () => balance, blocked: () => blocked, switchProject: () => project++ };
 }
+const ROW = { kapitel: "Plan", zitat: "Kosten", zeile: 2, befund: "Einheit fehlt", hinweis: "Einheit ergänzen", prioritaet: "mittel" };
+const FOUND = { kind: "text", text: "Antwort\n```befunde\n" + JSON.stringify([ROW]) + "\n```" };
+const RUN = { mode: "review", file: "doku.md", permission: "read" };
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test("poll advances the cursor, preserves the last answer and resumes the same entry", async () => {
@@ -84,7 +87,7 @@ test("start and poll failures both release the run", async () => {
 });
 
 test("loaded sessions respect missing context and reviews stay in their project", async () => {
-  const t = setup({ runStatus: async () => ({ events: [], done: true, review: {} }) });
+  const t = setup({ runStatus: async () => ({ events: [FOUND], done: true, exit_code: 0 }) });
   const chat = t.pane();
   const entry = { session_id: "s", id: "h", events: [] };
   chat.load({ ...entry, canResume: false });
@@ -95,5 +98,47 @@ test("loaded sessions respect missing context and reviews stay in their project"
   await started;
   await tick();
   assert.equal(t.calls[0].history_id, "h");
+  assert.deepEqual(t.reviews, []);
+});
+
+test("a review asks for findings and reads them from the answer, the same for both backends", async () => {
+  // Claude Code ends with a result event that repeats the answer; the web version ends with the text itself.
+  for (const events of [[FOUND], [FOUND, { kind: "result", is_error: false, text: FOUND.text }]]) {
+    const t = setup({ runStatus: async () => ({ events, done: true, exit_code: 0 }) });
+    await t.pane().start(RUN, "Los");
+    await tick();
+    assert.match(t.calls[0].system, /```befunde/);
+    assert.deepEqual(t.reviews, [{ mode: "review", file: "doku.md", rows: [ROW] }]);
+  }
+});
+
+test("an answer in another format is reported as unreadable", async () => {
+  const t = setup({ runStatus: async () => ({ events: [{ kind: "text", text: "Alles gut" }], done: true, exit_code: 0 }) });
+  await t.pane().start(RUN, "Los");
+  await tick();
+  assert.deepEqual(t.reviews, [{ mode: "review", file: "doku.md", rows: null }]);
+});
+
+test("no findings from follow-ups, failed runs and runs that may change files", async () => {
+  const done = { events: [FOUND], done: true, exit_code: 0, session_id: "s" };
+  const cases = [
+    [{ ...RUN, file: "" }, done], [{ ...RUN, permission: "edit" }, done], [{ ...RUN, mode: "plan" }, done],
+    [RUN, done, { unrestricted: () => true }],
+    [RUN, { ...done, exit_code: 1 }], [RUN, { ...done, events: [FOUND, { kind: "result", is_error: true, text: "Limit" }] }],
+  ];
+  for (const [payload, snap, options] of cases) {
+    const t = setup({ runStatus: async () => snap }, undefined, options);
+    await t.pane().start(payload, "Los");
+    await tick();
+    assert.deepEqual(t.reviews, [], JSON.stringify([payload, snap]));
+    if (snap === done) assert.equal("system" in t.calls[0], false);
+  }
+  const t = setup({ runStatus: async () => done });
+  const chat = t.pane();
+  await chat.start({ ...RUN, file: "" }, "Los");
+  await tick();
+  await chat.followup({ ...RUN, request: "Weiter" });
+  await tick();
+  assert.equal("system" in t.calls[1], false);
   assert.deepEqual(t.reviews, []);
 });
