@@ -1,6 +1,6 @@
 # Skill `abschlussarbeit`
 
-[![CI](https://github.com/arn0ld87/abschlussarbeit-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/arn0ld87/abschlussarbeit-skill/actions/workflows/ci.yml) · [English overview](README.en.md) · [Mitmachen](CONTRIBUTING.md)
+[![CI](https://github.com/arn0ld87/FiSi_GUI/actions/workflows/ci.yml/badge.svg)](https://github.com/arn0ld87/FiSi_GUI/actions/workflows/ci.yml) · [English overview](README.en.md) · [Mitmachen](CONTRIBUTING.md)
 
 Begleiter für Fachinformatiker/-innen Systemintegration (Ausbildung und Umschulung, AO 2020) bei schulischen Facharbeiten, dem IHK-Abschlussprojekt und technischen Dokumentationen. Schwerpunkt sind die Vorgaben der IHK zu Leipzig, Stand 23.10.2026.
 
@@ -11,7 +11,8 @@ Der Skill ist ein Arbeits-, Lern- und Review-Assistent. Projekte erfindet er nic
 **Claude Code (persönlich, alle Projekte):**
 
 ```bash
-# im geklonten Ordner ausführen
+git clone https://github.com/arn0ld87/FiSi_GUI.git
+cd FiSi_GUI/facharbeit/abschlussarbeit
 ln -s "$(pwd)" ~/.claude/skills/abschlussarbeit
 # optional: die Modi als echte Slash-Commands
 mkdir -p ~/.claude/commands && cp commands/*.md ~/.claude/commands/
