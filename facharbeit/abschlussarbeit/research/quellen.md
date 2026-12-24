@@ -1,5 +1,7 @@
 # Quellen und offene Punkte zu `references/ihk-anforderungen.md`
 
+Quellen der übrigen Kammern stehen in `references/kammer-<key>.md`, Abschnitt „Quellen“.
+
 Wartungsmaterial: wird für die Pflege der Referenz gebraucht, nicht in Prüfläufen geladen. Letzter Abruf von VO § 20, L-149, L-111, L-TK und L-KI: 02.12.2026.
 
 | Kürzel | Quelle | URL | Stand |

@@ -6,9 +6,9 @@ Beiträge sind auf Deutsch oder Englisch willkommen. Die Inhalte des Skills blei
 
 ## The most useful contribution: a chamber profile
 
-Each IHK publishes its own leaflets on page limits, deadlines and formal requirements. Today only IHK Leipzig is covered. To add yours, follow `profiles/README.md`. In short:
+Each IHK publishes its own leaflets on page limits, deadlines and formal requirements. Covered today: IHK Leipzig and the 16 chambers with the most FISI candidates, for Systems Integration only. Dates go stale and other specialisations are missing, so corrections help as much as new chambers. To add yours, follow `profiles/README.md`. In short:
 
-1. Use publicly available documents of the chamber only. Record URL and retrieval date in `research/quellen.md`.
+1. Use publicly available documents of the chamber only. Record URL and retrieval date in the section “Quellen” of `references/kammer-<key>.md`.
 2. Do not commit the chamber's documents themselves. Commit your own extract with citations.
 3. Give every requirement a source and a status (V, V (soll), P, E, A, NV). No source means NV.
 4. Add the chamber to `profiles/profile.json` and run the tests.
@@ -17,7 +17,7 @@ Each IHK publishes its own leaflets on page limits, deadlines and formal require
 
 - **Nothing is invented.** No made-up requirements, numbers, sources or examiner practice. The examples in `examples/` are fictional and labelled as such.
 - **No real personal or company data** in fixtures, examples or test runs. No secrets, no private file paths.
-- **One place per fact.** Chamber and regulation values live in `references/ihk-anforderungen.md` and `profiles/profile.json`, mode workflows in `modes/`. `commands/` is generated: run `python3 scripts/gen_commands.py`, never edit by hand.
+- **One place per fact.** Chamber and regulation values live in `references/ihk-anforderungen.md` (Leipzig), `references/kammer-<key>.md` (other chambers) and `profiles/profile.json`, mode workflows in `modes/`. `commands/` is generated: run `python3 scripts/gen_commands.py`, never edit by hand.
 - **Scripts use the Python standard library only**, make no network calls and keep the exit-code contract (0 no finding, 1 finding, 2 nothing checked).
 - **A bug fix comes with a regression test** in `tests/test_scripts.py`, including a counter-example that must not trigger.
 

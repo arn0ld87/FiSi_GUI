@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { blank, compose } from "../fisi_gui/static/antrag/form.js";
-import { practiceApplies, profileFor, projectProfile } from "../fisi_gui/static/guide/profil.js";
+import { pageRule, practiceApplies, profileFor, projectProfile } from "../fisi_gui/static/guide/profil.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SKILL = join(here, "../../abschlussarbeit");
@@ -15,7 +15,8 @@ const raw = JSON.parse(readFileSync(join(SKILL, "profiles/profile.json"), "utf8"
 // The same reduction the GUI gets from checks.profiles().
 const profiles = {
   berufe: Object.entries(raw.berufe).map(([key, v]) => ({ key, kurz: v.kurz, name: v.name, max_stunden: v.max_stunden })),
-  kammern: Object.entries(raw.kammern).map(([key, v]) => ({ key, name: v.name, prueferpraxis_berufe: v.prueferpraxis_berufe })),
+  kammern: Object.entries(raw.kammern).map(([key, v]) => ({ key, name: v.name, prueferpraxis_berufe: v.prueferpraxis_berufe,
+    suchwoerter: v.suchwoerter ?? [], seiten: v.seiten ?? "" })),
   standard: raw.standard,
 };
 const akte = (beruf, kammer) => ({ beruf: { wert: beruf }, kammer: { wert: kammer } });
@@ -24,13 +25,44 @@ test("the profession of the project file becomes its profile key", () => {
   assert.equal(profileFor(profiles, akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "")).beruf, "fiae");
   assert.equal(profileFor(profiles, akte("FISI", "")).beruf, "fisi");
   assert.equal(profileFor(profiles, akte("Koch", "")).beruf, "");
+  assert.equal(profileFor(profiles, akte("FISI oder FIAE", "")).beruf, "");
 });
 
 test("a known chamber gets its profile, any other chamber the one without chamber rules", () => {
   assert.equal(profileFor(profiles, akte("", "IHK zu Leipzig")).kammer, "leipzig");
   assert.equal(profileFor(profiles, akte("", "ihk leipzig")).kammer, "leipzig");
   assert.equal(profileFor(profiles, akte("", "IHK Halle-Dessau")).kammer, "allgemein");
-  assert.equal(profileFor(profiles, akte("", "IHK für München und Oberbayern")).kammer, "allgemein");
+  assert.equal(profileFor(profiles, akte("", "IHK Dresden")).kammer, "allgemein");
+});
+
+test("every chamber is found by its own name, and only that one", () => {
+  for (const k of profiles.kammern.filter(x => x.key !== "allgemein")) assert.equal(profileFor(profiles, akte("", k.name)).kammer, k.key, k.name);
+});
+
+test("chambers are found by the names people write", () => {
+  const cases = { "IHK München": "muenchen", "ihk muenchen": "muenchen", "IHK Stuttgart": "stuttgart", "IHK Koeln": "koeln", "IHK Bielefeld": "bielefeld",
+    "IHK Münster": "muenster", "IHK Nord-Westfalen": "muenster", "IHK Nürnberg": "nuernberg", "IHK Augsburg": "augsburg", "IHK Mannheim": "rhein-neckar",
+    "IHK Essen": "essen", "Frankfurt/Main": "frankfurt", "IHK Frankfurt a. M.": "frankfurt" };
+  for (const [text, key] of Object.entries(cases)) assert.equal(profileFor(profiles, akte("", text)).kammer, key, text);
+});
+
+test("similar names, two chambers and chambers of crafts get no chamber profile", () => {
+  for (const text of ["IHK Frankfurt (Oder)", "IHK Ostbrandenburg", "IHK Hessen", "IHK Bodensee-Oberschwaben", "IHK Lippe zu Detmold", "IHK Mittlerer Niederrhein",
+    "IHK Köln oder Düsseldorf", "IHK Köln oder IHK zu Leipzig", "IHK Köln oder Dresden", "IHK Köln und IHK Dresden", "HWK Berlin", "Handwerkskammer zu Leipzig", "Handwerkskammer für München und Oberbayern"])
+    assert.equal(profileFor(profiles, akte("", text)).kammer, "allgemein", text);
+});
+
+test("an older skill folder without search words still knows its chambers by name", () => {
+  const old = { kammern: [{ key: "leipzig", name: "IHK zu Leipzig" }, { key: "allgemein", name: "ohne Kammerprofil" }] };
+  assert.equal(profileFor(old, akte("", "ihk leipzig")).kammer, "leipzig");
+  assert.equal(profileFor(old, akte("", "IHK Berlin")).kammer, "allgemein");
+});
+
+test("the page rule names its chamber and holds only for FISI", () => {
+  assert.match(pageRule(profiles, { beruf: "", kammer: "muenster" }), /^IHK Nord Westfalen: höchstens 12 Seiten/);
+  assert.match(pageRule(profiles, { beruf: "fisi", kammer: "leipzig" }), /15 bis 25 Seiten/);
+  assert.equal(pageRule(profiles, { beruf: "fiae", kammer: "koeln" }), "", "collected for FISI only");
+  for (const kammer of ["", "allgemein", "dortmund", "bielefeld"]) assert.equal(pageRule(profiles, { beruf: "fisi", kammer }), "", kammer);
 });
 
 test("without a project file or without facts the standard applies", () => {

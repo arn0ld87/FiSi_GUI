@@ -10,7 +10,7 @@ import { asksForFindings, instruction, locate, mergeFindings, parseAnswer, prose
 import { AKTE, readAkte, writeFeld } from "./guide/akte.js";
 import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, examOptions, exportCheckFor, exportGate, isGap, openTasks, plain, plan, route, termine, unplannedRun } from "./guide/plan.js";
 import { fileForPhase } from "./guide/preselect.js";
-import { practiceApplies, profileFor } from "./guide/profil.js";
+import { pageRule, practiceApplies, profileFor } from "./guide/profil.js";
 import { cleanProgress } from "./guide/progress.js";
 import { compare, findingKey, fingerprint } from "./guide/tasks.js";
 import { buildPrompt } from "./runs/prompt.js";
@@ -321,6 +321,7 @@ const API = {
   offered: info => offered(info, CAN), cleanProgress, overview, change, requirements, facts,
   examOptions: () => examOptions(new Date()), readAkte: text => Object.fromEntries(Object.entries(readAkte(text)).map(([k, v]) => [k, v.wert])),
   profile: ({ profiles, akte }) => profileFor(profiles, akte ? readAkte(akte) : null),
+  pageRule: ({ profiles, profile }) => pageRule(profiles, profile),
   fileForPhase: args => fileForPhase(args), afterRun, exportQuestion, result, draft,
   checkFor: ({ path, rollen }) => checkFor(path, rollen), kindLabel: ({ path, rollen }) => kindLabel(path, rollen),
   antragPath: () => PATH, antragBlank: data => blank(data), antragFields, antragRead, antragOwn, antragCopy, antragCheck, antragSum,

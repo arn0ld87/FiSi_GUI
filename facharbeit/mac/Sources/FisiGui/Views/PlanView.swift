@@ -262,7 +262,7 @@ struct IntakeView: View {
                 Field(label: "Ausbildungsberuf") {
                     Choice(label: "Ausbildungsberuf", value: text("beruf"), options: [("", "Noch nicht sicher")] + app.info.profiles.berufe.map { ($0.name, "\($0.kurz) · \($0.fachrichtung)") })
                 }
-                Field(label: "Kammer", hint: "Fristen kennt das Programm nur für die IHK zu Leipzig.") {
+                Field(label: "Kammer", hint: "Aus der Liste wählen. Fehlt Deine Kammer dort, prüft das Programm nur nach der Verordnung. Fristen schlägt es nur für die IHK zu Leipzig vor.") {
                     HStack(spacing: Space.xs) {
                         InputBox(text: text("kammer"), placeholder: "zum Beispiel IHK zu Leipzig")
                         Menu("Kammer auswählen", systemImage: "chevron.up.chevron.down") { ForEach(app.info.profiles.kammern) { k in Button(k.name) { values["kammer"] = k.name } } }

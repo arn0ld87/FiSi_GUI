@@ -16,6 +16,8 @@ import Observation
     private(set) var question: ExportQuestion?
     private var preset: Task<Void, Never>?
     private var profile: Info.Profil?
+    /// What the chamber of the project says about the length of the documentation; empty when unknown.
+    private(set) var pageRule = ""
 
     init(_ key: String, app: AppModel) {
         (self.key, self.app) = (key, app)
@@ -24,6 +26,7 @@ import Observation
             let standard = app.info.profiles.standard
             values = ["beruf": standard.beruf, "kammer": standard.kammer]
             readProfile()
+        case "check_doc", "check_pdf": values = [:]; readProfile()
         case "export": values = ["format": "pdf"]
         case "wirtschaftlichkeit": values = ["sub": "amort"]
         default: values = [:]
@@ -33,6 +36,10 @@ import Observation
     /// The project file decides; without it the standard stays. Submitting waits for this.
     /// Read again whenever the form is shown; a choice made here stays until the project file says something new.
     func readProfile() {
+        if key == "check_doc" || key == "check_pdf" {
+            Task { pageRule = await app.pageRule() }
+            return
+        }
         guard key == "check_antrag" else { return }
         preset = Task { [before = preset] in
             await before?.value

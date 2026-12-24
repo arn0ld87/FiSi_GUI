@@ -6,7 +6,7 @@ mehrere Gesamtsummen ("ODER"), Gesamtstunden im Fließtext, Pufferzeile, leere F
 die Prüfer in Leipzig häufig beanstanden (references/antragspruefung-leipzig.md),
 Präsentationsmittel (Smartphone, WLAN), doppelte Wörter, Zweifel im Antragstext.
 
-Profil: --beruf (fisi, fiae, fidp, fidv) und --kammer (leipzig, allgemein) aus
+Profil: --beruf (fisi, fiae, fidp, fidv) und --kammer (z. B. leipzig, berlin, allgemein) aus
 profiles/profile.json. Standard ist FISI, IHK zu Leipzig, Rahmen "höchstens 40 Stunden"
 inklusive Dokumentation (FIAusbV § 20). Der Stundenrahmen kommt aus der Verordnung und
 hängt nur vom Beruf ab (FIAE: 80 h); --max-stunden überschreibt ihn. Die Stichwort-,

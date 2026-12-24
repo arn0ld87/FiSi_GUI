@@ -8,6 +8,7 @@ exam and whether a mode is naturally a conversation.
 """
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -137,6 +138,8 @@ API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über 
 
 # Always part of the system text: SKILL.md asks for it as soon as an IHK project or a graded work is involved (ADR 0006).
 ALWAYS_REFERENCES = ("integritaet.md",)
+# Requirements of a single chamber other than the standard one: references/kammer-<key>.md
+CHAMBER_PREFIX = "kammer-"
 # A file name in a mode, optionally with its folder. Templates and other modes are written with their folder.
 _FILE_MENTION = re.compile(r"(?<![\w/.-])((?:[a-z]+/)?[a-z0-9-]+\.md)")
 
@@ -158,6 +161,43 @@ def mode_references(skill_dir: Path) -> dict[str, list[str]]:
             if (folder == "references" or not folder and name in known) and name not in names:
                 names.append(name)
         result[mode.key] = sorted(n for n in names if n not in ALWAYS_REFERENCES)
+    return result
+
+
+def profiles(skill_dir: Path) -> dict:
+    """Profession and chamber profiles from profiles/profile.json, reduced to what the GUI and prompt matcher need."""
+    try:
+        data = json.loads((skill_dir / "profiles" / "profile.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"berufe": [], "kammern": [], "standard": {}}
+    return {
+        "berufe": [{"key": k, "kurz": v.get("kurz", k.upper()), "name": v.get("name", k),
+                    "max_stunden": v.get("max_stunden"), "fundstelle": v.get("max_stunden_fundstelle", "")}
+                   for k, v in data.get("berufe", {}).items()],
+        "kammern": [{"key": k, "name": v.get("name", k), "hinweis": v.get("hinweis", ""),
+                     "prueferpraxis_berufe": v.get("prueferpraxis_berufe", []),
+                     "suchwoerter": v.get("suchwoerter", []), "seiten": v.get("seiten") or ""}
+                    for k, v in data.get("kammern", {}).items()],
+        "standard": data.get("standard", {}),
+    }
+
+
+def chamber_material(skill_dir: Path) -> dict[str, dict]:
+    """Chambers with their own requirements file (references/kammer-<key>.md), by key.
+
+    A run gets only the file of the project's chamber, so these files are not part of `references`. A profile naming
+    a file that does not exist is an error.
+    """
+    path = skill_dir / "profiles" / "profile.json"
+    chambers = json.loads(path.read_text(encoding="utf-8")).get("kammern", {})
+    result = {}
+    for key, entry in chambers.items():
+        rel = entry.get("anforderungen") or ""
+        if not rel.startswith("references/" + CHAMBER_PREFIX):
+            continue
+        if not (skill_dir / rel).is_file():
+            raise ValueError(f"profiles/profile.json nennt {rel}, die es nicht gibt")
+        result[key] = {"suchwoerter": entry.get("suchwoerter", []), "datei": rel, "text": _section(rel, skill_dir / rel)}
     return result
 
 
@@ -206,7 +246,9 @@ def api_material(skill_dir: Path) -> dict:
             "modes": {m.key: _section(f"modes/{m.key}.md", skill_dir / "modes" / f"{m.key}.md") for m in MODES},
             "references": {n: _section(f"references/{n}", skill_dir / "references" / n) for n in used},
             "references_by_mode": by_mode,
-            "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md")),
+            "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md") if not p.name.startswith(CHAMBER_PREFIX)),
+            "profiles": profiles(skill_dir),
+            "kammern": chamber_material(skill_dir),
             "always": list(ALWAYS_REFERENCES),
             "templates": {n: _section(f"templates/{n}", skill_dir / "templates" / n) for n in templates},
             "templates_by_mode": templates_by_mode,

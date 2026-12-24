@@ -94,7 +94,153 @@
       "anforderungen": "references/ihk-anforderungen.md",
       "antragskatalog": "references/antragspruefung-leipzig.md",
       "prueferpraxis_berufe": ["fisi"],
+      "suchwoerter": ["leipzig"],
+      "seiten": "15 bis 25 Seiten ohne Anlagen, Verzeichnisse, Kunden- und Administratordokumentation",
       "hinweis": "Prüferpraxis (P-A/P-H) wurde für FISI erhoben. Für andere Fachrichtungen gilt sie nur als Empfehlung (E), bis ein Beleg vorliegt."
+    },
+    "muenchen": {
+      "name": "IHK für München und Oberbayern",
+      "anforderungen": "references/kammer-muenchen.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["münchen", "oberbayern"],
+      "seiten": "höchstens 20 Seiten inklusive Anlagen, ohne Deckblatt und Gliederung",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "stuttgart": {
+      "name": "IHK Region Stuttgart",
+      "anforderungen": "references/kammer-stuttgart.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["stuttgart"],
+      "seiten": "etwa 10 bis 15 Seiten, dazu Anlagen nur wenn nötig, etwa 10 bis 15 Seiten",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "hamburg": {
+      "name": "Handelskammer Hamburg",
+      "anforderungen": "references/kammer-hamburg.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["hamburg"],
+      "seiten": "10 bis 12 reine Textseiten, ohne Anlagen",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "hannover": {
+      "name": "IHK Hannover",
+      "anforderungen": "references/kammer-hannover.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["hannover"],
+      "seiten": "etwa 10 bis 15 Seiten ohne Anlagen",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "berlin": {
+      "name": "IHK Berlin",
+      "anforderungen": "references/kammer-berlin.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["berlin"],
+      "seiten": "höchstens 15 Seiten ohne Deckblatt und Verzeichnisse, dazu höchstens 17 Seiten Unterlagen",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "koeln": {
+      "name": "IHK Köln",
+      "anforderungen": "references/kammer-koeln.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["köln"],
+      "seiten": "Projektbericht höchstens 15 Seiten, gesamt mit Deckblatt, Verzeichnissen und Anlagen höchstens 50 Seiten",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "bielefeld": {
+      "name": "IHK Ostwestfalen zu Bielefeld",
+      "anforderungen": "references/kammer-bielefeld.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["ostwestfalen", "bielefeld"],
+      "seiten": null,
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E). Die Kammer nennt öffentlich keine Seitenzahl für die Dokumentation: dort nachfragen."
+    },
+    "muenster": {
+      "name": "IHK Nord Westfalen",
+      "anforderungen": "references/kammer-muenster.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["nord westfalen", "nordwestfalen", "münster"],
+      "seiten": "höchstens 12 Seiten ohne Deckblatt, Inhaltsverzeichnis und Anlagen, dazu höchstens 30 Seiten Anlagen",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "dortmund": {
+      "name": "IHK zu Dortmund",
+      "anforderungen": "references/kammer-dortmund.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["dortmund"],
+      "seiten": null,
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E). Die Kammer nennt öffentlich keine Seitenzahl für die Dokumentation: dort nachfragen."
+    },
+    "nuernberg": {
+      "name": "IHK Nürnberg für Mittelfranken",
+      "anforderungen": "references/kammer-nuernberg.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["nürnberg", "mittelfranken"],
+      "seiten": "15 bis 25 Seiten inklusive Anhang, ohne Deckblatt und Inhaltsverzeichnis",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "augsburg": {
+      "name": "IHK Schwaben",
+      "anforderungen": "references/kammer-augsburg.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["schwaben", "augsburg"],
+      "seiten": "10 bis 15 Seiten, mit Anlagen höchstens 20, jeweils ohne Deckblatt und Inhaltsverzeichnis",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "frankfurt": {
+      "name": "IHK Frankfurt am Main",
+      "anforderungen": "references/kammer-frankfurt.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["frankfurt main", "frankfurt a m"],
+      "seiten": "höchstens 15 Seiten, dazu höchstens 20 Seiten Anlagen",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "koblenz": {
+      "name": "IHK Koblenz",
+      "anforderungen": "references/kammer-koblenz.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["koblenz"],
+      "seiten": "höchstens 12 Seiten, angestrebt 10, ohne Formblatt, Verzeichnisse und Anlage",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "duesseldorf": {
+      "name": "IHK Düsseldorf",
+      "anforderungen": "references/kammer-duesseldorf.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["düsseldorf"],
+      "seiten": "höchstens 15 Seiten ohne Deckblatt, Inhaltsverzeichnis und Anlagen, dazu höchstens 15 Seiten Anhang",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "rhein-neckar": {
+      "name": "IHK Rhein-Neckar",
+      "anforderungen": "references/kammer-rhein-neckar.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["rhein neckar", "mannheim"],
+      "seiten": "12 bis 15 Seiten ohne Deckblatt, Verzeichnisse, Glossar, Kundendokumentation und Anlagen",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+    },
+    "essen": {
+      "name": "IHK für Essen, Mülheim an der Ruhr, Oberhausen zu Essen",
+      "anforderungen": "references/kammer-essen.md",
+      "antragskatalog": null,
+      "prueferpraxis_berufe": [],
+      "suchwoerter": ["essen", "meo"],
+      "seiten": "höchstens 15 Seiten ohne Deckblatt, Inhaltsverzeichnis und Quellenangaben",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
     },
     "allgemein": {
       "name": "ohne Kammerprofil",

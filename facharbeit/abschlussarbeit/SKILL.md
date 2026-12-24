@@ -28,11 +28,11 @@ Ein Dokument mit offenen Markern ist nicht abgabefertig; `scripts/check_doc.py` 
 
 ## Geltungsbereich (Profil)
 
-Standardprofil ist **Fachinformatiker/-in Systemintegration, Verordnung 2020, IHK zu Leipzig**. Nur dafür gelten alle Zahlen und Maßstäbe aus `references/ihk-anforderungen.md` (Stundenrahmen, Seitenvorgaben, Fristen, Punkteraster) und der Leipziger Prüfermaßstab (P-A/P-H). Der Stundenrahmen ist eine Obergrenze: Weniger ist kein Fehler.
+Standardprofil ist **Fachinformatiker/-in Systemintegration, Verordnung 2020, IHK zu Leipzig**. Nur dafür gelten alle Zahlen und Maßstäbe aus `references/ihk-anforderungen.md` und der Leipziger Prüfermaßstab (P-A/P-H). Der Stundenrahmen ist eine Obergrenze: Weniger ist kein Fehler.
 
-- **Beruf und Kammer klären** (bei IHK-Projekt einmal fragen). Weicht etwas ab, `profiles/profile.json` lesen: Verordnungswerte (V) für `fisi`, `fiae`, `fidp`, `fidv`, je Kammer die belegte Prüferpraxis.
-- **Andere Fachrichtung:** Werte aus dem Berufsprofil; Leipziger Prüfermaßstab nur als Empfehlung (E).
-- **Andere Kammer, Beruf ohne Profil:** Kammerwerte sind NV; nach Merkblatt oder Bescheid fragen, nur Allgemeingültiges anwenden (Integrität, Struktur, Quellen, Techcheck); Rahmen über `--max-stunden`.
+- **Beruf und Kammer klären** (bei IHK-Projekt einmal fragen). Weicht etwas ab, `profiles/profile.json` lesen: Verordnungswerte (V) für `fisi`, `fiae`, `fidp`, `fidv`; der Leipziger Prüfermaßstab ist dann nur Empfehlung (E).
+- **Kammer mit Profil** (16 außer Leipzig, Werte für FISI): in jedem Modus `references/kammer-<key>.md` lesen. Ihre Werte ersetzen die Leipziger, auch zu KI; Fehlendes ist NV.
+- **Kammer oder Beruf ohne Profil:** Kammerwerte sind NV; nach Merkblatt oder Bescheid fragen, nur Allgemeingültiges anwenden; Rahmen über `--max-stunden`.
 - **Nicht-IHK-Arbeiten** (Gymnasium-Facharbeit, Studium, fachfremde Ausbildung): benennen, nur Allgemeines übernehmen, keine IHK-/FISI-Vorgaben.
 
 ## Arbeitsablauf

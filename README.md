@@ -97,7 +97,7 @@ Was in welcher Variante geht (lokal, Web, Desktop, iPhone), steht in der Tabelle
 
 ## Grenzen
 
-- **Kammer:** Die Formalien sind auf die IHK zu Leipzig ausgelegt. Für andere Kammern prüft das Programm nur nach der Ausbildungsverordnung.
+- **Kammer:** Ausgelegt ist das Programm auf die IHK zu Leipzig. Für FiSi kennt die KI-Unterstützung außerdem die öffentlichen Vorgaben von [16 weiteren Kammern](facharbeit/abschlussarbeit/profiles/README.md) (Stand 24.12.2026). Fristen, Checklisten und der geführte Antrag folgen weiter Leipzig. Für alle übrigen Kammern prüft das Programm nur nach der Ausbildungsverordnung.
 - **Erfahrungswerte:** Was Prüfer oft bemängeln, ist bisher nur für FiSi belegt.
 - **Inhalt:** Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob dein Projekt fachlich trägt, beurteilt es nicht.
 - **Export:** PDF, DOCX und HTML gibt es nur mit dem lokalen Server: beim Start aus dem Quelltext und in der Desktop-App, wenn dort Python und die Claude CLI installiert sind. Nötig ist Pandoc, für das PDF zusätzlich Typst. Die reine Web-Version und die App ohne lokalen Server exportieren nicht; einzelne Dateien lassen sich dort herunterladen.

@@ -8,7 +8,7 @@ Lade: `references/ihk-anforderungen.md`, `references/checklisten.md`; **Antrag:*
 
 ## Gemeinsam
 
-1. `ihk-anforderungen.md` lesen. Prüfmaßstab sind nur Kriterien mit Status V, V (soll) oder P (P-A/P-H, Prüferpraxis beim Antrag); E ist Empfehlung, NV und A nur Hinweis. Ende: Du kannst zu jedem späteren Befund den Status nennen.
+1. `ihk-anforderungen.md` lesen. Prüfmaßstab sind nur Kriterien mit Status V, V (soll) oder P (P-A/P-H, Prüferpraxis beim Antrag); E ist Empfehlung, NV und A nur Hinweis. Kammer mit eigenem Profil: `references/kammer-<key>.md` dazulesen; ihre Werte ersetzen die Leipziger. Ende: Du kannst zu jedem späteren Befund den Status nennen.
 2. Fragen, ob es neuere Unterlagen gibt (Genehmigungsbescheid, aktuelles Merkblatt, Feldliste aus dem Portal, Hinweise der IHK). Wenn ja, gelten sie vorrangig. Ende: Antwort liegt vor oder die Frage steht unter „Offene Punkte“.
 3. Feststellen, ob ein Antrag oder eine Dokumentation vorliegt, und nur den passenden Zweig ausführen.
 
