@@ -35,7 +35,7 @@ const find = (node, ok) => {
 const allText = node => (typeof node === "object" && node ? [node.textContent, ...(node.children || []).map(allText)].join(" ") : String(node ?? ""));
 
 /** One project folder; srv.broken makes every read of a file fail, srv.akte null means there is no record. */
-async function open(akte) {
+async function open(akte, progress = {}) {
   const srv = { akte, broken: false, writes: 0, gone: [] };
   const answer = (status, data) => ({ ok: status < 400, status, json: async () => data });
   globalThis.fetch = async (url, opts) => {
@@ -43,7 +43,7 @@ async function open(akte) {
     if (url === "/api/state") return answer(200, { project_dir: "P" });
     if (url === "/api/files") return answer(200, { files: srv.akte === null ? [] : [AKTE] });
     if (url === "/api/guide") return answer(200, { fristen: { leipzig: {} }, checklisten: {} });
-    if (url === "/api/progress") return answer(200, body ? { ok: true } : { progress: emptyProgress(), project: "P" });
+    if (url === "/api/progress") return answer(200, body ? { ok: true } : { progress: { ...emptyProgress(), ...progress }, project: "P" });
     if (url.startsWith("/api/library/doc")) return answer(200, { text: TEMPLATE });
     if (/^\/api\/(text|file)\?/.test(url)) {
       if (srv.broken || srv.akte === null) return answer(400, { error: "Lesefehler" });
@@ -64,6 +64,7 @@ async function open(akte) {
   const guide = createGuide({ backend, state, mount: (_, detail) => { page.root = detail; }, go: view => srv.gone.push(view),
     refreshFiles: async () => { state.files = await backend.listFiles(); } });
   page.show = () => guide.viewIntake();
+  page.plan = () => guide.planView.show(() => true);
   page.input = name => find(page.root, n => n.name === name);
   page.submit = () => find(page.root, n => n.tagName === "FORM").listeners.submit({ preventDefault() {} });
   return page;
@@ -135,4 +136,16 @@ test("without a record the answers go into a copy of the template", async () => 
   await page.submit();
   assert.equal(page.srv.akte, TEMPLATE);
   assert.deepEqual(page.srv.gone, ["plan"]);
+});
+
+test("a finding of the AI without a quote does not claim that its place got lost", async () => {
+  const finding = { id: "1", datei: AKTE, modus: "review", kapitel: "", zitat: "", befund: "Kundendokumentation fehlt", hinweis: "Ergänzen", prioritaet: "hoch", status: "offen" };
+  const lost = /Textstelle nicht mehr eindeutig auffindbar/, noJump = /keinen Sprung/;
+  const shown = async ki => { const page = await open(record(), { gestartet: true, ki: [ki] }); await page.plan(); return allText(page.root); };
+  const text = await shown(finding);
+  assert.match(text, /Kundendokumentation fehlt/);
+  assert.doesNotMatch(text, lost);
+  assert.doesNotMatch(await shown({ ...finding, datei: "doku.pdf" }), noJump);
+  assert.match(await shown({ ...finding, zitat: "Steht nicht mehr da" }), lost);
+  assert.match(await shown({ ...finding, datei: "doku.pdf", zitat: "Summe" }), noJump);
 });
