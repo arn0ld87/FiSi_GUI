@@ -44,6 +44,36 @@ export function termine(fakten, fristen) {
   ];
 }
 
+const daysLeft = n => (n > 1 ? `noch ${n} Tage` : n === 1 ? "morgen" : n === 0 ? "heute" : n === -1 ? "war gestern" : `war vor ${-n} Tagen`);
+const DATE_OF_PHASE = { antrag: ["antragsfrist", "antrag-eingereicht"], abgabe: ["abgabe", "abgegeben"], fachgespraech: ["fachgespraech", ""] };
+
+/**
+ * The way to the exam as one line: every phase with its date, the first one still ahead of the learner with the days left.
+ * @param {ReturnType<typeof plan>} phases
+ * @param {ReturnType<typeof termine>} dates
+ * @param {Date} today
+ */
+export function route(phases, dates, today) {
+  const current = phases.find(p => !p.erledigt);
+  let counted = false;   // only one date counts down, the others would compete with it
+  return phases.map(p => {
+    const steps = p.steps.map(s => s.fertig);
+    const done = steps.filter(Boolean).length;
+    const status = p.skipped ? "übersprungen" : p.erledigt ? "nichts mehr offen" : `${done} von ${steps.length} Schritten`;
+    const [feld, abgehakt] = DATE_OF_PHASE[p.key] || [];
+    const date = dates.find(d => d.key === feld);
+    let termin = null;
+    if (date) {
+      const day = parseDay(date.wert);
+      const past = p.erledigt || p.steps.some(s => s.id === abgehakt && s.fertig);
+      const rest = day && !past && !counted ? daysLeft(daysUntil(day, today)) : "";
+      if (rest) counted = true;
+      termin = { text: day && abgehakt ? `bis ${date.wert}` : date.wert || "Termin offen", offen: !date.wert, vorschlag: date.herkunft === "quelle", rest };
+    }
+    return { key: p.key, label: p.label, steps, status, skipped: p.skipped, erledigt: p.erledigt, current: p === current, termin };
+  });
+}
+
 // The checklists are written for the skill, with status codes and source keys. The guide shows
 // them in plain words; the wording of the skill stays the source and is shown on hover.
 export const STUFE_LAIE = {
