@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>dev.alex-schneider.fisi.mac</string>
+<key>CFBundleName</key><string>FISI-GUI</string>
+<key>CFBundleDisplayName</key><string>FISI-GUI</string>
+<key>CFBundleExecutable</key><string>FisiGui</string>
+<key>CFBundleIconFile</key><string>AppIcon</string>
+<key>CFBundleIconName</key><string>AppIcon</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>0.1</string>
+<key>CFBundleVersion</key><string>__BUILD__</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSApplicationCategoryType</key><string>public.app-category.education</string>
+<key>CFBundleDevelopmentRegion</key><string>de</string>
+<key>CFBundleLocalizations</key><array><string>de</string></array>
+<key>NSDocumentsFolderUsageDescription</key><string>Dein Projektordner liegt normalerweise in „Dokumente“. FISI-GUI liest und schreibt nur dort, wo Dein Projekt liegt.</string>
+<key>NSDesktopFolderUsageDescription</key><string>Du hast einen Projektordner auf dem Schreibtisch gewählt.</string>
+<key>NSDownloadsFolderUsageDescription</key><string>Du hast einen Projektordner in „Downloads“ gewählt.</string>
+<key>NSRemovableVolumesUsageDescription</key><string>Du hast einen Projektordner auf einem externen Laufwerk gewählt.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>

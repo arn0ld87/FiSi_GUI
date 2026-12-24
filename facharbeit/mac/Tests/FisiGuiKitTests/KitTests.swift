@@ -1,0 +1,109 @@
+import Foundation
+import Testing
+@testable import FisiGuiKit
+
+/// facharbeit/mac
+private let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+private let facharbeit = repo.deletingLastPathComponent()
+
+private func makeCore() throws -> ScriptCore {
+    let out = FileManager.default.temporaryDirectory.appending(path: "fisi-core-\(UUID().uuidString).js")
+    defer { try? FileManager.default.removeItem(at: out) }
+    let make = Process()
+    make.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    make.arguments = ["python3", repo.appending(path: "tools/make_core.py").path, out.path]
+    try make.run()
+    make.waitUntilExit()
+    try #require(make.terminationStatus == 0)
+    return try ScriptCore(source: String(contentsOf: out, encoding: .utf8))
+}
+
+@MainActor @Suite(.serialized) struct CoreTests {
+    let core: ScriptCore
+    init() throws { core = try makeCore() }
+
+    @Test func progressSurvivesTheRoundTrip() throws {
+        let empty: JSON = try core.run("cleanProgress")
+        let changed: JSON = try core.run("change", ["progress": empty, "art": "schritt", "id": "genehmigt"] as JSON)
+        #expect(changed["schritte"]["genehmigt"] == .bool(true))
+        let back: JSON = try core.run("change", ["progress": changed, "art": "schritt", "id": "genehmigt", "an": false] as JSON)
+        #expect(back == empty)
+    }
+
+    @Test func aNullAnswerIsNil() throws {
+        let kind: String? = try core.run("checkFor", ["path": "projektakte.md", "rollen": [:]] as JSON)
+        #expect(kind == nil)
+    }
+
+    @Test func errorsCarryTheirMessage() {
+        #expect(throws: CoreError.self) { try core.run("calcRequest", ["art": "strom", "felder": ["watt": "viel"]] as JSON, as: CalcRequest.self) }
+    }
+
+    @Test func calculatorReadsGermanNumbers() throws {
+        let r: CalcRequest = try core.run("calcRequest", ["art": "amort", "felder": ["investition": "3.710", "einsparung": "385,50", "periode": "Monat"]] as JSON)
+        #expect(r.params["investition"] == "3710")
+        #expect(r.params["einsparung"] == "385,5")
+    }
+
+    @Test func factsKeepWhatOthersWrote() throws {
+        let akte = "## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Zuständige Stelle | IHK zu Leipzig | BELEGT |\n"
+        let text: String = try core.run("facts", ["akte": .string(akte), "neu": false, "werte": ["kammer": "IHK zu Leipzig", "thema": "Neu"],
+                                                  "gezeigt": ["kammer": "IHK zu Leipzig", "thema": ""]] as JSON)
+        #expect(text.contains("| IHK zu Leipzig | BELEGT |"))
+        #expect(text.contains("| Titel / Thema | Neu | ANGABE |"))
+    }
+}
+
+@MainActor @Suite struct AddressTests {
+    @Test func readsTheStartLine() {
+        let a = LocalServer.address(in: "FISI-GUI läuft: http://127.0.0.1:8765/#t=ab-C_1\n")
+        #expect(a?.base.absoluteString == "http://127.0.0.1:8765")
+        #expect(a?.token == "ab-C_1")
+        #expect(LocalServer.address(in: "http://evil.example/#t=x") == nil)
+    }
+}
+
+/// The real server on an empty folder: start, save, conflict, plan, check, stop.
+@MainActor @Suite(.serialized) struct ServerTests {
+    @Test func wholeWay() async throws {
+        let project = FileManager.default.temporaryDirectory.appending(path: "fisi-kit-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: project) }
+        let server = LocalServer()
+        let api = API(try await server.start(root: facharbeit, project: project) {})
+        defer { server.stopNow() }
+        let core = try makeCore()
+
+        let raw = try await api.state()
+        let info: Info = try core.run("offered", raw)
+        #expect(info.phases.map(\.key) == ["antrag", "doku", "pruefen", "abgabe", "fachgespraech"])
+
+        try await api.create("projektantrag.md", "# Projektantrag\n\n[[OFFEN: Titel]]\n")
+        await #expect(throws: APIError.self) { try await api.create("projektantrag.md", "x") }
+
+        let text = try await api.open("projektantrag.md")
+        try Data("fremd\n".utf8).write(to: project.appending(path: "projektantrag.md"))
+        do { try await api.save("projektantrag.md", "meins\n"); Issue.record("a change by someone else was overwritten") }
+        catch let error as APIError {
+            #expect(error.code == "changed")
+            try await api.save("projektantrag.md", text, over: .some(error.version))
+        }
+
+        let result: JSON = try await api.post("/api/script", ["action": "check_antrag", "params": ["file": "projektantrag.md"]] as JSON)
+        let after: AfterRun = try core.run("afterRun", ["progress": try await api.progress(), "action": "check_antrag", "file": "projektantrag.md",
+                                                        "report": result["report"], "text": .string(text)] as JSON)
+        #expect((after.aufgaben ?? 0) > 0)
+        try await api.saveProgress(after.progress)
+
+        let guide: JSON = try await api.get("/api/guide")
+        let files = try await api.files()
+        let view: Overview = try core.run("overview", ["progress": try await api.progress(), "guide": guide, "files": try JSON(files),
+                                                       "phases": try JSON(info.phases), "texts": ["projektantrag.md": .string(text)]] as JSON)
+        #expect(view.lauf("antrag")?.geaendert == false)
+        #expect(view.etappen.count == 5)
+        let shown: CheckResult = try core.run("result", ["ergebnis": result, "datei": "projektantrag.md", "stand": "2"] as JSON)
+        #expect(!shown.befunde.isEmpty || !shown.phasen.isEmpty || shown.zustand == "none")
+
+        server.stopNow()
+        #expect(!server.isRunning)
+    }
+}

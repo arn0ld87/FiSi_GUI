@@ -12,6 +12,7 @@ Jede Datei hält eine Entscheidung fest: Kontext, Entscheidung, Folgen. Wird ein
 | [0006](0006-system-text-per-mode.md) | Systemtext je Modus statt des ganzen Skills | angenommen | 21.12.2026 | ändert 0004 |
 | [0007](0007-fixed-list-of-views.md) | Feste Liste der Ansichten statt Selbstanmeldung | angenommen | 22.12.2026 | ergänzt 0002 |
 | [0008](0008-run-before-backends.md) | Prompt und KI-Befunde eines Laufs vor den Backends | angenommen | 24.12.2026 | ergänzt 0002 |
+| [0009](0009-native-mac-app-beside-tauri.md) | Native Mac-App neben der Tauri-Hülle | angenommen | 24.12.2026 | ergänzt 0001 und 0002 |
 
 ## Neue Entscheidung
 
