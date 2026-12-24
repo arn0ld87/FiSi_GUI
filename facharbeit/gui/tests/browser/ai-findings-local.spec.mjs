@@ -34,15 +34,16 @@ test("local: a review that only reads creates a task, one that may change files 
     const start = new URL(await url);
     await page.goto(start.href);
     await page.getByRole("button", { name: "Überspringen" }).click();
+    await expect(page.getByRole("button", { name: "Überspringen" })).toHaveCount(0);   // saved
     await page.goto(start.origin + "/?mode=review");
     await page.locator("#file").selectOption("doku.md");
-    await page.getByText("Dateien ändern", { exact: true }).click();
+    await page.getByRole("radio", { name: "Dateien ändern" }).check();
     await page.getByRole("button", { name: "Starten", exact: true }).click();
     await expect(page.locator(".turn").last()).toContainText("Bitte prüfen.");
     await expect(page.getByRole("button", { name: "Starten", exact: true })).toBeEnabled();
     await expect(page.getByText("KI-Befunde im Fahrplan aktualisiert.")).toHaveCount(0);
 
-    await page.getByText("Nur lesen", { exact: true }).click();
+    await page.getByRole("radio", { name: "Nur lesen" }).check();
     await page.getByRole("button", { name: "Starten", exact: true }).click();
     await expect(page.getByText("KI-Befunde im Fahrplan aktualisiert.")).toBeVisible();
     await expect(page.locator(".turn").last()).toHaveText(/Bitte prüfen\.$/);
