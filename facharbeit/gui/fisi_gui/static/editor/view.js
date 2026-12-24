@@ -103,7 +103,12 @@ export function createEditor(ui) {
       "&.cm-focused": { outline: "2px solid var(--accent)", outlineOffset: "1px" },
       ".cm-selectionBackground, &.cm-focused .cm-selectionBackground": { backgroundColor: "color-mix(in srgb, var(--accent) 30%, transparent)" },
       ".cm-tooltip": { backgroundColor: "var(--paper)", color: "var(--text)", border: "1px solid var(--line)" },
-      ".cm-diagnostic": { whiteSpace: "pre-wrap", maxWidth: "36rem" },
+      ".cm-diagnostic": { whiteSpace: "pre-wrap", maxWidth: "36rem", borderLeft: "0", padding: "8px 12px", fontFamily: "var(--font)" },
+      // The weights of the findings list instead of CodeMirror's own colours; the shape differs too.
+      ".cm-lint-marker": { display: "grid", placeItems: "center", width: "1em", height: "1em", content: "normal" },
+      ".cm-lint-marker::before": { content: '""', width: "8px", height: "8px", backgroundColor: "var(--note)" },
+      ".cm-lint-marker-warning::before": { backgroundColor: "var(--strict)", clipPath: "polygon(50% 0, 100% 100%, 0 100%)" },
+      ".cm-lint-marker-error::before": { backgroundColor: "var(--always)", borderRadius: "50%" },
     }, { dark: true });
   }
 

@@ -700,6 +700,7 @@ function mount(list, detail) {
   if (list) { list.classList.add("list"); listKeys(list); nodes.push(list); }
   nodes.push(h("div", { class: "detail", role: list ? "tabpanel" : null }, detail));
   main.replaceChildren(...nodes);
+  main.scrollTop = 0;   // in narrow windows .main scrolls, not .detail
   syncRun();
 }
 function setDetail(inner) {

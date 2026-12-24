@@ -22,4 +22,6 @@ test("highest weight wins on shared lines, unknown weights stay advisory", () =>
   assert.equal(result.markers.get(2), "immer");
   assert.equal(result.stateKey, "immer");
   assert.match(statusText(0), /nicht „bestanden“/);
+  assert.match(statusText(1), /^1 Befund\./);
+  assert.match(statusText(2), /^2 Befunde\./);
 });

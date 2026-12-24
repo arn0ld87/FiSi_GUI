@@ -1,6 +1,6 @@
 // The contents of the skill: "Vorlagen" to copy into the project, "Nachschlagen" to read.
 import { renderMarkdown } from "../md.js";
-import { $, field, h, input, markSelected, notice, row, tabs } from "../ui.js";
+import { $, dropTitle, field, h, input, markSelected, notice, row, tabs } from "../ui.js";
 
 async function loadLibrary({ backend, state }) {
   if (!state.library) state.library = await backend.library();
@@ -39,6 +39,7 @@ export function createTemplates(app) {
     try {
       const doc = await backend.libraryDoc("templates", item.name);
       reader.innerHTML = renderMarkdown(doc.text);
+      dropTitle(reader, item.title);
     } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
   }
 
@@ -49,6 +50,7 @@ export function createTemplates(app) {
     if (!isOpen()) return;
     const items = lib.templates;
     const list = $("#main .list");
+    list.classList.add("wrap-titles");
     list.replaceChildren(tabs("Vorlagen", items.map(it => row({ id: `t:${it.name}`, title: it.title, sub: it.name, iconName: "stack", onselect: () => showTemplate(it) }))));
     const first = items.find(it => it.name === state.selected.templates) || items.find(it => it.name === "projektakte.md") || items[0];
     if (first) showTemplate(first);
@@ -71,11 +73,11 @@ export function createLibrary(app) {
       : null;
     setDetail(h("div", { class: "detail-inner is-wide" }, h("h2", { text: item.title }),
       h("p", { class: "lede", text: `${kind === "examples" ? "Beispiel" : "Referenz"} aus dem Skill · ${item.name}` }),
-      h("div", { class: "form" }, head), h("div", { class: "reader" }, reader)));
+      head ? h("div", { class: "form" }, head) : null, h("div", { class: "reader" }, reader)));
     try {
       const doc = await backend.libraryDoc(kind, item.name);
       if (item.name.endsWith(".csv")) reader.replaceChildren(h("pre", { class: "code", text: doc.text }));
-      else reader.innerHTML = renderMarkdown(doc.text);
+      else { reader.innerHTML = renderMarkdown(doc.text); dropTitle(reader, item.title); }
     } catch (e) { reader.replaceChildren(notice(e.message, { error: true })); }
   }
 
@@ -86,6 +88,7 @@ export function createLibrary(app) {
     if (!isOpen()) return;
     const list = $("#main .list");
     const rows = (kind, iconName) => lib[kind].map(it => row({ id: `${kind}:${it.name}`, title: it.title, sub: it.name, iconName, onselect: () => showDoc(kind, it) }));
+    list.classList.add("wrap-titles");
     list.replaceChildren(h("h2", { class: "list-heading", text: "Referenzen" }), tabs("Referenzen", rows("references", "book")),
       h("h2", { class: "list-heading", text: "Lernbeispiele (fiktiv)" }), tabs("Lernbeispiele (fiktiv)", rows("examples", "doc")));
     const [kind, name] = (state.selected.library || "references:ihk-anforderungen.md").split(":");

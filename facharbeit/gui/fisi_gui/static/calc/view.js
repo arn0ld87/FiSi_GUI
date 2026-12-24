@@ -113,6 +113,16 @@ export function chartData(sub, stdout) {
   return [];
 }
 
+/** The one figure the calculator is about, read from the script output; null if there is none to name. */
+export function headline(sub, stdout) {
+  const amort = /^Amortisationsdauer: ([^(\n]+)/m.exec(stdout);
+  if (sub === "amort") return amort && ["Amortisationsdauer", amort[1].trim()];
+  const strom = /= ([\d.,]+ €) pro Jahr/.exec(stdout);
+  if (sub === "strom") return strom && ["Kosten im Jahr", strom[1]];
+  const total = sub === "kosten" ? tableRows(stdout).at(-1)?.[2]?.replace(/\*/g, "").trim() : "";
+  return total ? ["Kosten gesamt", total] : null;
+}
+
 const SVG = "http://www.w3.org/2000/svg";
 function svgEl(tag, attrs, text) {
   const el = document.createElementNS(SVG, tag);
@@ -134,7 +144,7 @@ export function barChart(data, { title, unit = "" }) {
   const every = Math.ceil(data.length / 12);
   data.forEach((d, i) => {
     const x = padL + i * step + (step - bw) / 2, top = y(Math.max(0, d.value)), bottom = y(Math.min(0, d.value));
-    const bar = svgEl("rect", { x, y: top, width: bw, height: Math.max(1, bottom - top), class: d.value < 0 ? "calc-bar is-neg" : "calc-bar" });
+    const bar = svgEl("rect", { x, y: top, width: bw, height: Math.max(1, bottom - top), class: d.value < 0 ? "calc-bar is-neg" : min < 0 ? "calc-bar is-pos" : "calc-bar" });
     bar.append(svgEl("title", {}, `${d.label}: ${d.value.toLocaleString("de-DE", { maximumFractionDigits: 2 })}${unit}`));
     svg.append(bar);
     if (i % every === 0) svg.append(svgEl("text", { x: x + bw / 2, y: H - 8, class: "calc-label", "text-anchor": "middle" }, d.label.slice(0, 14)));
@@ -240,7 +250,9 @@ export function createCalc(ui) {
       last = r.stdout;
       copy.disabled = save.disabled = false;
       const data = chartData(sub, r.stdout);
-      box.replaceChildren(...(data.length ? [barChart(data, { title, unit })] : []), mdEl(r.stdout));
+      const main = headline(sub, r.stdout);
+      box.replaceChildren(...(main ? [h("dl", { class: "calc-head" }, h("dt", { text: main[0] }), h("dd", { text: main[1] }))] : []),
+        ...(data.length ? [barChart(data, { title, unit })] : []), mdEl(r.stdout));
     };
     return { box, actions: h("div", {}, h("div", { class: "actions" }, copy, save), ask), show, invalid };
   }
@@ -374,20 +386,20 @@ export function createCalc(ui) {
   }
 
   const CALCS = [
-    { key: "amort", label: "Amortisation", sub: "Ab wann rechnet sich das Projekt?", build: amort },
+    { key: "amort", label: "Amortisation", sub: "Ab wann rechnet sich das Projekt?", split: true, build: amort },
     { key: "kosten", label: "Projektkosten", sub: "Posten mit Stunden und Sätzen", build: kosten },
     { key: "nwa", label: "Nutzwertanalyse", sub: "Alternativen nach gewichteten Kriterien", build: nwa },
-    { key: "strom", label: "Stromkosten", sub: "Betriebskosten im Jahr", build: strom },
+    { key: "strom", label: "Stromkosten", sub: "Betriebskosten im Jahr", split: true, build: strom },
   ];
 
   function viewCalc(selected) {
     const list = h("div");
-    const detail = h("div", { class: "detail-inner" });
+    const detail = h("div", { class: "detail-inner is-wide" });
     const open = c => {
       state.selected.calc = c.key;
       detail.replaceChildren(h("h2", { text: c.label }), h("p", { class: "lede", text: c.sub }),
         notice("Die Zahlen rechnet das Prüfskript nach. Die Annahmen dahinter musst Du in der Doku begründen und belegen."),
-        ...c.build());
+        h("div", { class: `calc stack${c.split ? " is-split" : ""}` }, c.build()));
       list.querySelectorAll(".row").forEach(b => {
         const on = b.dataset.id === `c:${c.key}`;
         b.setAttribute("aria-selected", String(on));

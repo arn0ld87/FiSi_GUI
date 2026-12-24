@@ -76,8 +76,8 @@ export function createAntrag(ui) {
         h("p", { class: "field-hint", text: `Fehlendes holst Du aus „${path}“ von Hand nach.` }),
         h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Formular öffnen", onclick: () => viewAntrag(isOpen).catch(e => toast(e.message)) })));
     } });
-    mount(h("div"), h("div", { class: "detail-inner" },
-      h("p", { class: "lede", text: "Antrag geführt" }),
+    mount(null, h("div", { class: "detail-inner" },
+      h("h2", { text: "Antrag geführt" }),
       notice(`Das geführte Formular kann „${path}“ nicht sicher bearbeiten.`, { error: true }),
       h("p", { text: "Die Datei hat einen Aufbau, den das Formular nicht ganz versteht. Würde es sie speichern, gingen Texte oder Zahlen verloren. Deshalb fasst es sie nicht an: Deine Datei bleibt genau so, wie sie ist." }),
       h("p", { text: "Du hast zwei Wege:" }),
@@ -105,7 +105,7 @@ export function createAntrag(ui) {
     const counts = () => list.querySelectorAll(".row").forEach(r => {
       const n = (by[r.dataset.id.slice(2)] || []).length;
       const meta = r.querySelector(".row-meta");
-      if (meta) meta.textContent = n ? `${n}` : "";
+      if (meta) { meta.textContent = n ? `${n}` : ""; meta.title = n ? `${n} ${n === 1 ? "Befund" : "Befunde"}` : ""; }
     });
 
     const conflict = h("div", { class: "conflict" });
@@ -152,7 +152,7 @@ export function createAntrag(ui) {
       const mine = current.gruppe ? data.felder.filter(f => f.nr.startsWith(`${current.nr}.`)).flatMap(f => by[f.nr] || []) : (by[current.nr] || []);
       const general = by[""] || [];
       const block = (title, items) => (items.length
-        ? [h("h3", { class: "calc-label", text: `${title} (${items.length})` }),
+        ? [h("h3", { text: `${title} (${items.length})` }),
           h("ul", { class: "antrag-list" }, ...items.map(b => h("li", { text: b.befund })))]
         : []);
       findingsBox.replaceChildren(...block("Befunde in diesem Feld", mine), ...block("Befunde zum ganzen Antrag", general));
@@ -208,7 +208,7 @@ export function createAntrag(ui) {
       };
       drawRows();
       showSum();
-      return h("div", {},
+      return h("div", { class: "frame stack" },
         h("table", { class: "sheet-table antrag-plan" },
           h("thead", {}, h("tr", {}, ...["Phase", "Tätigkeiten", "Stunden", ""].map(t => h("th", { text: t })))), body),
         h("div", { class: "actions" }, h("button", { type: "button", class: "btn", text: "Zeile hinzufügen",
@@ -221,12 +221,12 @@ export function createAntrag(ui) {
       current = f;
       state.selected.antrag = f.nr;
       list.querySelectorAll(".row").forEach(b => { const on = b.dataset.id === `a:${f.nr}`; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; });
-      const parts = [conflict, h("p", { class: "lede", text: `${f.nr}. ${f.titel}` })];
+      const parts = [conflict, h("h2", { text: `${f.nr}. ${f.titel}` })];
       if (f.gruppe) {
         parts.push(h("p", { class: "field-hint", text: "Dieser Abschnitt besteht aus den Unterpunkten darunter in der Liste." }));
       } else {
         if (f.erwartung?.length) {
-          parts.push(h("div", { class: "antrag-expect" }, h("h3", { class: "calc-label", text: "Was hier hinein gehört" }),
+          parts.push(h("div", { class: "antrag-expect" }, h("h3", { text: "Was hier hinein gehört" }),
             h("ul", { class: "antrag-list" }, ...f.erwartung.map(e => h("li", { text: plain(e) })))));
         }
         if (f.zeitplan) parts.push(planEditor(f));
@@ -248,7 +248,7 @@ export function createAntrag(ui) {
       if (f.ebene === 3) r.classList.add("antrag-sub");
       return r;
     }));
-    fields.classList.add("wrap-titles");
+    fields.classList.add("wrap-titles", "antrag-fields");
     list.append(fields, h("div", { class: "list-foot" },
       h("p", { class: "field-hint", text: `Wird automatisch als „${path}“ gespeichert. Unter „Schreiben“ kannst Du die ganze Datei bearbeiten.` }),
       h("button", { type: "button", class: "btn", text: "Als Markdown herunterladen", onclick: () => {
