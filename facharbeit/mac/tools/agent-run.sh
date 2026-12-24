@@ -3,7 +3,7 @@
 # Sourced by snap.sh and selftest.sh. PROJECT=<folder> takes another project; the original is only read.
 set -euo pipefail
 here=${0:A:h}
-app=~/Applications/FisiGui.app/Contents/MacOS/FisiGui
+app=${FISI_APP:-~/Applications/FisiGui.app}/Contents/MacOS/FisiGui      # FISI_APP: another copy, e.g. the one in a DMG
 source_project=${PROJECT:-$here/../../abschlussarbeit/examples}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

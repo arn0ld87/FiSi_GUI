@@ -20,6 +20,7 @@ npx tauri dev            # zum Ausprobieren
 Workflow `.github/workflows/desktop-release.yml`:
 
 - Tag `desktop-v<version>` pushen → Builds für macOS (Apple Silicon), Windows und Linux landen in einem **Release-Entwurf** (Vorabversion). Veröffentlichen ist ein manueller Schritt auf GitHub.
+- Für den Mac entstehen zwei Dateien: die [native App](../mac/README.md) (`…_macos26_aarch64.dmg`, empfohlen) und diese App (`…_aarch64.dmg`, für ältere macOS-Versionen oder ohne Python).
 - Start von Hand (`workflow_dispatch`) → nur Build-Artefakte am Workflow-Lauf, kein Release.
 
 Die Builds sind **unsigniert**. macOS (Gatekeeper) und Windows (SmartScreen) warnen beim ersten Start; der Text im Release erklärt, wie man trotzdem öffnet. Signierung kommt später.

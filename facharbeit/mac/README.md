@@ -15,14 +15,25 @@ cd facharbeit/mac
 ./build.sh               # baut, signiert lokal und installiert nach ~/Applications/FisiGui.app
 ```
 
-Die App heißt „FISI-GUI“, ihre Kennung ist `dev.alex-schneider.fisi.mac`. Sie ist nicht notarisiert und in keinem Release.
+Die App heißt „FISI-GUI“, ihre Kennung ist `dev.alex-schneider.fisi.mac`.
+
+## Release
+
+Seit `desktop-v0.4.0` ist sie der empfohlene Mac-Download im [Release](https://github.com/arn0ld87/FiSi_GUI/releases). Die Tauri-App bleibt daneben, für ältere macOS-Versionen und für Macs ohne Python. Die App ist nicht notarisiert, deshalb warnt macOS beim ersten Start.
+
+```bash
+tools/make_dmg.sh        # dist/FISI-GUI_<version>_macos26_aarch64.dmg, Version wie die Desktop-App
+tools/make_dmg.sh 0.5.0  # mit eigener Version
+```
+
+Das Skript signiert ohne Zertifikat und entfernt Pfade dieses Rechners, damit weder Name noch E-Mail-Adresse im Download stehen. `build.sh` ist nur für den eigenen Mac. Beim Tag `desktop-v<version>` baut der Workflow `desktop-release.yml` das DMG und legt es in den Release-Entwurf.
 
 ## Prüfen
 
 ```bash
 tools/test.sh            # Tests ohne Fenster: Regeln, Server, Schnittstelle
-tools/selftest.sh        # die installierte App an einer Projektkopie
+tools/selftest.sh        # die installierte App an einer Projektkopie; FISI_APP=<pfad.app> wählt eine andere
 tools/snap.sh <ordner>   # ein Bild je Ansicht
 ```
 
-Selbsttest und Bilder laufen auf einer Kopie (`PROJECT=<ordner>` wählt ein anderes Projekt) und mit `tools/fake_claude.py`. Es entsteht kein KI-Lauf und keine Gebühr. In der CI laufen sie noch nicht.
+Selbsttest und Bilder laufen auf einer Kopie (`PROJECT=<ordner>` wählt ein anderes Projekt) und mit `tools/fake_claude.py`. Es entsteht kein KI-Lauf und keine Gebühr. In der CI laufen sie noch nicht; `tools/test.sh` läuft beim Bau eines Release.
