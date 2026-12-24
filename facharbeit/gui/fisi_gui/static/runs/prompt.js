@@ -32,7 +32,7 @@ function role(known, key, message) {
  * @returns {string}
  */
 export function buildPrompt({ commands, rollen, ausschuss }, req) {
-  if (!Object.hasOwn(commands, req.mode || "")) throw new Error(`Unbekannter Modus: ${req.mode || ""}`);
+  if (!Object.hasOwn(commands, req.mode || "")) throw new Error(`Unbekannter Modus: ${req.mode || ""}. Die Datei commands/fisi-${req.mode || ""}.md fehlt im Skill-Ordner.`);
   const examiner = role(rollen, req.rolle, "Unbekannte Prüferrolle.");
   const committee = role(ausschuss, req.ausschuss, "Unbekannte Rolle des Ausschusses.");
   const slides = slidesOf(req);
