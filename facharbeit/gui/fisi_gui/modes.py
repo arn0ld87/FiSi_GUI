@@ -180,8 +180,12 @@ def _section(name: str, path: Path) -> str:
 
 
 def prompt_material(skill_dir: Path) -> dict:
-    """What the page needs to build the prompt of a run (static/runs/prompt.js, ADR 0008)."""
-    return {"commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
+    """What the page needs to build the prompt of a run (static/runs/prompt.js, ADR 0008).
+
+    An older skill folder may lack the command of a newer mode: that mode is left out, the others still work.
+    """
+    return {"commands": {m.key: command_template(skill_dir, m.key) for m in MODES
+                         if (skill_dir / "commands" / f"fisi-{m.key}.md").is_file()},
             "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
 
 
@@ -206,4 +210,6 @@ def api_material(skill_dir: Path) -> dict:
             "always": list(ALWAYS_REFERENCES),
             "templates": {n: _section(f"templates/{n}", skill_dir / "templates" / n) for n in templates},
             "templates_by_mode": templates_by_mode,
-            **prompt_material(skill_dir)}
+            **prompt_material(skill_dir),
+            # The web build ships its own skill, so here a missing command is an error.
+            "commands": {m.key: command_template(skill_dir, m.key) for m in MODES}}

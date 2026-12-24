@@ -70,6 +70,16 @@ class Modes(unittest.TestCase):
         for m in modes.MODES:
             self.assertIn(f"`/fisi-{m.key}`", skill_md)
 
+    def test_a_missing_command_only_costs_its_own_mode(self):
+        """An older skill folder (--skill, ~/.claude/skills) may not know every mode yet."""
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp) / "skill"
+            shutil.copytree(SKILL, skill)
+            (skill / "commands" / "fisi-praesentation.md").unlink()
+            self.assertEqual(set(modes.prompt_material(skill)["commands"]), set(modes.MODE_BY_KEY) - {"praesentation"})
+            with self.assertRaises(FileNotFoundError):   # the web build ships its own skill, so there it is an error
+                modes.api_material(skill)
+
     def test_all_skill_modes_are_offered(self):
         on_disk = {p.stem for p in (SKILL / "modes").glob("*.md")}
         self.assertEqual({m.key for m in modes.MODES}, on_disk)

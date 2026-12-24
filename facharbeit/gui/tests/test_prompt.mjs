@@ -42,6 +42,12 @@ test("unknown modes and roles are errors", () => {
   assert.throws(() => build({ mode: "fachgespraech", ausschuss: "toString" }), /Unbekannte Rolle des Ausschusses/);
 });
 
+test("a mode without a command in the skill says what is missing, the others still work", () => {
+  const { praesentation: _, ...commands } = prompts.commands;
+  assert.throws(() => buildPrompt({ ...prompts, commands }, { mode: "praesentation" }), /fisi-praesentation\.md fehlt im Skill-Ordner/);
+  assert.match(buildPrompt({ ...prompts, commands }, { mode: "review" }), /fisi-review/);
+});
+
 test("slides go to the presentation mode only", () => {
   assert.match(build({ mode: "praesentation", file: "doku.md", folien: "folien.pdf" }), /Datei: doku\.md\nFolien: folien\.pdf/);
   assert.doesNotMatch(build({ mode: "review", file: "doku.md", folien: "folien.pdf" }), /Folien:/);
