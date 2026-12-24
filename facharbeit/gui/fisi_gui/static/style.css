@@ -682,7 +682,7 @@ button.finding .finding-line { color: var(--accent-text); }
 .checklist .check:hover { background: var(--row-hover); }
 .checklist .check-text { flex: 1; }
 .checklist .check:has(:checked) .check-text { color: var(--text-2); }
-.checklist .tag { flex: none; margin: 1px 0 0; }
+.checklist .tag { flex: none; order: 1; margin: 1px 0 0; }
 @container detail (max-width: 560px) {
   .checklist .check { flex-wrap: wrap; }
   .checklist .check-text { flex-basis: calc(100% - 40px); }
@@ -777,6 +777,7 @@ details.task + details.task { border-top: 0; }
   .segmented span, .more > summary, .tech > summary, .steps > summary, .antrag-more > summary { align-content: center; }
   .check input { width: 22px; height: 22px; }
   .check input::before { width: 12px; height: 7px; }
+  @container detail (max-width: 560px) { .checklist .tag { margin-left: 34px; } }
 }
 
 /* Keep touch targets usable in the offline iPhone shell. */

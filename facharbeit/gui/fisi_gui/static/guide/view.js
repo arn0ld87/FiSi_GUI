@@ -147,7 +147,8 @@ export function createGuide(ui) {
           if (ev.target.checked) progress.erledigt[item.id] = true; else delete progress.erledigt[item.id];
           sync(); save();
         } }),
-        h("span", { class: "check-text" }, h("span", { title: `Wortlaut im Skill: ${item.text.replace(/\*\*|`/g, "")}` }, checklistText(item.text))), " ", tag(item.stufe))))];
+        tag(item.stufe), " ",   // first in the markup: the weight opens the spoken name, the stylesheet shows it on the right
+        h("span", { class: "check-text" }, h("span", { title: `Wortlaut im Skill: ${item.text.replace(/\*\*|`/g, "")}` }, checklistText(item.text))))))];
   }
 
   const findingLine = (b, file) => {
