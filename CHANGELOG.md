@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Mac-App: „Fahrplan“ in der Seitenleiste lässt sich wieder anklicken.
+- Mac-App und Desktop-App: Der lokale Server endet sauber. Bisher konnte er beim Schließen der App abstürzen, und macOS meldete „Python quit unexpectedly“.
+
 - Neue native Mac-App (SwiftUI) unter `facharbeit/mac`, vorerst neben der Desktop-App und nur zum Selbstbauen. Alle Ansichten sind echte Mac-Ansichten; Regeln, Prüfskripte und Verlauf sind dieselben wie in der lokalen Version (ADR 0009).
 
 - Oberfläche überarbeitet, der dunkle, eckige Look bleibt. Alle Ansichten nutzen jetzt dieselben Abstände, dieselbe Schrifthierarchie und einen einzigen Rahmen für Befunde, Checklisten, Schritte, Termine und Tabellen. Am größten steht überall der nächste Schritt, auch in den Phasen. Im Fahrplan stehen Termine und KI-Hilfe auf breiten Fenstern neben der Checkliste.

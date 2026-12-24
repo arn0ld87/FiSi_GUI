@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import secrets
 import signal
 import sys
@@ -394,7 +395,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.exit_on_eof:
         def watch_stdin() -> None:
             try:
-                while sys.stdin.buffer.read(4096):
+                while os.read(sys.stdin.fileno(), 4096):  # not sys.stdin: its lock would crash Python at exit
                     pass
             except OSError:
                 pass
