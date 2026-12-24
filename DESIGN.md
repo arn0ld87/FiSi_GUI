@@ -63,6 +63,7 @@ Größen der UI: 11, 12, 13, 15, 17, 22 px (dichte Werkzeugoberfläche). Die Hom
 - **Sekundärknopf:** Rahmen `--line`, transparent.
 - **Link:** Text `--ink`, Unterstrich im Akzent.
 - **Ausgewählte Zeile:** Akzentfläche mit dunklem Text.
+- **Fahrplan-Kopf:** nächster Schritt als größte Schrift der Seite, darunter die Strecke: ein Abschnitt je Schritt, erledigt gefüllt in `--ink`, offen nur umrandet. Akzent nur am Knopf und an der Nummer der aktuellen Etappe. Unter 780 px stehen die Etappen untereinander.
 - **Befund:** Symbol in Gewichtsfarbe, Regel-ID in Geist Mono, Zeilennummer springt in die Vorschau.
 - **Prüfvermerk:** Tabelle aus Datei, Profil, Werkzeug, Zeitpunkt, „nicht geprüft".
 - **Bildmarke:** `as-mark.svg` der Homepage in der Seitenleiste; App-Symbol dunkel mit Eisblau.

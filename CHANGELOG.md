@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Fahrplan: Der Kopf zeigt jetzt den nächsten Schritt groß und darunter den ganzen Weg zur Prüfung, mit einem Abschnitt je Schritt und den Fristen an ihrer Etappe. Die nächste Frist nennt die verbleibenden Tage. Die Liste „Alle Phasen“ am Ende der Seite entfällt dafür.
+
 - Fahrplan: KI-Befunde ohne Zitat, zum Beispiel zu einem fehlenden Kapitel, melden nicht mehr „Textstelle nicht mehr eindeutig auffindbar“.
 
 - Lokale Version und Desktop-App: „IHK-Vorgaben prüfen“, „Technik prüfen“, „Review“, „Kritischer Prüfer“, „Abschlusskontrolle“ und „Quellen prüfen“ schreiben ihre Ergebnisse jetzt auch als KI-Befunde in den Fahrplan, wie bisher schon die Web-Version. Das gilt mit gewählter Datei und „Nur lesen“; mit „Dateien ändern“ nicht, weil Claude eine Stelle dann schon selbst behoben haben kann. Bei PDF und Word stehen Kapitel und Zitat dabei, einen Sprung zur Textstelle gibt es dort nicht (#203).

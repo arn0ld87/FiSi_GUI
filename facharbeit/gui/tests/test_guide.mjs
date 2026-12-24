@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportCheckFor, exportGate, isGap, plan, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportCheckFor, exportGate, isGap, plan, route, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { chapters, compare, findingKey, findingsOf, fingerprint, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -114,6 +114,38 @@ test("Fristen nur mit Quelle oder als eigene Angabe", () => {
   assert.ok(t.slice(1).every(x => x.herkunft === "offen" && !x.wert), "Abgabe und Fachgespräch werden nie geschätzt");
   const other = termine(readAkte(writeFeld(writeFeld("", "kammer", "IHK Berlin"), "pruefung", "Sommer 2027")), guide.fristen);
   assert.ok(other.every(x => x.herkunft === "offen"));
+});
+
+test("Strecke: ein Abschnitt je Schritt, Fristen an ihrer Etappe, nur eine zählt herunter", () => {
+  const step = (id, fertig) => ({ id, fertig });
+  const phase = (key, steps, skipped = false) => ({ key, label: key, steps, skipped, erledigt: skipped || steps.every(s => s.fertig) });
+  const date = (key, wert, herkunft = "eigen") => ({ key, wert, herkunft });
+  const dates = [date("antragsfrist", "01.03.2027", "quelle"), date("abgabe", "14.05.2027"), date("fachgespraech", "", "offen")];
+  const way = antrag => [phase("antrag", antrag), phase("doku", [step("x", false)], true), phase("abgabe", [step("abgegeben", false)]), phase("fachgespraech", [step("y", false)])];
+  const open = way([step("fakt:thema", true), step("antrag-eingereicht", false)]);
+  const at = (y, m, d, phases = open, list = dates) => route(phases, list, new Date(y, m - 1, d, 23, 30));
+
+  const r = at(2026, 12, 24);
+  assert.deepEqual(r[0].steps, [true, false]);
+  assert.equal(r[0].status, "1 von 2 Schritten");
+  assert.deepEqual(r[0].termin, { text: "bis 01.03.2027", offen: false, vorschlag: true, rest: "noch 67 Tage" });
+  assert.equal(r[1].status, "übersprungen");
+  assert.equal(r[1].termin, null);
+  assert.deepEqual(r[2].termin, { text: "bis 14.05.2027", offen: false, vorschlag: false, rest: "" });
+  assert.deepEqual(r[3].termin, { text: "Termin offen", offen: true, vorschlag: false, rest: "" });
+  assert.deepEqual(r.map(p => p.current), [true, false, false, false]);
+
+  const rest = (...day) => at(...day)[0].termin.rest;
+  assert.equal(rest(2027, 2, 28), "morgen");
+  assert.equal(rest(2027, 3, 1), "heute");
+  assert.equal(rest(2027, 3, 2), "war gestern");
+  assert.equal(rest(2027, 3, 4), "war vor 3 Tagen");
+
+  const sent = at(2027, 3, 4, way([step("fakt:thema", true), step("antrag-eingereicht", true)]));
+  assert.equal(sent[0].termin.rest, "", "ein eingereichter Antrag zählt nicht weiter");
+  assert.equal(sent[2].termin.rest, "noch 71 Tage");
+  const free = at(2026, 12, 24, open, [date("antragsfrist", "Anfang März")]);
+  assert.deepEqual(free[0].termin, { text: "Anfang März", offen: false, vorschlag: false, rest: "" });
 });
 
 test("Jede Phase hat einen nächsten Schritt oder ist ohne offene Schritte", () => {

@@ -2,7 +2,7 @@
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
 import { locate, mergeFindings, reviews } from "./ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, termine, unplannedRun } from "./plan.js";
+import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, route, termine, unplannedRun } from "./plan.js";
 import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
 import { STUFE, field, fmtTime, h, icon, input, notice, toast } from "../ui.js";
@@ -68,13 +68,38 @@ export function createGuide(ui) {
     return h("span", { class: "tag", title: why || `Stufe der Vorgabe: ${stufe}`, text: label });
   };
 
-  function stepCard(step, phaseLabel, phaseKey) {
+  function stepCard(step, phaseKey) {
     const btn = h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, phaseKey) });
     return h("section", { class: "next-step", "aria-label": "Nächster Schritt" },
-      h("p", { class: "next-kicker", text: phaseLabel ? `Nächster Schritt · ${phaseLabel}` : "Nächster Schritt" }),
+      h("p", { class: "next-kicker", text: "Nächster Schritt" }),
       h("p", { class: "next-title", text: step.titel }),
       step.warum ? h("p", { class: "next-why", text: step.warum }) : null,
       h("div", { class: "actions" }, btn));
+  }
+
+  /** Head of the plan: the next step in large type, below it the whole way with one segment per step. */
+  function planHead(ctx, phases, current) {
+    const step = current?.next;
+    const stations = route(phases, termine(ctx.fakten, data.fristen), new Date()).map((p, i) => {
+      const li = h("li", {}, h("button", { type: "button", class: "station", "aria-current": p.current ? "step" : null,
+        dataset: { done: String(p.erledigt), skipped: String(p.skipped) }, onclick: () => showPhase(p.key) },
+        h("span", { class: "station-track", "aria-hidden": "true" }, p.steps.map(done => h("span", { dataset: { done: String(done) } }))),
+        h("span", { class: "station-name" }, h("span", { class: "step", "aria-hidden": "true" }, p.erledigt && !p.skipped ? icon("check") : String(i + 1)), h("span", { text: p.label })),
+        " ", h("span", { class: "station-status", text: p.status }),
+        p.termin ? [" ", h("span", { class: "station-date", dataset: { open: String(p.termin.offen) } },
+          h("span", { text: `${p.termin.vorschlag ? "Vorschlag: " : ""}${p.termin.text}` }), p.termin.rest ? [" ", h("strong", { text: p.termin.rest })] : null)] : null));
+      li.style.setProperty("--steps", String(p.steps.length));   // set by script: the CSP forbids style attributes
+      return li;
+    });
+    return h("header", { class: "plan-head" }, h("div", { class: "plan-head-inner" },
+      h("h2", { text: "Dein Fahrplan" }),
+      h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }),
+      step ? h("section", { class: "plan-next", "aria-label": "Nächster Schritt" },
+        h("p", { class: "plan-next-title" }, h("span", { text: "Nächster Schritt:" }), ` ${step.titel}`),
+        step.warum ? h("p", { class: "next-why", text: step.warum }) : null,
+        h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, current.key) })))
+        : notice("Alle Phasenschritte sind erledigt.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }),
+      h("ol", { class: "route", "aria-label": "Alle Phasen" }, stations)));
   }
 
   /** AI modes of a phase as buttons where the backend supports them. */
@@ -330,22 +355,13 @@ export function createGuide(ui) {
     if (!progress.gestartet) { viewIntake("", isOpen); return; }
     const phases = plan(ctx);
     const current = phases.find(p => !p.erledigt);
-    const inner = h("div", { class: "detail-inner" }, h("h2", { text: "Dein Fahrplan" }),
-      h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }));
+    const inner = h("div", { class: "detail-inner" });
     if (progress.ki.length) inner.append(await reviewTasks());
     if (!isOpen()) return;
-    inner.append(current ? stepCard(current.next, current.label, current.key)
-      : notice("Alle Phasenschritte sind erledigt.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }));
     if (current) inner.append(...exportHint(current.key), ...claudeBlock(current.key));
     inner.append(...datesBlock(ctx));
     if (current) inner.append(...checklistBlock(current.key));
-    inner.append(h("h3", { text: "Alle Phasen" }), h("ol", { class: "phase-list" }, phases.map(p => {
-      const done = p.steps.filter(s => s.fertig).length;
-      const status = p.skipped ? "übersprungen" : p.erledigt ? "nichts mehr offen" : `${done} von ${p.steps.length} Schritten erledigt`;
-      return h("li", {}, h("button", { type: "button", class: "phase-row", dataset: { done: String(p.erledigt), current: String(p === current) }, onclick: () => showPhase(p.key) },
-        icon(p.erledigt ? "check" : p === current ? "chev" : "none"), h("span", { class: "phase-name", text: p.label }), h("span", { class: "phase-status", text: status })));
-    })));
-    ui.mount(null, inner);
+    ui.mount(null, h("div", {}, planHead(ctx, phases, current), inner));
   }
 
   async function recordReview({ rows, file, mode }) {
@@ -432,7 +448,7 @@ export function createGuide(ui) {
       if (!p) return;
       const role = ROLE_OF_PHASE[key];
       const parts = [h("h2", { text: p.label }), h("p", { class: "lede", text: state.info.phases.find(x => x.key === key)?.hint || "" })];
-      parts.push(p.next ? stepCard(p.next, "", key)
+      parts.push(p.next ? stepCard(p.next, key)
         : notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
       parts.push(...exportHint(key), ...claudeBlock(key));
       parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
