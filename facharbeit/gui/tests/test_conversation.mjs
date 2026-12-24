@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createConversations } from "../fisi_gui/static/conversation.js";
 
-function setup(overrides = {}) {
+function setup(overrides = {}, prompt = async req => `Prompt für ${req.mode}`) {
   const calls = [], events = [], errors = [], states = [], reviews = [];
   let balance = 0, project = 1, blocked = 0;
   const backend = {
@@ -12,7 +12,7 @@ function setup(overrides = {}) {
     ...overrides,
   };
   const make = createConversations(backend, {
-    epoch: () => project, review: data => reviews.push(data), delay: async () => {},
+    prompt, epoch: () => project, review: data => reviews.push(data), delay: async () => {},
     busy: n => { balance += n; }, refresh() {},
   });
   const pane = () => make({
@@ -33,6 +33,7 @@ test("poll advances the cursor, preserves the last answer and resumes the same e
   await tick();
   assert.deepEqual(t.events, [{ kind: "user", text: "Frage" }, answer]);
   assert.deepEqual(t.states.at(-1), [false, "s", "h", answer]);
+  assert.deepEqual(t.calls[0], { mode: "plan", prompt: "Prompt für plan" });
   await chat.followup({ request: "Weiter" });
   await tick();
   assert.deepEqual(t.calls[1], { request: "Weiter", followup: true, history_id: "h", session_id: "s" });
@@ -56,6 +57,15 @@ test("only the owner can cancel, and a pending start blocks other panes", async 
   status.resolve({ done: true, events: [{ kind: "text", text: "Teil" }] });
   await tick();
   assert.equal(t.states.at(-1)[3], null);
+  assert.equal(t.balance(), 0);
+});
+
+test("a prompt that cannot be built is shown and starts nothing", async () => {
+  const t = setup({}, async () => { throw new Error("Wähle für die Folien eine andere Datei."); });
+  const chat = t.pane();
+  assert.equal(await chat.start({ mode: "praesentation" }, "Los"), false);
+  assert.deepEqual(t.errors, ["Wähle für die Folien eine andere Datei."]);
+  assert.deepEqual(t.calls, []);
   assert.equal(t.balance(), 0);
 });
 

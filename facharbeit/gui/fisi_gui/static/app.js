@@ -9,6 +9,7 @@ import { AKTE, extractBlock } from "./runs/akte.js";
 
 import { clockText, createTimer } from "./clock.js";
 import { createConversations } from "./conversation.js";
+import { buildPrompt } from "./runs/prompt.js";
 import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected, ACTION_ICON, sourceLabel } from "./ui.js";
 
 /** @type {import("./backend/backend.js").Backend} */
@@ -69,6 +70,7 @@ const COVER = { abgrenzung: "Abgrenzung", schnittstellen: "Schnittstellen", alte
 const mode = key => state.info.modes.find(m => m.key === key);
 const action = key => state.info.actions.find(a => a.key === key);
 const phase = key => state.info.phases.find(p => p.key === key);
+const promptFor = async request => buildPrompt(await backend.prompts(), request);
 
 // ------------------------------------------------------------------ forms
 const filesWith = (...suffixes) => state.files.filter(f => suffixes.includes(suffix(f)));
@@ -207,7 +209,7 @@ async function paintOutgoing(note) {
   const request = String(++outgoingRequest);
   note.dataset.request = request;
   const slides = note.closest("form")?.elements.folien?.value || "";
-  const text = await backend.outgoingNote({ mode: note.dataset.fileNote.slice(2), file, folien: slides }).catch(() => "");
+  const text = await backend.outgoingNote({ mode: note.dataset.fileNote.slice(2), file, folien: slides }).catch(e => e.message);   // e.g. slides that are the documentation itself
   if (!text || note.dataset.request !== request) return;
   note.textContent = file ? text : `${text} Ohne Datei fragt die KI nach, was fehlt.`;
 }
@@ -648,11 +650,11 @@ function buildModePane(key) {
   const chat = conversation({ modeKey: key, getPayload: payload });
   const showPrompt = h("button", { type: "button", class: "btn", text: "Prompt anzeigen", onclick: async () => {
     if (!promptBox.hidden) { promptBox.hidden = true; showPrompt.textContent = "Prompt anzeigen"; return; }
-    try { promptBox.textContent = await backend.prompt(payload()); promptBox.hidden = false; showPrompt.textContent = "Prompt ausblenden"; }
+    try { promptBox.textContent = await promptFor(payload()); promptBox.hidden = false; showPrompt.textContent = "Prompt ausblenden"; }
     catch (e) { toast(e.message); }
   } });
   const copyPrompt = h("button", { type: "button", class: "btn", text: "Prompt kopieren", onclick: async () => {
-    try { await navigator.clipboard.writeText(await backend.prompt(payload())); toast("Prompt kopiert"); }
+    try { await navigator.clipboard.writeText(await promptFor(payload())); toast("Prompt kopiert"); }
     catch (e) { toast(e.message); }
   } });
   const status = claudeStatusLine();
@@ -976,7 +978,7 @@ function bindChrome() {
   try {
     backend = await loadBackend();
     createConversation = createConversations(backend, {
-      epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
+      prompt: promptFor, epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
       review: async (data, view) => { if (guide) view.message(await guide.recordReview(data)); },
     });
     state.info = offered(await backend.state(), backend.can);

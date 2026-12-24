@@ -123,8 +123,9 @@ export function createBackend() {
   let skillState = null;
   const appState = async () => (skillState ??= await (await getStatic("state.json")).json());
   let aiMaterial = null;
+  const material = async () => (aiMaterial ??= await (await getStatic("ai.json")).json());
   const runs = claude.createApiRuns({
-    material: async () => (aiMaterial ??= await (await getStatic("ai.json")).json()),
+    material,
     fileText: async path => (await store.getFile(path))?.text ?? null,
     history: {
       add: async entry => store.addHistory({ ...entry, label: (await appState()).modes.find(m => m.key === entry.key)?.label || "KI" }),
@@ -162,7 +163,7 @@ export function createBackend() {
       saveAiSettings: claude.saveSettings,
       clearAiSettings: claude.clearSettings,
       testAiSettings: claude.testSettings,
-      prompt: runs.prompt,
+      prompts: material,
       outgoingNote: runs.outgoingNote,
       startRun: runs.startRun,
       runStatus: runs.runStatus,

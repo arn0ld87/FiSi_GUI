@@ -9,7 +9,7 @@ Browser (static/: index.html, app.js, views.js, navigation.js, ui.js, md.js, sty
 fisi_gui.server (http.server, 127.0.0.1)
    ├─ runner.py ── Prüfskripte des Skills (python3/bash, ohne Shell, Argumentliste)
    ├─ runner.py ── claude -p … --output-format stream-json (Claude Code, headless)
-   ├─ modes.py ─── Modus-Katalog, Prompt aus commands/fisi-<modus>.md
+   ├─ modes.py ─── Modus-Katalog, Vorlagen für den Prompt aus commands/fisi-<modus>.md (gebaut in static/runs/prompt.js)
    └─ Verlauf ──── <projekt>/.fisi-verlauf/verlauf.jsonl
 ```
 

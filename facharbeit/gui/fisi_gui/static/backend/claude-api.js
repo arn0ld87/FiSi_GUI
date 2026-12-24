@@ -1,6 +1,7 @@
 // Claude (or another model) for the web and iPhone version, where there is no Claude Code.
 // Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
 import { instruction, reviews, parseAnswer } from "../guide/ai-findings.js";
+import { slidesOf } from "../runs/prompt.js";
 export const aiEnabled = () => localStorage.getItem("fisi.ai.disabled") !== "1";
 export const enableAi = on => localStorage.setItem("fisi.ai.disabled", on ? "0" : "1");
 
@@ -240,24 +241,6 @@ export function createApiRuns({ material, fileText, history }) {
     return messages?.length && messages.at(-1).role === "assistant" ? messages : null;
   }
 
-  // The presentation mode compares slides with the documentation, so it takes a second file.
-  const slidesOf = req => (req.mode === "praesentation" && req.folien && req.folien !== req.file && req.folien !== AKTE ? req.folien : "");
-
-  const prompt = async req => {
-    const m = await material();
-    const key = String(req.mode || "");
-    if (!m.commands[key]) throw new Error(`Unbekannter Modus: ${key}`);
-    const args = [];
-    if (req.file) args.push(`Datei: ${req.file}`);
-    if (slidesOf(req)) args.push(`Folien: ${slidesOf(req)}`);
-    if (key === "fachgespraech" && m.ausschuss?.[req.ausschuss]) args.push(`Rolle des Ausschusses: ${m.ausschuss[req.ausschuss]}`);
-    if (key === "fachgespraech" && m.rollen[req.rolle]) args.push(`Prüferrolle: ${m.rollen[req.rolle]}`);
-    if (String(req.request || "").trim()) args.push(String(req.request).trim());
-    const argText = args.join("\n") || "(kein Anliegen angegeben – frag nach, was fehlt)";
-    const t = m.commands[key];
-    return t.includes("$ARGUMENTS") ? t.replace("$ARGUMENTS", () => argText) : `${t}\n\nAnliegen/Datei: ${argText}`;
-  };
-
   /** The files that go out with the first message of a run. The note at the start button uses the same list. */
   const attachments = async req => {
     const { file } = req, slides = slidesOf(req);
@@ -292,8 +275,8 @@ export function createApiRuns({ material, fileText, history }) {
       if (!before?.length) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
       messages = [...before, { role: "user", content: echo }];
     } else {
-      let content = await prompt(req);
-      content += (await attachments(req)).map(attached).join("");
+      if (!req.prompt) throw new Error("Der Prompt fehlt.");
+      const content = req.prompt + (await attachments(req)).map(attached).join("");
       messages = [{ role: "user", content }];
     }
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
@@ -396,7 +379,6 @@ export function createApiRuns({ material, fileText, history }) {
     },
     canResume: entry => Boolean(entry.session_id && context(entry)),
     clearSessions: () => sessions.clear(),
-    prompt,
     startRun,
     runStatus: async (id, since) => {
       const job = jobs.get(id);

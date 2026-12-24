@@ -186,6 +186,8 @@ def make_handler(state: AppState):
                     with state.lock:   # progress and its project belong together
                         project, progress = str(state.project_dir), state.read_progress()
                     return self._json(200, {"progress": progress, "project": project})
+                if url.path == "/api/prompts":
+                    return self._json(200, modes.prompt_material(state.skill_dir))
                 if url.path == "/api/claude/status":
                     return self._json(200, runner.claude_status())
                 if url.path == "/api/tools/mmdc":
@@ -218,8 +220,6 @@ def make_handler(state: AppState):
                 body = self._body()
                 if path == "/api/project":
                     return self._set_project(body)
-                if path == "/api/prompt":
-                    return self._json(200, {"prompt": self._prompt(body)})
                 if path == "/api/script":
                     return self._script(body)
                 if path == "/api/template/copy":
@@ -283,17 +283,14 @@ def make_handler(state: AppState):
             return rel
 
         def _prompt(self, body: dict) -> str:
-            key = str(body.get("mode"))
-            if key not in modes.MODE_BY_KEY:
-                raise runner.UserError(f"Unbekannter Modus: {key}")
-            rolle = str(body.get("rolle") or "")
-            if rolle and rolle not in modes.PRUEFERROLLEN:
-                raise runner.UserError("Unbekannte Prüferrolle.")
-            ausschuss = str(body.get("ausschuss") or "")
-            if ausschuss and ausschuss not in modes.AUSSCHUSSROLLEN:
-                raise runner.UserError("Unbekannte Rolle des Ausschusses.")
-            return modes.build_prompt(state.skill_dir, key, self._file_arg(body), str(body.get("request", "")), rolle, ausschuss,
-                                      self._file_arg(body, "folien"))
+            """The prompt of a new run. The page builds it (static/runs/prompt.js); mode and files are checked here."""
+            if str(body.get("mode")) not in modes.MODE_BY_KEY:
+                raise runner.UserError(f"Unbekannter Modus: {body.get('mode')}")
+            self._file_arg(body, "folien")
+            prompt = body.get("prompt")
+            if not isinstance(prompt, str) or not prompt.strip():
+                raise runner.UserError("Der Prompt fehlt.")
+            return prompt
 
         def _script(self, body: dict):
             action = str(body.get("action"))

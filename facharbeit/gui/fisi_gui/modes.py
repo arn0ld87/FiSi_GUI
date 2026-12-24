@@ -179,6 +179,12 @@ def _section(name: str, path: Path) -> str:
     return f"===== {name} =====\n{path.read_text(encoding='utf-8')}"
 
 
+def prompt_material(skill_dir: Path) -> dict:
+    """What the page needs to build the prompt of a run (static/runs/prompt.js, ADR 0008)."""
+    return {"commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
+            "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
+
+
 def api_material(skill_dir: Path) -> dict:
     """System text parts and command wrappers for a run through the Messages API (web and iPhone).
 
@@ -200,26 +206,4 @@ def api_material(skill_dir: Path) -> dict:
             "always": list(ALWAYS_REFERENCES),
             "templates": {n: _section(f"templates/{n}", skill_dir / "templates" / n) for n in templates},
             "templates_by_mode": templates_by_mode,
-            "commands": {m.key: command_template(skill_dir, m.key) for m in MODES},
-            "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
-
-
-def build_prompt(skill_dir: Path, key: str, file: str | None, request: str, rolle: str = "", ausschuss: str = "",
-                 folien: str | None = None) -> str:
-    """Fill $ARGUMENTS of the command wrapper with files, examiner role and request."""
-    parts = []
-    if file:
-        parts.append(f"Datei: {file}")
-    if key == "praesentation" and folien:
-        parts.append(f"Folien: {folien}")
-    if key == "fachgespraech" and AUSSCHUSSROLLEN.get(ausschuss):
-        parts.append(f"Rolle des Ausschusses: {AUSSCHUSSROLLEN[ausschuss]}")
-    if key == "fachgespraech" and PRUEFERROLLEN.get(rolle):
-        parts.append(f"Prüferrolle: {PRUEFERROLLEN[rolle]}")
-    if request.strip():
-        parts.append(request.strip())
-    arguments = "\n".join(parts) or "(kein Anliegen angegeben – frag nach, was fehlt)"
-    template = command_template(skill_dir, key)
-    if "$ARGUMENTS" not in template:
-        return f"{template}\n\nAnliegen/Datei: {arguments}"
-    return template.replace("$ARGUMENTS", arguments)
+            **prompt_material(skill_dir)}
