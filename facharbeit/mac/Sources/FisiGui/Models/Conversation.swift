@@ -1,0 +1,205 @@
+import FisiGuiKit
+import Foundation
+import Observation
+
+/// One conversation with Claude. Only one run is active in the whole app.
+@Observable final class Conversation {
+    struct Turn: Identifiable {
+        enum Kind { case user(String), answer(speaker: String, text: String), steps([String]), error(String), note(String), notice(String) }
+        let id = UUID()
+        var kind: Kind
+        var block: String?
+    }
+
+    let mode: String
+    private unowned let app: AppModel
+    var request = ""
+    var reply = ""
+    var model = ""
+    var permission = "read"
+    var folien = ""
+    var ausschuss = "keine"
+    var rolle = "gemischt"
+    private(set) var turns: [Turn] = []
+    private(set) var running = false
+    private(set) var session: String?
+    private(set) var clock: String?
+    private var historyId: String?
+    private var job: String?
+    private var cancelled = false
+    private var ticking: Task<Void, Never>?
+
+    init(_ mode: String, app: AppModel) { (self.mode, self.app) = (mode, app) }
+
+    /// An entry of the history, to read and to go on with.
+    init(entry: HistoryEntry, canResume: Bool, app: AppModel) {
+        (mode, self.app) = (entry.key, app)
+        permission = entry.permission ?? "read"
+        session = canResume ? entry.session_id : nil
+        historyId = entry.id
+        add(entry.events ?? [])
+    }
+
+    private var payload: [String: JSON] {
+        var p: [String: JSON] = ["mode": .string(mode), "file": .string(app.file), "request": .string(request), "model": .string(model)]
+        if !app.info.claude_unsafe { p["permission"] = .string(permission) }
+        if mode == "praesentation" { p["folien"] = .string(folien) }
+        if mode == "fachgespraech" { p["ausschuss"] = .string(ausschuss); p["rolle"] = .string(rolle) }
+        return p
+    }
+
+    private func plan() async throws -> RunStart {
+        let prompts: JSON = try await app.api.get("/api/prompts")
+        return try app.core.run("startRun", ["prompts": prompts, "request": .object(payload), "unrestricted": .bool(app.info.claude_unsafe)] as JSON)
+    }
+
+    func prompt() async -> String? {
+        do { return try await plan().prompt } catch { app.say(error.localizedDescription); return nil }
+    }
+
+    func start() async {
+        guard app.activeTalk == nil else { app.say("Es läuft schon eine Anfrage an Claude."); return }
+        app.activeTalk = self
+        let file = app.file
+        let echo = [file.isEmpty ? "" : "Datei: \(file)", request.trimmingCharacters(in: .whitespacesAndNewlines)].filter { !$0.isEmpty }.joined(separator: "\n")
+        do {
+            guard await app.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
+            let plan = try await plan()
+            var body = payload
+            body["prompt"] = .string(plan.prompt)
+            if let system = plan.system { body["system"] = .string(system) }
+            let id = try await send(body)
+            (turns, session, historyId, request) = ([], nil, nil, "")
+            if mode == "fachgespraech" { setClock("reset") }
+            add([RunEvent(kind: "user", text: echo.isEmpty ? "(ohne Anliegen gestartet)" : echo)])
+            follow(id, review: plan.befunde ? file : nil)
+        } catch { fail(error) }
+    }
+
+    func answer() async {
+        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let session, !text.isEmpty else { return }
+        guard app.activeTalk == nil else { app.say("Es läuft schon eine Anfrage an Claude."); return }
+        app.activeTalk = self
+        do {
+            guard await app.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
+            var body = payload
+            body["request"] = .string(text)
+            body["session_id"] = .string(session)
+            body["history_id"] = historyId.map(JSON.string) ?? .null
+            body["followup"] = true
+            let id = try await send(body)
+            reply = ""
+            add([RunEvent(kind: "user", text: text)])
+            follow(id, review: nil)
+        } catch { fail(error) }
+    }
+
+    func cancel() async {
+        guard let job, !cancelled else { return }
+        cancelled = true
+        do { let _: JSON = try await app.api.post("/api/job/\(job)/cancel", [:] as JSON) }
+        catch { cancelled = false; turns.append(Turn(kind: .error(error.localizedDescription))) }
+    }
+
+    private func send(_ body: [String: JSON]) async throws -> String {
+        guard let id = (try await app.api.post("/api/claude", JSON.object(body)) as JSON)["job"].string else { throw CoreError("Der Lauf ließ sich nicht starten.") }
+        return id
+    }
+
+    private func fail(_ error: Error) {
+        app.activeTalk = nil
+        turns.append(Turn(kind: .error(error.localizedDescription)))
+    }
+
+    private func follow(_ id: String, review file: String?) {
+        (job, cancelled, running) = (id, false, true)
+        if mode == "fachgespraech" { setClock("pause") }
+        let epoch = app.epoch, api = app.api!
+        Task {
+            var since = 0, answer = "", failed = false
+            do {
+                while true {
+                    let snap: RunSnapshot = try await api.get("/api/job/\(id)", ["since": String(since)])
+                    since = snap.next
+                    session = snap.session_id ?? session
+                    historyId = snap.history_id ?? historyId
+                    let events = snap.events.filter { $0.kind != "session" }
+                    for event in events {
+                        if event.kind == "text" || (event.kind == "result" && !(event.text ?? "").isEmpty) { answer = event.text ?? "" }
+                        if event.is_error == true { failed = true }
+                    }
+                    add(events)
+                    if snap.done {
+                        let code = snap.exit_code ?? 0
+                        if code != 0 { turns.append(Turn(kind: .note("Claude Code beendet mit Exit-Code \(code)."))) }
+                        if let file, code == 0, !failed, !cancelled, epoch == app.epoch {
+                            let review: Review = try app.core.run("recordReview", ["progress": app.progress, "antwort": .string(answer), "file": .string(file), "mode": .string(mode)] as JSON)
+                            if review.geaendert { await app.keep(review.progress) }
+                            turns.append(Turn(kind: .notice(review.meldung)))
+                        }
+                        break
+                    }
+                    try await Task.sleep(for: .milliseconds(700))
+                }
+            } catch { turns.append(Turn(kind: .error(error.localizedDescription))) }
+            (job, running) = (nil, false)
+            app.activeTalk = nil
+            if mode == "fachgespraech" { setClock("question") }
+            guard epoch == app.epoch, app.boot == .ready else { return }
+            await app.reloadHistoryCount()
+            await app.reloadFilesOrSay()          // with "Dateien ändern" there may be new files
+        }
+    }
+
+    private func add(_ events: [RunEvent]) {
+        for event in events {
+            let text = event.text ?? ""
+            switch event.kind {
+            case "user": if !text.isEmpty { turns.append(Turn(kind: .user(text))) }
+            case "text":
+                let speaker: String = event.model == nil && event.host == nil ? "Claude"
+                    : (try? app.core.run("sourceLabel", ["model": event.model.map(JSON.string) ?? .null, "host": event.host.map(JSON.string) ?? .null] as JSON)) ?? "Claude"
+                let shown: String = (try? app.core.run("prose", ["text": .string(text), "partial": .bool(event.partial ?? false)] as JSON)) ?? text
+                let kind = Turn.Kind.answer(speaker: speaker, text: shown)
+                // A streamed answer arrives as growing snapshots of the same block.
+                if let block = event.block, let i = turns.lastIndex(where: { $0.block == block }) { turns[i].kind = kind }
+                else { turns.append(Turn(kind: kind, block: event.block)) }
+            case "tool":
+                if let last = turns.indices.last, case .steps(let list) = turns[last].kind { turns[last].kind = .steps(list + [text]) }
+                else { turns.append(Turn(kind: .steps([text]))) }
+            case "result":
+                if event.is_error == true { turns.append(Turn(kind: .error(text.isEmpty ? "Claude meldet einen Fehler." : text))) }
+                var bits: [String] = []
+                if let ms = event.duration_ms { bits.append("\(Int((ms / 1000).rounded())) s") }
+                if let cost = event.cost_usd { bits.append(String(format: "%.3f USD", locale: Locale(identifier: "de_DE"), cost)) }
+                if let denied = event.denials, !denied.isEmpty { bits.append("nicht erlaubt: \(Set(denied).sorted().joined(separator: ", "))") }
+                if !bits.isEmpty { turns.append(Turn(kind: .note(bits.joined(separator: " · ")))) }
+            case "error": turns.append(Turn(kind: .error(text.isEmpty ? "Fehler" : text)))
+            case "log": if !text.isEmpty { turns.append(Turn(kind: .note(text))) }
+            default: break
+            }
+        }
+    }
+
+    // MARK: Clock of the oral exam
+
+    private func setClock(_ what: String) {
+        let text: String = (try? app.core.run("clock", JSON.string(what))) ?? ""
+        if clock != nil { clock = text }
+    }
+
+    func toggleClock() {
+        ticking?.cancel()
+        if clock != nil { clock = nil; return }
+        clock = ""
+        setClock("read")
+        ticking = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(1))
+                guard let self, !Task.isCancelled else { return }
+                setClock("read")
+            }
+        }
+    }
+}
