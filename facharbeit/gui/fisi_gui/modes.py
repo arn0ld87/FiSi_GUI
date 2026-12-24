@@ -164,6 +164,24 @@ def mode_references(skill_dir: Path) -> dict[str, list[str]]:
     return result
 
 
+def profiles(skill_dir: Path) -> dict:
+    """Profession and chamber profiles from profiles/profile.json, reduced to what the GUI and prompt matcher need."""
+    try:
+        data = json.loads((skill_dir / "profiles" / "profile.json").read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {"berufe": [], "kammern": [], "standard": {}}
+    return {
+        "berufe": [{"key": k, "kurz": v.get("kurz", k.upper()), "name": v.get("name", k),
+                    "max_stunden": v.get("max_stunden"), "fundstelle": v.get("max_stunden_fundstelle", "")}
+                   for k, v in data.get("berufe", {}).items()],
+        "kammern": [{"key": k, "name": v.get("name", k), "hinweis": v.get("hinweis", ""),
+                     "prueferpraxis_berufe": v.get("prueferpraxis_berufe", []),
+                     "suchwoerter": v.get("suchwoerter", []), "seiten": v.get("seiten") or ""}
+                    for k, v in data.get("kammern", {}).items()],
+        "standard": data.get("standard", {}),
+    }
+
+
 def chamber_material(skill_dir: Path) -> dict[str, dict]:
     """Chambers with their own requirements file (references/kammer-<key>.md), by key.
 
@@ -229,6 +247,7 @@ def api_material(skill_dir: Path) -> dict:
             "references": {n: _section(f"references/{n}", skill_dir / "references" / n) for n in used},
             "references_by_mode": by_mode,
             "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md") if not p.name.startswith(CHAMBER_PREFIX)),
+            "profiles": profiles(skill_dir),
             "kammern": chamber_material(skill_dir),
             "always": list(ALWAYS_REFERENCES),
             "templates": {n: _section(f"templates/{n}", skill_dir / "templates" / n) for n in templates},

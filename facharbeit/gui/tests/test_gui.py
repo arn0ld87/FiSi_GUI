@@ -1070,6 +1070,11 @@ class SystemPerMode(unittest.TestCase):
         self.assertEqual(self.m["templates_by_mode"]["praesentation"], ["praesentation.md"])
         self.assertEqual(set(self.m["templates"]), {*plan, *write, "praesentation.md"}, "only templates a mode names are shipped")
 
+    def test_prompt_matcher_gets_the_full_profile_catalogue(self):
+        self.assertEqual(self.m["profiles"], runner.profiles(SKILL))
+        self.assertIn("leipzig", {k["key"] for k in self.m["profiles"]["kammern"]})
+        self.assertNotIn("leipzig", self.m["kammern"])
+
     def test_every_chamber_file_is_shipped_once_and_apart(self):
         chambers = self.m["kammern"]
         files = {p.name for p in (SKILL / "references").glob("kammer-*.md")}

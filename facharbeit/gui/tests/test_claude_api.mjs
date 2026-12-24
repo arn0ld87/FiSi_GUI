@@ -96,7 +96,7 @@ test("system text per mode: templates the mode names go with it (#126)", () => {
   assert.match(style.split("\n")[2], /die übrigen Vorlagen/);
 });
 
-const akteOf = kammer => `# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Zuständige Stelle | ${kammer} | ANGABE |\n`;
+const akteOf = (kammer, beruf = "FISI") => `# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Ausbildungsberuf | ${beruf} | ANGABE |\n| Zuständige Stelle | ${kammer} | ANGABE |\n`;
 
 test("system text per chamber: only the file of the project's chamber goes along, in every mode", () => {
   for (const mode of Object.keys(material.modes)) {
@@ -108,6 +108,27 @@ test("system text per chamber: only the file of the project's chamber goes along
   assert.equal(core, api.systemBlocks(material, "write")[0], "the shared part stays the same, so its cache holds");
   for (const kammer of ["IHK zu Leipzig", "IHK Dresden", ""])
     assert.deepEqual(api.systemBlocks(material, "check", akteOf(kammer)), api.systemBlocks(material, "check"), kammer);
+});
+
+test("FISI chamber material is not sent for other or unknown professions", () => {
+  for (const beruf of ["FIAE", "Fachinformatiker Anwendungsentwicklung",
+    "Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "FIDP", "FIDV", "Koch", "FISI oder FIAE"]) {
+    for (const mode of Object.keys(material.modes)) {
+      const own = api.systemBlocks(material, mode, akteOf("IHK Köln", beruf))[1];
+      assert.doesNotMatch(own, /===== references\/kammer-/, `${beruf}: ${mode}`);
+    }
+  }
+  // With no profession given the skill's explicit FISI standard still applies.
+  assert.match(api.systemBlocks(material, "check", akteOf("IHK Köln", ""))[1], /===== references\/kammer-koeln\.md =====/);
+});
+
+test("ambiguous chambers never send a chamber file, including Leipzig", () => {
+  for (const kammer of ["IHK Köln oder IHK zu Leipzig", "IHK Köln oder IHK Berlin",
+    "IHK zu Leipzig oder IHK Köln", "IHK Köln oder IHK Dresden", "IHK Köln und IHK Dresden"]) {
+    assert.deepEqual(api.systemBlocks(material, "check", akteOf(kammer)),
+      api.systemBlocks(material, "check"), kammer);
+  }
+  assert.match(api.systemBlocks(material, "check", akteOf("IHK Köln"))[1], /===== references\/kammer-koeln\.md =====/);
 });
 
 test("a run takes the chamber from the project file", async () => {

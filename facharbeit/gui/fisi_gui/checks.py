@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import modes
+from .modes import profiles  # shared profile catalogue, also used in API material
 
 
 
@@ -42,24 +43,6 @@ def skill_version(skill_dir: Path) -> str:
         return ""
     m = re.search(r"^##\s+(\d+\.\d+\.\d+)", text, re.M)
     return m.group(1) if m else ""
-
-
-def profiles(skill_dir: Path) -> dict:
-    """Profession and chamber profiles from profiles/profile.json, reduced to what the GUI shows."""
-    try:
-        data = json.loads((skill_dir / "profiles" / "profile.json").read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return {"berufe": [], "kammern": [], "standard": {}}
-    return {
-        "berufe": [{"key": k, "kurz": v.get("kurz", k.upper()), "name": v.get("name", k),
-                    "max_stunden": v.get("max_stunden"), "fundstelle": v.get("max_stunden_fundstelle", "")}
-                   for k, v in data.get("berufe", {}).items()],
-        "kammern": [{"key": k, "name": v.get("name", k), "hinweis": v.get("hinweis", ""),
-                     "prueferpraxis_berufe": v.get("prueferpraxis_berufe", []),
-                     "suchwoerter": v.get("suchwoerter", []), "seiten": v.get("seiten") or ""}
-                    for k, v in data.get("kammern", {}).items()],
-        "standard": data.get("standard", {}),
-    }
 
 
 # --------------------------------------------------------------------------- local scripts

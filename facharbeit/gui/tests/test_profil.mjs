@@ -25,6 +25,7 @@ test("the profession of the project file becomes its profile key", () => {
   assert.equal(profileFor(profiles, akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "")).beruf, "fiae");
   assert.equal(profileFor(profiles, akte("FISI", "")).beruf, "fisi");
   assert.equal(profileFor(profiles, akte("Koch", "")).beruf, "");
+  assert.equal(profileFor(profiles, akte("FISI oder FIAE", "")).beruf, "");
 });
 
 test("a known chamber gets its profile, any other chamber the one without chamber rules", () => {
@@ -47,7 +48,7 @@ test("chambers are found by the names people write", () => {
 
 test("similar names, two chambers and chambers of crafts get no chamber profile", () => {
   for (const text of ["IHK Frankfurt (Oder)", "IHK Ostbrandenburg", "IHK Hessen", "IHK Bodensee-Oberschwaben", "IHK Lippe zu Detmold", "IHK Mittlerer Niederrhein",
-    "IHK Köln oder Düsseldorf", "HWK Berlin", "Handwerkskammer zu Leipzig", "Handwerkskammer für München und Oberbayern"])
+    "IHK Köln oder Düsseldorf", "IHK Köln oder IHK zu Leipzig", "IHK Köln oder Dresden", "IHK Köln und IHK Dresden", "HWK Berlin", "Handwerkskammer zu Leipzig", "Handwerkskammer für München und Oberbayern"])
     assert.equal(profileFor(profiles, akte("", text)).kammer, "allgemein", text);
 });
 

@@ -15,7 +15,8 @@ const NO_PROFILE = "allgemein";   // the chamber entry for "only the regulation 
 function berufKey(profiles, text) {
   const b = norm(text);
   if (!b) return "";
-  return (profiles?.berufe || []).find(p => b.includes(norm(p.kurz)) || b.includes(norm(p.name)))?.key || "";
+  const hits = (profiles?.berufe || []).filter(p => b.includes(norm(p.kurz)) || b.includes(norm(p.name)));
+  return hits.length === 1 ? hits[0].key : "";
 }
 
 // `suchwoerter` of profile.json: one entry has to occur with all its words ("frankfurt main", not Frankfurt (Oder)).
@@ -24,10 +25,13 @@ const needles = k => (k.suchwoerter?.length ? k.suchwoerter.map(s => fold(s).spl
   : [fold(k.name).split(" ").filter(w => w && !FILLER.has(w))]).filter(words => words.length);
 
 function kammerKey(profiles, text) {
-  const words = new Set(fold(text).split(" ").filter(Boolean));
+  const tokens = fold(text).split(" ").filter(Boolean);
+  const words = new Set(tokens);
   if (!words.size) return "";
   const list = profiles?.kammern || [];
-  const hits = CRAFTS.some(w => words.has(w)) ? [] : list.filter(k => k.key !== NO_PROFILE
+  // An explicit choice or two IHK names is ambiguous even if one of them has no profile.
+  const ambiguous = words.has("oder") || tokens.filter(w => w === "ihk").length > 1;
+  const hits = ambiguous || CRAFTS.some(w => words.has(w)) ? [] : list.filter(k => k.key !== NO_PROFILE
     && needles(k).some(own => own.every(w => words.has(w))));
   // A chamber the program has no profile for, or a text naming two, must not be checked by another chamber's rules.
   return hits.length === 1 ? hits[0].key : list.some(k => k.key === NO_PROFILE) ? NO_PROFILE : "";

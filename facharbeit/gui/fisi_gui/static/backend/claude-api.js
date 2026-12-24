@@ -210,6 +210,7 @@ export async function testSettings(s) {
  * @param {{core: string, modes: Object<string, string>, references: Object<string, string>,
  *          references_by_mode: Object<string, string[]>, references_all: string[], always: string[],
  *          templates?: Object<string, string>, templates_by_mode?: Object<string, string[]>,
+ *          profiles?: {berufe: Object[], kammern: Object[], standard: Object},
  *          kammern?: Object<string, {suchwoerter: string[], datei: string, text: string}>}} m  contents of ai.json
  * @param {string} [akte]  text of the project file: names the chamber whose requirements go with every mode (its AI rule also binds writing)
  * @returns {string[]}
@@ -219,8 +220,12 @@ export function systemBlocks(m, mode, akte = "") {
   const refs = m.references_by_mode[mode] || [];
   const given = [...m.always, ...refs];
   const templates = m.templates_by_mode?.[mode] || [];   // #126
-  const chambers = Object.entries(m.kammern || {}).map(([key, k]) => ({ key, ...k }));
-  const chamber = akte ? m.kammern?.[profileFor({ kammern: chambers }, readAkte(akte)).kammer] : null;
+  // Detect against the full catalogue, not just chambers with an extra file (Leipzig has none).
+  const facts = readAkte(akte);
+  const profile = profileFor(m.profiles, facts);
+  // Only a missing profession uses the skill's standard; an explicit unknown or non-FISI profession does not.
+  const beruf = facts.beruf.wert ? profile.beruf : m.profiles?.standard?.beruf;
+  const chamber = beruf === "fisi" && Object.hasOwn(m.kammern || {}, profile.kammer) ? m.kammern[profile.kammer] : null;
   const kammer = chamber ? ` und das Kammerprofil \`${chamber.datei}\`: Seine Werte ersetzen die Leipziger` : "";
   const list = names => names.map(n => `\`references/${n}\``).join(", ") || "keine";
   const vorlagen = templates.length ? `, die Vorlagen ${templates.map(n => `\`templates/${n}\``).join(", ")}` : "";
