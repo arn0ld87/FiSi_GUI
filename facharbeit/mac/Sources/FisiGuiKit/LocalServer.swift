@@ -124,11 +124,21 @@ public final class LocalServer {
                 process.standardError = FileHandle.nullDevice
                 process.standardInput = FileHandle.nullDevice
                 do { try process.run() } catch { continuation.resume(returning: nil); return }
-                let limit = DispatchWorkItem { process.terminate() }
-                DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: limit)
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                process.waitUntilExit()
-                limit.cancel()
+                // Not until the end of the pipe: a background process of the shell profile may keep it open for good.
+                let end = pipe.fileHandleForReading.fileDescriptor, limit = Date.now.addingTimeInterval(seconds)
+                _ = fcntl(end, F_SETFL, O_NONBLOCK)
+                var data = Data(), buffer = [UInt8](repeating: 0, count: 4096)
+                while true {
+                    let ended = !process.isRunning      // asked before reading, so nothing written until then is missed
+                    while data.count < 1_000_000 {
+                        let n = read(end, &buffer, buffer.count)
+                        if n <= 0 { break }
+                        data.append(contentsOf: buffer[..<n])
+                    }
+                    if ended { break }
+                    if Date.now > limit { kill(process.processIdentifier, SIGKILL); continuation.resume(returning: nil); return }
+                    usleep(10_000)
+                }
                 continuation.resume(returning: process.terminationStatus == 0 ? String(decoding: data, as: UTF8.self) : nil)
             }
         }

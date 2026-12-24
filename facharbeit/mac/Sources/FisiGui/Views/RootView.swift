@@ -166,7 +166,7 @@ private struct PreviewInspector: View {
             Spacer(minLength: 0)
         }
         .background(Ink.panel)
-        .task(id: "\(app.file)|\(app.epoch)|\(app.files.count)|\(app.markers[app.file]?.count ?? -1)") { await load() }
+        .task(id: "\(app.file)|\(app.epoch)|\(app.revision)") { await load() }
     }
 
     private var source: some View {

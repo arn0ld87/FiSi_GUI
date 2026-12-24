@@ -24,7 +24,7 @@ import Observation
     private(set) var running = false
     private(set) var session: String?
     private(set) var clock: String?
-    private var historyId: String?
+    private(set) var historyId: String?
     private var job: String?
     private var cancelled = false
     private var ticking: Task<Void, Never>?
@@ -120,7 +120,7 @@ import Observation
             var since = 0, answer = "", failed = false
             do {
                 while true {
-                    let snap: RunSnapshot = try await api.get("/api/job/\(id)", ["since": String(since)])
+                    let snap = try await poll(id, since: since, api: api)
                     since = snap.next
                     session = snap.session_id ?? session
                     historyId = snap.history_id ?? historyId
@@ -149,6 +149,22 @@ import Observation
             guard epoch == app.epoch, app.boot == .ready else { return }
             await app.reloadHistoryCount()
             await app.reloadFilesOrSay()          // with "Dateien ändern" there may be new files
+        }
+    }
+
+    /// The run goes on in the server while single requests fail, e.g. after sleep. Ends when the server is gone or does not know the job.
+    private func poll(_ id: String, since: Int, api: API) async throws -> RunSnapshot {
+        var tries = 0
+        while true {
+            do { return try await api.get("/api/job/\(id)", ["since": String(since)]) }
+            catch let error as APIError where !(400..<500).contains(error.status ?? 0) && tries < 30 && app.boot == .ready && app.api === api {
+                tries += 1
+                try await Task.sleep(for: .seconds(1))
+            } catch {
+                // Not followed any longer, so it must not go on unseen.
+                let _: JSON? = try? await api.post("/api/job/\(id)/cancel", [:] as JSON)
+                throw error
+            }
         }
     }
 

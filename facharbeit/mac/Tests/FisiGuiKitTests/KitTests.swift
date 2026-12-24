@@ -63,6 +63,20 @@ private func makeCore() throws -> ScriptCore {
     }
 }
 
+@Suite struct CommandTests {
+    @Test func aBackgroundProcessDoesNotHoldTheOutput() async {
+        let start = Date.now
+        let out = await LocalServer.output(of: URL(fileURLWithPath: "/bin/sh"), ["-c", "sleep 6 & printf hallo"], seconds: 5)
+        #expect(out == "hallo")
+        #expect(Date.now.timeIntervalSince(start) < 3)
+    }
+    @Test func theTimeLimitHolds() async {
+        let start = Date.now
+        #expect(await LocalServer.output(of: URL(fileURLWithPath: "/bin/sleep"), ["6"], seconds: 0.3) == nil)
+        #expect(Date.now.timeIntervalSince(start) < 3)
+    }
+}
+
 /// The real server on an empty folder: start, save, conflict, plan, check, stop.
 @MainActor @Suite(.serialized) struct ServerTests {
     @Test func wholeWay() async throws {
@@ -80,12 +94,12 @@ private func makeCore() throws -> ScriptCore {
         try await api.create("projektantrag.md", "# Projektantrag\n\n[[OFFEN: Titel]]\n")
         await #expect(throws: APIError.self) { try await api.create("projektantrag.md", "x") }
 
-        let text = try await api.open("projektantrag.md")
+        let file = try await api.open("projektantrag.md"), text = file.text
         try Data("fremd\n".utf8).write(to: project.appending(path: "projektantrag.md"))
-        do { try await api.save("projektantrag.md", "meins\n"); Issue.record("a change by someone else was overwritten") }
+        do { try await api.save("projektantrag.md", "meins\n", version: file.version); Issue.record("a change by someone else was overwritten") }
         catch let error as APIError {
             #expect(error.code == "changed")
-            try await api.save("projektantrag.md", text, over: .some(error.version))
+            try await api.save("projektantrag.md", text, version: error.version)
         }
 
         let result: JSON = try await api.post("/api/script", ["action": "check_antrag", "params": ["file": "projektantrag.md"]] as JSON)

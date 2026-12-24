@@ -151,7 +151,9 @@ struct HistoryView: View {
             if let result = new.result, new.reportOmitted != true {
                 shown = try app.core.run("result", ["ergebnis": result, "datei": .string(new.datei ?? ""), "zeit": .string(new.zeit), "stand": .string(app.info.skill_version ?? "")] as JSON)
             } else { shown = nil }
-            talk = new.art == "claude" ? Conversation(entry: new, canResume: true, app: app) : nil
+            // A run started from here goes on when the person looks elsewhere: show it again, not a copy without it.
+            if let active = app.activeTalk, active.historyId == new.id { talk = active }
+            else { talk = new.art == "claude" ? Conversation(entry: new, canResume: true, app: app) : nil }
             (entry, error) = (new, nil)
         } catch { if !Task.isCancelled { (entry, talk, shown, self.error) = (nil, nil, nil, error.localizedDescription) } }
     }

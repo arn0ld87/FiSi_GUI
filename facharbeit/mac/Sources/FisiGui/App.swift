@@ -4,6 +4,7 @@ import SwiftUI
 @main struct FisiGuiApp: App {
     @NSApplicationDelegateAdaptor private var delegate: AppDelegate
     @State private var app = AppModel()
+    @Environment(\.openWindow) private var openWindow
 
     init() { Fonts.register() }
 
@@ -18,6 +19,9 @@ import SwiftUI
                 .frame(minWidth: 960, minHeight: 600)
                 .noInitialFocus()
                 .task {
+                    // Runs again when the window comes back after "Zurück zum Text"; the app is started once.
+                    guard delegate.app == nil else { return }
+                    delegate.reopen = { openWindow(id: "main") }
                     delegate.app = app
                     await app.start()
                     AgentRun.startIfRequested(app)
@@ -31,6 +35,7 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     var app: AppModel?
+    var reopen: () -> Void = {}
     private var closing = false
 
     func applicationDidFinishLaunching(_ notification: Notification) { NSApp.appearance = NSAppearance(named: .darkAqua) }
@@ -54,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if leave { app.server.stopNow() }
             closing = leave
             sender.reply(toApplicationShouldTerminate: leave)
+            if !leave { reopen() }          // the red button has closed the window already
         }
         return .terminateLater
     }

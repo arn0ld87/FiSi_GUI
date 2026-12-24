@@ -76,6 +76,8 @@ enum Launch {
     var intake: String?
     /// Raised when the project changes: whatever was started before belongs to the old one.
     private(set) var epoch = 0
+    /// Raised when a file may have a new content: the preview reads it again.
+    var revision = 0
     private(set) var historyCount = 0
     var markers: [String: [Int: Weight]] = [:]
 
@@ -120,6 +122,7 @@ enum Launch {
             editor = editor ?? EditorModel(app: self)
             antrag = antrag ?? AntragModel(app: self)
             editor.apiChanged()
+            antrag.apiChanged()
             try await loadProject()
             boot = .ready
             Task { await checkClaude() }
@@ -165,7 +168,7 @@ enum Launch {
 
     /// Writes what is still unsaved. False: something could not be saved.
     func flush() async -> Bool {
-        guard boot == .ready else { return true }
+        guard boot == .ready else { return (editor?.isClean ?? true) && (antrag?.isClean ?? true) }     // no server, nothing can be written
         let a = await editor.flush(), b = await antrag.flush()
         await saving?.value
         return a && b
@@ -177,6 +180,8 @@ enum Launch {
         let list = try await api.files()
         files = list
         if !list.contains(file) { file = "" }
+        revision += 1
+        await editor.refresh()
         try await refresh()
     }
 
@@ -232,9 +237,10 @@ enum Launch {
         guard await editor.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
         let isNew = !(try await api.files()).contains(akte)
         struct Doc: Decodable { let text: String }
-        let before = isNew ? (try await api.get("/api/library/doc", ["kind": "templates", "name": akte]) as Doc).text : try await api.open(akte)
+        let old = isNew ? nil : try await api.open(akte)
+        let before = if let old { old.text } else { (try await api.get("/api/library/doc", ["kind": "templates", "name": akte]) as Doc).text }
         let after: String = try core.run("facts", ["akte": .string(before), "neu": .bool(isNew), "werte": try JSON(values), "gezeigt": try JSON(shown)] as JSON)
-        if isNew { try await api.create(akte, after) } else if after != before { try await api.save(akte, after) }
+        if isNew || after != before { try await api.save(akte, after, version: old?.version) }
         if editor.path == akte { await editor.reload() }
         try await reloadFiles()
         await change("gestartet")
