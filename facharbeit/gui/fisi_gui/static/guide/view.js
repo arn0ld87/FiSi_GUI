@@ -314,7 +314,7 @@ export function createGuide(ui) {
     const form = h("form", { class: "form", novalidate: true },
       h("div", { class: "fields" },
         field("Ausbildungsberuf", beruf),
-        field("Kammer", kammer, { hint: "Fristen kennt das Programm nur für die IHK zu Leipzig." }),
+        field("Kammer", kammer, { hint: "Aus der Liste wählen. Fehlt Deine Kammer dort, prüft das Programm nur nach der Verordnung. Fristen schlägt es nur für die IHK zu Leipzig vor." }),
         field("Prüfungstermin", pruefung, { hint: "Sommer- oder Winterprüfung, in der Du Dein Projekt abschließt." }),
         field("Betrieb", betrieb), field("Thema", thema, { wide: true })),
       h("h3", { text: "Termine, die Du schon kennst" }),

@@ -1,5 +1,7 @@
 // Claude (or another model) for the web and iPhone version, where there is no Claude Code.
 // Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
+import { readAkte } from "../guide/akte.js";
+import { profileFor } from "../guide/profil.js";
 import { slidesOf } from "../runs/prompt.js";
 export const aiEnabled = () => localStorage.getItem("fisi.ai.disabled") !== "1";
 export const enableAi = on => localStorage.setItem("fisi.ai.disabled", on ? "0" : "1");
@@ -207,20 +209,25 @@ export async function testSettings(s) {
  * System text of one run as blocks (ADR 0006): first the part every mode shares, then the mode with the references it names.
  * @param {{core: string, modes: Object<string, string>, references: Object<string, string>,
  *          references_by_mode: Object<string, string[]>, references_all: string[], always: string[],
- *          templates?: Object<string, string>, templates_by_mode?: Object<string, string[]>}} m  contents of ai.json
+ *          templates?: Object<string, string>, templates_by_mode?: Object<string, string[]>,
+ *          kammern?: Object<string, {suchwoerter: string[], datei: string, text: string}>}} m  contents of ai.json
+ * @param {string} [akte]  text of the project file: names the chamber whose requirements go with every mode (its AI rule also binds writing)
  * @returns {string[]}
  */
-export function systemBlocks(m, mode) {
+export function systemBlocks(m, mode, akte = "") {
   if (!Object.hasOwn(m.modes || {}, mode)) throw new Error(`Unbekannter Modus: ${mode}`);
   const refs = m.references_by_mode[mode] || [];
   const given = [...m.always, ...refs];
   const templates = m.templates_by_mode?.[mode] || [];   // #126
+  const chambers = Object.entries(m.kammern || {}).map(([key, k]) => ({ key, ...k }));
+  const chamber = akte ? m.kammern?.[profileFor({ kammern: chambers }, readAkte(akte)).kammer] : null;
+  const kammer = chamber ? ` und das Kammerprofil \`${chamber.datei}\`: Seine Werte ersetzen die Leipziger` : "";
   const list = names => names.map(n => `\`references/${n}\``).join(", ") || "keine";
   const vorlagen = templates.length ? `, die Vorlagen ${templates.map(n => `\`templates/${n}\``).join(", ")}` : "";
   const head = `===== Beigelegt für diesen Auftrag (Modus ${mode}) =====\n`
-    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\`${vorlagen} und die Referenzen ${list(given)}.\n`
-    + `Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
-  return [m.core, [head, m.modes[mode], ...refs.map(n => m.references[n]), ...templates.map(n => m.templates[n])].join("\n\n")];
+    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\`${vorlagen} und die Referenzen ${list(given)}${kammer}.\n`
+    + `Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen, ${chamber ? "die übrigen " : ""}Kammerprofile (\`references/kammer-…\`) und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
+  return [m.core, [head, m.modes[mode], ...refs.map(n => m.references[n]), ...(chamber ? [chamber.text] : []), ...templates.map(n => m.templates[n])].join("\n\n")];
 }
 
 /**
@@ -279,7 +286,7 @@ export function createApiRuns({ material, fileText, history }) {
       messages = [{ role: "user", content }];
     }
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
-    const system = systemBlocks(m, String(entry?.key || req.mode || ""));
+    const system = systemBlocks(m, String(entry?.key || req.mode || ""), await fileText(AKTE).catch(() => null) || "");
 
     if (!req.followup && req.system) system.push(req.system);
     if ((entry?.key || req.mode) === "export") {

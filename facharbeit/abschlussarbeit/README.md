@@ -95,9 +95,9 @@ Der Skill trennt, was bundesweit gilt, von dem, was eine Kammer festlegt (`profi
 | Ebene | Inhalt | Stand |
 |---|---|---|
 | Beruf | Stundenrahmen, Prüfungsbereiche, Gewichtung, Paragrafen aus der FIAusbV 2020 | alle vier Fachrichtungen am Verordnungstext geprüft: Systemintegration (40 h), Anwendungsentwicklung (80 h), Daten- und Prozessanalyse (40 h), Digitale Vernetzung (40 h) |
-| Kammer | Seitenvorgaben, Fristen, Formvorgaben, Beanstandungspraxis der Prüfer | nur IHK zu Leipzig, Prüferpraxis nur für Systemintegration belegt |
+| Kammer | Seitenvorgaben, Fristen, Formvorgaben, Beanstandungspraxis der Prüfer | IHK zu Leipzig und 16 weitere Kammern (`references/kammer-<key>.md`), nur für Systemintegration; Prüferpraxis nur für Leipzig belegt |
 
-Für jede andere Kombination wendet der Skill die Verordnung an, kennzeichnet Kammerwerte als nicht verifiziert und stuft die Leipziger Prüferpraxis zur Empfehlung herab. Weitere Kammern sind willkommen: [CONTRIBUTING.md](CONTRIBUTING.md).
+Ohne passendes Profil wendet der Skill die Verordnung an, kennzeichnet Kammerwerte als nicht verifiziert und stuft die Leipziger Prüferpraxis zur Empfehlung herab. Weitere Kammern sind willkommen: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 python3 scripts/check_antrag.py antrag.md --beruf fiae --kammer allgemein
@@ -110,6 +110,7 @@ SKILL.md                 Einstieg: Grundsätze, Ablauf, Modus-Tabelle
 modes/                   ein Ablauf je Modus, beginnt mit Zweck, Eingabe, Ladeliste
 references/              nur bei Bedarf geladen
   ihk-anforderungen.md   verifizierte IHK-Leipzig-/VO-Vorgaben mit Status und Quellen
+  kammer-<key>.md        Vorgaben von 16 weiteren Kammern mit Status und Quellen
   antragspruefung-leipzig.md  Beanstandungskatalog der Leipziger Prüfer (Hinweis/Ablehnung), Puffer-Regel
   dokumentarten.md       Struktur und Qualitätsregeln für die Arten A–D
   qualitaetspruefung.md  12-Kriterien-Rubrik, Schweregrade, Berichtsformat

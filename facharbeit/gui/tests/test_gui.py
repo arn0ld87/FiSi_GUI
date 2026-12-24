@@ -1070,6 +1070,25 @@ class SystemPerMode(unittest.TestCase):
         self.assertEqual(self.m["templates_by_mode"]["praesentation"], ["praesentation.md"])
         self.assertEqual(set(self.m["templates"]), {*plan, *write, "praesentation.md"}, "only templates a mode names are shipped")
 
+    def test_every_chamber_file_is_shipped_once_and_apart(self):
+        chambers = self.m["kammern"]
+        files = {p.name for p in (SKILL / "references").glob("kammer-*.md")}
+        self.assertEqual({c["datei"].rpartition("/")[2] for c in chambers.values()}, files)
+        self.assertEqual(len(chambers), 16)
+        self.assertFalse([n for n in [*self.m["references"], *self.m["references_all"]] if n.startswith("kammer-")])
+        for key, c in chambers.items():
+            self.assertTrue(c["text"].startswith(f"===== {c['datei']} =====\n"), key)
+            self.assertTrue(c["suchwoerter"], key)
+            self.assertNotIn(c["text"], self.m["core"])
+
+    def test_missing_chamber_file_stops_the_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp)
+            (skill / "profiles").mkdir()
+            (skill / "profiles" / "profile.json").write_text('{"kammern": {"x": {"anforderungen": "references/kammer-x.md"}}}', encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "references/kammer-x.md"):
+                modes.chamber_material(skill)
+
     def test_unknown_template_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:
             skill = Path(tmp)

@@ -4,6 +4,9 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Neue Kammerprofile für FISI: 16 weitere IHKs, von München bis Essen, mit Fundstelle zu jeder Vorgabe. Steht Deine Kammer in der Projektakte, rechnet die KI-Unterstützung mit deren Seitenzahlen, Abgaberegeln und KI-Regeln statt mit den Leipziger. „Dokument prüfen“ und „PDF prüfen“ zeigen die Seitenvorgabe Deiner Kammer am Eingabefeld. Fristen schlägt das Programm weiter nur für Leipzig vor.
+- Die Kammer wird auch an gängigen Kurzformen erkannt, zum Beispiel „IHK München“ oder „IHK Münster“. Eine Handwerkskammer gilt nicht mehr als die IHK derselben Stadt.
+
 - Mac-App: „Fahrplan“ in der Seitenleiste lässt sich wieder anklicken.
 - Mac-App und Desktop-App: Der lokale Server endet sauber. Bisher konnte er beim Schließen der App abstürzen, und macOS meldete „Python quit unexpectedly“.
 

@@ -334,4 +334,10 @@ enum Launch {
         let akte = await text("projektakte.md")
         return (try? core.run("profile", ["profiles": try JSON(info.profiles), "akte": .string(akte)] as JSON)) ?? Info.Profil(beruf: "", kammer: "")
     }
+
+    /// Length of the documentation as the project's chamber asks for it, with the chamber's name; "" when unknown.
+    func pageRule() async -> String {
+        let own = await profile()
+        return (try? core.run("pageRule", ["profiles": try JSON(info.profiles), "profile": try JSON(own)] as JSON)) ?? ""
+    }
 }

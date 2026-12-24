@@ -6,7 +6,9 @@ Eingabe: <doku.md> [doku.pdf]
 Ohne Eingabe: nach der Markdown-Quelle und, falls vorhanden, dem PDF fragen
 Lade: `references/ihk-anforderungen.md` §4 bis §6, `references/checklisten.md` (Abschnitt „Projektdokumentation“); für das PDF `references/gestaltung.md`
 
-Mechanische Kontrolle, kein Review: Sie sagt, ob die Abgabefassung formal vollständig ist, nicht ob sie fachlich gut ist (dafür `/fisi-review`). Gilt für die IHK-Projektdokumentation im Profil des Skills; bei anderer Kammer oder anderem Beruf nur die Messwerte nennen, keine Ampel.
+Mechanische Kontrolle, kein Review: Sie sagt, ob die Abgabefassung formal vollständig ist, nicht ob sie fachlich gut ist (dafür `/fisi-review`). Gilt für die IHK-Projektdokumentation im Profil des Skills; bei Kammer oder Beruf ohne Profil nur die Messwerte nennen, keine Ampel.
+
+**Kammer mit eigenem Profil (nur FISI):** Statt §4 bis §6 gilt `references/kammer-<key>.md`, auch für Pflichtteile, Dateigröße und KI-Regel. Die Skripte zählen gegen `--min-pages` und `--max-pages` nur den Textteil. Rechnet die Kammer anders, zum Beispiel inklusive Anlagen, die Seitengrenzen weglassen und die Seiten je Teil aus `check_pdf.py` selbst zusammenzählen. Nennt die Kammer einen Wert nicht, ist die Zeile „nicht prüfbar (NV)“; sie allein verhindert die Abgabe nicht.
 
 1. Eingabe prüfen. Fehlt die Datei oder ist sie weder `.md` noch `.pdf`: melden und enden.
 2. `python3 scripts/check_doc.py <md> --json --strict` mit `--min-pages` und `--max-pages` aus §4. Ende: JSON liegt vor oder Exit 2 ist gemeldet.

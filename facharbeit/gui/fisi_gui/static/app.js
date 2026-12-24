@@ -2,7 +2,7 @@ import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
 import { loadBackend, offered } from "./backend/backend.js";
 import { createHistory } from "./history/view.js";
 import { createGuide } from "./guide/view.js";
-import { projectProfile } from "./guide/profil.js";
+import { pageRule, projectProfile } from "./guide/profil.js";
 import { createNavigation } from "./navigation.js";
 import { createViews } from "./views.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
@@ -92,11 +92,16 @@ function fillFileSelect(sel, emptyLabel) {
 
 function actionFields(key) {
   const p = state.info.profiles;
-  const pages = () => [
-    field("Mindestens Seiten", input("min_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" })),
-    field("Höchstens Seiten", input("max_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" }),
-      { hint: "Nur eintragen, was Deine Kammer vorgibt." }),
-  ];
+  const pages = () => {
+    const max = field("Höchstens Seiten", input("max_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" }),
+      { hint: "Nur eintragen, was Deine Kammer vorgibt." });
+    // The chamber of the project file is known: say what it asks for. The numbers stay the user's entry, chambers count differently.
+    if (backend.can.guide) projectProfile(backend, p).then(own => {
+      const rule = pageRule(p, own);
+      if (rule) max.querySelector(".field-hint").textContent = `${rule} Das Programm zählt nur die Hauptkapitel.`;
+    }).catch(() => {});
+    return [field("Mindestens Seiten", input("min_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" })), max];
+  };
   if (key === "check_antrag") {
     const beruf = select("beruf", p.berufe.map(b => [b.key, `${b.kurz} · ${b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "")}`]), p.standard.beruf);
     const stunden = input("max_stunden", { inputmode: "decimal" });

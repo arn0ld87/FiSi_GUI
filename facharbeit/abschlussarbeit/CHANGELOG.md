@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unveröffentlicht
+- **Profile für 16 weitere Kammern (FISI):** München, Stuttgart, Hamburg, Hannover, Berlin, Köln, Ostwestfalen, Nord Westfalen, Dortmund, Nürnberg, Schwaben, Frankfurt am Main, Koblenz, Düsseldorf, Rhein-Neckar und Essen. Jede hat eine Datei `references/kammer-<key>.md` mit Status und Fundstelle je Vorgabe; was die Kammer nicht öffentlich nennt, ist NV. `check_antrag.py --kammer` kennt die neuen Schlüssel, die Leipziger Prüferpraxis bleibt dort Empfehlung (E).
+- **`/fisi-check`, `/fisi-ihk`:** prüfen bei diesen Kammern gegen deren Werte statt gegen die Leipziger.
 - **`check_antrag.py`, `check_doc.py` – maskierter Strich in Tabellen:** `\|` gehört zum Text der Zelle und trennt sie nicht mehr. Bisher verrutschten die Spalten, und der Zeitplan bekam falsche Stunden.
 - **`export.sh` – Mermaid:** Scheitert `mmdc`, nennt der Export `Grund:` und `Abhilfe:` statt eines Stacktrace, zum Beispiel den fehlenden Browser `chrome-headless-shell` mit dem passenden Installationsbefehl.
 - **`check_doc.py` – Seitenlimit nur für den Textteil:** `--min-pages` und `--max-pages` gelten für die nummerierten Hauptkapitel, wie bei `check_pdf.py`. Bisher zählten Verzeichnisse, Anlagen und die eigenen Teile mit. Neue Kennzahl `seiten_textteil`; `seiten_geschaetzt` nennt weiter die ganze Datei. Ohne nummerierte Hauptkapitel gilt das Limit für die ganze Datei, und der Befund sagt das.

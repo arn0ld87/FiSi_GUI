@@ -1967,7 +1967,8 @@ class Referenzen(unittest.TestCase):
         }
         import re
         funde = []
-        dateien = ([d for d in sorted(self.REF.glob("*.md")) if d.name != "ihk-anforderungen.md"]
+        # kammer-<key>.md ist für die Werte der jeweiligen Kammer selbst die eine Stelle.
+        dateien = ([d for d in sorted(self.REF.glob("*.md")) if d.name != "ihk-anforderungen.md" and not d.name.startswith("kammer-")]
                    + sorted((ROOT / "modes").glob("*.md")) + [ROOT / "SKILL.md"])
         for d in dateien:
             for nr, z in enumerate(d.read_text(encoding="utf-8").splitlines(), 1):
@@ -2641,6 +2642,26 @@ class Profile(unittest.TestCase):
                     if k[feld]:
                         self.assertTrue((ROOT / k[feld]).is_file(), k[feld])
 
+    def test_kammerdateien_nennen_status_und_quelle(self):
+        kammern = {k: v for k, v in self.PROFILE["kammern"].items() if (v["anforderungen"] or "").startswith("references/kammer-")}
+        self.assertEqual({v["anforderungen"] for v in kammern.values()},
+                         {f"references/{p.name}" for p in (ROOT / "references").glob("kammer-*.md")})
+        self.assertEqual(len(kammern), 16)
+        for key, k in kammern.items():
+            with self.subTest(kammer=key):
+                self.assertEqual((k["antragskatalog"], k["prueferpraxis_berufe"]), (None, []), "Leipziger Prüferpraxis gilt nur in Leipzig")
+                self.assertTrue(k["suchwoerter"])
+                text = (ROOT / k["anforderungen"]).read_text(encoding="utf-8")
+                self.assertTrue(text.startswith(f"# Kammerprofil: {k['name']}\n"))
+                quellen = dict(re.findall(r"^- \*\*([A-Z]+-\d+)\*\* – \[.+\]\((https://[^)\s]+)\), .*abgerufen \d\d\.\d\d\.\d{4}$", text, re.M))
+                zeilen = re.findall(r"^\| (?!Thema|---)(.+?) \| (.+?) \| (.+?) \| (.+?) \|$", text, re.M)
+                self.assertGreaterEqual(len(zeilen), 4)
+                for thema, _, status, quelle in zeilen:
+                    self.assertIn(status, ("V", "V (soll)", "E"), thema)
+                    self.assertIn(quelle.split(",")[0], quellen, thema)
+                self.assertEqual("Dokumentation: Umfang" in {z[0] for z in zeilen}, bool(k["seiten"]), "Seitenwert ohne Fundstelle")
+                self.assertIn("**NV (in den Quellen nicht genannt):**", text)
+
     def test_standard_bleibt_fisi_leipzig(self):
         code, r = antrag(FIX / "antrag-gut-liste.md")
         self.assertEqual((code, r["beruf"], r["kammer"], r["rahmen_stunden"]), (0, "fisi", "leipzig", 40.0))
@@ -2684,7 +2705,7 @@ class Profile(unittest.TestCase):
         self.assertEqual(hart, {"rechnen", "rahmen"})
 
     def test_unbekanntes_profil_und_unsinniger_rahmen_exit_2(self):
-        for extra in (("--beruf", "itse"), ("--kammer", "muenchen"), ("--max-stunden", "nan"),
+        for extra in (("--beruf", "itse"), ("--kammer", "dresden"), ("--max-stunden", "nan"),
                       ("--max-stunden", "inf"), ("--max-stunden=-5",), ("--max-stunden", "0")):
             with self.subTest(extra=extra):
                 code, r = antrag(FIX / "antrag-gut-liste.md", *extra)

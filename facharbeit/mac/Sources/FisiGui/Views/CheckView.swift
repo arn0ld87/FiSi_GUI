@@ -41,7 +41,7 @@ struct CheckView: View {
     }
     @ViewBuilder private var pages: some View {
         input("Mindestens Seiten", "min_pages", "keine Vorgabe")
-        input("Höchstens Seiten", "max_pages", "keine Vorgabe", hint: "Nur eintragen, was Deine Kammer vorgibt.")
+        input("Höchstens Seiten", "max_pages", "keine Vorgabe", hint: form.pageRule.isEmpty ? "Nur eintragen, was Deine Kammer vorgibt." : "\(form.pageRule) Das Programm zählt nur die Hauptkapitel.")
     }
 
     @ViewBuilder private var fields: some View {

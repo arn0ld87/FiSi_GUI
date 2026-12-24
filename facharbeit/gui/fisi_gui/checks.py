@@ -55,7 +55,8 @@ def profiles(skill_dir: Path) -> dict:
                     "max_stunden": v.get("max_stunden"), "fundstelle": v.get("max_stunden_fundstelle", "")}
                    for k, v in data.get("berufe", {}).items()],
         "kammern": [{"key": k, "name": v.get("name", k), "hinweis": v.get("hinweis", ""),
-                     "prueferpraxis_berufe": v.get("prueferpraxis_berufe", [])}
+                     "prueferpraxis_berufe": v.get("prueferpraxis_berufe", []),
+                     "suchwoerter": v.get("suchwoerter", []), "seiten": v.get("seiten") or ""}
                     for k, v in data.get("kammern", {}).items()],
         "standard": data.get("standard", {}),
     }

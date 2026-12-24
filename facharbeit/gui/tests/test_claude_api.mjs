@@ -76,7 +76,7 @@ test("system text per mode: shared part first, then the mode and only its refere
   assert.doesNotMatch(own, /===== modes\/antrag\.md =====/);
   for (const n of material.references_by_mode.plan) assert.ok(own.includes(`===== references/${n} =====`), n);
   assert.doesNotMatch(own, /===== references\/quellen\.md =====/);
-  assert.match(own, /Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen und die Referenzen .*`references\/quellen\.md`/);
+  assert.match(own, /Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen, Kammerprofile .* und die Referenzen .*`references\/quellen\.md`/);
   assert.doesNotMatch(own.split("\n")[2], /integritaet/, "integritaet.md is in the shared part, not missing");
   assert.ok(core.length + own.length < 100_000, `plan: ${core.length + own.length} Zeichen`);
   assert.throws(() => api.systemBlocks(material, "toString"), /Unbekannter Modus/);
@@ -94,6 +94,29 @@ test("system text per mode: templates the mode names go with it (#126)", () => {
   assert.doesNotMatch(style, /===== templates\//);
   assert.doesNotMatch(style.split("\n")[1], /Vorlagen/);
   assert.match(style.split("\n")[2], /die übrigen Vorlagen/);
+});
+
+const akteOf = kammer => `# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Zuständige Stelle | ${kammer} | ANGABE |\n`;
+
+test("system text per chamber: only the file of the project's chamber goes along, in every mode", () => {
+  for (const mode of Object.keys(material.modes)) {
+    const own = api.systemBlocks(material, mode, akteOf("IHK Köln"))[1];
+    assert.deepEqual([...own.matchAll(/===== references\/(kammer-[a-z-]+)\.md =====/g)].map(x => x[1]), ["kammer-koeln"], mode);
+  }
+  const [core, own] = api.systemBlocks(material, "write", akteOf("IHK Köln"));
+  assert.match(own.split("\n")[1], /`references\/kammer-koeln\.md`: Seine Werte ersetzen die Leipziger/);
+  assert.equal(core, api.systemBlocks(material, "write")[0], "the shared part stays the same, so its cache holds");
+  for (const kammer of ["IHK zu Leipzig", "IHK Dresden", ""])
+    assert.deepEqual(api.systemBlocks(material, "check", akteOf(kammer)), api.systemBlocks(material, "check"), kammer);
+});
+
+test("a run takes the chamber from the project file", async () => {
+  api.saveSettings({ format: "anthropic", endpoint: "https://router.example.ts.net", key: "test-key", model: "claude-sonnet-5-5" });
+  const { runs } = setup({ "doku.md": "# Doku", "projektakte.md": akteOf("IHK Berlin") });
+  let body;
+  globalThis.fetch = async (url, init) => { body = JSON.parse(init.body); return answer("Fertig."); };
+  await until(runs, await runs.startRun({ mode: "check", file: "doku.md", request: "Bitte prüfen" }));
+  assert.match(body.system[1].text, /# Kammerprofil: IHK Berlin/);
 });
 
 test("Anthropic: a run streams text, sends file and Projektakte, and can be continued", async () => {

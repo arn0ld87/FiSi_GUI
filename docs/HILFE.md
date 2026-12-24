@@ -57,7 +57,7 @@ Nein. Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob Dein Projek
 
 ### Meine Kammer verlangt etwas anderes
 
-Dann gilt Deine Kammer. Das Programm kennt nur die Vorgaben der IHK zu Leipzig; für andere Kammern prüft es nach der Ausbildungsverordnung.
+Dann gilt Deine Kammer. Das Programm kennt für FiSi die Vorgaben der IHK zu Leipzig und von 16 weiteren Kammern (Stand 24.12.2026, Liste unter „Kammer“ in „Deine Angaben“). Das Merkblatt Deiner Kammer und Dein Genehmigungsbescheid gehen immer vor. Für alle anderen Kammern prüft es nach der Ausbildungsverordnung.
 
 ## KI in der Web-Version
 
