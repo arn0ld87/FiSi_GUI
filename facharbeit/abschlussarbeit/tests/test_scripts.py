@@ -94,6 +94,40 @@ class CheckDoc(unittest.TestCase):
         self.assertEqual(len(funde(r, "platzhalter.")), 1)
         self.assertFalse(funde(r, "rechnen."), "Summe 39 ist korrekt")
 
+    def test_beschriftung_mit_gedankenstrich(self):
+        # Word users write "Abbildung 1 - Titel"; all dashes and the colon count as a caption.
+        for trenner in (":", " - ", " – ", " — "):
+            text = f"# A\n\nSiehe Abbildung 1 und Tabelle 1.\n\nAbbildung 1{trenner}802.1X-Ablauf\n\nTabelle 1{trenner}Kosten\n"
+            _, r = doc_text(text)
+            self.assertEqual(funde(r, "abbildung.") + funde(r, "tabelle."), [], trenner)
+        # A caption is no reference to itself.
+        _, r = doc_text("# A\n\nText.\n\nAbbildung 1 - Netzplan\n")
+        self.assertEqual(regeln(r), ["abbildung.unreferenziert"])
+        # References stay references: mid-sentence with a dash, and a range at the start of a line.
+        for satz in ("Das zeigt Abbildung 4 - und zwar deutlich.", "Abbildung 4 - 6 zeigen den Ablauf."):
+            _, r = doc_text(f"# A\n\n{satz}\n")
+            self.assertEqual(regeln(r), ["abbildung.verweis_ohne_ziel"], satz)
+
+    def test_aufzaehlung_von_abbildungen_ist_ein_verweis(self):
+        titel = "".join(f"Abbildung {i}: Bild\n\n" for i in range(1, 5))
+        for satz in ("Siehe Abbildung 1 und 2 sowie Abbildungen 3, 4.", "Siehe Abbildungen 1, 2, 3 und 4.",
+                     "Siehe Abbildungen 1 bis 4.", "Siehe Abb. 1–4."):
+            _, r = doc_text(f"# A\n\n{satz}\n\n{titel}")
+            self.assertEqual(regeln(r), [], satz)
+        # The list only clears figures; neither a quantity nor a chapter number becomes a missing target.
+        for satz in ("Abbildung 1 und 3 Server.", "Siehe Abbildung 1, 7.2.2."):
+            _, r = doc_text(f"# A\n\n{satz}\n\nAbbildung 1: Bild\n")
+            self.assertEqual(regeln(r), [], satz)
+        _, r = doc_text("# A\n\nSiehe Abbildung 1, 2.2.\n\nAbbildung 1: Bild\n\nAbbildung 2: Bild\n")
+        self.assertEqual(regeln(r), ["abbildung.unreferenziert"])
+
+    def test_bildbeschriftung_ist_kein_verweis_auf_sich_selbst(self):
+        self.assertEqual(len(funde(check("doku-acht-abbildungen.md"), "abbildung.unreferenziert")), 6)
+
+    def test_zweistellige_beschriftung_ist_kein_verweis_auf_abbildung_1(self):
+        _, r = doc_text("# A\n\nSiehe Abbildung 12 und Tabelle 12.\n\nAbbildung 12: Netzplan\n\nTabelle 12: Kosten\n")
+        self.assertEqual(regeln(r), [])
+
     def test_ki_text(self):
         r = check("ki-text-ohne-nachweise.md")
         behauptungen = [f for f in funde(r, "beleg.") if f["regel"] != "beleg.absatz"]
@@ -521,6 +555,13 @@ class CheckDocFormate(unittest.TestCase):
                 self.assertTrue(r["quelle"]["konvertiert"])
                 self.assertEqual(len(r["quelle"]["warnungen"]), 2 if fmt == "PDF" else 1)
                 self.assertEqual([b["zeile"] for b in funde(r, "platzhalter.")], [4], "Zeilen zählen ab der gespeicherten Datei")
+            # Without headings the parts cannot be checked; the report says so instead of staying silent.
+            for fmt, erwartet in (("PDF", True), ("DOCX", False)):
+                p = Path(d) / f"ohne.{fmt.lower()}.md"
+                p.write_text(f"<!-- fisi:umgewandelt {fmt} -->\nProjektdokumentation\n\n1 Einleitung\n\nText.\n", encoding="utf-8")
+                _, r = doc(p)
+                self.assertEqual(any("Administratordokumentation" in w for w in r["quelle"]["warnungen"]), erwartet, fmt)
+                self.assertEqual(funde(r, "teil."), [])
             p = Path(d) / "mitten.md"
             p.write_text("# Projekt\n<!-- fisi:umgewandelt PDF -->\nText\n", encoding="utf-8")
             _, r = doc(p)

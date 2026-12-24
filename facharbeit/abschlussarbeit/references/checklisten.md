@@ -51,8 +51,8 @@ Inhalt
 - [ ] [E] Ist-Analyse mit Fakten
 - [ ] [E] Anforderungen (Muss/Kann), messbar
 - [ ] [E] Alternativen + Entscheidung (Nutzwertanalyse o. Ä.)
-- [ ] [E] Wirtschaftlichkeit/Amortisation nachvollziehbar und korrekt
-- [ ] [E] Umsetzung zeigt eigene Arbeit und Entscheidungen im Detail, keine kopierte Herstelleranleitung
+- [ ] [E] Wirtschaftlichkeit/Amortisation nachvollziehbar und korrekt; Stundensatz mit Lohnneben- und Gemeinkosten oder Hinweis, was fehlt
+- [ ] [E] Umsetzung zeigt eigene Arbeit und Entscheidungen im Detail, keine kopierte Herstelleranleitung und keine Klickanleitung
 - [ ] [E] Tests mit Anforderungsbezug und Nachweisen
 - [ ] [E] Übergabe/Abnahme
 - [ ] [V] Kunden- und Administratordokumentation als eigene Teile mit eigener Seitenzählung ab 1 (Kundendokumentation entfällt nur bei rein technischem Projekt ohne Benutzer, mit Begründung)
