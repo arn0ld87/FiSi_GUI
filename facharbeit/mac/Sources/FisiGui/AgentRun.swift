@@ -7,6 +7,7 @@ import FisiGuiKit
 enum AgentRun {
     static var exitCode: Int32 = 0
     private static var failures = 0
+    private static var asked = false
 
     static func startIfRequested(_ app: AppModel) {
         let test = CommandLine.arguments.contains("--selftest"), shots = Launch.env["APP_SNAPSHOT"]
@@ -77,6 +78,46 @@ enum AgentRun {
         check("the learner's text wins on request", disk(file).contains("Meins."))
         await app.go(.plan)
 
+        // The same file changed elsewhere while it was open here
+        let note = "notiz.md"
+        _ = try? await app.api.create(note, "Alt.\n")
+        await app.reloadFilesOrSay()
+        await app.go(.write)
+        await app.editor.open(note)
+        await app.go(.plan)
+        try? Data("Neu von außen.\n".utf8).write(to: folder.appending(path: note))
+        await app.go(.write)
+        check("the editor shows a change made elsewhere", app.editor.text == "Neu von außen.\n", app.editor.text)
+
+        // Typed while another file is being opened
+        async let opened: Void = app.editor.open(file)
+        for _ in 0..<200 { if app.editor.path != note { break }; app.editor.text += "x"; try? await Task.sleep(for: .microseconds(300)) }
+        await opened
+        try? await Task.sleep(for: .seconds(1))
+        check("late typing never puts one file into another", disk(note).hasPrefix("Neu von außen.") && !disk(note).contains("Meins."), disk(note))
+
+        // A file that cannot be read leaves the open one in reach
+        try? Data([0xFF, 0xFE, 0xE4]).write(to: folder.appending(path: "kaputt.txt"))
+        await app.reloadFilesOrSay()
+        let writing = app.editor.path
+        await app.editor.open("kaputt.txt")
+        check("an unreadable file is reported and the open one stays", app.editor.error != nil && app.editor.path == writing)
+        await app.editor.open(writing)
+        check("the message goes away", app.editor.error == nil)
+
+        // The check follows the project file
+        let check1 = CheckForm("check_antrag", app: app)
+        check1.readProfile()
+        let berufe = app.info.profiles.berufe
+        for beruf in berufe.prefix(2) {
+            let shown = app.overview?.fakten ?? [:]
+            try? await app.saveFacts(shown.merging(["beruf": beruf.name]) { _, new in new }, shown: shown)
+            app.pick(file)
+            await check1.run()
+            check("the check uses \(beruf.kurz)", check1.values["beruf"] == beruf.key, check1.values["beruf"] ?? "")
+        }
+        await app.go(.plan)
+
         // Export asks first
         app.pick(file)
         let export = CheckForm("export", app: app)
@@ -105,6 +146,8 @@ enum AgentRun {
         await app.calc.save(app, as: app.calc.kind.file)
         check("a taken name is asked about", app.calc.taken != nil)
         app.calc.taken = nil
+        app.calc.kind = .kosten
+        check("a new calculator starts without the old result", app.calc.result == nil)
 
         // Claude: only the fake of the test script, never a real run
         if Launch.env["FISI_CLAUDE_BIN"] != nil {
@@ -148,6 +191,39 @@ enum AgentRun {
         try? FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         check("the project changes", await app.switchProject(to: other) && !app.files.contains(file))
         check("and back", await app.switchProject(to: folder) && app.files.contains(file))
+
+        // The server dies with unsaved text in the editor and in the form
+        await app.go(.antrag)
+        await app.antrag.load()
+        if app.antrag.blocked != nil { await app.antrag.continueInNewFile() }
+        await app.editor.open(file)
+        let killer = Process()
+        killer.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+        killer.arguments = ["-P", String(ProcessInfo.processInfo.processIdentifier), "-f", "fisi-gui.py"]
+        try? killer.run()
+        app.editor.text += "Vor dem Neustart.\n"
+        if let field = app.antrag.form?.felder.first(where: { !$0.gruppe && !$0.zeitplan }) { app.antrag.set(field.nr, .text("Formular vor dem Neustart.")) }
+        check("the end of the server is noticed", await wait { app.boot != .ready && app.boot != .starting })
+        check("unsaved text is not reported as saved", await !app.flush())
+        await app.start()
+        check("the server starts again", app.boot == .ready, "\(app.boot)")
+        check("both texts are saved after the restart", await app.flush() && disk(file).contains("Vor dem Neustart.") && disk(app.antrag.path).contains("Formular vor dem Neustart."))
+
+        // The red button with a text that cannot be saved: "Zurück zum Text" brings the window back
+        await app.go(.write)
+        await app.editor.open(file)
+        try? Data("fremd\n".utf8).write(to: folder.appending(path: file))
+        app.editor.text += "Behalten.\n"
+        let api = app.api
+        asked = false
+        let answer = Timer(timeInterval: 0.2, repeats: true) { _ in MainActor.assumeIsolated { if NSApp.modalWindow != nil { asked = true; NSApp.stopModal(withCode: .alertFirstButtonReturn) } } }
+        RunLoop.main.add(answer, forMode: .common)
+        RunLoop.main.perform { MainActor.assumeIsolated { window?.performClose(nil) } }
+        check("closing the window asks about unsaved text", await wait(10) { asked })
+        answer.invalidate()
+        check("the window comes back with the text", await wait(5) { window?.isVisible == true } && app.page == .write && app.editor.text.contains("Behalten.") && app.api === api)
+        await app.editor.saver?.keepMine()
+
         // Quitting right after typing: tools/selftest.sh looks at the file and for a server left behind.
         await app.editor.open(file)
         app.editor.text += "Letzte Zeile.\n"

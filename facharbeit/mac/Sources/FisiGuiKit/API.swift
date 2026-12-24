@@ -6,13 +6,18 @@ public nonisolated struct APIError: LocalizedError {
     public var code: String?
     /// What is on disk now; nil: the file is gone.
     public var version: String?
+    /// HTTP status; nil: the server gave no answer.
+    public var status: Int?
 }
+
+/// A text and the version it was read with. Whoever holds the text keeps its version and saves with it.
+public nonisolated struct TextFile: Decodable, Sendable { public let text, version: String }
+public nonisolated struct SavedFile: Decodable, Sendable { public let file, version: String }
 
 /// The HTTP API of the local server (API.md). Saves carry the version a text was opened with, so nobody's change is overwritten.
 public final class API {
     private let address: LocalServer.Address
     private let session: URLSession
-    private var versions: [String: String] = [:]
     /// The project this app shows; the server refuses saves meant for another one.
     private var project = ""
     private var progressProject = ""
@@ -50,7 +55,7 @@ public final class API {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let body = (try? JSONDecoder().decode(JSON.self, from: data)) ?? .null
-            throw APIError(errorDescription: body["error"].string ?? "HTTP \(status)", code: body["code"].string, version: body["version"].string)
+            throw APIError(errorDescription: body["error"].string ?? "HTTP \(status)", code: body["code"].string, version: body["version"].string, status: status)
         }
         return try JSONDecoder().decode(T.self, from: data)
     }
@@ -60,9 +65,7 @@ public final class API {
     public func state() async throws -> JSON { showing(try await get("/api/state")) }
     public func setProject(_ path: String) async throws -> JSON { showing(try await post("/api/project", ["path": path])) }
     private func showing(_ info: JSON) -> JSON {
-        let dir = info["project_dir"].string ?? ""
-        if dir != project { versions = [:] }
-        project = dir
+        project = info["project_dir"].string ?? ""
         return info
     }
 
@@ -73,36 +76,18 @@ public final class API {
 
     // MARK: Text
 
-    public func open(_ path: String) async throws -> String {
-        struct Text: Decodable { let text: String; let version: String }
-        let file: Text = try await get("/api/text", ["path": path])
-        versions[path] = file.version
-        return file.text
-    }
+    public func open(_ path: String) async throws -> TextFile { try await get("/api/text", ["path": path]) }
 
-    /// Replaces the file that was opened. `over`: replace this version instead, chosen by the learner; .some(nil): the file is gone, create it.
+    /// Replaces the file if it still has `version`; nil: the file must not exist yet.
     @discardableResult
-    public func save(_ path: String, _ text: String, over: String?? = nil) async throws -> String {
-        try await write(path, text, version: over ?? versions[path])
+    public func save(_ path: String, _ text: String, version: String?) async throws -> SavedFile {
+        try await post("/api/text", ["path": .string(path), "text": .string(text),
+                                     "version": version.map(JSON.string) ?? .null, "project": .string(project)] as JSON)
     }
 
-    /// Creates a file. A taken name fails with code "exists"; a following save() then replaces exactly that version.
+    /// Creates a file. A taken name fails with code "exists" and the version that is there.
     @discardableResult
-    public func create(_ path: String, _ text: String) async throws -> String {
-        do { return try await write(path, text, version: nil) }
-        catch let error as APIError {
-            if error.code != nil { versions[path] = error.version }
-            throw error
-        }
-    }
-
-    private func write(_ path: String, _ text: String, version: String?) async throws -> String {
-        struct Saved: Decodable { let file: String; let version: String }
-        let saved: Saved = try await post("/api/text", ["path": .string(path), "text": .string(text),
-                                                       "version": version.map(JSON.string) ?? .null, "project": .string(project)] as JSON)
-        versions[path] = saved.version
-        return saved.file
-    }
+    public func create(_ path: String, _ text: String) async throws -> SavedFile { try await save(path, text, version: nil) }
 
     // MARK: Progress
 

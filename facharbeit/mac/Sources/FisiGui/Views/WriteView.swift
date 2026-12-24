@@ -16,8 +16,8 @@ struct WriteView: View {
         } content: {
             if editor.files.isEmpty {
                 Detail { PageHead(title: "Schreiben"); Notice(text: "Noch keine Markdown- oder Textdatei.", sub: "Leg unter „Vorlagen“ eine Kopie an oder beginne mit „Neue Datei“.") }
-            } else if let error = editor.error { Detail { Notice(text: error, isError: true) } }
-            else if !editor.path.isEmpty { text(editor) }
+            } else if !editor.path.isEmpty { text(editor) }
+            else if let error = editor.error { Detail { Notice(text: error, isError: true) } }
         }
         .task(id: app.epoch) { if editor.path.isEmpty, let first = editor.files.first(where: { $0 == app.file }) ?? editor.files.first { await editor.open(first) } }
         .alert("Neue Datei", isPresented: $naming) {
@@ -38,6 +38,7 @@ struct WriteView: View {
                 Picker("Prüfen", selection: $editor.action) { Text("nicht prüfen").tag(""); Text("als Projektantrag").tag("check_antrag"); Text("als Dokumentation").tag("check_doc") }.labelsHidden().fixedSize()
             }
             .padding(.horizontal, Space.lg).padding(.vertical, Space.md)
+            if let error = editor.error { Notice(text: error, isError: true).padding(.horizontal, Space.lg).padding(.bottom, Space.md) }
             if let saver = editor.saver, saver.conflict != nil || saver.failure != nil { ConflictNotice(saver: saver) { Task { await editor.reload() } }.padding(.horizontal, Space.lg).padding(.bottom, Space.md) }
             Rectangle().fill(Ink.line).frame(height: 1)
             SourceEditor(text: $editor.text, marks: editor.draft?.marken ?? [], jump: $editor.jump, label: "Text von \(editor.path)").id(editor.path)

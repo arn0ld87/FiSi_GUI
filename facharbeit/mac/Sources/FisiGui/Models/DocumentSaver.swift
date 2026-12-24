@@ -11,17 +11,31 @@ import Observation
     private(set) var conflict: APIError?
     private(set) var failure: String?
 
-    private let api: API
+    /// Version of the file this text goes back to; nil: the first save creates the file.
+    private(set) var version: String?
+    /// Nothing unsaved and no write under way.
+    var isClean: Bool { state == .saved }
+
+    private var api: API
     private let delay: Duration
-    private let read: () -> String
+    private let read: () throws -> String
+    private let onSave: () -> Void
     private var dirty = false
-    private var over: String??
     private var timer: Task<Void, Never>?
     private var queue: Task<Bool, Never>?
 
-    init(path: String, api: API, delay: Duration, read: @escaping () -> String) {
-        (self.path, self.api, self.delay, self.read) = (path, api, delay, read)
+    init(path: String, version: String?, api: API, delay: Duration, read: @escaping () throws -> String, onSave: @escaping () -> Void) {
+        (self.path, self.version, self.api, self.delay, self.read, self.onSave) = (path, version, api, delay, read, onSave)
     }
+
+    /// The server was started again. Versions are hashes of the content, so they stay valid.
+    func use(_ api: API) {
+        self.api = api
+        if !isClean { touch() }
+    }
+
+    /// The document was read again and nothing was unsaved.
+    func reread(_ version: String) { self.version = version }
 
     func touch() {
         dirty = true
@@ -37,12 +51,13 @@ import Observation
         return ok && dirty ? await flush() : ok      // typed during the write: write once more
     }
 
-    func discard() { dirty = false; timer?.cancel(); conflict = nil; state = .saved }
+    /// Gives the unsaved text up. Call it before the model takes over another text: `read` always gives the current one.
+    func discard() { dirty = false; timer?.cancel(); (conflict, failure) = (nil, nil); state = .saved }
 
     /// The own text replaces the version that is there now.
     func keepMine() async {
         guard let conflict else { return }
-        over = .some(conflict.version)
+        version = conflict.version
         _ = await flush()
     }
 
@@ -57,14 +72,14 @@ import Observation
         guard dirty else { return true }
         dirty = false
         do {
-            try await api.save(path, read(), over: over)
-            (over, conflict, failure) = (nil, nil, nil)
+            version = try await api.save(path, try read(), version: version).version
+            (conflict, failure) = (nil, nil)
             if !dirty { state = .saved }
+            onSave()
             return true
         } catch {
             dirty = true
             state = .failed
-            over = nil
             conflict = (error as? APIError).flatMap { $0.code == nil ? nil : $0 }
             failure = conflict == nil ? error.localizedDescription : nil
             return false

@@ -15,6 +15,7 @@ import Observation
     private(set) var after: AfterRun?
     private(set) var question: ExportQuestion?
     private var preset: Task<Void, Never>?
+    private var profile: Info.Profil?
 
     init(_ key: String, app: AppModel) {
         (self.key, self.app) = (key, app)
@@ -22,15 +23,23 @@ import Observation
         case "check_antrag":
             let standard = app.info.profiles.standard
             values = ["beruf": standard.beruf, "kammer": standard.kammer]
-            // The project file decides; without it the standard stays. Submitting waits for this.
-            preset = Task {
-                let own = await app.profile()
-                if !own.beruf.isEmpty { values["beruf"] = own.beruf }
-                if !own.kammer.isEmpty { values["kammer"] = own.kammer }
-            }
+            readProfile()
         case "export": values = ["format": "pdf"]
         case "wirtschaftlichkeit": values = ["sub": "amort"]
         default: values = [:]
+        }
+    }
+
+    /// The project file decides; without it the standard stays. Submitting waits for this.
+    /// Read again whenever the form is shown; a choice made here stays until the project file says something new.
+    func readProfile() {
+        guard key == "check_antrag" else { return }
+        preset = Task { [before = preset] in
+            await before?.value
+            let own = await app.profile(), standard = app.info.profiles.standard
+            if own.beruf != profile?.beruf { values["beruf"] = own.beruf.isEmpty ? standard.beruf : own.beruf }
+            if own.kammer != profile?.kammer { values["kammer"] = own.kammer.isEmpty ? standard.kammer : own.kammer }
+            profile = own
         }
     }
 
@@ -52,6 +61,7 @@ import Observation
         guard !busy else { return }
         busy = true
         defer { busy = false }
+        readProfile()
         await preset?.value
         (error, question) = (nil, nil)
         let epoch = app.epoch, file = needsFile ? app.file : ""
@@ -70,10 +80,14 @@ import Observation
             guard epoch == app.epoch else { return }      // the project changed meanwhile
             let shown: CheckResult = try app.core.run("result", ["ergebnis": raw, "datei": .string(file), "stand": .string(app.info.skill_version ?? "")] as JSON)
             (result, resultFile, after) = (shown, file, nil)
+            app.revision += 1
             if !file.isEmpty { app.markers[file] = Dictionary(uniqueKeysWithValues: shown.marken.compactMap { k, v in Int(k).map { ($0, v) } }) }
             if ["check_antrag", "check_doc"].contains(key), case .array = raw["report"]["befunde"] {
+                // First the text, then the progress: it may change while the file is read.
+                let text = await app.text(file)
+                guard epoch == app.epoch else { return }
                 let outcome: AfterRun = try app.core.run("afterRun", ["progress": app.progress, "action": .string(key), "file": .string(file),
-                                                                      "report": raw["report"], "text": .string(await app.text(file))] as JSON)
+                                                                      "report": raw["report"], "text": .string(text)] as JSON)
                 after = outcome
                 await app.keep(outcome.progress)
             }

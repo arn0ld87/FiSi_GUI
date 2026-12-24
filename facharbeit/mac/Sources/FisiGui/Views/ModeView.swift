@@ -20,8 +20,7 @@ struct ModeView: View {
             }
             options
             HStack(spacing: Space.sm) {
-                if talk.running { Button("Abbrechen", systemImage: "stop.fill") { Task { await talk.cancel() } }.buttonStyle(.secondary) }
-                else { Button(mode.chat ? "Gespräch starten" : "Starten") { Task { await talk.start() } }.buttonStyle(.primary).disabled(!hasClaude || app.activeTalk != nil) }
+                Button(mode.chat ? "Gespräch starten" : "Starten") { Task { await talk.start() } }.buttonStyle(.primary).disabled(!hasClaude || app.activeTalk != nil)
                 Button(prompt == nil ? "Prompt anzeigen" : "Prompt ausblenden") {
                     if prompt == nil { Task { prompt = await talk.prompt() } } else { prompt = nil }
                 }
@@ -88,7 +87,11 @@ struct TalkView: View {
         VStack(alignment: .leading, spacing: Space.lg) {
             ForEach(talk.turns) { turn in view(turn) }
             if talk.running {
-                HStack(spacing: Space.sm) { ProgressView().controlSize(.small); Text("Claude arbeitet …").hint() }
+                HStack(spacing: Space.sm) {
+                    ProgressView().controlSize(.small)
+                    Text("Claude arbeitet …").hint()
+                    Button("Abbrechen", systemImage: "stop.fill") { Task { await talk.cancel() } }.buttonStyle(.secondary)
+                }
             }
             if let clock = talk.clock { Text(clock).hint() }
             if !talk.running, talk.session != nil {

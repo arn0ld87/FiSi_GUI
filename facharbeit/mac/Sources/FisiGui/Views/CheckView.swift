@@ -22,6 +22,7 @@ struct CheckView: View {
             }
             .id("ergebnis")
         }
+        .onAppear { form.readProfile() }
         .onChange(of: form.busy) { _, busy in if !busy { app.scrollTarget = "ergebnis" } }
     }
 
@@ -179,6 +180,9 @@ struct ResultView: View {
         }
     }
 
+    /// A filter chosen for an earlier result counts only if this one has such findings.
+    private var active: Weight? { result.filter.contains { $0.gewicht == filter } ? filter : nil }
+
     private var symbol: (String, Color) {
         switch result.zustand {
         case "ok": ("checkmark", Ink.ok)
@@ -206,13 +210,13 @@ struct ResultView: View {
     @ViewBuilder private var findings: some View {
         SectionTitle("Befunde")
         if result.filter.count > 1 {
-            Picker("Befunde filtern", selection: $filter) {
+            Picker("Befunde filtern", selection: Binding(get: { active }, set: { filter = $0 })) {
                 Text("Alle \(result.befunde.count)").tag(Weight?.none)
                 ForEach(result.filter, id: \.gewicht) { Text($0.label).tag(Optional($0.gewicht)) }
             }
             .pickerStyle(.segmented).labelsHidden().fixedSize()
         }
-        let list = result.befunde.enumerated().filter { filter == nil || $0.element.gewicht == filter }
+        let list = result.befunde.enumerated().filter { active == nil || $0.element.gewicht == active }
         Rows(data: list, id: \.offset) { item in
             let b = item.element
             HStack(alignment: .firstTextBaseline, spacing: Space.sm) {
