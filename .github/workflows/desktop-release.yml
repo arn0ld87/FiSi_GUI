@@ -1,4 +1,5 @@
 # Unsigned desktop builds (macOS Apple Silicon, Windows, Linux) as a DRAFT release.
+# The native Mac app (facharbeit/mac) is the main download for the Mac, the Tauri app stays for older systems.
 # Start by pushing a tag like "desktop-v0.2.0". Publishing the draft stays a manual step.
 name: desktop-release
 
@@ -54,7 +55,54 @@ jobs:
           releaseBody: |
             Unsignierte Testversion. Beim ersten Start warnen macOS und Windows.
             macOS: App einmal starten, dann unter Systemeinstellungen, „Datenschutz & Sicherheit“ auf „Dennoch öffnen“ klicken (bis macOS 14 reicht Rechtsklick auf die App, „Öffnen“). Windows: „Weitere Informationen“, „Trotzdem ausführen“.
+
+            Welche Datei für den Mac? `…_macos26_aarch64.dmg` ist die empfohlene, native Mac-App: ab macOS 26, mit Python ab 3.10. `…_aarch64.dmg` ohne „macos26“ ist die bisherige App für ältere macOS-Versionen oder ohne Python. Beide brauchen einen Apple-Chip.
+
             Alle Prüfungen laufen auf dem Gerät. KI ist optional: über die Claude CLI (lokaler Server, wenn Python und Claude CLI installiert sind) oder über einen selbst eingetragenen Endpunkt in der Web-Version. Ohne KI-Lauf wird nichts hochgeladen; bei einem KI-Lauf gehen die gewählte Datei und die Projektakte an den Anbieter bzw. Endpunkt.
           releaseDraft: true
           prerelease: true
           uploadWorkflowArtifacts: ${{ github.ref_type != 'tag' }}
+
+  mac-native:
+    # After the matrix: it creates the draft release. One failed platform does not hold the Mac app back.
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: macos-26 # Swift 6.2 and the macOS 26 SDK
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Tests without a window
+        run: facharbeit/mac/tools/test.sh
+      - name: Build the DMG
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/desktop-v* ]]; then
+            facharbeit/mac/tools/make_dmg.sh "${GITHUB_REF_NAME#desktop-v}"
+          else
+            facharbeit/mac/tools/make_dmg.sh
+          fi
+      - name: Add it to the draft release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          for dmg in facharbeit/mac/dist/*.dmg; do
+            gh release upload "$GITHUB_REF_NAME" "$dmg#FISI-GUI für Mac: neue App, ab macOS 26 ($(basename "$dmg"))"
+          done
+          # The Tauri app stays as a DMG with a label that says for whom; its archive is not needed.
+          gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[] | [.name, .apiUrl] | @tsv' | while IFS=$'\t' read -r name url; do
+            case "$name" in
+              *_macos26_aarch64.dmg) ;;
+              *_aarch64.dmg) gh api --silent -X PATCH "$url" -f label="FISI-GUI für ältere Macs oder ohne Python ($name)" ;;
+              *_aarch64.app.tar.gz) gh release delete-asset "$GITHUB_REF_NAME" "$name" --yes ;;
+            esac
+          done
+      - name: Keep it at the run
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FISI-GUI-macos26
+          path: facharbeit/mac/dist/*.dmg
+          if-no-files-found: error

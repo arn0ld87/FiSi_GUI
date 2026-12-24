@@ -1,3 +1,4 @@
 .build/
 Resources/
 docs/screens/*.png
+dist/

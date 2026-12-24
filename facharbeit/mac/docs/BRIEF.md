@@ -14,7 +14,7 @@
 
 ## Nicht im Umfang
 
-- Ersatz der Tauri-App und des Release-Workflows. Beide bleiben, bis die neue App alles kann.
+- Ersatz der Tauri-App. Sie bleibt als Download für ältere macOS-Versionen und für Macs ohne Python.
 - Eigener API-Schlüssel (BYOK), iPhone, Synchronisierung.
 - Notarisierung und automatische Updates.
 
