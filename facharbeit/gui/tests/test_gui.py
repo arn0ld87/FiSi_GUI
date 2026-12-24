@@ -37,7 +37,8 @@ sid = args[args.index("--resume") + 1] if "--resume" in args else "sess-1"
 print(json.dumps({"type": "system", "subtype": "init", "session_id": sid, "model": "fake"}))
 print(json.dumps({"type": "assistant", "message": {"content": [
     {"type": "tool_use", "name": "Read", "input": {"file_path": "x.md"}},
-    {"type": "text", "text": "PROMPT:" + args[args.index("-p") + 1]}]}}))
+    {"type": "text", "text": "PROMPT:" + args[args.index("-p") + 1]
+     + ("\nZUSATZ" if args[args.index("--append-system-prompt") + 1].endswith("Zusatz für diesen Lauf") else "")}]}}))
 print(json.dumps({"type": "result", "is_error": False, "result": "fertig", "session_id": sid,
                   "total_cost_usd": 0.01, "duration_ms": 1200, "permission_denials": []}))
 '''
@@ -987,6 +988,13 @@ class Http(unittest.TestCase):
                 return snap
             time.sleep(0.1)
         self.fail("Job wurde nicht fertig")
+
+    def test_extra_system_text_reaches_claude_code(self):
+        run = {"mode": "review", "file": "doku.md", "prompt": "Los"}
+        code, r = self.req("/api/claude", {**run, "system": "Zusatz für diesen Lauf"})
+        self.assertEqual(code, 200, r)
+        self.assertEqual(self._wait(r["job"])["events"][2]["text"], "PROMPT:Los\nZUSATZ")
+        self.assertEqual(self.req("/api/claude", {**run, "system": ["x"]})[0], 400)
 
     def test_claude_run_and_followup(self):
         code, r = self.req("/api/claude", {"mode": "fachgespraech", "file": "doku.md", "request": "Los",

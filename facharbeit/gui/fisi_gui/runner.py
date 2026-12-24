@@ -485,7 +485,7 @@ def script_hint(skill_dir: Path) -> str:
 
 
 def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
-                     session_id: str | None, model: str | None) -> list[str]:
+                     session_id: str | None, model: str | None, system: str = "") -> list[str]:
     if permission not in PERMISSIONS:
         raise UserError(f"Unbekannte Berechtigung: {permission}")
     if session_id and not _SESSION_ID.fullmatch(session_id):
@@ -501,7 +501,7 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
     # Claude then always uses the stored claude.ai login.
     cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--setting-sources", "", "--add-dir", str(skill_dir),
-           "--append-system-prompt", script_hint(skill_dir)]
+           "--append-system-prompt", "\n\n".join(filter(None, [script_hint(skill_dir), system]))]
     if claude_unsafe():
         cmd += ["--dangerously-skip-permissions"]
     else:

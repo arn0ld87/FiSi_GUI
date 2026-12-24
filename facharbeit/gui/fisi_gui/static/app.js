@@ -10,6 +10,7 @@ import { AKTE, extractBlock } from "./runs/akte.js";
 import { clockText, createTimer } from "./clock.js";
 import { createConversations } from "./conversation.js";
 import { buildPrompt } from "./runs/prompt.js";
+import { prose, reviews } from "./guide/ai-findings.js";
 import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected, ACTION_ICON, sourceLabel } from "./ui.js";
 
 /** @type {import("./backend/backend.js").Backend} */
@@ -474,9 +475,10 @@ function renderEvents(talk, events) {
       // A streamed answer arrives as growing snapshots of the same block: replace, do not append.
       const shown = ev.block && [...talk.querySelectorAll(".turn[data-block]")].find(t => t.dataset.block === ev.block);
       const speaker = sourceLabel(ev) || backend.texts.aiName;
-      if (shown) { shown.firstChild.textContent = speaker; shown.lastChild.replaceWith(mdEl(ev.text)); }
+      const text = prose(ev.text, ev.partial);
+      if (shown) { shown.firstChild.textContent = speaker; shown.lastChild.replaceWith(mdEl(text)); }
       else {
-        const turn = h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: speaker }), mdEl(ev.text));
+        const turn = h("div", { class: "turn", dataset: ev.block ? { block: ev.block } : {} }, h("p", { class: "turn-who", text: speaker }), mdEl(text));
         talk.append(turn);
       }
     } else if (ev.kind === "tool") {
@@ -507,7 +509,7 @@ function renderEvents(talk, events) {
 function offerAkte(talk, answer, historyId) {
   talk.querySelectorAll(".akte-offer").forEach(el => el.remove());
   if (!backend.can.write || !backend.saveAkteAnswer || answer?.kind !== "text" || answer.partial || answer.akteSaved) return;
-  const block = extractBlock(answer.text);
+  const block = extractBlock(prose(answer.text));
   if (!block) return;
   const box = h("div", { class: "akte-offer" });
   const button = h("button", { type: "button", class: "btn", text: "In die Projektakte übernehmen", onclick: () => {
@@ -630,9 +632,10 @@ function buildModePane(key) {
     ...(backend.can.aiFiles === false
       ? [h("p", { class: "field-hint", text: "Die KI antwortet hier nur und ändert keine Dateien. Vorschläge übernimmst Du selbst, zum Beispiel unter „Schreiben“." })]
       : state.info.claude_unsafe
-      ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." })]
+      ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." + (reviews.has(key) ? " KI-Befunde für den Fahrplan gibt es dabei nicht." : "") })]
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
-         h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." })]),
+         h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." }),
+         reviews.has(key) ? h("p", { class: "field-hint", text: "Mit „Nur lesen“ und einer gewählten Datei kommen die Ergebnisse auch als KI-Befunde in den Fahrplan. Mit „Dateien ändern“ nicht, denn dann kann Claude sie schon selbst behoben haben." }) : null]),
     ...(key === "praesentation"
       ? [field("Folien", fileSelect("folien", backend.can.aiFiles === false ? [".md", ".txt"] : [".pdf", ".md", ".txt"], "Noch keine Folien"),
           { hint: "Oben in der Leiste wählst Du die Dokumentation, hier die Folien. So kann die KI beides vergleichen. PowerPoint vorher als PDF speichern." })]
@@ -979,6 +982,7 @@ function bindChrome() {
     backend = await loadBackend();
     createConversation = createConversations(backend, {
       prompt: promptFor, epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
+      unrestricted: () => Boolean(state.info.claude_unsafe),
       review: async (data, view) => { if (guide) view.message(await guide.recordReview(data)); },
     });
     state.info = offered(await backend.state(), backend.can);

@@ -319,6 +319,9 @@ def make_handler(state: AppState):
             mode = modes.MODE_BY_KEY.get(str(body.get("mode")))
             file = self._file_arg(body)
             request = str(body.get("request", "")).strip()
+            system = body.get("system") or ""   # what the page asks for besides the prompt, e.g. the format of findings
+            if not isinstance(system, str):
+                raise runner.UserError("Der Zusatz zum Prompt ist kein Text.")
             if session_id and body.get("followup"):
                 prompt = request
                 if not prompt:
@@ -328,7 +331,7 @@ def make_handler(state: AppState):
                 session_id = history_id = None
             cmd = runner.build_claude_cmd(binary, prompt, state.skill_dir,
                                           str(body.get("permission", "read")), session_id,
-                                          str(body.get("model") or "") or None)
+                                          str(body.get("model") or "") or None, system)
             history = state.history  # bound to the project folder the run started in
             user_event = {"kind": "user", "text": request}
 

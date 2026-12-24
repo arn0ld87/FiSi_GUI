@@ -55,7 +55,7 @@
  *   {kind:"text", text:string, block?:string, partial?:boolean, model?:string, host?:string, akteSaved?:boolean} |
  *   {kind:"result", text:string, is_error:boolean, duration_ms?:number|null, cost_usd?:number|null, denials?:string[]}} RunEvent
  * @typedef {{events:RunEvent[], next:number, done:boolean, session_id?:string|null, history_id?:string|null,
- *   exit_code?:number|null, review?:Object}} RunSnapshot
+ *   exit_code?:number|null}} RunSnapshot
  */
 
 /**
@@ -97,7 +97,7 @@
  * @property {(file: File, replace?: boolean, acceptSkipped?: boolean) => Promise<void>} [importProject] only with can.guide; replaces everything or nothing; throws SkippedEntriesError if entries would be dropped and acceptSkipped is not set
  * @property {() => Promise<Prompts>} [prompts]                             only with can.ai; what runs/prompt.js builds the prompt from
  * @property {(request: Object) => Promise<string>} [outgoingNote]             only if the page itself sends to the AI host; which files go where, "" if AI is not set up
- * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run. A new run brings its finished `prompt`, a follow-up only `request`
+ * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run. A new run brings its finished `prompt` and maybe `system` (extra system text), a follow-up only `request`
  * @property {(id: string, since: number) => Promise<RunSnapshot>} [runStatus]      only with can.ai
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
  * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string}>} [claudeStatus]

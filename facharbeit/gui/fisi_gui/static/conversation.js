@@ -1,13 +1,16 @@
+import { asksForFindings, instruction, parseAnswer } from "./guide/ai-findings.js";
+
 // One active backend run across all panes. Each pane keeps its own resume identifiers.
 // The prompt of a new run is built here, before the backend (ADR 0008); a follow-up only sends what the learner wrote.
-export function createConversations(backend, { prompt, epoch, review, busy, refresh, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
+// A review also asks for findings here and reads them from the answer; `unrestricted` says that the AI may change files anyway.
+export function createConversations(backend, { prompt, epoch, review, busy, refresh, unrestricted = () => false, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
   let active = null;
 
   return function createConversation(view) {
     let session = null, historyId = null;
 
     async function poll(run) {
-      let since = 0, last;
+      let since = 0, last, answer = "", failed = false;
       try {
         for (;;) {
           const snap = await backend.runStatus(run.id, since);
@@ -16,11 +19,17 @@ export function createConversations(backend, { prompt, epoch, review, busy, refr
           if (snap.history_id) historyId = snap.history_id;
           if (snap.events.length) {
             last = snap.events.at(-1);
+            for (const ev of snap.events) {
+              if (ev.kind === "text" || (ev.kind === "result" && ev.text)) answer = ev.text;
+              if (ev.is_error) failed = true;
+            }
             view.events(snap.events, true);
           }
           if (snap.done) {
             if (snap.exit_code || run.cancelled) last = null;
-            if (snap.review && !run.cancelled && run.project === epoch()) await review(snap.review, view);
+            if (run.review && !snap.exit_code && !failed && !run.cancelled && run.project === epoch()) {
+              await review({ ...run.review, rows: parseAnswer(answer) }, view);
+            }
             break;
           }
           await delay();
@@ -39,12 +48,13 @@ export function createConversations(backend, { prompt, epoch, review, busy, refr
     async function start(payload, echo, followup = false) {
       if (active) { view.blocked(); return false; }
       if (followup && !session) return false;
-      const run = { owner: view, project: epoch(), id: null, cancelled: false };
+      const run = { owner: view, project: epoch(), id: null, cancelled: false,
+        review: !followup && !unrestricted() && asksForFindings(payload) ? { mode: payload.mode, file: payload.file } : null };
       active = run;
       busy(1);
       try {
         run.id = await backend.startRun(followup ? { ...payload, session_id: session, history_id: historyId, followup: true }
-          : { ...payload, prompt: await prompt(payload) });
+          : { ...payload, prompt: await prompt(payload), ...(run.review ? { system: instruction } : {}) });
       } catch (error) {
         active = null;
         busy(-1);

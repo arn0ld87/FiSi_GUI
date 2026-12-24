@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseAnswer, reviews, locate, mergeFindings } from "../fisi_gui/static/guide/ai-findings.js";
+import { asksForFindings, parseAnswer, prose, reviews, locate, mergeFindings } from "../fisi_gui/static/guide/ai-findings.js";
 import { cleanProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 
 const row = { kapitel: "Plan", zitat: "Kosten", befund: "Einheit fehlt", prioritaet: "mittel", hinweis: "Einheit ergänzen", zeile: 2 };
@@ -9,6 +9,22 @@ test("only six review modes, never accept model-supplied state or paths", () => 
   assert.deepEqual([...reviews.keys()], ["ihk", "techcheck", "review", "redteam", "check", "sources"]);
   assert.deepEqual(parseAnswer(block([{ ...row, datei: "other", status: "erledigt" }])), [row]);
   for (const bad of ["Antwort", block([null]), block([{}]), "```befunde\n[\n```"]) assert.equal(parseAnswer(bad), null);
+});
+test("a run asks for findings only with a file, in a review mode and without the right to change files", () => {
+  for (const mode of reviews.keys()) assert.equal(asksForFindings({ mode, file: "a.md", permission: "read" }), true);
+  assert.equal(asksForFindings({ mode: "review", file: "a.md" }), true);   // the web version has no permission to choose
+  assert.equal(asksForFindings({ mode: "review", file: "a.md", permission: "edit" }), false);
+  assert.equal(asksForFindings({ mode: "review", file: "" }), false);
+  assert.equal(asksForFindings({ mode: "plan", file: "a.md" }), false);
+});
+test("the technical block is not shown, an unreadable one stays", () => {
+  assert.equal(prose(block([row])), "Antwort");
+  assert.equal(prose(block([row]).replace("Antwort\n", "")), "Einheit fehlt – Einheit ergänzen");
+  assert.equal(prose("```befunde\n[]\n```"), "Keine Befunde.");
+  assert.equal(prose("Nur Text"), "Nur Text");
+  const broken = "Antwort\n```befunde\n[{]\n```";
+  assert.equal(prose(broken), broken);
+  assert.equal(prose("Antwort\n```befunde\n[{\"kap", true), "Antwort");   // still arriving
 });
 test("find quote after edits, fall back to chapter if ambiguous", () => {
   assert.deepEqual(locate("Kosten\n# Plan\nneu\nKosten", row), { line: 4, exact: true });

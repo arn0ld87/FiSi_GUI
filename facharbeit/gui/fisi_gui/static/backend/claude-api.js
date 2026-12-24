@@ -1,6 +1,5 @@
 // Claude (or another model) for the web and iPhone version, where there is no Claude Code.
 // Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
-import { instruction, reviews, parseAnswer } from "../guide/ai-findings.js";
 import { slidesOf } from "../runs/prompt.js";
 export const aiEnabled = () => localStorage.getItem("fisi.ai.disabled") !== "1";
 export const enableAi = on => localStorage.setItem("fisi.ai.disabled", on ? "0" : "1");
@@ -282,8 +281,7 @@ export function createApiRuns({ material, fileText, history }) {
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
     const system = systemBlocks(m, String(entry?.key || req.mode || ""));
 
-    const review = !req.followup && req.file && reviews.has(req.mode);
-    if (review) system.push(instruction);
+    if (!req.followup && req.system) system.push(req.system);
     if ((entry?.key || req.mode) === "export") {
       system.push("Im Browser kannst Du kein PDF erstellen. Erkläre nur die Vorbereitung und den Export in der lokalen Version. Behaupte nie, eine Datei erzeugt zu haben.");
     }
@@ -292,7 +290,7 @@ export function createApiRuns({ material, fileText, history }) {
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
       answered: Boolean(req.followup), controller: new AbortController() };
     jobs.set(id, job);
-    run(job, s, system, messages, { review, mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
+    run(job, s, system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
     return id;
   };
 
@@ -333,17 +331,6 @@ export function createApiRuns({ material, fileText, history }) {
       job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: withoutKey(e.message, s) });
     }
     const answer = !failed && texts.filter(Boolean).join("\n\n");
-    if (answer && info.review) {
-      const rows = parseAnswer(answer);
-      job.review = { mode: info.mode, file: info.file, rows };
-      // Keep the original in the conversation, but show only prose in the result and history.
-      if (rows) {
-        const last = job.events.findLast(e => e.kind === "text");
-        const start = last?.text.lastIndexOf("```befunde") ?? -1;
-        if (start >= 0) job.events.push({ ...last, text: last.text.slice(0, start).trimEnd() ||
-          rows.map(b => b.befund + " – " + b.hinweis).join("\n\n") || "Keine Befunde." });
-      }
-    }
     if (answer) { sessions.set(job.session_id, [...messages, { role: "assistant", content: answer }]); job.answered = true; }
     job.exit_code = failed ? 1 : 0;
     // Keep only the last state of every text block for the history.
@@ -385,7 +372,6 @@ export function createApiRuns({ material, fileText, history }) {
       if (!job) throw new Error("Lauf nicht gefunden.");
       const snap = { events: job.events.slice(since), next: job.events.length, done: job.done,
         session_id: job.answered ? job.session_id : null, history_id: job.history_id };
-      if (job.review) snap.review = job.review;
       if (job.done) { snap.exit_code = job.exit_code; jobs.delete(id); }
       return snap;
     },

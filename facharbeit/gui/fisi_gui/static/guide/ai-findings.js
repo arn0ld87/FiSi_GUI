@@ -3,6 +3,9 @@ export const reviews = new Map([
   ["redteam", "Kritischer Prüfer"], ["check", "Abschlusskontrolle"], ["sources", "Quellen prüfen"],
 ]);
 
+/** Whether a new run ends with findings for the plan. If the AI may change files, a problem it just fixed would show up as open (ADR 0008). */
+export const asksForFindings = ({ mode, file, permission }) => Boolean(file) && reviews.has(mode) && permission !== "edit";
+
 export const instruction = `Antworte wie gewohnt in lesbarem Deutsch. Ergänze am Ende genau einen Block
 \`\`\`befunde
 [{"kapitel":"Überschrift ohne #","zitat":"wörtlicher Ausschnitt","zeile":1,"befund":"Problem","hinweis":"konkreter Handgriff","prioritaet":"hoch"}]
@@ -20,8 +23,17 @@ function item(b) {
   return result.befund && result.hinweis ? result : null;
 }
 
+const BLOCK = /(?:^|\n)```befunde\s*([\s\S]*?)\n```\s*$/;
+
+/** What the learner sees of an answer: without the technical block. A block that cannot be read stays, nothing gets lost. */
+export function prose(text, partial = false) {
+  const rows = parseAnswer(text);
+  if (rows) return text.slice(0, BLOCK.exec(text).index).trimEnd() || rows.map(b => `${b.befund} – ${b.hinweis}`).join("\n\n") || "Keine Befunde.";
+  return partial ? text.replace(/(?:^|\n)```befunde[\s\S]*$/, "") : text;
+}
+
 export function parseAnswer(answer) {
-  const match = /(?:^|\n)```befunde\s*([\s\S]*?)\n```\s*$/.exec(answer);
+  const match = BLOCK.exec(answer);
   if (!match) return null;
   try {
     const raw = JSON.parse(match[1]);

@@ -50,13 +50,13 @@ Ohne Ausgabe sind alle durchgelaufen. Einen einzelnen Test startest Du mit `node
 
 | Datei | Prüft | Build nötig |
 |---|---|---|
-| `test_ai_findings.mjs` | KI-Befunde lesen, Textstelle finden, Stand behalten | |
+| `test_ai_findings.mjs` | KI-Befunde anfordern, lesen und ausblenden, Textstelle finden, Stand behalten | |
 | `test_akte_block.mjs` | Übernahme einer KI-Antwort in die Projektakte | |
 | `test_antrag.mjs` | Geführter Antrag: Felder, Markdown, Stundensumme | ja |
 | `test_calc.mjs` | Rechner: Eingaben und Diagramm passen zum Skript | |
 | `test_claude_api.mjs` | KI-Zugang: Einstellungen, Streaming, Rückfragen, Fehler | |
 | `test_clock.mjs` | Uhr im Fachgespräch | |
-| `test_conversation.mjs` | Ablauf eines Gesprächs mit der KI | |
+| `test_conversation.mjs` | Ablauf eines Gesprächs mit der KI, KI-Befunde aus der Antwort | |
 | `test_prompt.mjs` | Prompt eines Laufs: Dateien, Rollen, Folien, Fehlermeldungen | |
 | `test_editor.mjs` | Befunde im Editor; eingecheckter CodeMirror passt zu den festen Versionen | |
 | `test_findings.mjs` | Prüfberichte lesen und deuten, am Probelauf 802.1X | |
