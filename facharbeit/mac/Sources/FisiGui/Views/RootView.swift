@@ -135,7 +135,8 @@ private struct Sidebar: View {
     }
 
     private func row(_ page: Page) -> some View {
-        Label(page.title, systemImage: page.symbol).tag(page).badge(page == .history ? app.historyCount : 0)
+        Label(page.title, systemImage: page.symbol).badge(page == .history ? app.historyCount : 0)
+            .tag(page)      // last: a badge around it hides the tag, and the row cannot be selected
     }
 }
 

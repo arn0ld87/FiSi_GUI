@@ -36,6 +36,10 @@ enum AgentRun {
         return true
     }
 
+    private static func outlines(in view: NSView) -> [NSOutlineView] {
+        ((view as? NSOutlineView).map { [$0] } ?? []) + view.subviews.flatMap { outlines(in: $0) }
+    }
+
     // MARK: Self-test
 
     private static func selfTest(_ app: AppModel) async {
@@ -185,6 +189,15 @@ enum AgentRun {
             check("the clock of the oral exam runs", slow.clock?.isEmpty == false)
             slow.toggleClock()
         }
+
+        // Sidebar: every row that is not a heading can be selected, asked the way a click asks
+        let entries = 1 + app.info.phases.count + Page.material.count
+        let selectable = NSApp.windows.compactMap(\.contentView).flatMap(outlines).map { list in
+            (0..<list.numberOfRows).map { list.item(atRow: $0) as Any }.filter {
+                list.delegate?.outlineView?(list, isGroupItem: $0) != true && list.delegate?.outlineView?(list, shouldSelectItem: $0) == true
+            }.count
+        }
+        check("every entry of the sidebar can be clicked", selectable.contains(entries), "\(selectable), expected \(entries)")
 
         // Other project and back
         let other = folder.deletingLastPathComponent().appending(path: "\(folder.lastPathComponent)-2")

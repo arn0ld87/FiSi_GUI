@@ -326,6 +326,30 @@ class Shutdown(unittest.TestCase):
                 srv.kill()
                 srv.stdout.close()
 
+    def test_the_app_can_end_the_server_without_a_crash(self):
+        """The thread that waits for the end of stdin must not hold a lock Python needs to exit."""
+        for how in ("SIGTERM", "end of stdin"):
+            with self.subTest(how), tempfile.TemporaryDirectory() as d:
+                srv = subprocess.Popen([sys.executable, "-u", str(GUI / "fisi-gui.py"), "--project", d,
+                                        "--skill", str(SKILL), "--no-browser", "--exit-on-eof"],
+                                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    host = srv.stdout.readline().split()[-1].removeprefix("http://").split("/")[0]
+                    con = http.client.HTTPConnection(host, timeout=5)
+                    con.request("GET", "/")  # answered: the server is running and stdin is being read
+                    con.getresponse().read()
+                    con.close()
+                    if how == "SIGTERM":
+                        srv.terminate()
+                    else:
+                        srv.stdin.close()
+                    srv.wait(timeout=10)
+                    self.assertEqual((srv.returncode, srv.stderr.read()), (0, ""))
+                finally:
+                    srv.kill()
+                    for pipe in (srv.stdin, srv.stdout, srv.stderr):
+                        pipe.close()
+
 
 class HistoryFile(unittest.TestCase):
     def setUp(self):
