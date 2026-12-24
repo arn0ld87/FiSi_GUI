@@ -40,6 +40,7 @@ Beim Überarbeiten bleiben Zahlen, Einheiten, Fachbegriffe, definierte Abkürzun
 - **Messwert statt Wertung.** „Von 47 auf 19 min“ statt „deutlich schneller“.
 - **Begründen.** Jede Entscheidung mit „weil“ und Bezug zu Anforderung oder Kriterium.
 - **Beschreiben, was getan wurde.** „Der Restore-Test lief nur für VM 2“ statt „Restore-Tests wurden durchgeführt“.
+- **Entscheidung statt Klickweg (E).** Der Umsetzungsteil sagt, was eingestellt wurde, warum so und woran die Wirkung geprüft wurde. „Die Regel sperrt alles außer den freigegebenen Pfaden, weil Benutzer in ihr Profil schreiben dürfen (Test T3)“ statt „Ich klicke auf ‚Neue Regel‘ und wähle ‚Nicht erlaubt‘“. Selbstverständliches wie das Anlegen eines Ordners entfällt. Schrittfolgen gehören in die Kunden- oder Administratordokumentation; dort sind sie richtig.
 - **Beobachtung und Deutung trennen.** „Gemessen: 47 min. Vermutete Ursache: das Netz. Nicht geprüft: der Plattendurchsatz.“
 - **Verbstärke nach Beweislage.** „Nach der Umstellung sank die Dauer“, solange keine Vergleichsmessung eine Ursache belegt. Eine Abschwächung genügt („kann unterbrechen, nicht getestet“).
 - **Auch Fehlschläge berichten.** „Test T4 schlug im ersten Lauf fehl; Ursache: falscher Gateway-Eintrag.“ Ein ehrliches „A3 ist nur teilweise erfüllt, weil …“ wirkt professioneller als „alle Ziele vollumfänglich erreicht“.

@@ -36,13 +36,13 @@ Bewertung je Kriterium auf einer **4-stufigen Skala**:
 | 2 | Struktur | Logischer Aufbau, roter Faden (8 Fragen aus `schreibstil.md`), nummerierte Gliederung, Kapitel proportional? |
 | 3 | Praxisbezug | Bezieht sich der Text auf tatsächlich durchgeführte Arbeit im realen Umfeld? |
 | 4 | Entscheidungen | Echte Alternativen, nachvollziehbare Kriterien, Begründung, Nutzwertanalyse plausibel? |
-| 5 | Wirtschaftlichkeit | Kosten vollständig (Personal, Hard-/Software, Lizenzen, Betrieb), Rechnung korrekt, Annahmen genannt? (Bei A/C nur, wenn relevant – sonst „n. a.“) |
+| 5 | Wirtschaftlichkeit | Kosten vollständig (Personal, Hard-/Software, Lizenzen, Betrieb), Rechnung korrekt, Annahmen genannt? Stundensatz mehr als nur Bruttogehalt? (Bei A/C nur, wenn relevant – sonst „n. a.“) |
 | 6 | Sicherheit | Datenschutz, Berechtigungen, Härtung, Backup, Risiken bedacht? Keine Geheimnisse im Dokument? |
 | 7 | Dokumentation | Vollständig, verständlich für die Zielgruppe, Anhänge sinnvoll, Kunden-/Admindoku vorhanden (wo gefordert)? |
 | 8 | Quellen | Seriös, aktuell, eindeutig, einheitlich zitiert; keine unbelegten Fremdaussagen? |
 | 9 | Sprache | Sachlich, präzise, verständlich; macht jeder Absatz eine prüfbare Aussage (`schreibstil.md`)? Rechtschreibung? |
 | 10 | Formalien | Verifizierte Vorgaben eingehalten (Umfang, Deckblatt, Verzeichnisse, Beschriftungen, Seitenzahlen, Erklärung, KI-Kennzeichnung)? |
-| 11 | Eigenleistung | Eigene Entscheidungen und Tätigkeiten erkennbar und von Fremdleistung abgegrenzt? |
+| 11 | Eigenleistung | Eigene Entscheidungen und Tätigkeiten erkennbar und von Fremdleistung abgegrenzt? Umsetzung begründet statt als Klickanleitung erzählt? |
 | 12 | Prüfungstauglichkeit | Erfüllt die Arbeit die verifizierten Kriterien der zuständigen Stelle? Kann der Prüfling sie im Fachgespräch vertreten? |
 
 Gesamtbild: Summe der Punkte / erreichbare Punkte (n. a. herausrechnen), angegeben als Prozent **nur als Orientierung**. Kein Notenwert, keine Punkteprognose nach IHK-Schlüssel.

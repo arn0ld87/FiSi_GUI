@@ -13,12 +13,14 @@ Suche gezielt nach:
 - Entscheidungen ohne echte Alternativen oder mit Scheinkriterien (Nutzwertanalyse „passend gerechnet“)
 - fehlender Eigenleistung („es wurde installiert“ – von wem? Was hat der Prüfling selbst entschieden?)
 - Next-Next-Finish-Projekten ohne konzeptionellen Anteil
+- Umsetzungskapiteln, die sich wie eine Klickanleitung lesen, und Screenshots von Selbstverständlichem (`schreibstil.md`)
 - unbelegten Erfolgsbehauptungen, fehlenden Tests, Tests ohne Bezug zu Anforderungen
 - Sicherheitslücken (Passwörter im Klartext, Default-Credentials, offene Ports, fehlendes Backup-Konzept)
 - KI-typischer Sprache ohne Substanz (`schreibstil.md`) – Empfehlung ist dann Inhalt nachliefern, nicht Umformulieren
 - fehlender oder unvollständiger KI-Kennzeichnung (Prüfpunkt in `qualitaetspruefung.md`)
 - Werten, die mit den fiktiven Beispielen in `examples/` übereinstimmen
 - Wirtschaftlichkeitsrechnungen mit Rechenfehlern oder unrealistischen Annahmen
+- Stundensätzen, die nur aus Bruttogehalt oder Ausbildungsvergütung gerechnet sind (`wirtschaftlichkeit.md`)
 - Kostentabellen, die vollständig wirken und es nicht sind (Strom, Ersatz, Wartung; netto und brutto gemischt)
 - Pauschalaussagen, denen eine Einzelposition widerspricht („sämtliche Hardware ist …“)
 - Anforderungen aus Antrag oder Auftrag, die in der Doku nicht, nur teilweise oder widersprüchlich vorkommen: je Anforderung eine Zeile `Anforderung | Fundstelle | erfüllt / teilweise / fehlt`; liegt kein Antrag vor, das sagen

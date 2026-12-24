@@ -426,6 +426,30 @@ def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
                           f"Kapitel {'.'.join(map(str, parent))}{wo} hat nur ein Unterkapitel (Gliederungsregel: mind. zwei)")
 
 
+# Caption at the start of a line: "Abbildung 1: Titel" or, as Word users often write it, "Abbildung 1 - Titel".
+# A dash before a plain number is a range ("Abbildung 1 - 3 zeigen"), one before "802.1X" is a title.
+_TITEL_TRENNER = r"(?:\s*:|\s+[-–—]\s+(?!\d+\b(?!\.\d))(?=\S))"
+ABB_TITEL_RE = re.compile(r"^\s*(?:\*\*)?Abb(?:\.|ildung)\s*(\d+)" + _TITEL_TRENNER)
+TAB_TITEL_RE = re.compile(r"^\s*(?::\s*|\*\*)?Tab(?:\.|elle)\s*(\d+)" + _TITEL_TRENNER)
+# (?!\d) keeps the number whole: without it "Abbildung 12:" would count as a reference to figure 1.
+ABB_VERWEIS_RE = re.compile(r"(?:Abb\.|Abbildung)\s*(\d+)(?!\d|\s*:)")
+TAB_VERWEIS_RE = re.compile(r"(?:Tab\.|Tabelle)\s*(\d+)(?!\d|\s*:)")
+# "Abbildung 3 und 4", "Abbildungen 8, 9 und 10", "Abbildungen 2 bis 5"; not the chapter in "Abbildung 1, 7.2.2"
+# and not a caption inside an image ("![Abbildung 3: Netzplan](…)").
+ABB_LISTE_RE = re.compile(r"(?:Abb\.|Abbildung(?:en)?)\s*(\d+(?:\s*(?:,|und|bis|[-–])\s*\d+\b(?!\.\d))*)(?!\d|\s*:)")
+
+
+def aufgezaehlte_abbildungen(zeile: str) -> set[int]:
+    """All figure numbers of a list or range. Only used to clear figures: "Abbildung 1 und 3 Server" names no figure 3."""
+    nummern: set[int] = set()
+    for m in ABB_LISTE_RE.finditer(zeile):
+        nummern.update(int(x) for x in re.findall(r"\d+", m.group(1)))
+        for a, b in re.findall(r"(\d+)\s*(?:bis|[-–])\s*(\d+)", m.group(1)):
+            if 0 < int(b) - int(a) <= 50:
+                nummern.update(range(int(a), int(b)))
+    return nummern
+
+
 def regel_abbildungen_tabellen(dok: Dokument, prose: list[tuple[int, str]]):
     """Abbildungen und Tabellen: Beschriftungen und Verweise."""
     figures: set[int] = set()
@@ -436,19 +460,22 @@ def regel_abbildungen_tabellen(dok: Dokument, prose: list[tuple[int, str]]):
                 figures.add(int(m.group(1)))
             else:
                 yield _befund("abbildung.ohne_beschriftung", n, "Bild ohne Beschriftung 'Abb. N: …'")
-        for m in re.finditer(r"^\s*(?:\*\*)?Abb(?:\.|ildung)\s*(\d+)\s*:", l):
+        if m := ABB_TITEL_RE.match(l):
             figures.add(int(m.group(1)))
-    tables_cap = {int(m.group(1)) for _, l in prose if (m := re.match(r"^\s*(?::\s*|\*\*)?Tab(?:\.|elle)\s*(\d+)\s*:", l))}
+    tables_cap = {int(m.group(1)) for _, l in prose if (m := TAB_TITEL_RE.match(l))}
     tbl_count, in_tbl = 0, False
     for _, l in prose:
         is_row = l.strip().startswith("|")
         tbl_count += is_row and not in_tbl
         in_tbl = is_row
-    refs_fig = {int(x) for _, l in prose for x in re.findall(r"(?:Abb\.|Abbildung)\s*(\d+)(?!\s*:)", l)}
-    refs_tab = {int(x) for _, l in prose for x in re.findall(r"(?:Tab\.|Tabelle)\s*(\d+)(?!\s*:)", l)}
+    # A caption is not a reference to itself.
+    ohne_titel = [ABB_TITEL_RE.sub("", l) for _, l in prose]
+    refs_fig = {int(x) for l in ohne_titel for x in ABB_VERWEIS_RE.findall(l)}
+    genannt = refs_fig.union(*map(aufgezaehlte_abbildungen, ohne_titel))
+    refs_tab = {int(x) for _, l in prose for x in TAB_VERWEIS_RE.findall(TAB_TITEL_RE.sub("", l))}
     for f in sorted(refs_fig - figures):
         yield _befund("abbildung.verweis_ohne_ziel", None, f"Verweis auf Abb. {f}, aber keine Abbildung mit dieser Nummer")
-    for f in sorted(figures - refs_fig):
+    for f in sorted(figures - genannt):
         yield _befund("abbildung.unreferenziert", None, f"Abb. {f} wird im Text nicht referenziert")
     for t in sorted(refs_tab - tables_cap):
         yield _befund("tabelle.verweis_ohne_ziel", None, f"Verweis auf Tabelle {t}, aber keine Tabelle mit dieser Beschriftung")
@@ -503,6 +530,16 @@ def regel_umfang(pages: float, bezug: str, min_pages: float | None, max_pages: f
                       f"{bezug}: geschätzt {pages} Seiten, unter dem Mindestumfang {min_pages} (Schätzung, im exportierten PDF prüfen)")
 
 
+PDF_OHNE_UEBERSCHRIFTEN = (
+    "Im PDF-Text sind keine Überschriften erkennbar. Nicht geprüft wurden deshalb die Gliederung und ob Kunden- und "
+    "Administratordokumentation enthalten sind. Dafür die Markdown- oder Word-Fassung prüfen.")
+
+
+def pdf_ohne_ueberschriften(dok: Dokument) -> bool:
+    """True if the checks that need headings had nothing to look at; silence would read as "all parts present"."""
+    return dok.fmt == "PDF" and not any(HEADING_RE.match(z.text) for z in dok.zeilen if not z.code)
+
+
 def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None) -> tuple[list[Befund], dict]:
     """Alle Befunde und die Kennzahlen (Wörter, geschätzte Seiten, Perspektive) eines Dokuments."""
     prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
@@ -538,6 +575,8 @@ def main() -> int:
         dok = lade(path)
     except LoadError as e:
         return nichts_geprueft(str(e), args.json)
+    if pdf_ohne_ueberschriften(dok):
+        dok.warnungen.append(PDF_OHNE_UEBERSCHRIFTEN)
     befunde, kz = pruefe(dok, min_pages, max_pages)
     p = kz["perspektive"]
     kopf = [f"# check_doc: {path.name}\n", *(f"WARNUNG: {w}" for w in dok.warnungen),

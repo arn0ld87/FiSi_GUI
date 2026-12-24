@@ -12,6 +12,13 @@ Alle Rechnungen mit `scripts/wirtschaftlichkeit.py` nachprüfen. Annahmen (Stund
 | Software/Lizenzen | Einmalig + laufend (Abo, Subscription, Support) |
 | Ressourcen (Arbeitsplatz, Strom, Räume) | Pauschale je Stunde, wenn Betrieb sie vorgibt |
 
+**Stundensatz ohne Lücke (E):** Der Satz zeigt, was eine Stunde den Betrieb kostet, nicht was jemand verdient. Bruttogehalt oder Ausbildungsvergütung geteilt durch Arbeitsstunden ist zu niedrig. Es fehlen:
+- die Arbeitgeberanteile zur Sozialversicherung,
+- bezahlte Zeit ohne Projektarbeit (Urlaub, Krankheit, Berufsschule),
+- Gemeinkosten (Arbeitsplatz, Verwaltung, Räume).
+
+Kennt der Betrieb einen internen Satz, gilt dieser, mit einem Satz zu seiner Zusammensetzung. Sonst steht dabei, was der Satz enthält und was nicht. Zuschläge nicht erfinden: `[[OFFEN: Lohnneben- und Gemeinkosten laut Betrieb]]`. Bei einer Umschulung ohne Vergütung den Satz vom Betrieb nennen lassen oder als Annahme kennzeichnen. Im Text heißt es „Stundensatz“, nicht „Stundenlohn“.
+
 ## Laufende Kosten und Einsparungen
 
 - Betriebskosten pro Jahr/Monat: Lizenzen, Wartung, Strom (Leistung kW × Stunden × Preis/kWh), Administrationsaufwand, Ersatz für Verschleiß und Ausfall (Datenträger, Akkus, Netzteile).

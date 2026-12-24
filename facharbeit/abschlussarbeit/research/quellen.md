@@ -20,6 +20,10 @@ Wartungsmaterial: wird für die Pflege der Referenz gebraucht, nicht in Prüflä
 | DIHK-UE | DIHK-Umsetzungsempfehlung IT-Berufe | https://www.ihk-muenchen.de/Bildung/DiPa/Dokumente/4_IT-Berufe_DIHK-Umsetzungshilfe.pdf | Feb. 2023 |
 | DIHK-KI | DIHK-Handreichung KI und Projektarbeiten in den IT-Berufen | https://www.ihk.de/ (Handreichung KI und Projektarbeiten, PDF) | 11.11.2025 |
 
+## Praxisbeobachtung hinter Empfehlungen (E)
+
+Die Hinweise „Stundensatz ohne Lücke“ (`references/wirtschaftlichkeit.md`) und „Entscheidung statt Klickweg“ (`references/schreibstil.md`) stützen sich auf die öffentlichen Kommentare eines IHK-Prüfers zu elf benoteten FISI-Projektdokumentationen (https://it-berufe-podcast.de/tag/projektdokumentation/, abgerufen 24.12.2026). Den Stundensatz bemängelt er in sechs, die Klickanleitung oder triviale Schritte in vier Arbeiten. Es ist die Sicht einer Person, die für Anwendungsentwicklung prüft, keine Vorgabe einer Kammer. Alle elf Arbeiten bekamen von ihrem Ausschuss trotzdem 90 bis 98 Prozent.
+
 ## Offene Punkte (bei Gelegenheit klären)
 
 1. Pflichtfelder des FISI-Antragsformulars im Portal.

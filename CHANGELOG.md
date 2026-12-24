@@ -4,6 +4,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- „Dokument prüfen“ erkennt Beschriftungen mit Strich („Abbildung 1 - Netzplan“) und meldet dafür keinen Verweis ohne Ziel mehr. Eine Beschriftung ab Nummer 10 zählt nicht mehr als Verweis auf Abbildung oder Tabelle 1. Aufzählungen wie „Abbildungen 8, 9 und 10“ gelten als Verweis auf jede genannte Abbildung.
+- „Dokument prüfen“ sagt bei einer PDF ohne erkennbare Überschriften, dass Gliederung sowie Kunden- und Administratordokumentation nicht geprüft wurden. Bisher blieb das still.
+- KI-Unterstützung: Sie achtet jetzt auf Stundensätze, die nur aus dem Bruttogehalt gerechnet sind, und auf Umsetzungskapitel, die sich wie eine Klickanleitung lesen.
+
 - Neue Kammerprofile für FISI: 16 weitere IHKs, von München bis Essen, mit Fundstelle zu jeder Vorgabe. Steht Deine Kammer in der Projektakte, rechnet die KI-Unterstützung mit deren Seitenzahlen, Abgaberegeln und KI-Regeln statt mit den Leipziger. „Dokument prüfen“ und „PDF prüfen“ zeigen die Seitenvorgabe Deiner Kammer am Eingabefeld. Fristen schlägt das Programm weiter nur für Leipzig vor.
 - Die Kammer wird auch an gängigen Kurzformen erkannt, zum Beispiel „IHK München“ oder „IHK Münster“. Eine Handwerkskammer gilt nicht mehr als die IHK derselben Stadt.
 
