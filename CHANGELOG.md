@@ -4,6 +4,10 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Oberfläche überarbeitet, der dunkle, eckige Look bleibt. Alle Ansichten nutzen jetzt dieselben Abstände, dieselbe Schrifthierarchie und einen einzigen Rahmen für Befunde, Checklisten, Schritte, Termine und Tabellen. Am größten steht überall der nächste Schritt, auch in den Phasen. Im Fahrplan stehen Termine und KI-Hilfe auf breiten Fenstern neben der Checkliste.
+- Rechner: Das wichtigste Ergebnis (Amortisationsdauer, Kosten gesamt, Kosten im Jahr) steht groß über dem Diagramm. Bei Amortisation und Stromkosten liegen Regler und Ergebnis nebeneinander, wenn das Fenster breit genug ist.
+- Handy: Die Dateiauswahl hat eine eigene Zeile und verdeckt den Titel nicht mehr. Knöpfe und Felder sind auf Touch-Geräten mindestens 44 px hoch. Eine neue Ansicht beginnt oben.
+
 - Fahrplan: Der Kopf zeigt jetzt den nächsten Schritt groß und darunter den ganzen Weg zur Prüfung, mit einem Abschnitt je Schritt und den Fristen an ihrer Etappe. Die nächste Frist nennt die verbleibenden Tage. Die Liste „Alle Phasen“ am Ende der Seite entfällt dafür.
 
 - Fahrplan: KI-Befunde ohne Zitat, zum Beispiel zu einem fehlenden Kapitel, melden nicht mehr „Textstelle nicht mehr eindeutig auffindbar“.

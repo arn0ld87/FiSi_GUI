@@ -27,6 +27,12 @@ export function mdEl(text, cls = "md") {
   return el;
 }
 
+/** Skill documents start with their own title; under the heading of the view it would stand there twice. */
+export function dropTitle(el, title) {
+  const first = el.firstElementChild;
+  if (first?.tagName === "H2" && first.textContent.trim() === title.trim()) first.remove();
+}
+
 export function icon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("class", "icon");

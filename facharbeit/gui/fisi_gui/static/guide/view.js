@@ -69,37 +69,30 @@ export function createGuide(ui) {
   };
 
   function stepCard(step, phaseKey) {
-    const btn = h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, phaseKey) });
     return h("section", { class: "next-step", "aria-label": "Nächster Schritt" },
-      h("p", { class: "next-kicker", text: "Nächster Schritt" }),
-      h("p", { class: "next-title", text: step.titel }),
-      step.warum ? h("p", { class: "next-why", text: step.warum }) : null,
-      h("div", { class: "actions" }, btn));
+      h("div", {}, h("h2", { class: "next-title" }, h("span", { text: "Nächster Schritt:" }), ` ${step.titel}`),
+        step.warum ? h("p", { class: "next-why", text: step.warum }) : null),
+      h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, phaseKey) }));
   }
 
-  /** Head of the plan: the next step in large type, below it the whole way with one segment per step. */
+  /** Head of the plan: the next step in large type, below it the whole way, one cell per phase. */
   function planHead(ctx, phases, current) {
     const step = current?.next;
     const stations = route(phases, termine(ctx.fakten, data.fristen), new Date()).map((p, i) => {
       const li = h("li", {}, h("button", { type: "button", class: "station", "aria-current": p.current ? "step" : null,
         dataset: { done: String(p.erledigt), skipped: String(p.skipped) }, onclick: () => showPhase(p.key) },
-        h("span", { class: "station-track", "aria-hidden": "true" }, p.steps.map(done => h("span", { dataset: { done: String(done) } }))),
         h("span", { class: "station-name" }, h("span", { class: "step", "aria-hidden": "true" }, p.erledigt && !p.skipped ? icon("check") : String(i + 1)), h("span", { text: p.label })),
+        h("span", { class: "station-track", "aria-hidden": "true" }, p.steps.map(done => h("span", { dataset: { done: String(done) } }))),
         " ", h("span", { class: "station-status", text: p.status }),
         p.termin ? [" ", h("span", { class: "station-date", dataset: { open: String(p.termin.offen) } },
           h("span", { text: `${p.termin.vorschlag ? "Vorschlag: " : ""}${p.termin.text}` }), p.termin.rest ? [" ", h("strong", { text: p.termin.rest })] : null)] : null));
       li.style.setProperty("--steps", String(p.steps.length));   // set by script: the CSP forbids style attributes
       return li;
     });
-    return h("header", { class: "plan-head" }, h("div", { class: "plan-head-inner" },
-      h("h2", { text: "Dein Fahrplan" }),
-      h("p", { class: "lede", text: `Immer ein Schritt nach dem anderen. Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }),
-      step ? h("section", { class: "plan-next", "aria-label": "Nächster Schritt" },
-        h("p", { class: "plan-next-title" }, h("span", { text: "Nächster Schritt:" }), ` ${step.titel}`),
-        step.warum ? h("p", { class: "next-why", text: step.warum }) : null,
-        h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: step.knopf, onclick: () => act(step, current.key) })))
+    return h("div", { class: "next" },
+      step ? stepCard(step, current.key)
         : notice("Alle Phasenschritte sind erledigt.", { sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben." }),
-      h("ol", { class: "route", "aria-label": "Alle Phasen" }, stations)));
+      h("ol", { class: "route", "aria-label": "Alle Phasen" }, stations));
   }
 
   /** AI modes of a phase as buttons where the backend supports them. */
@@ -109,8 +102,8 @@ export function createGuide(ui) {
     const modes = (phase?.modes || []).map(k => state.info.modes.find(m => m.key === k)).filter(Boolean);
     if (!modes.length) return [];
     const open = key => { state.selected[phaseKey] = `m:${key}`; ui.go(`phase:${phaseKey}`); };
-    return [h("section", { class: "claude-help", "aria-label": `Mit ${backend.texts.aiName}` },
-      h("p", { class: "next-kicker", text: `Mit ${backend.texts.aiName}` }),
+    return [h("section", { class: "frame claude-help" },
+      h("h3", { text: `Unterstützung durch ${backend.texts.aiName}` }),
       h("p", { class: "aside-line", text: `${backend.texts.aiSubject} hilft Dir bei diesem Schritt: fragt nach, schreibt mit Dir, prüft. Entscheiden und abgeben tust Du.` }),
       ui.claudeStatusLine ? ui.claudeStatusLine() : null,
       h("div", { class: "actions" }, modes.map(m => h("button", { type: "button", class: "btn", text: m.label, title: m.purpose || "", onclick: () => open(m.key) }))))];
@@ -131,10 +124,12 @@ export function createGuide(ui) {
       if (t.herkunft === "eigen") where = h("span", { text: "Deine Angabe" });
       else if (t.herkunft === "quelle") where = h("span", {}, "Vorschlag laut ", h("a", { href: t.quelle.url, target: "_blank", rel: "noopener noreferrer", text: t.quelle.name }), ` (${t.quelle.stand})`);
       else where = h("span", { text: t.hinweis || "Trag den Tag ein, sobald Du ihn kennst." });
-      return h("tr", {}, h("td", { text: t.label }), h("td", { class: t.wert ? "" : "is-open", text: t.wert || "offen" }), h("td", {}, where));
+      where.className = "dates-where";
+      return h("li", {}, h("span", { class: "dates-label", text: t.label }), " ",
+        h("span", { class: `dates-day${t.wert ? "" : " is-open"}`, text: t.wert || "offen" }), " ", where);
     });
     return [h("h3", { text: "Termine" }),
-      h("table", { class: "sheet-table dates" }, h("tbody", {}, rows)),
+      h("ul", { class: "frame dates" }, rows),
       h("p", { class: "aside-line" }, "Das Programm schätzt keine Frist. Was „offen“ ist, trägst Du ein. ",
         h("button", { type: "button", class: "link", text: "Angaben ändern", onclick: () => viewIntake() }))];
   }
@@ -152,7 +147,7 @@ export function createGuide(ui) {
           if (ev.target.checked) progress.erledigt[item.id] = true; else delete progress.erledigt[item.id];
           sync(); save();
         } }),
-        h("span", { class: "check-text" }, h("span", { title: `Wortlaut im Skill: ${item.text.replace(/\*\*|`/g, "")}` }, tag(item.stufe), " ", checklistText(item.text))))))];
+        h("span", { class: "check-text" }, h("span", { title: `Wortlaut im Skill: ${item.text.replace(/\*\*|`/g, "")}` }, checklistText(item.text))), " ", tag(item.stufe))))];
   }
 
   const findingLine = (b, file) => {
@@ -216,7 +211,7 @@ export function createGuide(ui) {
       save(); ui.rerender();
     } });
     return h("section", { class: "form role-chooser", id: `rolle-${role}` },
-      h("h3", { text: `Welche Datei ist Dein ${ROLE_LABEL[role]}?` }),
+      h("h3", { text: `Welche Datei ist ${role === "doku" ? "Deine" : "Dein"} ${ROLE_LABEL[role]}?` }),
       field("Datei", sel, { hint: "Noch keine? Leg eine Kopie der Vorlage an oder füg Deine eigene Datei hinzu." }),
       h("div", { class: "actions" }, take,
         h("button", { type: "button", class: "btn", text: "Vorlage anlegen", onclick: () => { state.selected.templates = TEMPLATE[role]; ui.go("templates"); } }),
@@ -355,13 +350,14 @@ export function createGuide(ui) {
     if (!progress.gestartet) { viewIntake("", isOpen); return; }
     const phases = plan(ctx);
     const current = phases.find(p => !p.erledigt);
-    const inner = h("div", { class: "detail-inner" });
-    if (progress.ki.length) inner.append(await reviewTasks());
+    const main = [];
+    if (progress.ki.length) main.push(await reviewTasks());
     if (!isOpen()) return;
-    if (current) inner.append(...exportHint(current.key), ...claudeBlock(current.key));
-    inner.append(...datesBlock(ctx));
-    if (current) inner.append(...checklistBlock(current.key));
-    ui.mount(null, h("div", {}, planHead(ctx, phases, current), inner));
+    if (current) main.push(...exportHint(current.key), ...checklistBlock(current.key));
+    const cols = h("div", { class: `plan-cols${main.length ? " has-main" : ""}` }, main.length ? h("div", { class: "stack" }, main) : null,
+      h("div", { class: "stack" }, datesBlock(ctx), current ? claudeBlock(current.key) : null));
+    ui.mount(null, h("div", { class: "detail-inner is-plan" }, planHead(ctx, phases, current),
+      h("p", { class: "aside-line", text: `Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }), cols));
   }
 
   async function recordReview({ rows, file, mode }) {
@@ -447,11 +443,11 @@ export function createGuide(ui) {
       const p = plan(ctx).find(x => x.key === key);
       if (!p) return;
       const role = ROLE_OF_PHASE[key];
-      const parts = [h("h2", { text: p.label }), h("p", { class: "lede", text: state.info.phases.find(x => x.key === key)?.hint || "" })];
-      parts.push(p.next ? stepCard(p.next, key)
-        : notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
+      // The bar above already names the phase, so the pane opens with what to do.
+      const parts = p.next ? [h("div", { class: "next" }, stepCard(p.next, key))] : [h("h2", { text: p.label })];
+      if (!p.next) parts.push(notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
       parts.push(...exportHint(key), ...claudeBlock(key));
-      parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
+      parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "frame step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
         icon(s.fertig ? "check" : "none"), h("span", { text: s.titel }),
         s.selbst && s.fertig ? h("button", { type: "button", class: "link", text: "zurücknehmen", onclick: () => { delete progress.schritte[s.ziel.id || s.id]; save(); ui.rerender(); } }) : null))));
       if (p.steps.some(s => s.ziel.art === "rolle" && !s.fertig) || (role && progress.rollen[role])) {

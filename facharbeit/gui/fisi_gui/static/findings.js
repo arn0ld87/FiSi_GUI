@@ -28,7 +28,7 @@ export function interpret(report, exit = report.exit_code) {
 }
 
 export function statusText(count, profile, application = false) {
-  const label = count ? `${count} Befunde${application ? " im ganzen Antrag" : ""}. Kein Befund heißt nie „bestanden“.`
+  const label = count ? `${count} ${count === 1 ? "Befund" : "Befunde"}${application ? " im ganzen Antrag" : ""}. Kein Befund heißt nie „bestanden“.`
     : "Keine Befunde. Das heißt nicht „bestanden“.";
   return label + (profile ? ` Geprüft als: ${profile}.` : "");
 }

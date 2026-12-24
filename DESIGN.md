@@ -11,7 +11,7 @@ Die Oberfläche übernimmt das Designsystem **Systemwerk** von alex-schneider.de
 ## Haltung
 
 - Dunkel, ruhig, technisch. Keine Verzierung, kein Verlauf als Schmuck, keine Schatten auf Flächen.
-- Der Akzent (Eisblau) steht **nur** für Aktion, Link und Fokus.
+- Der Akzent (Eisblau) steht **nur** für Aktion, Auswahl, Link und Fokus, nie für Diagramme oder Rahmen.
 - Eckig: Flächen ohne Radius, Bedienelemente mit 3 px.
 - Bewegung nur über `transform` und `opacity`; mit `prefers-reduced-motion` keine Bewegung.
 
@@ -51,19 +51,23 @@ Befundgewichte (aus dem Skill, auf dunklen Grund abgestimmt; Kontrast ≥ 4,5:1 
 
 Selbst gehostet als WOFF2 (`static/fonts/`, SIL OFL 1.1). Keine Schriften von Drittservern.
 
-Größen der UI: 11, 12, 13, 15, 17, 22 px (dichte Werkzeugoberfläche). Die Homepage nutzt größere Stufen; Marketing-Flächen der Homepage richten sich nach deren Skala.
+Größen der UI: 11, 12, 13, 15, 17, 22 px (dichte Werkzeugoberfläche), dazu 28 px nur für den nächsten Schritt. Titel einer Ansicht 22, Abschnitt 15, Text 13, Hinweise 12. Keine Zeile in Versalien oder Geist Mono über einer Überschrift. Die Homepage nutzt größere Stufen; Marketing-Flächen der Homepage richten sich nach deren Skala.
 
 ## Abstände und Raster
 
-4, 8, 12, 16, 24, 32 px. Layout: Seitenleiste – Liste – Detail – Inspektor (Dateivorschau). Unter 900 px fällt der Inspektor über das Detail, unter 680 px wird die Seitenleiste zum Overlay.
+4, 8, 12, 16, 24, 32 px. Blöcke einer Ansicht haben 16 px Abstand, Abschnitte 32 px (`.detail-inner`, `.stack`). Layout: Seitenleiste – Liste – Detail – Inspektor (Dateivorschau). Unter 900 px fällt der Inspektor über das Detail, unter 680 px wird die Seitenleiste zum Overlay und die Dateiauswahl bekommt eine eigene Zeile. Der Inhalt richtet sich nach der Breite seines Bereichs (`@container detail`), nicht nach der des Fensters: Die Vorschau kann offen sein.
 
 ## Komponenten
 
 - **Primärknopf:** Akzentfläche, Text `--on-accent`, 3 px Radius, Druck `scale(0.97)`. Höchstens einer je Bereich.
 - **Sekundärknopf:** Rahmen `--line`, transparent.
 - **Link:** Text `--ink`, Unterstrich im Akzent.
-- **Ausgewählte Zeile:** Akzentfläche mit dunklem Text.
-- **Fahrplan-Kopf:** nächster Schritt als größte Schrift der Seite, darunter die Strecke: ein Abschnitt je Schritt, erledigt gefüllt in `--ink`, offen nur umrandet. Akzent nur am Knopf und an der Nummer der aktuellen Etappe. Unter 780 px stehen die Etappen untereinander.
+- **Ausgewählte Zeile:** aufgehellte Fläche (`--side-selected`), Symbol oder Nummer im Akzent.
+- **Rahmen:** Es gibt genau einen: Linie `--line`, Fläche `--panel`, ohne Radius (`.frame` und die Listen für Befunde, Programme, Checkliste, Schritte, Termine). Zeilen darin trennt eine Linie, sie bekommen keinen eigenen Rahmen.
+- **Marke (`.tag`):** Rahmen `--field-line`, Text gedämpft; in Checklisten rechts in der Zeile.
+- **Nächster Schritt:** größte Schrift, links Titel und Grund, rechts der Primärknopf; im Fahrplan und in jeder Phase gleich.
+- **Diagramm:** Balken neutral; nur der Saldo der Amortisation ist ab null grün (`--ok`).
+- **Fahrplan-Kopf:** ein Rahmen, oben der nächste Schritt, darunter die Strecke mit einer Zelle je Etappe: ein Abschnitt je Schritt, erledigt gefüllt in `--ink`, offen nur umrandet. Die aktuelle Etappe ist aufgehellt. Unter 740 px Breite stehen die Etappen untereinander.
 - **Befund:** Symbol in Gewichtsfarbe, Regel-ID in Geist Mono, Zeilennummer springt in die Vorschau.
 - **Prüfvermerk:** Tabelle aus Datei, Profil, Werkzeug, Zeitpunkt, „nicht geprüft".
 - **Bildmarke:** `as-mark.svg` der Homepage in der Seitenleiste; App-Symbol dunkel mit Eisblau.

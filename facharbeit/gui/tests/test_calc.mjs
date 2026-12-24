@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { FileExistsError } from "../fisi_gui/static/backend/backend.js";
-import { chartData, de, euro, freeName, inputGate, nwaCsv, parseNumber, postenLines, saveResult, tableText } from "../fisi_gui/static/calc/view.js";
+import { chartData, de, euro, freeName, headline, inputGate, nwaCsv, parseNumber, postenLines, saveResult, tableText } from "../fisi_gui/static/calc/view.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SCRIPT = join(here, "../../abschlussarbeit/scripts/wirtschaftlichkeit.py");
@@ -147,4 +147,12 @@ test("a typed name that is taken is not replaced either", async () => {
 test("free name takes the next unused number", () => {
   assert.equal(freeName("amortisation.md", ["amortisation.md", "amortisation-2.md"]), "amortisation-3.md");
   assert.equal(freeName("nwa.md", ["nwa.md"]), "nwa-2.md");
+});
+
+test("headline: the main figure comes from the script output, never a guess", () => {
+  assert.deepEqual(headline("amort", "Amortisationsdauer: 9,64 Monate (Formel: 3.710,00 / (385,00 - 0,00))"), ["Amortisationsdauer", "9,64 Monate"]);
+  assert.equal(headline("amort", "Keine monetäre Amortisation (Netto-Einsparung ≤ 0)."), null);
+  assert.deepEqual(headline("strom", "180 W × 8760 h = 1.576,8 kWh × 0,32 €/kWh = 504,58 € pro Jahr"), ["Kosten im Jahr", "504,58 €"]);
+  assert.deepEqual(headline("kosten", "| Posten | Rechnung | Betrag |\n|---|---|---|\n| HW | Betrag | 1.890,00 € |\n| **Summe** | | **1.890,00 €** |"), ["Kosten gesamt", "1.890,00 €"]);
+  assert.equal(headline("nwa", "| **Nutzwert** | 100 % | **7,20** |"), null);
 });
