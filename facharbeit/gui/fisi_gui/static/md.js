@@ -106,7 +106,8 @@ export function renderMarkdown(src) {
     if (h) { const n = Math.min(h[1].length + 1, 5); out.push(`<h${n}>${inline(h[2])}</h${n}>`); i++; continue; }
     if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|[\s:|-]+\|\s*$/.test(lines[i + 1])) {
       const cells = l => l.trim().replace(/^\||\|$/g, "").split("|").map(c => inline(c.trim()));
-      let html = '<div class="table-wrap"><table><thead><tr>' + cells(line).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
+      // A wide table scrolls sideways; without tabindex the keyboard cannot reach what is cut off.
+      let html = '<div class="table-wrap" tabindex="0" role="group" aria-label="Tabelle"><table><thead><tr>' + cells(line).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
       i += 2;
       while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) {
         html += "<tr>" + cells(lines[i++]).map(c => `<td>${c}</td>`).join("") + "</tr>";

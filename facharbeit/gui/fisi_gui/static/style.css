@@ -234,7 +234,7 @@ a { color: var(--accent-text); text-underline-offset: 2px; }
 .insp-title h2 { font-size: var(--fs-13); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .insp-title p { font-size: var(--fs-11); color: var(--text-2); }
 .insp-body { flex: 1; min-height: 0; overflow: auto; }
-.insp-body:focus-visible { outline-offset: -3px; }
+.insp-body:focus-visible, .detail:focus-visible, .md .table-wrap:focus-visible { outline-offset: -3px; }
 .insp-empty { padding: var(--s-5) var(--s-4); color: var(--text-2); max-width: 44ch; }
 .insp-empty strong { display: block; color: var(--text); margin-bottom: var(--s-1); }
 

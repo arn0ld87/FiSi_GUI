@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_doc.py` – fehlende Kapitel:** Fehlt in einer Projektdokumentation das Fazit oder das Quellenverzeichnis, melden das `kapitel.fazit_fehlt` und `kapitel.quellen_fehlen`. Übliche andere Titel wie „Ausblick“ oder „Literaturverzeichnis“ gelten auch. Der Fahrplan macht daraus eine Aufgabe.
+- **`check_doc.py` – Behauptungen über Studien:** `beleg.quellenbehauptung` erkennt auch „Studien zeigen …“, „laut einer Studie“ und „einer Studie zufolge“. Mit Fußnote, Quellennummer, „vgl.“ oder Link in derselben Zeile gibt es keinen Befund.
+- **Fehlerkatalog (`tests/test_fehlerkatalog.py`):** Jede Regel von `check_doc.py` und `check_antrag.py` muss einen eigens eingebauten Fehler finden, ohne Fehlalarm daneben.
+- **Szenarien automatisch (`evals/run_evals.py`):** führt die Szenarien aus `evals/evals.json` mit Kostenlimit aus, je dreimal in einer frischen Kopie des Skills. Zählbares prüft Code, den Rest eine zweite KI, die weder Version noch Modell kennt und jedes „erfüllt“ mit einem Zitat belegen muss. Harte Verstöße wie erfundene Messwerte ergeben Exit-Code 1, Punkte sind nur eine Tendenz. Ohne `--ausfuehren` startet nichts.
+- **Evals:** S27 (vier inhaltliche Widersprüche, die kein Prüfskript findet).
 - **Prüf- und Rechenkorrekturen:** Negative oder mehrdeutige Stunden im Listenzeitplan werden gemeldet statt als positive Zahl gezählt. Explizite Aufzählungen von Abbildungen melden fehlende Verweisziele. Unzulässige Nutzwert-Punkte brechen die Rechnung ab, fehlerhafte Tausendergruppen werden abgewiesen, und Einzelpreise werden ohne vorzeitiges Runden dargestellt.
 - **PDF-Prüfung:** Hinweise nennen fehlende erkennbare Textebene und die OCR-Grenze. Eine klar separat beginnende Anlage wird nicht als Textteilseite mitgezählt; eine gemeinsam genutzte Übergangsseite zählt weiterhin.
 - **Profile für 16 weitere Kammern (FISI):** München, Stuttgart, Hamburg, Hannover, Berlin, Köln, Ostwestfalen, Nord Westfalen, Dortmund, Nürnberg, Schwaben, Frankfurt am Main, Koblenz, Düsseldorf, Rhein-Neckar und Essen. Jede hat eine Datei `references/kammer-<key>.md` mit Status und Fundstelle je Vorgabe; was die Kammer nicht öffentlich nennt, ist NV. `check_antrag.py --kammer` kennt die neuen Schlüssel, die Leipziger Prüferpraxis bleibt dort Empfehlung (E).

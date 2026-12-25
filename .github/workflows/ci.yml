@@ -42,6 +42,10 @@ jobs:
         run: python3 tests/test_scripts.py
       - name: Hardening tests (hangs, limits)
         run: python3 tests/test_haertung.py
+      - name: Fault catalogue (every rule finds its planted fault)
+        run: python3 tests/test_fehlerkatalog.py
+      - name: Eval runner tests (fake claude, no costs)
+        run: python3 tests/test_evals.py
 
   skill-lint:
     name: Skill lint and structure
@@ -208,6 +212,7 @@ jobs:
           path: |
             facharbeit/gui/playwright-report/
             facharbeit/gui/test-results/
+            facharbeit/gui/tests/browser/visual.spec.mjs-snapshots/
           retention-days: 7
 
   mac-native:
