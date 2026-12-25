@@ -138,7 +138,7 @@ Praktische Umsetzung im Skill: siehe `integritaet.md` → Abschnitt „Kennzeich
 
 Widerspruch: L-111 bewertet nur „Kundendokumentation“; L-149 (neuer) verlangt Kunden- **und** Administratordokumentation. → Beide liefern (L-149 hat Vorrang).
 
-Für simulierte Bewertungen darf der Skill die Leipziger Kriterien als Raster verwenden, muss aber kennzeichnen: Simulation, keine Notenprognose.
+Raster für simulierte Bewertungen nur bei Leipziger FISI-Arbeiten (sonst: `qualitaetspruefung.md`), immer gekennzeichnet: Simulation, keine Notenprognose.
 
 ## 8. Schulische Facharbeit (Sachsen)
 

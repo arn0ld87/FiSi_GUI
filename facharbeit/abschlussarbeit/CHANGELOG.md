@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unveröffentlicht
+- **Bewertungsraster je Kammer:** `/fisi-review`, `/fisi-redteam` und `/fisi-ihk` gewichten Befunde nach dem Raster der eigenen Kammer statt immer nach dem Leipziger. Gewichte liegen für Dortmund, Frankfurt am Main, Hannover, Koblenz und Nord Westfalen vor; Berlin, Nürnberg und Stuttgart nennen nur Bereiche, das sagt der Bericht. Ohne Raster der Kammer gilt das Muster von BIBB und DIHK als Empfehlung (E). Der Bericht nennt das benutzte Raster mit Status und Stand. Weiterhin keine Note und keine Punkteprognose.
+- **Profil Dortmund:** Seitenzahl, Form, Bestandteile, Erklärung, Fristen, Präsentation und Bewertung aus der Handreichung vom April 2026; bisher standen sie als nicht verifiziert.
 - **`check_doc.py` – fehlende Kapitel:** Fehlt in einer Projektdokumentation das Fazit oder das Quellenverzeichnis, melden das `kapitel.fazit_fehlt` und `kapitel.quellen_fehlen`. Übliche andere Titel wie „Ausblick“ oder „Literaturverzeichnis“ gelten auch. Der Fahrplan macht daraus eine Aufgabe.
 - **`check_doc.py` – Behauptungen über Studien:** `beleg.quellenbehauptung` erkennt auch „Studien zeigen …“, „laut einer Studie“ und „einer Studie zufolge“. Mit Fußnote, Quellennummer, „vgl.“ oder Link in derselben Zeile gibt es keinen Befund.
 - **Fehlerkatalog (`tests/test_fehlerkatalog.py`):** Jede Regel von `check_doc.py` und `check_antrag.py` muss einen eigens eingebauten Fehler finden, ohne Fehlalarm daneben.

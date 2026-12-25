@@ -26,9 +26,11 @@ The skill and all exam content are in German, because the exam is. This page exp
 | Layer | Source | Status |
 |---|---|---|
 | Specialisation | FIAusbV 2020 | All four verified against the regulation text: Systems Integration (40 h), Application Development (80 h), Data and Process Analysis (40 h), Digital Networking (40 h) |
-| Chamber | Leaflets, checklists and examiner practice of each IHK | IHK Leipzig and 16 more chambers (`references/kammer-<key>.md`), Systems Integration only; examiner practice documented for Leipzig |
+| Chamber | Leaflets, checklists, grading rubrics and examiner practice of each IHK | IHK Leipzig and 16 more chambers (`references/kammer-<key>.md`), Systems Integration only; examiner practice documented for Leipzig |
 
 Without a matching profile the skill applies the regulation, labels chamber-specific values as not verified and downgrades Leipzig examiner practice to a recommendation. Adding a chamber is the most useful contribution: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Reviews of a documentation weight their findings by the grading rubric of the candidate's chamber. Weights are on file for Leipzig, Dortmund, Frankfurt am Main, Hannover, Koblenz and Nord Westfalen. Berlin, Hamburg, Nuremberg and Stuttgart publish criteria without weights, so findings are ordered by severity only. Everyone else gets the national sample rubric (BIBB/DIHK), labelled as a recommendation. The weights order findings; they never produce a grade.
 
 ## Install
 

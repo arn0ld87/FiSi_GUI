@@ -20,9 +20,20 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | Eigenständigkeit | Formular 'Bestätigung über die durchgeführte Projektarbeit' inkl. Selbstständigkeits- und KI-Erklärung, letzte Seite | V | N-2, Bestätigungsformular |
 | KI-Einsatz | Nutzung von KI-Tools in der Erklärung offenlegen; weitere Regeln nicht gefunden | V | N-2, Bestätigungsformular |
 | Präsentation und Fachgespräch | 15 Minuten sollen nicht überschritten werden; laut Antragsformular Präsentationsmittel funktionsfähig mitbringen, Vorbereitungszeit max. 10 Minuten | V (soll) | N-2, Präsentation |
-| Bewertung | Doku: Gesamtgestaltung 12 %, Auftrag 18 %, Prozessschritte/Ergebnisse 60 %, Kundendoku 10 %; Präsentation 10/20/20/50; laut Dokument nicht bindend | V (soll) | N-2, Bewertungstabellen |
+| Bewertung | Doku: siehe „Bewertungsraster Dokumentation“; Präsentation 10/20/20/50; laut Dokument nicht bindend | V (soll) | N-2, Bewertungstabellen |
 
 **NV (in den Quellen nicht genannt):** Antrag: Umfang, Antrag: Anlagen. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+
+## Bewertungsraster Dokumentation
+
+Status V (soll), Quelle N-2, Bewertungstabellen: laut Dokument Anhaltspunkte, nicht bindend.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Gesamtgestaltung und Inhaltsübersicht | 12 % | 2, 8, 9, 10 |
+| Beschreibung des Auftrags | 18 % | 2, 3 |
+| Prozessschritte und Ergebnisse | 60 % | 1, 3, 4, 6, 11, 12 |
+| Kundendokumentation | 10 % | 7 |
 
 ## Hinweise
 

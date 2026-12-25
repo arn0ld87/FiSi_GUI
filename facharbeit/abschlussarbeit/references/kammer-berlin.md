@@ -24,6 +24,22 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 
 **NV (in den Quellen nicht genannt):** Antrag: Umfang, Kundendokumentation. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
 
+## Bewertungsraster Dokumentation
+
+Status V, Quelle B-1, 3.7, S. 13–14. Die Kammer nennt die Bereiche, aber keine Gewichte. Die Gewichte im Berliner Leitfaden für andere Fachrichtungen gelten hier nicht.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Gestaltung | ohne Angabe | 2, 8, 9, 10 |
+| Ausgangssituation | ohne Angabe | 2, 3 |
+| Ressourcen- und Ablaufplanung | ohne Angabe | 4, 5 |
+| Planung Qualitätssicherung und IT-Sicherheit | ohne Angabe | 6 |
+| Auftragsbearbeitung | ohne Angabe | 3, 11 |
+| Durchführung | ohne Angabe | 1, 4, 11 |
+| Umsetzung Qualitätssicherung und IT-Sicherheit | ohne Angabe | 6 |
+| Projektabschluss | ohne Angabe | 12 |
+| Anhang | ohne Angabe | 7 |
+
 ## Hinweise
 
 - Winter 2026/27: Präsentation 07. bis 31.01.2027 (B-2).

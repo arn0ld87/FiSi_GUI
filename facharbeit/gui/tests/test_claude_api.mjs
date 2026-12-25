@@ -111,6 +111,22 @@ test("system text per chamber: only the file of the project's chamber goes along
     assert.deepEqual(api.systemBlocks(material, "check", akteOf(kammer)), api.systemBlocks(material, "check"), kammer);
 });
 
+test("a review gets the rubric of the project's chamber, and the sample rubric with the rule when to use it", () => {
+  const rubric = text => text.split("## Bewertungsraster Dokumentation\n")[1]?.split("\n## ")[0].match(/\d+(?= % \|)/g)?.map(Number);
+  for (const mode of ["review", "redteam", "ihk"]) {
+    const own = kammer => api.systemBlocks(material, mode, akteOf(kammer))[1];
+    assert.deepEqual(rubric(own("IHK Hannover")), [12, 18, 60, 10], mode);
+    assert.deepEqual(rubric(own("IHK Koblenz")), [15, 15, 40, 10, 15, 5], mode);
+    for (const kammer of ["IHK Hannover", "IHK Koblenz", "IHK zu Leipzig", "IHK Dresden"]) {
+      assert.match(own(kammer), /### Welches Raster gewichtet\n/, `${mode}: ${kammer}`);
+      assert.match(own(kammer), /\*\*Musterraster\*\* \(BIBB[^)]*Status E\)/, `${mode}: ${kammer}`);
+      assert.match(own(kammer), /gelten \*\*nur für die IHK zu Leipzig\*\*/, `${mode}: ${kammer}`);
+    }
+    // Leipzig and a chamber without a profile must not see the weights of some other chamber.
+    for (const kammer of ["IHK zu Leipzig", "IHK Dresden"]) assert.equal(rubric(own(kammer)), undefined, `${mode}: ${kammer}`);
+  }
+});
+
 test("FISI chamber material is not sent for other or unknown professions", () => {
   for (const beruf of ["FIAE", "Fachinformatiker Anwendungsentwicklung",
     "Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "FIDP", "FIDV", "Koch", "FISI oder FIAE"]) {

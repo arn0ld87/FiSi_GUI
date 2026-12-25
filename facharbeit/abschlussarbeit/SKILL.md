@@ -87,7 +87,7 @@ Aufruf per Stichwort (`/fisi-review`) oder frei formuliert.
 
 ## Unabhängige Qualitätsprüfung
 
-Wer schreibt, übersieht eigene Fehler. Bei `/fisi-review`, `/fisi-redteam` und `/fisi-ihk` laufen zuerst die Skripte; ihre Befunde fließen in den Bericht. Kannst du einen frischen Agenten starten, lass ihn prüfen und übergib ihm nur das Dokument, die Projektakte, die Vorgaben und den Pfad zu `references/qualitaetspruefung.md` (beim Projektantrag stattdessen `references/antragspruefung-leipzig.md`) – nicht deine Schreibbegründungen. Sonst prüfe in einem eigenen Durchgang streng nach der Rubrik und lies den Text, als hättest du ihn nie gesehen. Jede simulierte Bewertung trägt den Hinweis: *Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose.*
+Wer schreibt, übersieht eigene Fehler. Bei `/fisi-review`, `/fisi-redteam` und `/fisi-ihk` laufen zuerst die Skripte; ihre Befunde fließen in den Bericht. Kannst du einen frischen Agenten starten, lass ihn prüfen und übergib ihm nur das Dokument, die Projektakte, Vorgaben, Kammerdatei und den Pfad zu `references/qualitaetspruefung.md` (beim Projektantrag stattdessen `references/antragspruefung-leipzig.md`) – nicht deine Schreibbegründungen. Sonst prüfe in einem eigenen Durchgang streng nach der Rubrik und lies den Text, als hättest du ihn nie gesehen. Jede simulierte Bewertung trägt den Hinweis: *Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose.*
 
 ## Eigenleistung und KI-Einsatz
 
