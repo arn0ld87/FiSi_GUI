@@ -92,6 +92,16 @@ npx playwright test
 
 Schlägt einer fehl, liegt der Bericht in `facharbeit/gui/playwright-report/`.
 
+Drei Dateien prüfen mehr als einen einzelnen Ablauf:
+
+| Datei | Prüft |
+|---|---|
+| `journey.spec.mjs` | den ganzen Weg vom leeren Projekt über Antrag, Vorlage, Befund und Korrektur bis zum Export, mit nachgebauter KI |
+| `axe.spec.mjs` | Barrierefreiheit jeder Ansicht (WCAG 2.1 A und AA); schwere und kritische Verstöße lassen den Test scheitern |
+| `visual.spec.mjs` | Aussehen von fünf Ansichten in zwei Breiten gegen gespeicherte Bilder, nur Chromium |
+
+Die Vergleichsbilder in `visual.spec.mjs-snapshots/` stammen aus der CI. Auf dem Mac sehen Schriften anders aus, dort entstehen eigene Bilder, die nicht ins Repo gehören. Ist eine Änderung am Aussehen gewollt, das betroffene Bild löschen und pushen: Der Lauf scheitert einmal und legt das neue Bild in das Artefakt `playwright-report-chromium`. Ansehen, einchecken, noch einmal pushen.
+
 ## Skill
 
 In `facharbeit/abschlussarbeit`:

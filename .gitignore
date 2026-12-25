@@ -134,3 +134,7 @@ facharbeit/desktop/src-tauri/gen/
 # Playwright (browser tests, dev only)
 /facharbeit/gui/playwright-report/
 /facharbeit/gui/test-results/
+
+# Screenshots made on a developer machine; the baselines come from CI (Linux)
+facharbeit/gui/tests/browser/*-snapshots/*-darwin.png
+facharbeit/gui/tests/browser/*-snapshots/*-win32.png
