@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import modes, runner, textfiles
+from . import checks, modes, runner, textfiles
 from .antrag_data import antrag_data
 from .guide_data import guide_data
 
@@ -172,6 +172,9 @@ def make_handler(state: AppState):
                     return self._json(200, {"files": runner.list_files(state.project_dir)})
                 if url.path == "/api/file":
                     return self._json(200, runner.read_project_file(state.project_dir, query.get("path", "")))
+                if url.path == "/api/source":
+                    return self._json(200, checks.source_state(state.skill_dir, state.project_dir,
+                                                              query.get("path", ""), query.get("text") == "1"))
                 if url.path == "/api/text":
                     return self._json(200, textfiles.open_text(state.project_dir, query.get("path", "")))
                 if url.path == "/api/antrag":
@@ -298,9 +301,13 @@ def make_handler(state: AppState):
             params = body.get("params") or {}
             if not isinstance(params, dict):
                 raise runner.UserError("Parameter fehlen.")
-            history = state.history  # bound to the project folder the run started in
-            res = runner.run_script(state.skill_dir, state.project_dir, action, params)
+            with state.lock:
+                project = state.project_dir
+                history = state._histories.setdefault(project, runner.History(project))
+            res = runner.run_script(state.skill_dir, project, action, params)
             data = res.as_dict()
+            if res.proof:
+                data["checked_text"] = res.checked_text
             entry = history.add(runner.history_entry(res, params))
             data["history_id"] = entry["id"]
             return self._json(200, data)

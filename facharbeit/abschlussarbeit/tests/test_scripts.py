@@ -114,7 +114,12 @@ class CheckDoc(unittest.TestCase):
                      "Siehe Abbildungen 1 bis 4.", "Siehe Abb. 1–4."):
             _, r = doc_text(f"# A\n\n{satz}\n\n{titel}")
             self.assertEqual(regeln(r), [], satz)
-        # The list only clears figures; neither a quantity nor a chapter number becomes a missing target.
+        # Clearly plural ranges also report missing targets (not just individual references).
+        for satz in ("Siehe Abbildungen 1 bis 3.", "Siehe Abbildungen 1, 2 und 3."):
+            _, r = doc_text(f"# A\n\n{satz}\n\nAbbildung 1: Bild\n\nAbbildung 3: Bild\n")
+            self.assertEqual(len(funde(r, "abbildung.verweis_ohne_ziel")), 1)
+            self.assertIn("Abb. 2", funde(r, "abbildung.verweis_ohne_ziel")[0]["befund"])
+        # Neither a quantity nor a chapter number becomes a missing target.
         for satz in ("Abbildung 1 und 3 Server.", "Siehe Abbildung 1, 7.2.2."):
             _, r = doc_text(f"# A\n\n{satz}\n\nAbbildung 1: Bild\n")
             self.assertEqual(regeln(r), [], satz)
@@ -237,6 +242,7 @@ class Markdown(unittest.TestCase):
     def test_zahl_deutsche_schreibweise(self):
         faelle = {"8": 8, "7,5": 7.5, "1.5": 1.5, "1.200": 1200, "1.200,50 €": 1200.5, "ca. 2 h": 2, "2 Std.": 2,
                   "**40**": 40, "-3": -3, "1 890": 1890, "abc": None, "": None, "1.2.3": None, "8 von 10": None}
+        faelle.update({"1.2,50": None, "1..200,50": None, "1 890,50": 1890.5, "12 34,50": None})
         for text, erwartet in faelle.items():
             self.assertEqual(self.md.zahl(text), erwartet, text)
 
@@ -311,6 +317,15 @@ class CheckAntrag(unittest.TestCase):
                 self.assertEqual("rahmen.ueberschritten" in regeln(r), erwartet, f"{beruf} {text} h")
 
     # --- Verhalten seit dem gemeinsamen Dokument-Modul (2.0.0) -------------------------
+    def test_zeitplan_liste_uneindeutige_stunden(self):
+        for hours in ("-5 h", "−5 h", "5-10 h", "5 bis 10 h", "1:30 h", "1/2 h"):
+            _, r = antrag_text(f"# Antrag\n\n- Analyse: {hours}\n- Umsetzung: 30 h\n- Test: 5 h\nGesamt: 40 h\n")
+            self.assertIn("rechnen.stunden_unlesbar", regeln(r), hours)
+            self.assertEqual([p["stunden"] for p in r["phasen"]], [30, 5], hours)
+        _, r = antrag_text("# Antrag\n\nAnalyse – 8 h\nUmsetzung - 32 h\nGesamt: 40 h\n")
+        self.assertNotIn("rechnen.stunden_unlesbar", regeln(r))
+        self.assertEqual([p["stunden"] for p in r["phasen"]], [8, 32])
+
     def test_tausenderpunkt_in_stunden_faellt_auf(self):
         code, r = antrag_text("# Antrag\n\nAnalyse – 1.200 Stunden\nGesamt: 1.200 Stunden\n")
         self.assertEqual((code, r["gesamt_stunden"]), (1, 1200), "1.200 ist in deutscher Schreibweise 1200, nicht 1,2")
@@ -1238,6 +1253,11 @@ class AuditBefunde(unittest.TestCase):
         self.assertEqual(lauf("Gesamt: 48 Stunden\n", "PDF")[0], 1, "Rahmenüberschreitung bleibt P-A")
 
     # --- wirtschaftlichkeit.py (P0-6) ----------------------------------------------------
+    def test_kosten_einzelpreis_genau(self):
+        out = wirt("kosten", "--posten", "Produkte:100*0,335")
+        self.assertIn("100 × 0,335 € | 33,50 €", out)
+        self.assertEqual(wirt_roh("kosten", "--posten", "Material:1.2,50").returncode, 2)
+
     def test_kosten_tausenderpunkt(self):
         self.assertIn("1.890,00 €", wirt("kosten", "--posten", "HW:1.890"))
         self.assertIn("1.890,50 €", wirt("kosten", "--posten", "HW:1.890,50"))
@@ -1262,7 +1282,15 @@ class AuditBefunde(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "n.csv"
             f.write_text("Kriterium;Gewicht;A;B\nRTO;60;80;5\nKosten;40;4;9\n", encoding="utf-8")
-            self.assertIn("außerhalb der Skala", wirt("nwa", str(f)))
+            p = wirt_roh("nwa", str(f))
+            self.assertEqual(p.returncode, 2)
+            self.assertIn("außerhalb der Skala", p.stderr)
+            self.assertNotIn("Höchster Nutzwert", p.stdout)
+            self.assertNotIn("|", p.stdout)
+            for scale in ("10-1", "5-5"):
+                p = wirt_roh("nwa", str(f), "--skala", scale)
+                self.assertEqual(p.returncode, 2)
+                self.assertIn("Skala", p.stderr)
             self.assertNotIn("außerhalb der Skala", wirt("nwa", str(f), "--skala", "1-100"))
 
     # --- check_doc.py (P1-6) -------------------------------------------------------------

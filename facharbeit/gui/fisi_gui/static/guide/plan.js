@@ -1,5 +1,8 @@
 // The way to the exam as steps. Every phase offers its first open step, the plan the first open one of all.
+import { freshRun } from "./check-proof.js";
 import { findingKey, fingerprint, tasksOf } from "./tasks.js";
+import { berufKey, isLeipzig } from "./profil.js";
+export { isLeipzig } from "./profil.js";
 
 const DAY = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 
@@ -22,15 +25,16 @@ export function examOptions(today) {
     .filter(o => !(o === `Sommer ${y}` && today.getMonth() > 7));
 }
 
-export const isLeipzig = kammer => /\bleipzig\b/i.test(kammer || "");
-
 /**
  * Dates of the plan. A day is either the learner's own entry or comes with its source.
  * Anything the source only gives roughly stays "offen"; the rough wording is shown as a remark.
  */
-export function termine(fakten, fristen) {
+const sourcedCalendar = (fakten, profiles) => isLeipzig(fakten.kammer.wert)
+  && (!fakten.beruf?.wert || berufKey(profiles, fakten.beruf.wert) === "fisi");
+
+export function termine(fakten, fristen, profiles) {
   const exam = /^(Sommer|Winter) (\d{4})/.exec(fakten.pruefung.wert);
-  const known = exam && isLeipzig(fakten.kammer.wert) ? fristen.leipzig[exam[1].toLowerCase()] : null;
+  const known = exam && sourcedCalendar(fakten, profiles) ? fristen.leipzig[exam[1].toLowerCase()] : null;
   const row = (key, label, vorschlag, hinweis) => {
     const eigen = fakten[key].wert;
     if (eigen) return { key, label, wert: eigen, herkunft: "eigen", hinweis: "" };
@@ -89,6 +93,12 @@ export const STUFE_LAIE = {
   "NV": ["Nicht belegt", "Nicht sicher belegt; beim Prüfungsausschuss nachfragen"],
 };
 
+/** The checklist is the Leipzig FISI reference; abroad/other programmes the labels must not imply a verified duty. */
+export function checklistGrade(stufe, fremd) {
+  if (fremd && stufe !== "E") return ["Geltung prüfen", "Bezug: Checkliste für FISI bei der IHK zu Leipzig. Prüfe für Deinen Beruf und Deine Kammer, welche Vorgabe gilt."];
+  return STUFE_LAIE[stufe] || [stufe, ""];
+}
+
 const INLINE = { "P-A": "ein Ablehnungsgrund", "P-H": "ein Hinweis der Prüfer", "E": "Empfehlung:", "V": "Pflicht:", "NV": "nicht sicher belegt" };
 export const REFERENCE = { "ihk-anforderungen": "IHK-Anforderungen", "dokumentarten": "Dokumentationsarten", "qualitaetspruefung": "Qualitätsprüfung" };
 
@@ -123,19 +133,23 @@ export const openTasks = (progress, role) => tasksOf(visible(progress, role));
  * @returns {null|{art: "ungeprueft"}|{art: "geaendert"|"offen", anzahl: number, zeit: string, ohnePlan?: true}}  null: checked, unchanged, nothing open.
  *   `ohnePlan`: the file has no role in the plan, so its findings are not listed there as tasks.
  */
-export function exportGate(progress, file, hash) {
-  const role = Object.keys(progress.laeufe).find(r => progress.laeufe[r]?.datei === file);
+export function exportGate(progress, file, current) {
+  const role = Object.keys(progress.rollen).find(r => progress.rollen[r] === file) ||
+    Object.keys(progress.laeufe).find(r => !progress.rollen[r] && progress.laeufe[r]?.datei === file);
+  const known = (run, action) => typeof current === "string" ? run.hash === current : freshRun(run, current, action);
   if (!role) {
     const other = unplanned(progress, file);
     if (!other) return { art: "ungeprueft" };
     const hidden = (other.hinweise || []).filter(k => progress.ausgeblendet[k]).length;
     const rest = { anzahl: Math.max(0, other.anzahl - hidden), zeit: other.zeit, ohnePlan: true };
-    if (other.hash !== hash) return { art: "geaendert", ...rest };
+    if (!known(other, other.pruefung)) return { art: "geaendert", ...rest };
     return rest.anzahl ? { art: "offen", ...rest } : null;
   }
-  const { zeit, hash: checked } = progress.laeufe[role];
+  const run = progress.laeufe[role];
+  if (!run || run.datei !== file) return { art: "ungeprueft" };
+  const { zeit } = run;
   const anzahl = visible(progress, role).length;
-  if (checked !== hash) return { art: "geaendert", anzahl, zeit };
+  if (!known(run, role === "antrag" ? "check_antrag" : "check_doc")) return { art: "geaendert", anzahl, zeit };
   return anzahl ? { art: "offen", anzahl, zeit } : null;
 }
 
@@ -193,9 +207,9 @@ function steps(key, ctx) {
   const role = (r, titel, warum) => ({ id: `datei:${r}`, titel, warum, knopf: "Datei festlegen", ziel: { art: "rolle", rolle: r }, fertig: ctx.files.includes(progress.rollen[r]) });
   const check = (r, was) => {
     const lauf = progress.laeufe[r];
-    const alt = Boolean(lauf) && ctx.geaendert[r];
+    const alt = Boolean(lauf) && (ctx.geaendert[r] || (progress.rollen[r] && lauf.datei !== progress.rollen[r]));
     return { id: `pruefung:${r}`, titel: alt ? `${was} erneut prüfen` : `${was} prüfen lassen`,
-      warum: alt ? "Deine Datei hat sich seit der letzten Prüfung geändert. Danach siehst Du, was behoben ist." : "Das Prüfprogramm findet Lücken und Rechenfehler in wenigen Sekunden.",
+      warum: alt ? "Die Datei, das Profil oder die Prüfregeln sind nicht mehr auf dem geprüften Stand. Prüfe erneut." : "Das Prüfprogramm findet Lücken und Rechenfehler in wenigen Sekunden.",
       knopf: "Zur Prüfung", ziel: { art: "pruefung", rolle: r }, fertig: Boolean(lauf) && !alt };
   };
   const task = (r, pick) => {
@@ -217,7 +231,7 @@ function steps(key, ctx) {
     fact("betrieb", "Betrieb für das Projekt klären", "Das Projekt muss echt sein und in einem Betrieb stattfinden. Ohne Betrieb gibt es kein Thema."),
     fact("thema", "Thema finden", "Such ein Problem im Betrieb, das Du in der erlaubten Zeit selbst lösen kannst. Ein Arbeitstitel reicht."),
     fact("kammer", "Deine Kammer eintragen", "Fristen und Vorgaben unterscheiden sich von Kammer zu Kammer."),
-    ...(termine(fakten, guide.fristen)[0].wert ? [] : [isLeipzig(fakten.kammer.wert)
+    ...(termine(fakten, guide.fristen, ctx.profiles)[0].wert ? [] : [sourcedCalendar(fakten, ctx.profiles)
       ? fact("pruefung", "Prüfungstermin eintragen", "Daraus ergibt sich, bis wann der Antrag eingereicht sein muss.")
       : fact("antragsfrist", "Antragsfrist eintragen", "Die Frist nennt Dir Deine Kammer, meist im Merkblatt oder in der Einladung. Das Programm schätzt sie nicht.")]),
     role("antrag", "Projektantrag anlegen", "Nimm die Vorlage oder Deine eigene Datei. Die Vorlage sagt Dir in jedem Feld, was hineingehört."),

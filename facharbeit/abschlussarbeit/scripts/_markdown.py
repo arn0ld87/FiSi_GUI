@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import bisect
 import math
+import json
 import re
 import shutil
 import subprocess
@@ -43,12 +44,34 @@ CONVERT_WARNING = (
 )
 
 
-PDF_WARNING = "Tabellen aus PDFs erscheinen als Fließtext; Stundenangaben ohne Einheit (h, Std., Stunden) werden nicht erkannt."
+PDF_TEXT_SCOPE = "Nur die vorhandene Textebene wird geprüft; Text in Bildern oder Scans wird ohne OCR nicht erfasst."
+PDF_WARNING = ("Tabellen aus PDFs erscheinen als Fließtext; Stundenangaben ohne Einheit (h, Std., Stunden) werden nicht erkannt. "
+               + PDF_TEXT_SCOPE)
+
+
+def pdf_seiten(text: str) -> list[str]:
+    """Poppler separates pages with a form feed, including the final page."""
+    pages = text.split("\f")
+    if len(pages) > 1 and not pages[-1].strip():
+        pages.pop()
+    return pages
+
+
+def pdf_textwarnungen(seiten: list[str]) -> list[str]:
+    """Warn about visibly absent body text; the presence of text is not proof of full OCR."""
+    leer = [str(n) for n, seite in enumerate(seiten, 1)
+            if not re.sub(r"(?i)\bSeite\s+\d+\s+von\s+\d+\b", "", seite).strip()]
+    if not leer:
+        return []
+    beispiele = ", ".join(leer[:20]) + (" …" if len(leer) > 20 else "")
+    return [f"Seite {beispiele}: Kein lesbarer Text außer ggf. Seitenzählung; "
+            f"{len(leer)} Seite(n) ohne prüfbaren Text. Am Original prüfen."]
 
 # Text, den ein anderes Programm (z. B. die Web-Version im Browser) schon aus DOCX oder PDF umgewandelt
 # hat, beginnt mit dieser Zeile. Er wird dann wie nach pandoc bzw. pdftotext behandelt. Die Zeile
 # bleibt als Leerzeile stehen, damit Zeilennummern zur gespeicherten Datei passen.
 UMGEWANDELT_RE = re.compile(r"\A<!-- fisi:umgewandelt (DOCX|PDF) -->[ \t]*(?=\r?\n|\Z)")
+KONVERTIERUNG_RE = re.compile(r"\A(\r?\n)<!-- fisi:konvertierung ([^\r\n]{0,50000}) -->[ \t]*(?=\r?\n|\Z)")
 
 
 class LoadError(Exception):
@@ -130,14 +153,20 @@ def zahl(text: str) -> float | None:
     if not m:
         return None
     s = m.group(1).strip()
-    if not re.fullmatch(r"-?[\d.\s]*\d(,\d+)?|-?\d+(\.\d+)?", s):
-        return None
+    # Commas are decimal separators, so any dots before them must be complete thousands groups.
+    # Space grouping is also accepted, but not a mixture of separators or arbitrary gaps.
+    if re.fullmatch(r"-?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d+)?", s):
+        s = re.sub(r"[ \u00a0\u202f]", "", s)
     if "," in s:
+        if not re.fullmatch(r"-?(?:\d+|[1-9]\d{0,2}(?:\.\d{3})+),\d+", s):
+            return None
         s = s.replace(".", "").replace(",", ".")
-    elif re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", s):   # „0.325“ ist keine Tausendergruppe
+    elif re.fullmatch(r"-?[1-9]\d{0,2}(\.\d{3})+", s):
         s = s.replace(".", "")
+    elif not re.fullmatch(r"-?\d+(?:\.\d+)?", s):
+        return None
     try:
-        return float(s.replace(" ", ""))
+        return float(s)
     except ValueError:
         return None
 
@@ -299,7 +328,16 @@ def lade(path: Path) -> Dokument:
             if m:
                 fmt = m[1]
                 warn = [CONVERT_WARNING.format(fmt=fmt)] + ([PDF_WARNING] if fmt == "PDF" else [])
-                return Dokument(text[m.end():], fmt, True, warn)
+                body = text[m.end():]
+                if meta := KONVERTIERUNG_RE.match(body):
+                    try:
+                        notes = json.loads(meta[2])
+                        if isinstance(notes, list):
+                            warn.extend(n[:400] for n in notes[:20] if isinstance(n, str))
+                    except (ValueError, RecursionError):
+                        warn.append("Die gespeicherten Konvertierungshinweise sind nicht lesbar; Originaldatei gegenprüfen.")
+                    body = meta[1] + body[meta.end():]
+                return Dokument(body, fmt, True, warn)
             return Dokument(text, suffix.lstrip(".") or "text", False)
         except UnicodeDecodeError as e:
             raise LoadError(
@@ -334,6 +372,7 @@ def lade(path: Path) -> Dokument:
         return Dokument(proc.stdout, "PDF", True, [
             CONVERT_WARNING.format(fmt="PDF"),
             PDF_WARNING,
+            *pdf_textwarnungen(pdf_seiten(proc.stdout)),
         ])
     raise LoadError(f"Dateiformat {suffix or '(ohne Endung)'} wird nicht unterstützt. "
                     "Unterstützt: .md, .txt, .docx, .odt, .rtf, .html, .pdf (mit Textebene).")

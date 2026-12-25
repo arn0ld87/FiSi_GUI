@@ -63,9 +63,9 @@ test("rows named like the result row stay in the chart (#147)", () => {
 
 test("one number grammar for typed input", () => {
   const cases = [["0,30", 0.3], ["0.30", 0.3], ["1.890,50", 1890.5], ["1.890", 1890], ["1890", 1890],
-    ["1.890.000", 1890000], ["14.02", 14.02], ["-5", -5], ["  12,5 ", 12.5], ["0", 0]];
+    ["1.890.000", 1890000], ["1 890,50", 1890.5], ["14.02", 14.02], ["-5", -5], ["  12,5 ", 12.5], ["0", 0]];
   for (const [text, want] of cases) assert.equal(parseNumber(text), want, text);
-  for (const bad of ["", "   ", "abc", "1,2,3", "12 Stück", "--1", ",5", "1,", "NaN", "Infinity", "1e3"]) {
+  for (const bad of ["", "   ", "abc", "1,2,3", "12 Stück", "--1", ",5", "1,", "NaN", "Infinity", "1e3", "12 34,50", "1.2,50", "1..200,50"]) {
     assert.equal(parseNumber(bad), null, JSON.stringify(bad));
   }
   assert.equal(parseNumber("1.89"), 1.89);

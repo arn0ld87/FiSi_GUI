@@ -164,7 +164,7 @@ extension AppModel {
                 }
             }
             let profil = await app.profile()
-            beruf = try core.run("readAkte", JSON.string(await app.text("projektakte.md")), as: [String: String].self)["beruf"] ?? ""
+            beruf = profil.beruf
             if !discarding, !isClean { return await load() }         // typed while the file was read: save that first
             form = try core.run("antragFields", ["data": data, "profiles": try JSON(app.info.profiles), "profil": try JSON(profil)] as JSON)
             saver?.discard()

@@ -27,7 +27,7 @@ const answer = text => sse([{ type: "message_start", message: {} },
   ...text.match(/.{1,5}/gs).map(t => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } })),
   { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" }]);
 
-function setup(files = {}) {
+function setup(files = {}, options = {}) {
   const calls = [];
   const stored = [];
   const runs = api.createApiRuns({
@@ -36,6 +36,7 @@ function setup(files = {}) {
     history: { add: async e => { const full = capped({ id: `h${stored.length}`, ...e }); stored.push(full); return full; },
       update: async (id, patch) => Object.assign(stored.find(e => e.id === id), patch),
       get: async id => stored.find(e => e.id === id) },
+    ...options,
   });
   // As conversation.js does it: a new run comes with its finished prompt.
   const { startRun } = runs;
@@ -502,8 +503,15 @@ test("history tracks the responding model and hostname for each round across pro
     { type: "content_block_stop", index: 0 },
     { type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" },
   ]);
-  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true,
-    session_id: first.session_id, history_id: first.history_id }));
+  const continuation = { mode: "plan", request: "Weiter", followup: true,
+    session_id: first.session_id, history_id: first.history_id };
+  let receiver;
+  await assert.rejects(runs.startRun(continuation), e => {
+    receiver = e.receiver;
+    return e.code === "provider-switch" && /second.example:8443/.test(e.message);
+  });
+  assert.equal(stored[0].model, "actual-a", "no provider switch without explicit consent");
+  await until(runs, await runs.startRun({ ...continuation, confirmReceiver: receiver }));
   assert.equal(stored.length, 1);
   assert.equal(stored[0].model, "actual-b");
   assert.equal(stored[0].host, "second.example");
@@ -526,8 +534,14 @@ test("continuing a legacy conversation keeps the original first answer's source 
   ], events: [{ kind: "user", text: "Hi" }, { kind: "text", text: "Hallo" }] });
   api.saveSettings({ format: "anthropic", endpoint: "https://new.example", key: "key", model: "new" });
   globalThis.fetch = async () => answer("Gern.");
-  await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true,
-    session_id: "s0", history_id: "h0" }));
+  const continuation = { mode: "plan", request: "Weiter", followup: true,
+    session_id: "s0", history_id: "h0" };
+  let receiver;
+  await assert.rejects(runs.startRun(continuation), e => {
+    receiver = e.receiver;
+    return e.code === "provider-switch";
+  });
+  await until(runs, await runs.startRun({ ...continuation, confirmReceiver: receiver }));
   assert.deepEqual(stored[0].events.filter(e => e.kind === "text").map(e => [e.model, e.host]),
     [["original", "old.example"], ["new", "new.example"]]);
 });
@@ -615,4 +629,79 @@ test("an endpoint that repeats the key does not get it into the page, the histor
     globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: "next text" } }), { status: 400 });
     await assert.rejects(api.testSettings({ ...api.getSettings(), key: "x" }), /next text/);
   } finally { globalThis.fetch = real; }
+});
+
+test("changing only the model permits a follow-up; changing path, port or key requires consent", async () => {
+  const { runs, stored } = setup({ "probe.md": "synthetic exam text" });
+  api.saveSettings({ format: "openai", endpoint: "https://first.example/private/v1", key: "key-one", model: "m" });
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return sse([{ choices: [{ delta: { content: "OK" }, finish_reason: "stop" }] }]); };
+  const initial = await until(runs, await runs.startRun({ mode: "plan", file: "probe.md", request: "Test" }));
+  const req = { mode: "plan", request: "Weiter", followup: true, session_id: initial.session_id, history_id: initial.history_id };
+  api.saveSettings({ format: "openai", endpoint: "https://first.example/private/v1", key: "", model: "m2" });
+  await until(runs, await runs.startRun(req));
+  assert.equal(calls, 2);
+  for (const [endpoint, key] of [["https://first.example/other/v1", "key-one"], ["https://first.example:8443/private/v1", "key-one"], ["https://first.example/private/v1", "key-two"]]) {
+    api.saveSettings({ format: "openai", endpoint, key, model: "m2" });
+    await assert.rejects(runs.startRun(req), e => e.code === "provider-switch");
+    assert.equal(calls, 2, "no network call before consent");
+  }
+  assert.equal(stored[0].messages.length, 4);
+  const old = await runs.startRun(req).catch(e => e.receiver);
+  api.saveSettings({ format: "openai", endpoint: "https://third.example/v1", key: "key-three", model: "m" });
+  await assert.rejects(runs.startRun({ ...req, confirmReceiver: old }), e => e.code === "provider-switch");
+  assert.equal(calls, 2, "a confirmation is bound to the exact access");
+});
+
+test("clearing sessions or another tab changing storage prevents delayed replies from entering the new history", async () => {
+  for (const clearHere of [true, false]) {
+    let generation = "old";
+    const { runs, stored } = setup({}, { historyVersion: async () => generation });
+    api.saveSettings({ format: "openai", endpoint: "https://first.example/v1", key: "key-one", model: "m" });
+    const waiting = Promise.withResolvers();
+    let signal;
+    globalThis.fetch = async (_url, init) => { signal = init.signal; return waiting.promise; };
+    const id = await runs.startRun({ mode: "plan", request: "test" });
+    generation = "new";
+    if (clearHere) runs.clearSessions();
+    else await runs.runStatus(id, 0).then(snap => assert.equal(snap.invalidated, true));
+    waiting.resolve(sse([{ choices: [{ delta: { content: "Old reply" }, finish_reason: "stop" }] }]));
+    if (clearHere) {
+      const snap = await until(runs, id);
+      assert.equal(snap.invalidated, true);
+      assert.equal(snap.session_id, null);
+    }
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(signal.aborted, true);
+    assert.deepEqual(stored, []);
+  }
+});
+
+test("a project replaced during request preparation cannot send its text", async () => {
+  const wait = Promise.withResolvers();
+  let generation = "old";
+  const { runs } = setup({}, { historyVersion: async () => generation, material: () => wait.promise });
+  api.saveSettings({ format: "openai", endpoint: "https://first.example/v1", key: "key-one", model: "m" });
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; throw Error("must not send"); };
+  const starting = runs.startRun({ mode: "plan", request: "test" });
+  await new Promise(resolve => setImmediate(resolve));
+  generation = "new";
+  wait.resolve(material);
+  await assert.rejects(starting, /inzwischen geändert/);
+  assert.equal(calls, 0);
+});
+
+test("timeouts bound a stalled connection or response stream even without cooperative cancellation", async () => {
+  api.saveSettings({ format: "openai", endpoint: "https://first.example/v1", key: "key-one", model: "m" });
+  for (const stall of ["fetch", "stream"]) {
+    const { runs, stored } = setup({}, { runTimeout: 10 });
+    globalThis.fetch = async () => stall === "fetch" ? new Promise(() => {}) : new Response(new ReadableStream({ start() {} }));
+    const done = await until(runs, await runs.startRun({ mode: "plan", request: "x" }));
+    assert.equal(done.exit_code, 1, stall);
+    assert.match(done.all.at(-1).text, /zu lange/);
+    assert.equal(stored[0].messages, undefined);
+  }
+  globalThis.fetch = async () => new Promise(() => {});
+  await assert.rejects(api.testSettings(api.getSettings(), 10), /zu lange/);
 });

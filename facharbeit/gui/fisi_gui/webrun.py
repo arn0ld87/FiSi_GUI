@@ -100,10 +100,19 @@ def run(skill_dir: str, project_dir: str, action: str, params: dict, files: dict
         cmd = checks.build_script_cmd(skill, project, action, params)
         if action in checks.JSON_ACTIONS:
             cmd.append("--json")
+        try:
+            raw = checks.source_bytes(Path(cmd[2])) if action in checks.PROOF_ACTIONS else None
+        except checks.UserError:
+            raw = None
+        rules = checks.rule_version(skill) if raw is not None else None
         code, out, err = _execute(cmd, project)
     finally:
         shutil.rmtree(project, ignore_errors=True)  # nothing of the user's text stays in memory
-    return checks.history_entry(checks.ScriptResult(action, cmd, code, out, err), params)
+    result = checks.ScriptResult(action, cmd, code, out, err)
+    report = result.report()
+    if raw is not None and rules and code in (0, 1) and report and isinstance(report.get("befunde"), list):
+        result.proof = checks.check_proof(action, cmd, raw, report, rules)
+    return checks.history_entry(result, params)
 
 
 def run_json(request: str) -> str:

@@ -103,15 +103,17 @@ private func makeCore() throws -> ScriptCore {
         }
 
         let result: JSON = try await api.post("/api/script", ["action": "check_antrag", "params": ["file": "projektantrag.md"]] as JSON)
+        let context: JSON = try core.run("checkContext", ["profiles": try JSON(info.profiles), "akte": ""] as JSON)
+        let current: JSON = try await api.get("/api/source", ["path": "projektantrag.md"])
         let after: AfterRun = try core.run("afterRun", ["progress": try await api.progress(), "action": "check_antrag", "file": "projektantrag.md",
-                                                        "report": result["report"], "text": .string(text)] as JSON)
+                                                        "result": result, "context": context] as JSON)
         #expect((after.aufgaben ?? 0) > 0)
         try await api.saveProgress(after.progress)
 
         let guide: JSON = try await api.get("/api/guide")
         let files = try await api.files()
         let view: Overview = try core.run("overview", ["progress": try await api.progress(), "guide": guide, "files": try JSON(files),
-                                                       "phases": try JSON(info.phases), "texts": ["projektantrag.md": .string(text)]] as JSON)
+                                                       "phases": try JSON(info.phases), "texts": ["projektantrag.md": .string(text)], "states": ["projektantrag.md": current], "context": context] as JSON)
         #expect(view.lauf("antrag")?.geaendert == false)
         #expect(view.etappen.count == 5)
         let shown: CheckResult = try core.run("result", ["ergebnis": result, "datei": "projektantrag.md", "stand": "2"] as JSON)

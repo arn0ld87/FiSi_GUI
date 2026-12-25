@@ -45,7 +45,7 @@ async function open(akte, progress = {}) {
     if (url === "/api/guide") return answer(200, { fristen: { leipzig: {} }, checklisten: {} });
     if (url === "/api/progress") return answer(200, body ? { ok: true } : { progress: { ...emptyProgress(), ...progress }, project: "P" });
     if (url.startsWith("/api/library/doc")) return answer(200, { text: TEMPLATE });
-    if (/^\/api\/(text|file)\?/.test(url)) {
+    if (/^\/api\/(text|file|source)\?/.test(url)) {
       if (srv.broken || srv.akte === null) return answer(400, { error: "Lesefehler" });
       return answer(200, { text: srv.akte, version: srv.akte });
     }

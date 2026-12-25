@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unveröffentlicht
+- **Prüf- und Rechenkorrekturen:** Negative oder mehrdeutige Stunden im Listenzeitplan werden gemeldet statt als positive Zahl gezählt. Explizite Aufzählungen von Abbildungen melden fehlende Verweisziele. Unzulässige Nutzwert-Punkte brechen die Rechnung ab, fehlerhafte Tausendergruppen werden abgewiesen, und Einzelpreise werden ohne vorzeitiges Runden dargestellt.
+- **PDF-Prüfung:** Hinweise nennen fehlende erkennbare Textebene und die OCR-Grenze. Eine klar separat beginnende Anlage wird nicht als Textteilseite mitgezählt; eine gemeinsam genutzte Übergangsseite zählt weiterhin.
 - **Profile für 16 weitere Kammern (FISI):** München, Stuttgart, Hamburg, Hannover, Berlin, Köln, Ostwestfalen, Nord Westfalen, Dortmund, Nürnberg, Schwaben, Frankfurt am Main, Koblenz, Düsseldorf, Rhein-Neckar und Essen. Jede hat eine Datei `references/kammer-<key>.md` mit Status und Fundstelle je Vorgabe; was die Kammer nicht öffentlich nennt, ist NV. `check_antrag.py --kammer` kennt die neuen Schlüssel, die Leipziger Prüferpraxis bleibt dort Empfehlung (E).
 - **`/fisi-check`, `/fisi-ihk`:** prüfen bei diesen Kammern gegen deren Werte statt gegen die Leipziger.
 - **`check_antrag.py`, `check_doc.py` – maskierter Strich in Tabellen:** `\|` gehört zum Text der Zelle und trennt sie nicht mehr. Bisher verrutschten die Spalten, und der Zeitplan bekam falsche Stunden.

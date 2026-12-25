@@ -1,17 +1,19 @@
 // Backend of the web version: files and history in IndexedDB, checks in Pyodide.
 // Nothing the user enters is ever part of a request, except a Claude run to the endpoint the user set up.
-import { FileExistsError, SkippedEntriesError } from "./backend.js";
+import { FileExistsError, ProjectChangedError, SkippedEntriesError } from "./backend.js";
 import * as claude from "./claude-api.js";
 import { cleanProgress, packProject, unpackProject } from "../guide/progress.js";
 import * as store from "./store.js";
+import { withConversionNotes } from "./conversion.js";
 import { AKTE, appendBlock } from "../runs/akte.js";
 
 const SUFFIXES = [".md", ".txt", ".csv"];
 const CONVERT = { ".docx": "docx", ".pdf": "pdf" };   // converted on adding, stored as Markdown with a marker
 const FILE_MAX = 5_000_000;         // bytes
 const CONVERT_MAX = 20_000_000;     // bytes of a Word or PDF file; pictures make them big. Same limit as the skill.
-const PROJECT_MAX = 50_000_000;     // bytes of an exported project
+const PROJECT_MAX = 100_000_000;    // shared byte limit for both backup and restore
 const PREVIEW_MAX = 1_000_000;      // characters
+const LOAD_TIMEOUT = 120_000;       // ms to start Pyodide and load the check program
 const RUN_TIMEOUT = 120_000;        // ms for one check, without loading
 const LOAD_ERROR = "Das Prüfprogramm konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es noch einmal.";
 
@@ -69,7 +71,7 @@ async function getStatic(path) {
 }
 
 /** One worker, one check at a time. A hanging check is ended together with its worker. */
-function createPython() {
+export function createPython({ loadTimeout = LOAD_TIMEOUT, runTimeout = RUN_TIMEOUT } = {}) {
   let worker = null;
   let queue = Promise.resolve();
   let lastId = 0;
@@ -81,26 +83,40 @@ function createPython() {
     const what = request.convert ? "Umwandlung" : "Prüfung";
     worker ??= new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
     const id = ++lastId;
-    let timer;
-    const fail = text => { clearTimeout(timer); stop(); reject(new Error(text)); };
-    onstatus?.(loaded ? `${what} läuft …` : "Prüfprogramm wird geladen. Beim ersten Mal dauert das etwas …");
-    worker.onerror = ev => { console.error("worker", ev.message); fail(LOAD_ERROR); };
-    worker.onmessage = ({ data }) => {
-      if (data.id !== id) return;
-      if (data.running) {
-        loaded = true;
-        onstatus?.(`${what} läuft …`);
-        timer = setTimeout(() => fail(`Die ${what} hat zu lange gedauert und wurde abgebrochen.`), RUN_TIMEOUT);
-      } else if (data.failed) {
-        console.error("python", data.detail);
-        fail(data.failed === "load" ? LOAD_ERROR : `Die ${what} ist an einem Programmfehler gescheitert. Es wurde nichts ${request.convert ? "umgewandelt" : "geprüft"}.`);
-      } else {
-        clearTimeout(timer);
-        if (data.answer.error) reject(new Error(data.answer.error));
-        else resolve(request.convert ? data.answer : data.answer.entry);
-      }
+    let timer, settled = false;
+    const finish = (work) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      work();
     };
-    worker.postMessage({ id, request });
+    const fail = text => finish(() => { stop(); reject(new Error(text)); });
+    const loadLimit = () => fail(LOAD_ERROR);
+    const runLimit = () => fail(`Die ${what} hat zu lange gedauert und wurde abgebrochen.`);
+    // Even an unresponsive worker must not block this or any later check.
+    timer = setTimeout(loaded ? runLimit : loadLimit, loaded ? runTimeout : loadTimeout);
+    try {
+      onstatus?.(loaded ? `${what} läuft …` : "Prüfprogramm wird geladen. Beim ersten Mal dauert das etwas …");
+      worker.onerror = ev => { console.error("worker", ev.message); fail(LOAD_ERROR); };
+      worker.onmessage = ({ data }) => {
+        if (settled || data.id !== id) return;
+        if (data.running) {
+          clearTimeout(timer);
+          loaded = true;
+          timer = setTimeout(runLimit, runTimeout);
+          onstatus?.(`${what} läuft …`);
+        } else if (data.failed) {
+          console.error("python", data.detail);
+          fail(data.failed === "load" ? LOAD_ERROR : `Die ${what} ist an einem Programmfehler gescheitert. Es wurde nichts ${request.convert ? "umgewandelt" : "geprüft"}.`);
+        } else {
+          finish(() => {
+            if (data.answer.error) reject(new Error(data.answer.error));
+            else resolve(request.convert ? data.answer : data.answer.entry);
+          });
+        }
+      };
+      worker.postMessage({ id, request });
+    } catch { fail(LOAD_ERROR); }
   });
 
   return (request, onstatus) => {
@@ -115,6 +131,61 @@ export function createBackend() {
   const offline = !!document.querySelector('meta[name="fisi-offline"]');
   const python = createPython();
 
+  // The backend represents the project shown in this tab. The generation belongs to that
+  // view, not to whichever project happens to be stored by the time a delayed edit commits.
+  let pageGeneration;
+  const shownProject = async () => pageGeneration ??= await store.projectVersion();
+  const versions = new Map();
+  const progressBase = new WeakMap();
+  let progressQueue = Promise.resolve();
+
+  const writeFile = async (path, text, replace, override, generation) => {
+    const opened = versions.get(path);
+    const expected = generation ?? (replace ? opened?.generation : undefined) ?? await shownProject();
+    const version = replace ? (override !== undefined ? override : (opened?.version ?? null)) : undefined;
+    try {
+      const saved = await store.putFile(path, text, replace, { generation: expected, version });
+      versions.set(path, { version: saved, generation: expected });
+      return path;
+    } catch (e) {
+      // A refused creation is the version the learner is asked to replace (e.g. the calculator).
+      if (!replace && e instanceof FileExistsError) versions.set(path, { version: e.version, generation: e.generation });
+      throw e;
+    }
+  };
+
+  const generationOf = async () => {
+    const expected = await shownProject();
+    if (expected !== await store.projectVersion()) throw new ProjectChangedError();
+    return expected;
+  };
+
+  const historyVersion = async () => {
+    const expected = await generationOf();
+    const version = await store.historyVersion();
+    if (expected !== await store.projectVersion()) throw new ProjectChangedError();
+    return version;
+  };
+
+  const progress = async () => {
+    const expected = await shownProject();
+    const snap = await store.progressSnapshot();
+    if (snap.generation !== expected) throw new ProjectChangedError();
+    progressBase.set(snap.progress, { base: structuredClone(snap.progress), generation: expected });
+    return snap.progress;
+  };
+  const saveProgress = value => {
+    const desired = cleanProgress(value);  // immutable snapshot of the requested edit
+    const tracked = progressBase.get(value);
+    if (!tracked) return Promise.reject(new Error("Der Fahrplan wurde noch nicht geladen. Nicht gespeichert. Lade die Seite neu."));
+    const save = progressQueue.then(async () => {
+      await store.putProgress(desired, tracked.base, tracked.generation);
+      tracked.base = desired;
+    });
+    progressQueue = save.catch(() => {});
+    return save;
+  };
+
   const needFile = async path => {
     const file = await store.getFile(path);
     if (!file) throw new Error(`Datei nicht gefunden: ${path}`);
@@ -126,9 +197,10 @@ export function createBackend() {
   const material = async () => (aiMaterial ??= await (await getStatic("ai.json")).json());
   const runs = claude.createApiRuns({
     material,
+    historyVersion,
     fileText: async path => (await store.getFile(path))?.text ?? null,
     history: {
-      add: async entry => store.addHistory({ ...entry, label: (await appState()).modes.find(m => m.key === entry.key)?.label || "KI" }),
+      add: async (entry, generation) => store.addHistory({ ...entry, label: (await appState()).modes.find(m => m.key === entry.key)?.label || "KI" }, generation),
       update: store.updateHistory,
       get: store.getHistory,
     },
@@ -154,6 +226,7 @@ export function createBackend() {
       historyWhere: "Jede Prüfung und jedes KI-Gespräch wird in diesem Browser gespeichert und steht nach dem Neuladen wieder hier.",
     },
     state: async () => {
+      await shownProject();
       const ai = !offline && claude.getSettings();
       return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai && claude.aiEnabled() ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
     },
@@ -169,24 +242,57 @@ export function createBackend() {
       runStatus: runs.runStatus,
       cancelRun: runs.cancelRun,
     }),
-    listFiles: store.listFiles,
+    listFiles: async () => { await shownProject(); return store.listFiles(); },
     readFile: async path => {
       const { text } = await needFile(path);
       return { path, size: new Blob([text]).size, suffix: suffixOf(path), text: text.slice(0, PREVIEW_MAX), truncated: text.length > PREVIEW_MAX };
     },
     fileText: async path => (await needFile(path)).text,
-    openText: async path => (await needFile(path)).text,
+    checkState: async path => {
+      const expected = await generationOf();
+      const snap = await store.fileSnapshot(path);
+      if (snap.generation !== expected || !snap.file) throw new ProjectChangedError();
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(snap.file.text));
+      const rules = (await appState()).rules;
+      if (expected !== await store.projectVersion()) throw new ProjectChangedError();
+      return { hash: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join(""), rules };
+    },
+    openText: async path => {
+      const expected = await shownProject();
+      const snap = await store.fileSnapshot(path);
+      if (snap.generation !== expected) throw new ProjectChangedError();
+      if (!snap.file) throw new Error(`Datei nicht gefunden: ${path}`);
+      versions.set(path, { version: snap.version, generation: snap.generation });
+      return snap.file.text;
+    },
     addFile: async (file, replace = false, onstatus) => {
+      const generation = await generationOf();
       let path = cleanPath(file.name);
       const suffix = suffixOf(path);
-      const size = "text" in file && typeof file.text === "string" ? file.text.length : file.size;
-      if (CONVERT[suffix] && typeof file.text !== "string") {
+      const converted = CONVERT[suffix] && typeof file.text !== "string";
+      const destination = converted ? cleanPath(`${path}.md`) : path;
+      // replace=true is an explicit import decision. Use the collision that caused the
+      // question, or take the current version before conversion, never after it.
+      let replaceVersion;
+      if (replace) {
+        const prior = versions.get(destination);
+        if (prior?.generation === generation) replaceVersion = prior.version;
+        else {
+          const snap = await store.fileSnapshot(destination);
+          if (snap.generation !== generation) throw new ProjectChangedError();
+          replaceVersion = snap.version;
+        }
+      }
+      const size = "text" in file && typeof file.text === "string" ? new Blob([file.text]).size : file.size;
+      if (converted) {
         if (size > CONVERT_MAX) throw new Error(`„${path}“ ist zu groß. Möglich sind höchstens ${CONVERT_MAX / 1e6} MB.`);
         const { text, notes } = CONVERT[suffix] === "pdf"
           ? await pdfToMarkdown(await file.arrayBuffer(), onstatus)
           : await python({ convert: CONVERT[suffix], data: await file.arrayBuffer() }, onstatus);
-        path = `${path}.md`;
-        if (!await store.putFile(path, text, replace)) throw new FileExistsError(`„${path}“ gibt es schon.`);
+        path = destination;
+        const savedText = withConversionNotes(text, notes);
+        if (new Blob([savedText]).size > FILE_MAX) throw new Error(`„${path}“ ist umgewandelt zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB. Teile die Datei auf.`);
+        await writeFile(path, savedText, replace, replaceVersion, generation);
         return { path, notes: [CONVERTED[suffix], ...notes] };
       }
       if (!SUFFIXES.includes(suffix)) {
@@ -196,26 +302,39 @@ export function createBackend() {
       if (size > FILE_MAX) throw new Error(`„${path}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
       const text = typeof file.text === "string" ? file.text : decode(await file.arrayBuffer());
       if (!text.trim()) throw new Error(`„${path}“ ist leer.`);
-      if (!await store.putFile(path, text, replace)) throw new FileExistsError(`„${path}“ gibt es schon.`);
+      if (new Blob([text]).size > FILE_MAX) throw new Error(`„${path}“ ist als UTF-8 zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
+      await writeFile(path, text, replace, replaceVersion, generation);
       return { path, notes: [] };
     },
-    removeFile: store.removeFile,
-    clearProject: async () => { await store.clearAll(); runs.clearSessions(); },
+    removeFile: async path => store.removeFile(path, await shownProject()),
+    clearProject: async () => { pageGeneration = await store.clearAll(await shownProject()); runs.clearSessions(); },
     library: async () => (await getStatic("library.json")).json(),
     libraryDoc,
     copyTemplate: async (name, target) => {
+      const generation = await generationOf();
       let path = cleanPath(target || name);
-      if (suffixOf(path) !== suffixOf(name)) path += suffixOf(name);
+      if (suffixOf(path) !== suffixOf(name)) path = cleanPath(path + suffixOf(name));
       const { text } = await libraryDoc("templates", name);
-      if (!await store.putFile(path, text, false)) throw new Error(`„${path}“ gibt es schon. Wähle einen anderen Namen; nichts wurde überschrieben.`);
+      try { await writeFile(path, text, false, undefined, generation); }
+      catch (e) {
+        if (e instanceof FileExistsError) throw new FileExistsError(`„${path}“ gibt es schon. Wähle einen anderen Namen; nichts wurde überschrieben.`);
+        throw e;
+      }
       return path;
     },
     runScript: async (action, params, onstatus) => {
+      const project = await generationOf(), generation = await historyVersion();
+      const ensureProject = async () => {
+        if (project !== await store.projectVersion()) throw new Error("Das Projekt wurde inzwischen gewechselt. Die alte Prüfung wird nicht übernommen.");
+      };
       const files = params.file ? { [params.file]: (await needFile(params.file)).text } : {};
+      await ensureProject();
       const entry = await python({ action, params, files }, onstatus);
-      // A full or blocked store must not take the result away from the user.
-      const stored = await store.addHistory(entry).catch(e => { console.error("history", e); return null; });
-      return { ...entry.result, history_id: stored?.id };
+      await ensureProject();
+      // A full or blocked store must not take the result away from the user. An old generation must not write there.
+      const stored = await store.addHistory(entry, generation).catch(e => { console.error("history", e); return null; });
+      await ensureProject();
+      return { ...entry.result, history_id: stored?.id, ...(entry.result.proof ? { checked_text: files[params.file] } : {}) };
     },
     // Live calculators: same script, no history entry per slider move. `csv` stands in for the NWA file.
     calculate: async (params, csv) => {
@@ -231,34 +350,40 @@ export function createBackend() {
       if (action === "check_antrag") Object.assign(params, { beruf: profile.beruf || "", kammer: profile.kammer || "" });
       return (await python({ action, params, files: { "entwurf.md": text } })).result;
     },
-    saveFile: async (path, text, replace = true) => {
+    saveFile: async (path, text, replace = true, version) => {
       const clean = cleanPath(path);
       if (!SUFFIXES.includes(suffixOf(clean))) throw new Error(`„${clean}“: dieses Format kann die Web-Version nicht speichern.`);
       if (new Blob([text]).size > FILE_MAX) throw new Error(`„${clean}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
-      if (!await store.putFile(clean, text, replace)) throw new FileExistsError(`„${clean}“ gibt es schon.`);
-      return clean;
+      return writeFile(clean, text, replace, version);
     },
     saveAkteAnswer: (id, answer, block) => store.saveAnswer(AKTE, id, runs.receipt(id, answer), current => {
       const text = appendBlock(current, block, new Date().toISOString().slice(0, 10));
       if (new Blob([text]).size > FILE_MAX) throw new Error(`„${AKTE}“ ist zu groß. Möglich sind höchstens ${FILE_MAX / 1e6} MB.`);
       return text;
-    }),
+    }, runs.answerVersion(answer)),
     history: store.historySummaries,
     historyEntry: async id => {
+      const generation = await historyVersion();
       const entry = await store.getHistory(id);
-      if (!entry) throw new Error("Eintrag nicht gefunden.");
+      if (!entry || generation !== await historyVersion()) throw new Error("Eintrag nicht gefunden oder der Verlauf wurde geändert.");
+      runs.bindHistory(entry, generation);
       return { ...entry, canResume: runs.canResume(entry) };
     },
-    clearHistory: async () => { await store.clearHistory(); runs.clearSessions(); },
+    clearHistory: async () => { await store.clearHistory(await shownProject()); runs.clearSessions(); },
     guide: async () => (await getStatic("guide.json")).json(),
     antragFields: async () => (await getStatic("antrag.json")).json(),
-    progress: async () => cleanProgress(await store.getProgress()),
-    saveProgress: store.putProgress,
+    progress,
+    saveProgress,
     exportProject: async () => {
       const all = await store.readAll();
-      return packProject({ ...all, progress: cleanProgress(all.progress) });
+      const backup = packProject({ ...all, progress: cleanProgress(all.progress) });
+      if (new Blob([backup]).size > PROJECT_MAX) {
+        throw new Error(`Die Sicherung überschreitet ${PROJECT_MAX / 1e6} MB und wäre nicht wiederherstellbar. Nichts wurde geändert. Sichere große Dateien einzeln, bevor Du sie aus dem Projekt entfernst.`);
+      }
+      return backup;
     },
     importProject: async (file, replace = false, acceptSkipped = false) => {
+      const generation = await generationOf();
       if (file.size > PROJECT_MAX) throw new Error("Die Projektdatei ist zu groß. Nichts wurde geändert.");
       const project = unpackProject(decode(await file.arrayBuffer()), raw => {
         const path = cleanPath(raw);
@@ -266,10 +391,7 @@ export function createBackend() {
         return path;
       });
       if (project.skipped && !acceptSkipped) throw new SkippedEntriesError(project.skipped);
-      const now = await store.readAll();
-      const used = now.files.length || now.history.length || cleanProgress(now.progress).gestartet;
-      if (used && !replace) throw new FileExistsError("Hier liegt schon ein Projekt. Der Import würde es ganz ersetzen.");
-      await store.replaceAll(project);
+      pageGeneration = await store.replaceAll(project, generation, replace);
       runs.clearSessions();
     },
   };

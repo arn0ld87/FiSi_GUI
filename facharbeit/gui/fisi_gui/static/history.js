@@ -1,5 +1,6 @@
 // Portable history records. Shared cases with history.py live in tests/history.json.
 const LIMIT = 400_000;
+export const HISTORY_LIMIT = 200;  // entries in a project and its restored backup
 const encoder = new TextEncoder();
 const size = value => encoder.encode(JSON.stringify(value)).length;
 const fields = ["id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz", "model", "host"];
@@ -82,8 +83,9 @@ const ENTRY_KINDS = {
   // Conversation with Claude: what was said (events) and what a follow-up needs (messages, session_id).
   claude: e => baseOk(e) && Array.isArray(e.events) && e.events.every(textEvent) && optional(e, "messages", m => Array.isArray(m) && m.every(message))
     && optional(e, "permission", isText)
+    && optional(e, "receiver", v => typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v))
     && optional(e, "session_id", v => v === null || isText(v))
-    && { ...copy(e, [...BASE, "permission", "session_id", "messages"]), events: e.events.map(ev => copy(ev, ["kind", "text", ...Object.keys(eventFields)])) },
+    && { ...copy(e, [...BASE, "permission", "session_id", "messages", "receiver"]), events: e.events.map(ev => copy(ev, ["kind", "text", ...Object.keys(eventFields)])) },
 };
 
 /** @returns {Object|null} the cleaned entry, or null if its kind is unknown or it is damaged */

@@ -1,6 +1,8 @@
 // The guided application form as plain data: fields <-> Markdown in the structure of the
 // skill's template, so check_antrag reads it like any other application. No DOM here.
 
+import { berufKey } from "../guide/profil.js";
+
 export const PATH = "projektantrag.md";
 export const EMPTY = "[[OFFEN]]";            // an empty field stays visible to the check
 
@@ -129,11 +131,9 @@ export function findingsByField(findings, lineOwner) {
   return by;
 }
 
-/** Hour limit for a profession taken from the project file; FISI when nothing fits. */
+/** Hour limit from the same resolver as the checks; the default only for an absent entry. */
 export function limitFor(profiles, beruf) {
-  const list = profiles?.berufe || [];
-  const b = String(beruf || "").toLowerCase();
-  const hit = list.find(p => b && (b.includes(p.kurz.toLowerCase()) || b.includes(p.name.toLowerCase())))
-    || list.find(p => p.key === "fisi");
+  const key = berufKey(profiles, beruf) || profiles?.standard?.beruf || "fisi";
+  const hit = (profiles?.berufe || []).find(p => p.key === key);
   return hit ? { stunden: hit.max_stunden, beruf: hit.kurz, fundstelle: hit.fundstelle } : null;
 }

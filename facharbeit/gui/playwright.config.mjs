@@ -14,7 +14,8 @@ export default defineConfig({
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   outputDir: "test-results",
   use: { baseURL: `http://127.0.0.1:${PORT}`, trace: "retain-on-failure", locale: "de-DE" },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  projects: [{ name: "chromium", use: { browserName: "chromium" } },
+    { name: "webkit", use: { browserName: "webkit" } }],
   webServer: {
     // Builds the static web version and serves it; same command a developer uses by hand.
     command: `python3 build_web.py --serve ${PORT}`,

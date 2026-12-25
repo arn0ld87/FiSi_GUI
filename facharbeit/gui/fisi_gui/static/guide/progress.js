@@ -1,4 +1,5 @@
-import { cleanEntry } from "../history.js";
+import { cleanProof } from "./check-proof.js";
+import { cleanEntry, HISTORY_LIMIT } from "../history.js";
 // Progress of the guide and the project as one file. Facts are not kept here, they belong to projektakte.md.
 
 import { restoreFindings } from "./ai-findings.js";
@@ -16,7 +17,8 @@ const str = (v, max = 2000) => (typeof v === "string" ? v.slice(0, max) : "");
 const flags = v => Object.fromEntries(Object.entries(isObject(v) ? v : {}).filter(([k, on]) => on === true && k !== "__proto__" && k.length < 4000).map(([k]) => [k, true]));
 const findings = v => normalize(v, 2000);
 const run = v => (isObject(v) ? { datei: str(v.datei), hash: str(v.hash), zeit: str(v.zeit), befunde: findings(v.befunde),
-  vorher: v.vorher === null || v.vorher === undefined ? null : findings(v.vorher) } : null);
+  vorher: v.vorher === null || v.vorher === undefined ? null : findings(v.vorher),
+  ...(cleanProof(v.proof) ? { proof: cleanProof(v.proof) } : {}) } : null);
 // Last check of a file that has no role in the plan: enough to answer the question before an export.
 const MAX_WEITERE = 50;
 const count = v => (Number.isInteger(v) && v >= 0 ? v : 0);
@@ -26,6 +28,7 @@ const other = o => {
   const hinweise = (Array.isArray(o.hinweise) ? o.hinweise : []).filter(k => typeof k === "string" && k && k.length < 4000).slice(0, MAX_HINWEISE);
   if (hinweise.length) run.hinweise = hinweise;
   if (["check_antrag", "check_doc"].includes(o.pruefung)) run.pruefung = o.pruefung;
+  if (cleanProof(o.proof)) run.proof = cleanProof(o.proof);
   return run;
 };
 const others = v => Object.fromEntries(Object.entries(isObject(v) ? v : {})
@@ -61,6 +64,18 @@ export function unpackProject(text, checkPath) {
   });
   if (new Set(files.map(f => f.path)).size !== files.length) throw new Error("Die Projektdatei enthält einen Dateinamen doppelt. Nichts wurde geändert.");
   const list = Array.isArray(raw.verlauf) ? raw.verlauf : [];
-  const history = list.map(cleanEntry).filter(Boolean);
-  return { files, progress: cleanProgress({ ...raw.fortschritt, ki: raw["befunde.json"] }), history: [...new Map(history.map(e => [e.id, e])).values()], skipped: list.length - history.length };
+  const unique = new Map();
+  let skipped = 0;
+  for (const rawEntry of list) {
+    const entry = cleanEntry(rawEntry);
+    if (!entry) { skipped++; continue; }
+    const previous = unique.get(entry.id);
+    // Exact duplicates carry no new information; conflicts lose one entry and need consent.
+    if (previous && JSON.stringify(previous) !== JSON.stringify(entry)) skipped++;
+    unique.delete(entry.id);
+    unique.set(entry.id, entry);
+  }
+  const history = [...unique.values()].slice(-HISTORY_LIMIT);
+  skipped += unique.size - history.length;
+  return { files, progress: cleanProgress({ ...raw.fortschritt, ki: raw["befunde.json"] }), history, skipped };
 }

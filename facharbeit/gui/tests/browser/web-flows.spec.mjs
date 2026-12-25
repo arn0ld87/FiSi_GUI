@@ -163,7 +163,7 @@ test("project backup: history with runs and conversations survives download and 
     const unknown = { format: "fisi-projekt", version: 1, dateien: [{ path: "neu.md", text: "NEU" }], fortschritt: {},
       verlauf: [{ id: "x-1", art: "zukunft", zeit: "2026-12-19T12:00:00" }, SCRIPT_RUN] };
     await page2.locator("input#project-input").setInputFiles({ name: "neu.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(unknown)) });
-    await expect(page2.getByText("Die Projektdatei enthält 1 Verlaufseintrag, den diese Oberfläche nicht lesen kann.")).toBeVisible();
+    await expect(page2.getByText("Die Projektdatei enthält 1 Verlaufseintrag, den diese Oberfläche nicht übernehmen kann")).toBeVisible();
     await page2.getByRole("button", { name: "Abbrechen", exact: true }).click();
     await expect(page2.getByText("Nichts geändert")).toBeVisible();
     expect(await stored(page2)).toEqual(before);

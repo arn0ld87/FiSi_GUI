@@ -439,10 +439,14 @@ TAB_VERWEIS_RE = re.compile(r"(?:Tab\.|Tabelle)\s*(\d+)(?!\d|\s*:)")
 ABB_LISTE_RE = re.compile(r"(?:Abb\.|Abbildung(?:en)?)\s*(\d+(?:\s*(?:,|und|bis|[-–])\s*\d+\b(?!\.\d))*)(?!\d|\s*:)")
 
 
-def aufgezaehlte_abbildungen(zeile: str) -> set[int]:
-    """All figure numbers of a list or range. Only used to clear figures: "Abbildung 1 und 3 Server" names no figure 3."""
+def aufgezaehlte_abbildungen(zeile: str, explizit: bool = False) -> set[int]:
+    """All figure numbers of a list or range. Only explicit plural lists can report missing targets:
+    "Abbildung 1 und 3 Server" names no figure 3.
+    """
     nummern: set[int] = set()
     for m in ABB_LISTE_RE.finditer(zeile):
+        if explizit and not m.group().startswith("Abbildungen"):
+            continue
         nummern.update(int(x) for x in re.findall(r"\d+", m.group(1)))
         for a, b in re.findall(r"(\d+)\s*(?:bis|[-–])\s*(\d+)", m.group(1)):
             if 0 < int(b) - int(a) <= 50:
@@ -472,6 +476,7 @@ def regel_abbildungen_tabellen(dok: Dokument, prose: list[tuple[int, str]]):
     ohne_titel = [ABB_TITEL_RE.sub("", l) for _, l in prose]
     refs_fig = {int(x) for l in ohne_titel for x in ABB_VERWEIS_RE.findall(l)}
     genannt = refs_fig.union(*map(aufgezaehlte_abbildungen, ohne_titel))
+    refs_fig.update(*(aufgezaehlte_abbildungen(l, explizit=True) for l in ohne_titel))
     refs_tab = {int(x) for _, l in prose for x in TAB_VERWEIS_RE.findall(TAB_TITEL_RE.sub("", l))}
     for f in sorted(refs_fig - figures):
         yield _befund("abbildung.verweis_ohne_ziel", None, f"Verweis auf Abb. {f}, aber keine Abbildung mit dieser Nummer")

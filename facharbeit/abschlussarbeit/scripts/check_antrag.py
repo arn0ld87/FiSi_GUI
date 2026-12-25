@@ -367,6 +367,23 @@ def gesamt_im_text(lines: list[str]) -> list[dict]:
     return out
 
 
+def stunden_in_zeile(line: str, m: re.Match) -> float | None:
+    """An hour value from a phase/total line, without silently taking the end of a range.
+    A spaced dash separating the title from the hours is not a minus sign.
+    """
+    before = line[max(0, m.start(1) - 120):m.start(1)]
+    after = line[m.end():]
+    if (re.search(r"[-−–]$|−\s*$|[:(\[]\s*[-−–]\s*$", before)
+            or re.search(r"\d\s*(?:[-−–—:/.,]|bis)\s*$", before, re.I)
+            or re.match(r"\s*(?:[-−–—]|bis)\s*\d", after, re.I)):
+        return None
+    h = zahl(m.group(1))
+    if h is None:
+        return None
+    minuten = UND_MINUTEN_RE.match(after)
+    return h + (int(minuten.group(1)) / 60 if minuten else 0)
+
+
 def parse_hours(lines: list[str]) -> dict:
     """Sammelt Phasen, Teilaufgaben und Gesamtzeilen aus Listen-/Fließtextformat.
 
@@ -377,6 +394,7 @@ def parse_hours(lines: list[str]) -> dict:
     """
     phases: list[dict] = []
     totals: list[dict] = []
+    unlesbar: list[dict] = []
     im_text = gesamt_im_text(lines)
     satzzeilen = {t["line"] for t in im_text}
     neu_beginnen = True  # nach einer Überschrift ohne Stunden gehört ein Punkt nicht zur vorigen Phase
@@ -397,16 +415,23 @@ def parse_hours(lines: list[str]) -> dict:
             continue  # Zwischensumme: weder Phase noch Gesamtzeile
         m = HOURS_RE.search(line)
         if TOTAL_RE.match(text):
-            if m:
-                totals.append({"line": no, "hours": zahl(m.group(1)), "text": text})
-            elif (ohne := TOTAL_OHNE_EINHEIT_RE.match(text)):
-                totals.append({"line": no, "hours": zahl(ohne.group(1)), "text": text})
+            if m or (m := TOTAL_OHNE_EINHEIT_RE.match(text)):
+                hours = stunden_in_zeile(text if m.re is TOTAL_OHNE_EINHEIT_RE else line, m)
+                if hours is None:
+                    unlesbar.append({"line": no, "text": text})
+                else:
+                    totals.append({"line": no, "hours": hours, "text": text})
             continue
         if not m:
             if re.match(r"^#{2,6}\s", line):
                 neu_beginnen = True
             continue
-        hours = zahl(m.group(1))
+        hours = stunden_in_zeile(line, m)
+        if hours is None:
+            # Never guess an ambiguous value in a line that looks like a phase.
+            if BULLET_RE.match(line) or not is_prose(text, m):
+                unlesbar.append({"line": no, "text": text})
+            continue
         if BULLET_RE.match(line):
             indent = len(line.expandtabs(4)) - len(line.expandtabs(4).lstrip())
             ph = phases[-1] if phases and not neu_beginnen else None
@@ -426,7 +451,7 @@ def parse_hours(lines: list[str]) -> dict:
         else:
             phase(no, hours, text, False, -1)
             neu_beginnen = False
-    return {"phases": phases, "totals": totals, "im_text": im_text}
+    return {"phases": phases, "totals": totals, "im_text": im_text, "unlesbar": unlesbar}
 
 
 def empty_sections(lines: list[str]) -> list[tuple[int, str]]:
@@ -644,6 +669,7 @@ class Antrag:
     gesamtzeilen: list[dict]
     tabellen: list[dict]
     im_text: list[dict]  # Gesamtstunden, die ein Satz im Fließtext nennt
+    unlesbar: list[dict]  # uneindeutige Stunden in Listen und Gesamtzeilen
 
     @property
     def tabellensummen(self) -> list[float]:
@@ -706,7 +732,7 @@ def lies_antrag(dok: Dokument) -> Antrag:
     offen = [Platzhalter(no, "OFFEN", c.strip(" *_`")) for t in text.tabellen for no, cells in t.zeilen for c in cells
              if AUSLASSUNG_RE.fullmatch(c)]
     return Antrag(text, sorted([*sichtbar.platzhalter, *offen], key=lambda x: x.zeile), stunden["phases"],
-                  stunden["totals"], parse_tables(text), stunden["im_text"])
+                  stunden["totals"], parse_tables(text), stunden["im_text"], stunden["unlesbar"])
 
 
 # --- Regeln: jede liefert Befunde aus Antrag und Profil. Die Herkunft entscheidet, ob ein Befund
@@ -716,8 +742,12 @@ def regel_summen(a: Antrag, p: Profil):
     def b(regel, stufe, zeile, text):
         return Befund(f"rechnen.{regel}", text, zeile=zeile, stelle="Zeitplanung", stufe=stufe, herkunft="arithmetik")
 
+    for u in a.unlesbar:
+        yield b("stunden_unlesbar", "P-H", u["line"],
+                f"Stundenangabe „{u['text']}“ ist nicht eindeutig und zählt nicht mit. "
+                "Eine nichtnegative Zahl in Stunden eintragen (z. B. 1,5).")
     for ph in a.phasen:
-        if ph["children"]:
+        if ph["children"] and not a.unlesbar:
             s = sum(c["hours"] for c in ph["children"])
             if abs(s - ph["hours"]) > 1e-9:
                 yield b("phase_teilaufgaben", "P-H", ph["line"],
@@ -726,6 +756,8 @@ def regel_summen(a: Antrag, p: Profil):
         return any(abs(hours - x) <= 1e-9 for x in summen)
 
     for t in a.gesamtzeilen:
+        if a.unlesbar:
+            continue  # the missing values prevent a reliable sum of these phases
         if not a.phasen and a.tabellensummen:
             if not passt(t["hours"], a.tabellensummen):
                 yield b("gesamtsumme", "P-H", t["line"],
@@ -791,9 +823,15 @@ def regel_rahmen(a: Antrag, p: Profil):
 
 
 def regel_leere_felder(a: Antrag, p: Profil):
-    for no, title in empty_sections(a.dok.text.splitlines()):
+    empty = empty_sections(a.dok.text.splitlines())
+    limit = 1000
+    for no, title in empty[:limit]:
         yield Befund("leeres_feld.abschnitt", f"Feld „{title}“ ist leer.", zeile=no, stelle=title, stufe="E",
                      herkunft="heuristik")
+    if len(empty) > limit:
+        yield Befund("leeres_feld.weitere", f"{len(empty) - limit} weitere leere Abschnitte. "
+                     "Die Liste ist begrenzt; Datei aufteilen und erneut prüfen.",
+                     stelle="Inhalt", stufe="E", herkunft="heuristik")
 
 
 def regel_themen(a: Antrag, p: Profil):

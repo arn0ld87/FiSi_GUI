@@ -21,7 +21,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import LoadError, ersetze_kommentare, lauf_extern, pruefe_groesse, zahl_option  # noqa: E402
+from _markdown import (LoadError, PDF_TEXT_SCOPE, ersetze_kommentare, lauf_extern, pdf_seiten,
+                       pdf_textwarnungen, pruefe_groesse, zahl_option)  # noqa: E402
 
 # Leave TODO: visible as a standalone marker if the opening bracket never closes.
 # Same markers as _markdown.PLACEHOLDER_RE and EINFACH_RE; runs of X are redactions, not open questions.
@@ -406,14 +407,17 @@ def messe(pdf, quelle):
     if gelesen.returncode != 0:
         nichts(f"pdftotext konnte {pdf.name} nicht lesen: {gelesen.stderr.strip()[:300] or 'unbekannter Fehler'}")
     text = gelesen.stdout
-    seiten = text.split("\f")[:seitenzahl]
+    seiten = pdf_seiten(text)[:seitenzahl]
     platzhalter = page_placeholders(seiten)
     teile = teile_aus_fusszeilen(seiten)
 
     messung = {"pdf": pdf, "seitenzahl": seitenzahl, "mb": pdf.stat().st_size / 1_000_000, "fmt": fmt, "ist_a4": ist_a4,
                "seiteninfo_ok": seiteninfo.returncode == 0, "abweichend": abweichend,
                "schriften": schriften, "fonts_ok": fonts.returncode == 0,
-               "platzhalter": platzhalter, "teile": teile, "quelle": bool(quelle)}
+               "platzhalter": platzhalter, "teile": teile, "quelle": bool(quelle),
+               "warnungen": [PDF_TEXT_SCOPE, *pdf_textwarnungen(seiten)]}
+    if len(seiten) != seitenzahl:
+        messung["warnungen"].append(f"Nur {len(seiten)} von {seitenzahl} Seiten des PDFs konnten als Text abgegrenzt werden.")
 
     if quelle:
         md = Path(quelle).read_text(encoding="utf-8", errors="replace")
@@ -429,9 +433,13 @@ def messe(pdf, quelle):
         danach = [k for k in kapitel if nummeriert and k["seite"] and not re.match(r"\d", k["titel"])
                   and kapitel.index(k) > kapitel.index(nummeriert[-1])]
         if nummeriert:
-            # Der Textteil endet auf der Seite, auf der der erste unnummerierte Teil danach beginnt;
-            # beginnt dieser auf einer neuen Seite, wird dennoch die Übergangsseite mitgezählt (vorsichtige Zählung).
+            # Include a shared transition page; omit a clearly separate page when its first
+            # text line is the next section's heading and it is not also a main-text page.
             ende = danach[0]["seite"] if danach else (teile[0]["bis"] if teile else seitenzahl)
+            if danach and ende > nummeriert[-1]["seite"]:
+                first = next((z.strip() for z in seiten[ende - 1].splitlines() if z.strip()), "")
+                if " ".join(first.split()) == " ".join(danach[0]["titel"].split()):
+                    ende -= 1
             messung["textteil"] = {"ab": nummeriert[0]["seite"], "bis": ende, "seiten": ende - nummeriert[0]["seite"] + 1}
     return messung
 
@@ -533,6 +541,7 @@ def gib_aus(befunde, m, ergebnis, a):
             f"- Seiten gesamt: {m['seitenzahl']} · Dateigröße: {m['mb']:.2f} MB · Format: {'A4 hoch' if m['ist_a4'] else m['fmt']}",
             f"- Schriften: {', '.join(ergebnis['schriften']) or 'keine'}"
             + ("" if nicht_eingebettet else " (alle eingebettet)" if m["schriften"] else "")]
+    kopf += [f"WARNUNG: {w}" for w in m["warnungen"]]
     kopf += [f"- Teil {i} mit eigener Zählung: PDF-Seiten {t['ab']}–{t['bis']} = {t['seiten']} Seiten"
              for i, t in enumerate(m["teile"], 1)]
     if "textteil" in ergebnis:
@@ -542,7 +551,7 @@ def gib_aus(befunde, m, ergebnis, a):
         kopf.append(f"- Wortbestand: {ergebnis['woerter_quelle']} Wörter in der Quelle, "
                     f"{sum(ergebnis['woerter_fehlen'].values())} fehlen im PDF")
     return melde(befunde, datei=str(m["pdf"]), als_json=a.json, strict=a.strict, gruende=GRUENDE, schluss=SCHLUSS,
-                 quelle={"format": "PDF", "konvertiert": False, "warnungen": []}, kennzahlen=ergebnis, kopf=kopf)
+                 quelle={"format": "PDF", "konvertiert": False, "warnungen": m["warnungen"]}, kennzahlen=ergebnis, kopf=kopf)
 
 
 def main():

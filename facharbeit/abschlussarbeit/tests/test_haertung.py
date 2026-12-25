@@ -125,6 +125,9 @@ class Hang(unittest.TestCase):
     def test_viele_ueberschriften(self):
         p = mit_text("check_antrag.py", "# a\n" + "## b\n" * 100000 + G, "--json")
         self.assertIn(p.returncode, (0, 1))
+        report = json.loads(p.stdout)
+        self.assertTrue(any(b["regel"] == "leeres_feld.weitere" for b in report["befunde"]))
+        self.assertEqual(sum(b["regel"] == "leeres_feld.abschnitt" for b in report["befunde"]), 1000)
 
     def test_leere_abschnitte_unveraendert(self):
         p = py("from check_antrag import empty_sections as e\n"
@@ -291,6 +294,29 @@ esac''')
         p = self.check_pdf(self.pdf)
         self.assertEqual(p.returncode, 0)
         self.assertNotIn("format.seiten_gekuerzt", regeln(p))
+
+    def test_pdf_textabdeckung_wird_ausgewiesen(self):
+        self.tool("pdftotext", 'printf "Das ist der lesbare Projekttext.\\nSeite 1 von 2\\fSeite 2 von 2\\f"')
+        env = {"FAKE_PAGES": "2"}
+        p = self.check_pdf(self.pdf, env=env)
+        r = json.loads(p.stdout)
+        self.assertIn("OCR", " ".join(r["quelle"]["warnungen"]))
+        self.assertTrue(any("Seite 2" in w for w in r["quelle"]["warnungen"]))
+        p = skript("check_doc.py", self.pdf, "--json", env={**self.env, **env})
+        self.assertTrue(any("Seite 2" in w for w in json.loads(p.stdout)["quelle"]["warnungen"]))
+
+    def test_pdf_umfang_zaehlt_neue_anlagenseite_nicht_mit(self):
+        quelle = self.d / "doku.md"
+        quelle.write_text("# 1 Einleitung\nProjekttext.\n\n# Anlagen\nAnlageninhalt.\n")
+        self.tool("pdftotext", 'printf "1 Einleitung\\nProjekttext.\\fAnlagen\\nAnlageninhalt.\\f"')
+        p = self.check_pdf(self.pdf, "--quelle", quelle, "--max-pages", "1", env={"FAKE_PAGES": "2"})
+        r = json.loads(p.stdout)
+        self.assertEqual(r["textteil"]["seiten"], 1)
+        self.assertNotIn("umfang.ueber", regeln(p))
+        # If project content precedes the following heading on the same page, count that page.
+        self.tool("pdftotext", 'printf "1 Einleitung\\nProjekttext.\\fMehr Projekttext.\\nAnlagen\\nAnlageninhalt.\\f"')
+        p = self.check_pdf(self.pdf, "--quelle", quelle, "--max-pages", "1", env={"FAKE_PAGES": "2"})
+        self.assertEqual(json.loads(p.stdout)["textteil"]["seiten"], 2)
 
     def test_pfad_mit_fuehrendem_strich_wird_nie_zur_option(self):
         (self.d / "-x.pdf").write_bytes(b"%PDF-1.4 attrappe")

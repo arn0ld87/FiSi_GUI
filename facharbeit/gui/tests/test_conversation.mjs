@@ -142,3 +142,24 @@ test("no findings from follow-ups, failed runs and runs that may change files", 
   assert.equal("system" in t.calls[1], false);
   assert.deepEqual(t.reviews, []);
 });
+
+test("follow-up to a changed KI access is not retried until the learner confirms the recipient", async () => {
+  for (const approved of [false, true]) {
+    const confirmations = [];
+    const t = setup({
+      startRun: async req => {
+        t.calls.push(req);
+        if (!req.confirmReceiver) throw Object.assign(new Error("Send previous project text?"), { code: "provider-switch", receiver: "opaque" });
+        return "job";
+      },
+    }, undefined, { confirmProviderSwitch: message => { confirmations.push(message); return approved; } });
+    const chat = t.pane();
+    chat.load({ session_id: "s", id: "h", events: [] });
+    assert.equal(await chat.followup({ request: "Weiter" }), approved);
+    await tick();
+    assert.deepEqual(confirmations, ["Send previous project text?"]);
+    assert.equal(t.calls.length, approved ? 2 : 1);
+    if (approved) assert.equal(t.calls[1].confirmReceiver, "opaque");
+    assert.equal(t.balance(), 0);
+  }
+});

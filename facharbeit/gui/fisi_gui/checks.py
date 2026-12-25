@@ -6,6 +6,7 @@ Standard library only, and nothing here may start a process.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import sys
@@ -43,6 +44,54 @@ def skill_version(skill_dir: Path) -> str:
         return ""
     m = re.search(r"^##\s+(\d+\.\d+\.\d+)", text, re.M)
     return m.group(1) if m else ""
+
+
+# The digest refers to the actual rules, not a release label that may still be unchanged.
+PROOF_ACTIONS = {"check_antrag", "check_doc"}
+SOURCE_MAX = 20 * 1024 * 1024  # same bound as the skill's loader
+
+
+def rule_version(skill_dir: Path) -> str | None:
+    digest = hashlib.sha256()
+    for path in [*(skill_dir / "scripts" / f"{n}.py" for n in ("_bericht", "_markdown", "check_antrag", "check_doc")),
+                 skill_dir / "profiles" / "profile.json", Path(__file__)]:
+        try:
+            raw = path.read_bytes()
+        except OSError:
+            return None  # incomplete/missing rules cannot provide evidence
+        digest.update(path.name.encode() + b"\0" + raw + b"\0")
+    return digest.hexdigest()
+
+
+def source_bytes(path: Path) -> bytes:
+    if not path.is_file():
+        raise UserError(f"Datei nicht gefunden: {path.name}")
+    with path.open("rb") as f:
+        raw = f.read(SOURCE_MAX + 1)
+    if len(raw) > SOURCE_MAX:
+        raise UserError(f"Datei ist zu groß: {path.name}")
+    return raw
+
+
+def source_text(path: Path, raw: bytes) -> str | None:
+    if path.suffix.lower() not in {".md", ".txt", ".csv", ".html"}:
+        return None
+    return raw.decode("utf-8", errors="replace")
+
+
+def source_state(skill_dir: Path, project_dir: Path, rel: str, include_text: bool = False) -> dict:
+    path = resolve_in(project_dir, rel)
+    raw = source_bytes(path)
+    out = {"hash": hashlib.sha256(raw).hexdigest(), "rules": rule_version(skill_dir)}
+    if include_text:
+        out["text"] = source_text(path, raw)
+    return out
+
+
+def check_proof(action: str, cmd: list[str], raw: bytes, report: dict, rules: str) -> dict:
+    return {"hash": hashlib.sha256(raw).hexdigest(), "rules": rules, "action": action,
+            "flags": cmd[3:-1],  # actual validated command options, before --json
+            "profile": {k: report[k] for k in ("beruf", "kammer", "rahmen_stunden") if k in report}}
 
 
 # --------------------------------------------------------------------------- local scripts
@@ -96,6 +145,8 @@ class ScriptResult:
     stdout: str
     stderr: str
     env: dict[str, str] = field(default_factory=dict)
+    proof: dict | None = None
+    checked_text: str | None = None  # transient; never copied to history
 
     def report(self) -> dict | None:
         """The script's JSON report, if it wrote one."""
@@ -123,7 +174,8 @@ class ScriptResult:
         meaning = EXIT_MEANING.get(self.action, {}).get(self.exit_code, "Unerwarteter Exit-Code.")
         return {"action": self.action, "cmd": self.cmd, "env": self.env, "exit_code": self.exit_code,
                 "meaning": meaning, "warning": self.warning(), "not_checked": NOT_CHECKED.get(self.action, ""),
-                "stdout": self.stdout, "stderr": self.stderr, "report": self.report()}
+                "stdout": self.stdout, "stderr": self.stderr, "report": self.report(),
+                **({"proof": self.proof} if self.proof else {})}
 
 
 def _filled(params: dict, key: str) -> bool:
@@ -182,6 +234,8 @@ def _text_arg(value, name: str) -> str:
 def _profile_key(skill_dir: Path, group: str, value) -> str:
     key = str(value).strip()
     known = {p["key"] for p in profiles(skill_dir)[group]}
+    if group == "berufe" and key == "unbekannt":
+        raise UserError("Beruf unbekannt oder mehrdeutig. Bitte einen unterstützten Ausbildungsberuf in der Projektakte oder im Prüfformular eindeutig auswählen.")
     if key not in known:
         raise UserError(f"Unbekanntes Profil: {key}")
     return key

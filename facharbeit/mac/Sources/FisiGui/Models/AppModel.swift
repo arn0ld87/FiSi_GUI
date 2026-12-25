@@ -193,7 +193,32 @@ enum Launch {
     /// Text for the plan; a file without readable text counts as empty.
     func text(_ path: String) async -> String {
         guard files.contains(path) else { return "" }
-        return (try? await api.get("/api/file", ["path": path]) as FilePreview)?.text ?? ""
+        return (try? await api.get("/api/source", ["path": path, "text": "1"]) as JSON)?["text"].string ?? ""
+    }
+
+    func checkState(_ path: String) async -> JSON {
+        guard let state: JSON = try? await api.get("/api/source", ["path": path]),
+              case .object(var fields) = state else { return .null }
+        var stamps: [String: JSON] = [:]
+        for action in ["check_antrag", "check_doc"] {
+            if let form = forms[action], form.resultFile == path {
+                let stamp = form.optionStamp()
+                stamps[action] = .string(stamp)
+            }
+        }
+        fields["optionStamps"] = .object(stamps)
+        return .object(fields)
+    }
+
+    func checkContext() async -> JSON {
+        do {
+            let currentFiles = try await api.files()
+            var akte: JSON = .object(["text": .string("")])
+            if currentFiles.contains("projektakte.md") {
+                akte = try await api.get("/api/source", ["path": "projektakte.md", "text": "1"])
+            }
+            return try core.run("checkContext", ["profiles": try JSON(info.profiles), "akte": akte["text"]] as JSON)
+        } catch { return .null }
     }
 
     func show(_ file: String, line: Int) {
@@ -209,11 +234,16 @@ enum Launch {
         for role in ["antrag", "doku"] { if let f = progress["laeufe"][role]["datei"].string { paths.insert(f) } }
         if case .array(let list) = progress["ki"] { for b in list { if let f = b["datei"].string { paths.insert(f) } } }
         let started = epoch
-        var texts: [String: JSON] = [:]
+        var texts: [String: JSON] = [:], states: [String: JSON] = [:]
         for path in paths { texts[path] = .string(await text(path)) }
+        for role in ["antrag", "doku"] {
+            if let path = progress["laeufe"][role]["datei"].string { states[path] = await checkState(path) }
+        }
+        let context = await checkContext()
         guard started == epoch else { return }
         overview = try core.run("overview", ["progress": progress, "guide": guide, "files": try JSON(files),
-                                             "phases": try JSON(info.phases), "texts": .object(texts)] as JSON)
+                                             "phases": try JSON(info.phases), "texts": .object(texts), "profiles": try JSON(info.profiles),
+                                             "states": .object(states), "context": context] as JSON)
     }
 
     /// Keeps the progress and writes it; saves run one after another.
@@ -331,13 +361,17 @@ enum Launch {
 
     /// Profession and chamber of the project file for the checks; "" where it says nothing.
     func profile() async -> Info.Profil {
-        let akte = await text("projektakte.md")
-        return (try? core.run("profile", ["profiles": try JSON(info.profiles), "akte": .string(akte)] as JSON)) ?? Info.Profil(beruf: "", kammer: "")
+        do {
+            let akte: String
+            if try await api.files().contains("projektakte.md") {
+                akte = try await api.open("projektakte.md").text
+            } else { akte = "" }
+            return try core.run("profile", ["profiles": try JSON(info.profiles), "akte": .string(akte)] as JSON)
+        } catch { return Info.Profil(beruf: "unbekannt", kammer: "allgemein") }
     }
 
     /// Length of the documentation as the project's chamber asks for it, with the chamber's name; "" when unknown.
-    func pageRule() async -> String {
-        let own = await profile()
+    func pageRule(_ own: Info.Profil) async -> String {
         return (try? core.run("pageRule", ["profiles": try JSON(info.profiles), "profile": try JSON(own)] as JSON)) ?? ""
     }
 }

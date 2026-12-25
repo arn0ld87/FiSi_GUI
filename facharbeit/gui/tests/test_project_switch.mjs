@@ -68,7 +68,7 @@ test("a read that was started for A and answers after the switch is not kept by 
   srv.holdReads = null;
   g.open();
   await loading;
-  await guide.afterRun("check_doc", "x.md", { report: { befunde: [] } });   // changes what the guide holds and saves it
+  await guide.afterRun("check_doc", "x.md", { report: { befunde: [] }, proof: { hash: "a".repeat(64), rules: "b".repeat(64), action: "check_doc", flags: [], profile: {} }, checked_text: "" }, { stamp: "[]" });   // changes what the guide holds and saves it
   assert.deepEqual(srv.store.B.erledigt, { b1: true });
   assert.equal(srv.store.B.rollen.doku, "x.md");          // the guide worked on B's progress and saved it for B
   assert.deepEqual(srv.store.A.erledigt, { a1: true });
