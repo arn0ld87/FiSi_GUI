@@ -15,7 +15,11 @@ enum AgentRun {
         setvbuf(stdout, nil, _IOLBF, 0)
         Task {
             if !Launch.isTest { print("REFUSED: set FISI_PROJECT to a copy of a project"); exitCode = 1 }
-            else if app.boot != .ready { print("FAIL start: \(app.boot)"); exitCode = 1 }
+            else if app.boot != .ready {
+                print("FAIL start: \(app.boot)")
+                exitCode = 1
+                if let shots { try? await Task.sleep(for: .seconds(0.7)); capture("\(shots)/no-start.png") }
+            }
             else if let shots { await snapshots(app, to: shots) }
             else { await selfTest(app); exitCode = failures == 0 ? 0 : 1; print(failures == 0 ? "SELFTEST PASS" : "SELFTEST FAIL \(failures)") }
             // Not from this task: terminate waits for applicationShouldTerminate, which needs the main actor.
@@ -66,6 +70,19 @@ enum AgentRun {
         check("a check gives a result", form.result != nil, form.error ?? "")
         check("its findings become tasks", app.overview?.lauf("doku")?.aufgaben.isEmpty == false)
         check("the preview gets marks or none, without a crash", app.markers[file] != nil)
+
+        // The PDF comes from tools/selftest.sh. Without Poppler the learner must read what is missing.
+        let pdf = "selbsttest.pdf"
+        if app.files.contains(pdf) {
+            app.pick(pdf)
+            let measure = CheckForm("check_pdf", app: app)
+            await measure.run()
+            let said = measure.result.map { "\($0.titel) \($0.sub) \($0.text)" } ?? measure.error ?? ""
+            let poppler = app.info.tools["pdfinfo"] == true && app.info.tools["pdftotext"] == true
+            check("the PDF check \(poppler ? "measures the pages" : "names the missing program")",
+                  poppler ? measure.result?.kennzahlen.isEmpty == false : said.contains("poppler"), said)
+            app.pick(file)
+        } else { check("the PDF of the self-test is there", false) }
 
         // Editor: saved after a pause, conflict is noticed, nothing overwritten
         await app.go(.write)

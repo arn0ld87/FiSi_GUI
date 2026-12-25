@@ -8,7 +8,7 @@ swift build --build-tests --package-path "$here" --scratch-path "$scratch" 2>&1 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pids=()
-for suite in CoreTests AddressTests CommandTests ServerTests; do
+for suite in CoreTests AddressTests CommandTests PythonTests ServerTests; do
   swift test --skip-build --package-path "$here" --scratch-path "$scratch" --filter "$suite" >"$work/$suite" 2>&1 &
   pids+=($!)
 done

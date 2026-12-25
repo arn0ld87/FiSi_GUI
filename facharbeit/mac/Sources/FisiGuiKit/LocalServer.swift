@@ -89,7 +89,9 @@ public final class LocalServer {
     // MARK: Programs
 
     /// Apps started from the Finder get a bare PATH; the login shell knows where claude, pandoc and python are.
+    /// FISI_PATH replaces the search, so that a test can start the app on a Mac without Python.
     static func searchPath() async -> String {
+        if let only = ProcessInfo.processInfo.environment["FISI_PATH"] { return only }
         let home = NSHomeDirectory()
         let shell = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
         let own = await output(of: URL(fileURLWithPath: shell), ["-lc", "printf %s \"$PATH\""], seconds: 5) ?? ""
@@ -110,7 +112,8 @@ public final class LocalServer {
             old = true
         }
         throw CoreError((old ? "Python 3 ist zu alt. " : "Python 3 fehlt. ")
-            + "Die Prüfungen brauchen Python ab Version 3.10. Du bekommst es kostenlos auf python.org.")
+            + "Die Prüfungen brauchen Python ab Version 3.10. Du bekommst es kostenlos auf python.org. "
+            + "Ohne Installation geht es in der Web-Version im Browser, dort aber ohne Export und ohne Claude Code.")
     }
 
     /// Standard output of a short command; nil if it failed or took too long.

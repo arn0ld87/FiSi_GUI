@@ -3,7 +3,7 @@
 `[x]` = umgesetzt und geprüft. Nummern in Klammern verweisen auf `screens/INDEX.md`.
 
 ## Start
-- [ ] S1 Ich öffne die App und der lokale Server startet ohne Terminal. Fehlt Python, lese ich, was zu tun ist. Offen: Start ohne Python ist nicht ausprobiert.
+- [x] S1 Ich öffne die App und der lokale Server startet ohne Terminal. Fehlt Python, lese ich, was zu tun ist.
 - [x] S2 Ich wähle meinen Projektordner im Dateidialog; die App merkt ihn sich. (12)
 - [x] S3 Beim Beenden wird Ungespeichertes geschrieben und der Server beendet.
 
@@ -15,7 +15,7 @@
 - [x] F5 KI-Befunde stehen im Fahrplan; ich erledige oder verwerfe sie. (2)
 
 ## Prüfen und Export
-- [ ] P1 Ich prüfe Antrag, Doku und PDF und sehe Befunde mit Zeile. (4) Offen: die PDF-Prüfung ist nicht ausprobiert.
+- [x] P1 Ich prüfe Antrag, Doku und PDF und sehe Befunde mit Zeile. (4)
 - [x] P2 Ein Klick auf den Befund zeigt die Zeile in der Vorschau. (13)
 - [x] P3 Vor dem Export sagt mir die App, was die letzte Prüfung ergab. (4)
 

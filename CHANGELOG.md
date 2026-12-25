@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Mac-App: Fehlt Python, verweist die Startmeldung auch auf die Web-Version. Der Selbsttest prüft jetzt den Start ohne Python und die PDF-Prüfung.
 - Entfernt: die iPhone-App samt Build-Skripten und Offline-Modus. Auf dem iPhone läuft die Web-Version im Browser ([ADR 0010](docs/adr/0010-three-products.md)).
 - Doku: README, Hilfe und Architektur beschreiben drei Produkte (Web-Version, App für Windows und Linux, App für den Mac). Der Start aus dem Quelltext steht unter „Für Entwickler“. Neu in der Hilfe: Mac ohne Python, ältere Macs, Umstieg von der alten Mac-App. Mindestversion ist überall Python 3.10.
 - KI-Prüfberichte zur Projektdokumentation gewichten Befunde nach dem Bewertungsraster der eigenen Kammer (Dortmund, Frankfurt am Main, Hannover, Koblenz, Nord Westfalen) statt immer nach dem Leipziger und nennen das benutzte Raster. Für Dortmund zeigt die App jetzt auch die Seitenvorgabe.
