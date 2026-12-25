@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Breite Tabellen und der Textbereich neben einer Liste lassen sich jetzt auch per Tastatur erreichen und scrollen.
 - Prüfungen und Fahrplan speichern den geprüften Dateistand mit Prüfart, Profil, Optionen und Regelstand. Ändert sich einer dieser Punkte, ist eine neue Prüfung nötig. Ältere Prüfberichte ohne Nachweis bleiben im Verlauf, gelten aber nicht als aktueller Prüfnachweis.
 - Web-Version: Änderungen aus zwei Fenstern werden auf Konflikte geprüft. Unabhängige Fortschrittsänderungen bleiben erhalten. Projektwechsel und Verlaufslöschung sind gegen verspätete Ergebnisse abgesichert.
 - Web-Version: Projekt-Sicherungen bis 100 MB lassen sich wieder laden. Vor einem Export oberhalb der Wiederherstellungsgrenze und vor dem Verlust von Verlaufseinträgen gibt es einen Hinweis.

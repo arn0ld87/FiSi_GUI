@@ -34,7 +34,8 @@ for (const size of SIZES) {
     test(`visual: ${view} at ${size.width} px`, async ({ page }) => {
       await page.setViewportSize({ width: size.width, height: size.height });
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await page.clock.setFixedTime(NOW);
+      // CodeMirror waits by the clock before it checks: with a fixed time the findings never come. Write shows no date.
+      if (view !== "write") await page.clock.setFixedTime(NOW);
       await openApp(page);
       await seed(page, { files: FILES, progress: PROGRESS });
       await page.goto(`/?view=${encodeURIComponent(view)}`);
