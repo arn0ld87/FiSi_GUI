@@ -1,6 +1,6 @@
 # FISI-GUI für macOS (SwiftUI)
 
-Native Mac-App neben der [Desktop-App](../desktop/README.md). Warum es sie gibt und was sie sich mit den anderen Versionen teilt, steht in [ADR 0009](../../docs/adr/0009-native-mac-app-beside-tauri.md).
+Die App für macOS; unter Windows und Linux gibt es die [Tauri-App](../desktop/README.md). Warum es sie gibt und was sie sich mit den anderen teilt, steht in [ADR 0009](../../docs/adr/0009-native-mac-app-beside-tauri.md) und [ADR 0010](../../docs/adr/0010-three-products.md).
 
 - **Oberfläche:** SwiftUI, `Sources/FisiGui`.
 - **Prüfungen, Dateien, Verlauf, Claude:** der mitgelieferte Python-Server aus `facharbeit/gui`, den die App startet und beendet.
@@ -19,7 +19,7 @@ Die App heißt „FISI-GUI“, ihre Kennung ist `dev.alex-schneider.fisi.mac`.
 
 ## Release
 
-Seit `desktop-v0.4.0` ist sie der empfohlene Mac-Download im [Release](https://github.com/arn0ld87/FiSi_GUI/releases). Die Tauri-App bleibt daneben, für ältere macOS-Versionen und für Macs ohne Python. Die App ist nicht notarisiert, deshalb warnt macOS beim ersten Start.
+Seit `desktop-v0.4.0` ist sie der empfohlene Mac-Download im [Release](https://github.com/arn0ld87/FiSi_GUI/releases). Der macOS-Build der Tauri-App entfällt nach dem nächsten Release. Für ältere macOS-Versionen und Macs ohne Python gibt es die [Web-Version](https://fisi.alex-schneider.dev). Die App ist nicht notarisiert, deshalb warnt macOS beim ersten Start.
 
 ```bash
 tools/make_dmg.sh        # dist/FISI-GUI_<version>_macos26_aarch64.dmg, Version wie die Desktop-App

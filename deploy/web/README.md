@@ -11,7 +11,16 @@ Ziel: Die Web-Version läuft als statische Seite unter `https://fisi.alex-schnei
 
 ## Schritte
 
-1. Auf dem Host das Repo auschecken (nur `main`; die gesperrten Ordner gibt es dort nicht).
+Auf dem Produktionshost liegt der Checkout in `/home/alex/fisi-web/src`, die eigene `compose.yaml` eine Ebene darüber (Build-Kontext `./src`). Dort lautet der Rollout:
+
+```bash
+cd /home/alex/fisi-web/src && git pull --ff-only
+cd .. && DEPLOY_SHA=$(git -C src rev-parse --short=12 HEAD) docker compose up -d --build
+```
+
+Auf einem anderen Host mit der `compose.yml` aus dem Repo:
+
+1. Das Repo auschecken (nur `main`; die gesperrten Ordner gibt es dort nicht).
 2. Bauen und starten, mit dem kurzen Commit-Hash als Image-Tag:
    ```bash
    DEPLOY_SHA=$(git rev-parse --short=12 HEAD) docker compose -f deploy/web/compose.yml up -d --build
@@ -19,7 +28,7 @@ Ziel: Die Web-Version läuft als statische Seite unter `https://fisi.alex-schnei
    Der Bau lädt Pyodide und pdf.js von registry.npmjs.org und bricht ab, wenn eine Prüfsumme nicht stimmt.
 3. Auf den Zustand `healthy` warten: `docker inspect --format='{{.State.Health.Status}}' fisi-web`.
 
-Ein neuer Stand kommt mit `git pull` und demselben Befehl. Zurück geht es mit dem Tag eines älteren Rollouts: `DEPLOY_SHA=<alter Hash> docker compose -f deploy/web/compose.yml up -d`.
+Ein neuer Stand kommt mit `git pull` und demselben Befehl. Zurück geht es mit dem Tag eines älteren Rollouts: `DEPLOY_SHA=<alter Hash>` und derselbe Befehl ohne `--build`.
 
 ## Prüfung
 

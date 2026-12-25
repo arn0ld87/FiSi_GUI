@@ -1,6 +1,6 @@
 # Desktop-App (Tauri 2)
 
-Packt die Web-Version (`facharbeit/gui/build/web`, erzeugt von `build_web.py`) in eine App für macOS, Windows und Linux. Die Prüfungen laufen auf dem Gerät (Pyodide). KI gibt es auf zwei Wegen: über die Claude CLI mit dem lokalen Server (Abschnitt „KI“) oder in der Web-Version über einen selbst eingetragenen Endpunkt. Ohne KI-Lauf wird nichts hochgeladen. Was in welcher Betriebsart möglich ist, steht in der Tabelle [Betriebsarten](../../ARCHITECTURE.md#betriebsarten).
+Packt die Web-Version (`facharbeit/gui/build/web`, erzeugt von `build_web.py`) in eine App für Windows und Linux. Auf dem Mac löst die [native App](../mac/README.md) sie ab ([ADR 0010](../../docs/adr/0010-three-products.md)); bis zu einem Release mit deren aktuellem Stand baut der Workflow noch beide. Die Prüfungen laufen auf dem Gerät (Pyodide). KI gibt es auf zwei Wegen: über die Claude CLI mit dem lokalen Server (Abschnitt „KI“) oder in der Web-Version über einen selbst eingetragenen Endpunkt. Ohne KI-Lauf wird nichts hochgeladen. Was in welcher Betriebsart möglich ist, steht in der Tabelle [Betriebsarten](../../ARCHITECTURE.md#betriebsarten).
 
 ## Lokal bauen
 
