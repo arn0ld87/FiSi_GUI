@@ -250,6 +250,14 @@ test("missing customer and administrator documentation is one gap task in the do
   assert.notEqual(findingKey(found[0]), findingKey(found[1]), "hiding one part must not hide the other");
 });
 
+test("a missing conclusion and a missing list of sources are one gap task in the documentation phase", () => {
+  const tasks = tasksOf(["kapitel.fazit_fehlt", "kapitel.quellen_fehlen"].map(regel =>
+    ({ regel, abschnitt: "Ganzes Dokument", gewicht: "hinweis", befund: regel, stelle: "" })));
+  assert.equal(tasks.length, 1);
+  assert.equal(tasks[0].titel, "2 fehlende Kapitel ergänzen");
+  assert.ok(isGap(tasks[0]));
+});
+
 test("rule ids that name Object.prototype members are unknown, not a crash", () => {
   for (const regel of ["constructor", "toString", "__proto__", "hasOwnProperty.x"]) {
     assert.equal(typeof ruleText(regel)[1], "string");
