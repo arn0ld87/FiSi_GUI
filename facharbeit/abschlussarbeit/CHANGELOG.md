@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unveröffentlicht
+
+## 2.2.0 – 2026-12-25
 - **Entfernt:** Komplettpaket mit Startdateien (`.github/bundle/`) und die Workflows im Skill-Ordner. Beide liefen nur im früheren eigenen Repository. Der Skill wird nur noch hier gepflegt, die CI liegt im Root. `scripts/dist.sh` baut weiter das Paket für Claude.ai. `test_workflows_gehaertet` prüft jetzt die Workflows, die wirklich laufen.
 - **Bewertungsraster je Kammer:** `/fisi-review`, `/fisi-redteam` und `/fisi-ihk` gewichten Befunde nach dem Raster der eigenen Kammer statt immer nach dem Leipziger. Gewichte liegen für Dortmund, Frankfurt am Main, Hannover, Koblenz und Nord Westfalen vor; Berlin, Nürnberg und Stuttgart nennen nur Bereiche, das sagt der Bericht. Ohne Raster der Kammer gilt das Muster von BIBB und DIHK als Empfehlung (E). Der Bericht nennt das benutzte Raster mit Status und Stand. Weiterhin keine Note und keine Punkteprognose.
 - **Profil Dortmund:** Seitenzahl, Form, Bestandteile, Erklärung, Fristen, Präsentation und Bewertung aus der Handreichung vom April 2026; bisher standen sie als nicht verifiziert.
