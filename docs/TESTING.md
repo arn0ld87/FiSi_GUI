@@ -105,12 +105,18 @@ python3 tests/test_haertung.py
 ```
 
 ```bash
+python3 tests/test_fehlerkatalog.py
+```
+
+```bash
 python3 tests/test_evals.py
 ```
 
 ```bash
 python3 scripts/gen_commands.py --check
 ```
+
+`test_fehlerkatalog.py` baut für jede Regel von `check_doc.py` und `check_antrag.py` einen Fehler in ein Dokument ohne Befund ein. Die Regel muss ihn finden, sonst darf nichts gemeldet werden. Eine neue Regel ohne Eintrag im Katalog lässt den Test scheitern. Für die vollständigen Beispielprojekte stehen die erwarteten Befunde in `GUTE_ARBEITEN`; ändert sich dort etwas, erst von Hand prüfen, ob die Regel besser oder schlechter geworden ist. `check_pdf.py` ist nicht im Katalog.
 
 `test_scripts.py` überspringt die Export-Tests, wenn Pandoc, Typst oder `pdftotext` fehlen. Die Zahl der übersprungenen Tests steht in der letzten Zeile (`skipped=…`). Die CI installiert Pandoc und Typst in fester Version, damit dort keiner davon ausfällt.
 

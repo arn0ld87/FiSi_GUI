@@ -12,6 +12,7 @@ Quelle des Skills `abschlussarbeit` (FISI-Facharbeit und IHK-Projekt, IHK zu Lei
 python3 tests/test_scripts.py                          # alle Skript-Regressionstests (unittest); die Typst-Tests brauchen TYPST=<pfad> oder typst im PATH, sonst werden sie übersprungen
 python3 tests/test_scripts.py CheckDoc.test_formmaengel # einzelner Test (Klasse.Methode)
 python3 tests/test_haertung.py                        # Härtungstests: lange/bösartige Eingaben, hängende oder fehlschlagende Werkzeuge (Attrappen im PATH, braucht weder pandoc noch poppler)
+python3 tests/test_fehlerkatalog.py                   # jede Regel muss einen eingebauten Fehler finden; neue Regeln brauchen dort einen Eintrag
 python3 scripts/check_antrag.py <antrag> [--beruf fisi|fiae|fidp|fidv] [--kammer leipzig|berlin|…|allgemein] [--max-stunden N] [--strict] [--json]
 python3 scripts/check_doc.py <doku> [--min-pages N] [--max-pages N] [--strict] [--json]
 python3 scripts/wirtschaftlichkeit.py amort --investition 3710 --einsparung 385 --laufend 14.02

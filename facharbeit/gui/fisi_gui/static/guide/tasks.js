@@ -12,6 +12,8 @@ const RULES = {
     "Schreib die fehlenden Angaben unter die Überschrift. Passt der Abschnitt nicht zu Deinem Projekt, begründe das in einem Satz."],
   "teil": [c => `${n(c, "eigenen Dokumentteil", "eigene Dokumentteile")} ergänzen`, "Kunden- und Administratordokumentation sind bei der IHK zu Leipzig eigene Teile Deiner Abgabe. Die Kundendokumentation wird dort eigens bewertet.",
     "Schreib sie ans Ende derselben Datei, unter die Überschriften „# Kundendokumentation“ und „# Administratordokumentation“. Gibt es keine Benutzer, begründe dort, warum die Kundendokumentation entfällt. Bei einer anderen Kammer sieh im Merkblatt nach."],
+  "kapitel": [c => `${n(c, "fehlendes Kapitel", "fehlende Kapitel")} ergänzen`, "Fazit und Quellenverzeichnis erwartet jeder Prüfer. Ohne sie wirkt die Arbeit unfertig.",
+    "Leg das Kapitel mit eigener Überschrift an, zum Beispiel „Fazit“ oder „Quellenverzeichnis“. Steht es unter einem anderen Titel schon da, ist alles gut."],
   "rechnen": [c => `${n(c, "Rechenfehler", "Rechenfehler")} klären`, "Eine Summe passt nicht zu ihren Einzelwerten. Das fällt beim Nachrechnen sofort auf.",
     "Rechne die genannten Zahlen nach und korrigiere den Einzelwert oder die Summe."],
   "rahmen": [() => "Stunden und Zeitrahmen klären", "Die Zeitplanung ist Pflichtinhalt und hat eine feste Obergrenze.",
