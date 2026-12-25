@@ -40,7 +40,7 @@ Externe Werkzeuge nur für Nicht-Markdown-Eingaben: `pandoc` (DOCX/ODT/RTF/HTML)
 ## Pflegeregeln (aus README)
 
 - Nach Skriptänderungen `python3 tests/test_scripts.py` ausführen.
-- Nach größeren Änderungen an `SKILL.md` oder den Referenzen die Szenarien aus `evals/evals.json` erneut laufen lassen und `tests/TESTBERICHT.md` fortschreiben; Versionseintrag in `CHANGELOG.md`.
+- Nach größeren Änderungen an `SKILL.md` oder den Referenzen die Szenarien aus `evals/evals.json` mit `python3 evals/run_evals.py` erneut laufen lassen (ohne `--ausfuehren` nur der Plan; echte Läufe kosten Geld) und `tests/TESTBERICHT.md` fortschreiben; Versionseintrag in `CHANGELOG.md`.
 - Die Grundsätze des Skills (nichts erfinden, Platzhalter `[[OFFEN|NACHWEIS|QUELLE|PRÜFEN: …]]`, Vorgaben nur mit Beleg) gelten auch für Änderungen an Referenzen und Beispielen.
 
 ## Nicht Teil des Skills

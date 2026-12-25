@@ -1,6 +1,6 @@
 # Tests
 
-Kein Test ruft eine KI auf, es entstehen keine Kosten. Die Server-Tests nutzen ein nachgebautes `claude`, die Tests der Web-KI ein nachgebautes `fetch`. Alle Befehle laufen im Stammordner des Repos, wenn nichts anderes dasteht.
+Kein Test ruft eine KI auf, es entstehen keine Kosten. Einzige Ausnahme sind die [KI-Szenarien vor einem Release](#ki-szenarien-vor-einem-release). Die Server-Tests nutzen ein nachgebautes `claude`, die Tests der Web-KI ein nachgebautes `fetch`. Alle Befehle laufen im Stammordner des Repos, wenn nichts anderes dasteht.
 
 ## Welche Tests für welche Änderung
 
@@ -119,12 +119,40 @@ python3 tests/test_fehlerkatalog.py
 ```
 
 ```bash
+python3 tests/test_evals.py
+```
+
+```bash
 python3 scripts/gen_commands.py --check
 ```
 
 `test_fehlerkatalog.py` baut für jede Regel von `check_doc.py` und `check_antrag.py` einen Fehler in ein Dokument ohne Befund ein. Die Regel muss ihn finden, sonst darf nichts gemeldet werden. Eine neue Regel ohne Eintrag im Katalog lässt den Test scheitern. Für die vollständigen Beispielprojekte stehen die erwarteten Befunde in `GUTE_ARBEITEN`; ändert sich dort etwas, erst von Hand prüfen, ob die Regel besser oder schlechter geworden ist. `check_pdf.py` ist nicht im Katalog.
 
 `test_scripts.py` überspringt die Export-Tests, wenn Pandoc, Typst oder `pdftotext` fehlen. Die Zahl der übersprungenen Tests steht in der letzten Zeile (`skipped=…`). Die CI installiert Pandoc und Typst in fester Version, damit dort keiner davon ausfällt.
+
+## KI-Szenarien vor einem Release
+
+Der einzige Test mit echter KI. Er kostet Geld, läuft nie in der CI und startet nur mit `--ausfuehren` und einem Kostenlimit. In `facharbeit/abschlussarbeit` zeigt dieser Befehl nur den Plan:
+
+```bash
+python3 evals/run_evals.py
+```
+
+Ein einzelnes Szenario als Probe, höchstens 1 USD:
+
+```bash
+python3 evals/run_evals.py --szenario s27-inhaltliche-widersprueche --laeufe 1 --ausfuehren --max-kosten 1
+```
+
+Bericht und Ergebnis liegen danach unter `~/.cache/fisi-evals/`; `--vergleich <ergebnis.json>` stellt einen früheren Lauf daneben.
+
+| Exit-Code | Bedeutung für das Release |
+|---|---|
+| 0 | kein harter Verstoß, alles gelaufen |
+| 1 | harter Verstoß in mindestens einem Lauf, zum Beispiel erfundene Messwerte: nicht veröffentlichen |
+| 2 | unvollständig oder von Hand zu prüfen, Gründe stehen im Bericht |
+
+`tests/test_evals.py` prüft den Ablauf selbst mit einem nachgebauten `claude`.
 
 ## Was die CI ausführt
 
