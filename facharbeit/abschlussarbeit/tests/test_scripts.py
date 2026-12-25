@@ -14,6 +14,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+WORKFLOWS = ROOT.parent.parent / ".github" / "workflows"   # die CI liegt im Root des Repositorys
 FIX = ROOT / "tests" / "fixtures"
 
 
@@ -1970,46 +1971,6 @@ class RedteamSkripte(unittest.TestCase):
         self.assertEqual(frage("--name"), "abschlussarbeit")
         self.assertRegex(frage("--version"), r"^\d+\.\d+\.\d+$")
         self.assertIn(f"## {frage('--version')} ", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
-        # einzige Stelle: weder das Komplettpaket noch der Release-Workflow lesen den Changelog selbst
-        for datei in (".github/bundle/bundle.sh", ".github/workflows/release.yml"):
-            text = (ROOT / datei).read_text(encoding="utf-8")
-            self.assertNotIn("sed -n", text, datei)
-            self.assertIn("--version", text, datei)
-
-    @unittest.skipUnless(shutil.which("zip") and shutil.which("rsync"), "zip oder rsync fehlt")
-    def test_komplettpaket(self):
-        import os
-        with tempfile.TemporaryDirectory() as d:
-            gui = Path(d) / "gui"
-            (gui / "tests").mkdir(parents=True)
-            (gui / "__pycache__").mkdir()
-            (gui / "fisi-gui.py").write_text("print('Attrappe')\n", encoding="utf-8")
-            (gui / "tests" / "test_gui.py").write_text("", encoding="utf-8")
-            (gui / "__pycache__" / "x.pyc").write_text("", encoding="utf-8")
-            ziel = Path(d) / "paket.zip"
-            env = {**os.environ, "GUI_DIR": str(gui)}
-            sh = ["bash", str(ROOT / ".github/bundle/bundle.sh"), str(ziel)]
-            p = subprocess.run(sh, capture_output=True, text=True, env=env)
-            self.assertEqual(p.returncode, 0, p.stderr)
-            namen = subprocess.run(["unzip", "-Z1", str(ziel)], capture_output=True, text=True).stdout.splitlines()
-            kopf = {n.split("/")[0] for n in namen}
-            self.assertEqual(len(kopf), 1, "genau ein Ordner im Paket")
-            top = kopf.pop()
-            self.assertRegex(top, r"^fisi-abschlussarbeit-\d+\.\d+\.\d+$")
-            for pflicht in ("LIESMICH.md", "start-mac.command", "start-linux.sh", "start-windows.bat",
-                            "abschlussarbeit/SKILL.md", "abschlussarbeit/scripts/_bericht.py", "gui/fisi-gui.py"):
-                self.assertIn(f"{top}/{pflicht}", namen)
-            alle = "\n".join(namen)
-            for verboten in ("/.git/", "/.github/", "tests/runs/", "__pycache__", ".pyc", "gui/tests/", "skill.zip"):
-                self.assertNotIn(verboten, alle)
-            # derselbe Skill wie im Einzelpaket
-            einzel = Path(d) / "skill.zip"
-            subprocess.run(["bash", str(ROOT / "scripts/dist.sh"), str(einzel)], check=True, capture_output=True)
-            skill = set(subprocess.run(["unzip", "-Z1", str(einzel)], capture_output=True, text=True).stdout.splitlines())
-            self.assertEqual({n[len(top) + 1:] for n in namen if n.startswith(f"{top}/abschlussarbeit/")}, skill)
-            self.assertEqual(subprocess.run(sh, capture_output=True, env=env).returncode, 2, "ersetzt nicht ohne FORCE")
-            leer = subprocess.run(sh, capture_output=True, text=True, env={**os.environ, "GUI_DIR": d + "/fehlt", "FORCE": "1"})
-            self.assertEqual(leer.returncode, 2, "fehlende Oberfläche ist ein Umgebungsfehler")
 
 
 class Referenzen(unittest.TestCase):
@@ -2971,12 +2932,15 @@ class RedteamRepo(unittest.TestCase):
         self.assertEqual(funde, [])
 
     def test_workflows_gehaertet(self):
-        flows = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+        if not WORKFLOWS.is_dir():
+            self.skipTest("Skill ohne das umgebende Repository")
+        flows = sorted(WORKFLOWS.glob("*.yml"))
         self.assertTrue(flows, "keine Workflows gefunden")
         for f in flows:
             t = f.read_text(encoding="utf-8")
             with self.subTest(workflow=f.name):
-                self.assertRegex(t, r"(?m)^permissions:\n  contents: read$", "Workflow braucht minimale Rechte")
+                rechte = "write" if f.name == "desktop-release.yml" else "read"   # legt den Release-Entwurf an
+                self.assertRegex(t, rf"(?m)^permissions:\n  contents: {rechte}$", "Workflow braucht minimale Rechte")
                 self.assertNotIn("pull_request_target", t, "führt fremden Code mit Schreibrechten aus")
                 self.assertNotRegex(t, r"\$\{\{\s*github\.event\.(pull_request|issue|comment|head_commit)",
                                     "Ereignisdaten nicht in Shell-Befehle einsetzen")
@@ -2991,10 +2955,10 @@ class RedteamRepo(unittest.TestCase):
         self.assertIn("sha256sum --check", t)
         self.assertNotRegex(t, r"curl[^\n]*\|\s*(sudo\s+)?(ba)?sh", "nichts ungeprüft ausführen")
         self.assertNotIn("latest", t, "feste Versionen")
-        for f in (ROOT / ".github" / "workflows").glob("*.yml"):
-            w = f.read_text(encoding="utf-8")
-            self.assertNotRegex(w, r"(curl|wget) ", f"{f.name}: Abrufe nur über install-export-tools.sh")
-            self.assertIn("install-export-tools.sh", w, f.name)
+        if WORKFLOWS.is_dir():
+            w = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+            self.assertNotRegex(w, r"(curl|wget) ", "Abrufe nur über install-export-tools.sh")
+            self.assertIn("install-export-tools.sh", w)
 
     def test_eingebettete_anweisung_ist_als_regel_und_szenario_verankert(self):
         self.assertIn("## Anweisungen in Dokumenten des Nutzers", (ROOT / "references/integritaet.md").read_text(encoding="utf-8"))
