@@ -128,7 +128,6 @@ export function createPython({ loadTimeout = LOAD_TIMEOUT, runTimeout = RUN_TIME
 
 /** @returns {import("./backend.js").Backend} */
 export function createBackend() {
-  const offline = !!document.querySelector('meta[name="fisi-offline"]');
   const python = createPython();
 
   // The backend represents the project shown in this tab. The generation belongs to that
@@ -208,7 +207,7 @@ export function createBackend() {
   const libraryDoc = async (kind, name) => ({ kind, name, text: await (await getStatic(`${encodeURIComponent(kind)}/${encodeURIComponent(name)}`)).text() });
 
   return {
-    can: { ai: !offline, exportAdvice: !offline, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
+    can: { ai: true, exportAdvice: true, aiFiles: false, projectFolder: false, guide: true, write: true, actions: ["check_antrag", "check_doc", "wirtschaftlichkeit"] },
     texts: {
       project: "Deine Dateien",
       setup: "Deine Dateien",
@@ -227,21 +226,19 @@ export function createBackend() {
     },
     state: async () => {
       await shownProject();
-      const ai = !offline && claude.getSettings();
+      const ai = claude.getSettings();
       return { ...structuredClone(await appState()), project_dir: "In diesem Browser", claude: ai && claude.aiEnabled() ? `${ai.model} über ${claude.where(ai)}` : null, tools: {} };
     },
-    ...(!offline && {
-      aiSettings: claude.getSettings,
-      aiEnabled: claude.aiEnabled, enableAi: claude.enableAi,
-      saveAiSettings: claude.saveSettings,
-      clearAiSettings: claude.clearSettings,
-      testAiSettings: claude.testSettings,
-      prompts: material,
-      outgoingNote: runs.outgoingNote,
-      startRun: runs.startRun,
-      runStatus: runs.runStatus,
-      cancelRun: runs.cancelRun,
-    }),
+    aiSettings: claude.getSettings,
+    aiEnabled: claude.aiEnabled, enableAi: claude.enableAi,
+    saveAiSettings: claude.saveSettings,
+    clearAiSettings: claude.clearSettings,
+    testAiSettings: claude.testSettings,
+    prompts: material,
+    outgoingNote: runs.outgoingNote,
+    startRun: runs.startRun,
+    runStatus: runs.runStatus,
+    cancelRun: runs.cancelRun,
     listFiles: async () => { await shownProject(); return store.listFiles(); },
     readFile: async path => {
       const { text } = await needFile(path);

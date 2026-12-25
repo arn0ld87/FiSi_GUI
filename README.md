@@ -93,7 +93,7 @@ Dazu kommt:
 - **Projektakte:** eine Datei, in der Entscheidungen, Zahlen und offene Punkte stehen, damit Antrag und Doku sich nicht widersprechen.
 - **Bewiesene Rechnung:** Die Amortisation ist [maschinell bewiesen](#mathematisch-bewiesen), nicht nur getestet.
 
-Was in welcher Variante geht (lokal, Web, Desktop, iPhone), steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten). FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/abschlussarbeit/README.md), der sich auch ohne Oberfläche mit Claude Code nutzen lässt.
+Was in welcher Variante geht (lokal, Web, Desktop), steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten). FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/abschlussarbeit/README.md), der sich auch ohne Oberfläche mit Claude Code nutzen lässt.
 
 ## Grenzen
 
@@ -137,7 +137,7 @@ python3 facharbeit/gui/tests/test_gui.py
 | Tests | [docs/TESTING.md](docs/TESTING.md) |
 | Gestaltung | [DESIGN.md](DESIGN.md) |
 | Lokale Bedienung | [facharbeit/gui](facharbeit/gui/README.md) |
-| Desktop-App und iPhone bauen | [facharbeit/desktop](facharbeit/desktop/README.md) |
+| Desktop-App bauen | [facharbeit/desktop](facharbeit/desktop/README.md) |
 | Änderungen | [CHANGELOG.md](CHANGELOG.md) |
 | CI | [GitHub Actions](https://github.com/arn0ld87/FiSi_GUI/actions) |
 
