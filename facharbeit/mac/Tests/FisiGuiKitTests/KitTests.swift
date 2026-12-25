@@ -77,6 +77,29 @@ private func makeCore() throws -> ScriptCore {
     }
 }
 
+/// What a learner reads on a Mac without a usable Python.
+@Suite struct PythonTests {
+    private func message(_ path: String) async -> String {
+        do { return try await LocalServer.python(in: path).path } catch { return error.localizedDescription }
+    }
+    @Test func aMissingPythonIsNamed() async {
+        let text = await message("/nowhere")
+        #expect(text.contains("Python 3 fehlt") && text.contains("Web-Version"))
+    }
+    @Test func anOldPythonIsNamedAndANewOneLaterInThePathIsTaken() async throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "fisi-python-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        for (name, code) in [("old", 1), ("new", 0)] {
+            let bin = folder.appending(path: name)
+            try FileManager.default.createDirectory(at: bin, withIntermediateDirectories: true)
+            try Data("#!/bin/sh\nexit \(code)\n".utf8).write(to: bin.appending(path: "python3"))
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.appending(path: "python3").path)
+        }
+        #expect(await message("\(folder.path)/old").contains("zu alt"))
+        #expect(await message("\(folder.path)/old:\(folder.path)/new") == "\(folder.path)/new/python3")
+    }
+}
+
 /// The real server on an empty folder: start, save, conflict, plan, check, stop.
 @MainActor @Suite(.serialized) struct ServerTests {
     @Test func wholeWay() async throws {

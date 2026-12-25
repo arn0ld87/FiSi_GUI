@@ -36,4 +36,4 @@ tools/selftest.sh        # die installierte App an einer Projektkopie; FISI_APP=
 tools/snap.sh <ordner>   # ein Bild je Ansicht
 ```
 
-Selbsttest und Bilder laufen auf einer Kopie (`PROJECT=<ordner>` wählt ein anderes Projekt) und mit `tools/fake_claude.py`. Es entsteht kein KI-Lauf und keine Gebühr. `tools/test.sh` läuft in der CI und beim Bau eines Release. Dort startet danach auch der Selbsttest mit der App aus dem fertigen DMG; schlägt er fehl, kommt das DMG nicht in den Entwurf. Die Bilder bleiben ein manueller Prüfschritt.
+Selbsttest und Bilder laufen auf einer Kopie (`PROJECT=<ordner>` wählt ein anderes Projekt) und mit `tools/fake_claude.py`. Es entsteht kein KI-Lauf und keine Gebühr. Der Selbsttest startet die App auch einmal ohne Python (`FISI_PATH=<ordner>` ersetzt die Suche nach Programmen) und misst die PDF des Probelaufs. `tools/test.sh` läuft in der CI und beim Bau eines Release. Dort startet danach auch der Selbsttest mit der App aus dem fertigen DMG; schlägt er fehl, kommt das DMG nicht in den Entwurf. Die Bilder bleiben ein manueller Prüfschritt.

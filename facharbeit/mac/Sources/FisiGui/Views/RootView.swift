@@ -20,6 +20,7 @@ struct RootView: View {
                     Button("Erneut versuchen") { Task { await app.start() } }.buttonStyle(.primary)
                     if reason.contains("Python") {
                         Link("python.org öffnen", destination: URL(string: "https://www.python.org/downloads/macos/")!).buttonStyle(.secondary)
+                        Link("Web-Version öffnen", destination: URL(string: "https://fisi.alex-schneider.dev")!).buttonStyle(.secondary)
                     }
                 }
             }
