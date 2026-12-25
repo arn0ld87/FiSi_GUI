@@ -733,7 +733,7 @@ function mount(list, detail) {
   const main = $("#main");
   const nodes = [];
   if (list) { list.classList.add("list"); listKeys(list); nodes.push(list); }
-  nodes.push(h("div", { class: "detail", role: list ? "tabpanel" : null }, detail));
+  nodes.push(h("div", { class: "detail", role: list ? "tabpanel" : null, tabindex: list ? "0" : null }, detail));
   main.replaceChildren(...nodes);
   main.scrollTop = 0;   // in narrow windows .main scrolls, not .detail
   syncRun();
