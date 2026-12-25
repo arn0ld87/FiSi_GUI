@@ -292,7 +292,7 @@ class ClaudeStatus(unittest.TestCase):
 class Scripts(unittest.TestCase):
     def test_check_snapshot_is_the_content_actually_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp)
+            project = Path(tmp).resolve()  # macOS: /var is a link to /private/var
             file = project / "probe.md"
             before = "# Abschnitt\n\nText.\n"
             after = before + "\n[[OFFEN: neu]]\n"
@@ -314,7 +314,7 @@ class Scripts(unittest.TestCase):
 
     def test_full_source_state_does_not_ignore_changes_after_preview_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
-            project = Path(tmp)
+            project = Path(tmp).resolve()  # macOS: /var is a link to /private/var
             file = project / "probe.md"
             prefix = "A" * runner.MAX_PREVIEW
             file.write_text(prefix + "a", encoding="utf-8")

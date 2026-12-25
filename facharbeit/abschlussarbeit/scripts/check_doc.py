@@ -278,8 +278,30 @@ def check_teile(dok: Dokument) -> list[Befund]:
     return out
 
 
+# Chapters every project documentation ends with. Any usual title counts, a missed synonym would be a false alarm.
+KAPITEL = (
+    ("kapitel.fazit_fehlt",
+     re.compile(r"\bfazit|\bausblick|\bschluss(?:betrachtung|bemerkung|folgerung|wort|teil)?\b|zusammenfassung|resümee|reflexion"
+                r"|rückblick|lessons learned|projektabschluss|projektbewertung|bewertung des projekt|soll-ist-vergleich"),
+     "Kein Fazit gefunden. Es sagt je Projektziel, ob es erreicht wurde, und passt zu den Testergebnissen (Empfehlung)."),
+    ("kapitel.quellen_fehlen",
+     re.compile(r"quellen|literatur|referenzen"),
+     "Kein Quellen- oder Literaturverzeichnis gefunden. Die IHK zu Leipzig verlangt es, auch für KI als „Hilfsmittel“; "
+     "bei anderer Kammer im Merkblatt nachsehen."),
+)
+
+
+def check_kapitel(dok: Dokument) -> list[Befund]:
+    """Hint when the conclusion or the list of sources is missing from a project documentation."""
+    if not ist_projektdokumentation(dok):
+        return []
+    titel = [m.group(2).lower() for z in dok.zeilen if not z.code and not z.kopf and (m := HEADING_RE.match(z.text))]
+    return [Befund(regel, text) for regel, muster, text in KAPITEL if not any(muster.search(t) for t in titel)]
+
+
 GRUPPEN = {
     "platzhalter": "Offene Platzhalter",
+    "kapitel": "Fehlende Kapitel",
     "teil": "Eigene Teile der Projektdokumentation (Kunden- und Administratordokumentation)",
     "geheimnis": "Mögliche Geheimnisse / sensible Daten",
     "beleg": "Behauptungen und Absätze ohne prüfbaren Beleg (Heuristik: Was ist die Aussage, was der Beleg?)",
@@ -339,6 +361,15 @@ def regel_geheimnisse(dok: Dokument, prose: list[tuple[int, str]]):
         yield _befund(regel, n, hint, "strict")
 
 
+# "laut einer Studie", "Studien zeigen". Not the singular "die Umfrage zeigt": that may be the candidate's own survey.
+QUELLENBEHAUPTUNG_RE = re.compile(
+    r"\blaut (?:(?:einer|der|dieser|aktueller|aktuellen|neuer|neuen) ){0,2}(?:gartner|studien?\b|umfragen?\b|statistik)"
+    r"|\b(?:studien|umfragen|experten) (?:\w+ )?(?:zeigen|belegen|beweisen|bestätigen|besagen|sagen)\b"
+    r"|\b(?:studien?|umfragen?) zufolge\b", re.IGNORECASE)
+# A source named in the same line: footnote "[^1]", number "[1]", "(vgl. …)" or a link.
+QUELLENANGABE_RE = re.compile(r"\[\^?\w{1,40}\]|\bvgl\.|https?://", re.IGNORECASE)
+
+
 def regel_belege(dok: Dokument, prose: list[tuple[int, str]]):
     """Ergebnisbehauptungen ohne Belegverweis (Heuristik)."""
     evidence_ref = re.compile(r"\[\[|Abb\.|Abbildung|Tabelle|Tab\.|Anlage|Anhang|Testprotokoll|\bT\d{2}\b|\(\w[^)]{0,300}\d{4}\)")
@@ -351,7 +382,7 @@ def regel_belege(dok: Dokument, prose: list[tuple[int, str]]):
             yield _befund("beleg.kennzahl", n, "Kennzahl/Verbesserung ohne Verweis auf Messung oder Quelle")
         if re.search(r"[„\"][^“\"]{15,}[“\"]\s*,?\s*(so|sagte|erklärte|laut)\b", l):
             yield _befund("beleg.zitat", n, "Wörtliche Aussage einer Person ohne Beleg (Protokoll, E-Mail)")
-        if re.search(r"\blaut (gartner|studie|umfrage|statistik)", l, re.I):
+        if QUELLENBEHAUPTUNG_RE.search(l) and not QUELLENANGABE_RE.search(l):
             yield _befund("beleg.quellenbehauptung", n, "Quellenbehauptung ohne Quellenangabe")
 
 
@@ -383,6 +414,10 @@ def regel_kopf(dok: Dokument, prose: list[tuple[int, str]]):
 
 def regel_teile(dok: Dokument, prose: list[tuple[int, str]]):
     yield from check_teile(dok)
+
+
+def regel_kapitel(dok: Dokument, prose: list[tuple[int, str]]):
+    yield from check_kapitel(dok)
 
 
 def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
@@ -498,7 +533,7 @@ def regel_floskeln(dok: Dokument, prose: list[tuple[int, str]]):
 
 
 REGELN = [regel_platzhalter, regel_geheimnisse, regel_belege, regel_absaetze, regel_tabellen, regel_kopf,
-          regel_teile, regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
+          regel_teile, regel_kapitel, regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
 
 
 def textteil(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
@@ -536,8 +571,8 @@ def regel_umfang(pages: float, bezug: str, min_pages: float | None, max_pages: f
 
 
 PDF_OHNE_UEBERSCHRIFTEN = (
-    "Im PDF-Text sind keine Überschriften erkennbar. Nicht geprüft wurden deshalb die Gliederung und ob Kunden- und "
-    "Administratordokumentation enthalten sind. Dafür die Markdown- oder Word-Fassung prüfen.")
+    "Im PDF-Text sind keine Überschriften erkennbar. Nicht geprüft wurden deshalb die Gliederung und ob Fazit, "
+    "Quellenverzeichnis, Kunden- und Administratordokumentation enthalten sind. Dafür die Markdown- oder Word-Fassung prüfen.")
 
 
 def pdf_ohne_ueberschriften(dok: Dokument) -> bool:

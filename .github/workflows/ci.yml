@@ -42,6 +42,8 @@ jobs:
         run: python3 tests/test_scripts.py
       - name: Hardening tests (hangs, limits)
         run: python3 tests/test_haertung.py
+      - name: Fault catalogue (every rule finds its planted fault)
+        run: python3 tests/test_fehlerkatalog.py
 
   skill-lint:
     name: Skill lint and structure
