@@ -32,18 +32,18 @@ body:
     attributes:
       label: Welche Variante hast du benutzt?
       options:
-        - Lokal (Python-Server im Browser)
-        - Web-Version
-        - Desktop (Tauri)
-        - iPhone
+        - Web-Version im Browser
+        - App für Windows oder Linux
+        - App für den Mac
+        - Aus dem Quelltext gestartet
     validations:
       required: true
   - type: input
     id: system
     attributes:
-      label: Betriebssystem und Python-Version
+      label: Betriebssystem, bei den Apps auch die Python-Version
       placeholder: "z. B. Windows 11, Python 3.12"
-      description: "Python-Version bekommst du mit `python3 --version` (Windows: `py --version`)."
+      description: "Bei der Web-Version reichen System und Browser. Die Python-Version bekommst du mit `python3 --version` (Windows: `py --version`)."
     validations:
       required: true
   - type: textarea

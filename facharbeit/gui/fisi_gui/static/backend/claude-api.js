@@ -1,4 +1,4 @@
-// Claude (or another model) for the web and iPhone version, where there is no Claude Code.
+// Claude (or another model) for the web version, where there is no Claude Code.
 // Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
 import { readAkte } from "../guide/akte.js";
 import { profileFor } from "../guide/profil.js";

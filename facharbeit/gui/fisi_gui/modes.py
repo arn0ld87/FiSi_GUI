@@ -127,7 +127,7 @@ AUSSCHUSSROLLEN = {"keine": "keine besondere Rolle", "kunde": "Kunde", "geschaef
                    "projektteam": "Projektteam / IT-Betrieb"}
 
 
-API_PREAMBLE = """Du arbeitest in der FISI-App (Web- oder iPhone-Version) über die Claude-API, nicht in Claude Code.
+API_PREAMBLE = """Du arbeitest in der FISI-App (Web-Version) über die Claude-API, nicht in Claude Code.
 - Du hast keinen Dateizugriff und kannst nichts ausführen. Vom Skill `abschlussarbeit` stehen unten `SKILL.md`, `references/integritaet.md`, das Profil und der Modus dieses Auftrags mit den Referenzen und Vorlagen, die er nennt. Welche Dateien beiliegen und welche nicht, steht vor dem Modus. Sagt ein Auftrag „Lies `SKILL.md`“, „`modes/…`“, „`references/…`“, „`templates/…`“ oder „`profiles/…`“, nimm den Abschnitt mit genau diesem Namen unten. Liegt er nicht bei, sag das und rate nicht, was darin steht.
 - Für einen anderen Modus wählt der Prüfling ihn in der App. Empfiehl ihn dann, statt ihn selbst auszuführen.
 - Dateien des Nutzers stehen in seiner Nachricht unter „===== Datei: …“. Fehlt eine genannte Datei dort, sag das und rate nicht.
@@ -230,7 +230,7 @@ def prompt_material(skill_dir: Path) -> dict:
 
 
 def api_material(skill_dir: Path) -> dict:
-    """System text parts and command wrappers for a run through the Messages API (web and iPhone).
+    """System text parts and command wrappers for a run through the Messages API (web version).
 
     `core` is the same for every mode; `modes`, `references`, `templates` and their `*_by_mode` maps let the
     browser add the part of one mode (ADR 0006, #126). Each text is shipped once.

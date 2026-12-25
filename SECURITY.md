@@ -4,9 +4,9 @@
 
 1. Prüfungsunterlagen der Nutzer (Antrag, Doku, Anlagen) – enthalten oft Firmen-, Netz- und Personendaten.
 2. API-Schlüssel der Nutzer (BYOK).
-3. Rechner der Nutzer (lokale Variante startet Programme).
+3. Rechner der Nutzer (der lokale Server startet Programme).
 
-## Lokale Variante
+## Lokaler Server (beide Apps, Start aus dem Quelltext)
 
 - Server lauscht nur auf `127.0.0.1`; fremde `Host`-Header werden abgewiesen (Schutz vor DNS-Rebinding).
 - Zufallstoken je Start, übergeben im URL-Fragment (landet nicht in Logs), Vergleich in konstanter Zeit.
@@ -19,11 +19,9 @@
 - `FISI_CLAUDE_UNSAFE=1` hebt die Rechteprüfung auf – nur für eigene Rechner, nie im Paket für Endnutzer.
 - Verlauf (`.fisi-verlauf/`) enthält Auszüge der Unterlagen und gehört nicht in öffentliche Repositories.
 
-## Web und iPhone: lokal prüfen, KI nur im Web (BYOK, optional)
+## Web-Version: lokal prüfen, KI über eigenen Endpunkt (BYOK, optional)
 
-Die iPhone-App hat keine KI: Sie zeigt keine API-Einstellungen, und ihre Content Security Policy sperrt externe Endpunkte. Für sie gelten nur die Punkte „Ohne KI-Lauf“ und „Verlauf und Export“.
-
-Das Folgende gilt auch für die Desktop-App, wenn sie die Web-Version zeigt (ohne Python oder Claude CLI). Mit lokalem Server gilt der Abschnitt „Lokale Variante“. Die Übersicht steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten).
+Das Folgende gilt auch für die App unter Windows und Linux, wenn sie die Web-Version zeigt (ohne Python oder Claude CLI). Mit lokalem Server gilt der Abschnitt „Lokaler Server“. Die Übersicht steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten).
 
 - **Ohne KI-Lauf:** Prüfungen laufen im Browser bzw. in der WebView. Dateien, Projektfortschritt und Verlauf bleiben in der lokalen IndexedDB. Der statische FiSi-GUI-Webserver hat keinen Upload-Endpunkt für Prüfungsunterlagen.
 - **Mit KI-Lauf:** Die App sendet die Anfrage direkt an den unter „Deine Dateien“ eingetragenen **HTTPS-Endpunkt**. Sie unterstützt OpenAI-kompatible Chat Completions und die Anthropic Messages API, auch über einen eigenen Proxy. „OpenAI-kompatibel“ bezeichnet das API-Format, nicht den Datenempfänger.

@@ -23,9 +23,9 @@ FiSi GUI steht unter der [MIT-Lizenz](LICENSE). Diese Komponenten stammen von an
 | [CPython](https://www.python.org), in Pyodide enthalten | | PSF License | `pyodide/LIZENZ.txt` | Python-Laufzeit |
 | [pdf.js](https://github.com/mozilla/pdf.js) | 6.5.438 | Apache 2.0 | `pdfjs/LICENSE`, `pdfjs/LIZENZ.txt` | liest Text aus PDF-Dateien |
 
-## Nur in der Desktop- und iPhone-App
+## Nur in der Desktop-App
 
-Die Apps nutzen [Tauri 2](https://github.com/tauri-apps/tauri) (Apache 2.0 oder MIT) und dessen Rust-Abhängigkeiten. Alle Pakete mit Version stehen in [`Cargo.lock`](facharbeit/desktop/src-tauri/Cargo.lock). Ihre Lizenzen sind hier nicht einzeln aufgeführt.
+Die App nutzt [Tauri 2](https://github.com/tauri-apps/tauri) (Apache 2.0 oder MIT) und dessen Rust-Abhängigkeiten. Alle Pakete mit Version stehen in [`Cargo.lock`](facharbeit/desktop/src-tauri/Cargo.lock). Ihre Lizenzen sind hier nicht einzeln aufgeführt.
 
 ## Nicht mitgeliefert
 
