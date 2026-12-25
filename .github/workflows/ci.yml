@@ -208,6 +208,7 @@ jobs:
           path: |
             facharbeit/gui/playwright-report/
             facharbeit/gui/test-results/
+            facharbeit/gui/tests/browser/visual.spec.mjs-snapshots/
           retention-days: 7
 
   mac-native:
