@@ -86,7 +86,7 @@ python3 scripts/gen_commands.py --check   # commands/ und Modustabellen gegen mo
 | 1 | Rechen- oder Rahmenbefund (Summenfehler, Rahmen überschritten, keine Stunden erkannt); mit `--strict` auch jeder Befund der Stufen P-A, P-H, V (Inhalt, Präsentationsmittel, Textfehler). Stufe E nie | nur mit `--strict`: offene Platzhalter oder mögliche Geheimnisse |
 | 2 | Eingabe-/Umgebungsfehler: nichts geprüft. Auch: PDF/DOCX ohne erkennbare Gesamtzeile | wie links |
 
-Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. Profil von `check_antrag.py`: Standard ist FISI, IHK zu Leipzig, Rahmen 40 h. Andere Fachrichtungen und Kammern über `--beruf fisi|fiae|fidp|fidv` und `--kammer leipzig|allgemein` (siehe Abschnitt „Profile“); `--max-stunden` überschreibt den Rahmen. Weniger als der Rahmen ist kein Fehler.
+Der Vertrag ist für jede Befundkategorie in `tests/test_scripts.py` getestet. Profil von `check_antrag.py`: Standard ist FISI, IHK zu Leipzig, Rahmen 40 h. Andere Fachrichtungen und Kammern über `--beruf fisi|fiae|fidp|fidv` und `--kammer <key>` aus `profiles/profile.json`, ohne Profil `allgemein` (siehe Abschnitt „Profile“); `--max-stunden` überschreibt den Rahmen. Weniger als der Rahmen ist kein Fehler.
 
 ## Profile: Fachrichtung und Kammer
 
@@ -95,9 +95,17 @@ Der Skill trennt, was bundesweit gilt, von dem, was eine Kammer festlegt (`profi
 | Ebene | Inhalt | Stand |
 |---|---|---|
 | Beruf | Stundenrahmen, Prüfungsbereiche, Gewichtung, Paragrafen aus der FIAusbV 2020 | alle vier Fachrichtungen am Verordnungstext geprüft: Systemintegration (40 h), Anwendungsentwicklung (80 h), Daten- und Prozessanalyse (40 h), Digitale Vernetzung (40 h) |
-| Kammer | Seitenvorgaben, Fristen, Formvorgaben, Beanstandungspraxis der Prüfer | IHK zu Leipzig und 16 weitere Kammern (`references/kammer-<key>.md`), nur für Systemintegration; Prüferpraxis nur für Leipzig belegt |
+| Kammer | Seitenvorgaben, Fristen, Formvorgaben, Bewertungsraster, Beanstandungspraxis der Prüfer | IHK zu Leipzig und 16 weitere Kammern (`references/kammer-<key>.md`), nur für Systemintegration; Prüferpraxis nur für Leipzig belegt |
 
 Ohne passendes Profil wendet der Skill die Verordnung an, kennzeichnet Kammerwerte als nicht verifiziert und stuft die Leipziger Prüferpraxis zur Empfehlung herab. Weitere Kammern sind willkommen: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+**Bewertungsraster:** `/fisi-review`, `/fisi-redteam` und `/fisi-ihk` (Dokumentation) ordnen Befunde nach dem Raster der Kammer und nennen es unter „Grundlage“. Es ergibt keine Note.
+
+| Kammer (FISI) | Raster |
+|---|---|
+| Leipzig, Dortmund, Frankfurt am Main, Hannover, Koblenz, Nord Westfalen | eigene Gewichte |
+| Berlin, Hamburg, Nürnberg, Stuttgart | nur Kriterien ohne Gewichte, Befunde nur nach Schweregrad |
+| alle anderen und andere Fachrichtungen | Muster von BIBB und DIHK, nur Empfehlung (E) |
 
 ```bash
 python3 scripts/check_antrag.py antrag.md --beruf fiae --kammer allgemein
@@ -110,10 +118,10 @@ SKILL.md                 Einstieg: Grundsätze, Ablauf, Modus-Tabelle
 modes/                   ein Ablauf je Modus, beginnt mit Zweck, Eingabe, Ladeliste
 references/              nur bei Bedarf geladen
   ihk-anforderungen.md   verifizierte IHK-Leipzig-/VO-Vorgaben mit Status und Quellen
-  kammer-<key>.md        Vorgaben von 16 weiteren Kammern mit Status und Quellen
+  kammer-<key>.md        Vorgaben und Bewertungsraster von 16 weiteren Kammern mit Status und Quellen
   antragspruefung-leipzig.md  Beanstandungskatalog der Leipziger Prüfer (Hinweis/Ablehnung), Puffer-Regel
   dokumentarten.md       Struktur und Qualitätsregeln für die Arten A–D
-  qualitaetspruefung.md  12-Kriterien-Rubrik, Schweregrade, Berichtsformat
+  qualitaetspruefung.md  12-Kriterien-Rubrik, Wahl des Bewertungsrasters, Schweregrade, Berichtsformat
   techcheck.md           Prüfregeln und typische Fachfehler
   wirtschaftlichkeit.md  Rechenwege (Kosten, Amortisation, TCO, NWA)
   fachgespraech.md       Simulation, Fragenkatalog, Bewertungsskala

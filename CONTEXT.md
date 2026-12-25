@@ -69,7 +69,7 @@ Worauf sich eine Vorgabe stützt: V (Verordnung oder IHK-Vorgabe), P (Prüferpra
 _Vermeiden_: Gewicht, Priorität
 
 **Profil**:
-Was für einen Beruf (Stundenrahmen aus der Verordnung) oder eine Kammer (Seitenzahlen, Fristen, Prüferpraxis) gilt.
+Was für einen Beruf (Stundenrahmen aus der Verordnung) oder eine Kammer (Seitenzahlen, Fristen, Bewertungsraster, Prüferpraxis) gilt.
 _Vermeiden_: Konfiguration, Einstellungen, Preset
 
 ## KI

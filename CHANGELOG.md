@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- KI-Prüfberichte zur Projektdokumentation gewichten Befunde nach dem Bewertungsraster der eigenen Kammer (Dortmund, Frankfurt am Main, Hannover, Koblenz, Nord Westfalen) statt immer nach dem Leipziger und nennen das benutzte Raster. Für Dortmund zeigt die App jetzt auch die Seitenvorgabe.
 - Breite Tabellen und der Textbereich neben einer Liste lassen sich jetzt auch per Tastatur erreichen und scrollen.
 - „Dokument prüfen“ meldet ein fehlendes Fazit und ein fehlendes Quellenverzeichnis und erkennt Behauptungen wie „Studien zeigen …“ ohne Quelle. Fehlende Kapitel stehen als Aufgabe im Fahrplan.
 - Prüfungen und Fahrplan speichern den geprüften Dateistand mit Prüfart, Profil, Optionen und Regelstand. Ändert sich einer dieser Punkte, ist eine neue Prüfung nötig. Ältere Prüfberichte ohne Nachweis bleiben im Verlauf, gelten aber nicht als aktueller Prüfnachweis.

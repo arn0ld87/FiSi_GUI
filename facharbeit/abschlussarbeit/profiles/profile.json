@@ -176,8 +176,8 @@
       "antragskatalog": null,
       "prueferpraxis_berufe": [],
       "suchwoerter": ["dortmund"],
-      "seiten": null,
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E). Die Kammer nennt öffentlich keine Seitenzahl für die Dokumentation: dort nachfragen."
+      "seiten": "20 bis 25 Seiten ohne Deckblatt, Inhaltsverzeichnis, Erklärung und Anhang, dazu höchstens 20 Seiten Kundendokumentation und Unterlagen",
+      "hinweis": "Vorgaben für FISI, Stand 25.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
     },
     "nuernberg": {
       "name": "IHK Nürnberg für Mittelfranken",

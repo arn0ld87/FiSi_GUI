@@ -2731,6 +2731,54 @@ class Profile(unittest.TestCase):
                 self.assertEqual("Dokumentation: Umfang" in {z[0] for z in zeilen}, bool(k["seiten"]), "Seitenwert ohne Fundstelle")
                 self.assertIn("**NV (in den Quellen nicht genannt):**", text)
 
+    @staticmethod
+    def raster(rel, ueberschrift):
+        """Zeilen (Bereich, Gewicht, Kriterien) der ersten Tabelle nach der Überschrift."""
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        abschnitt = re.split(r"^#{2,3} ", text.split(ueberschrift, 1)[1], maxsplit=1, flags=re.M)[0]
+        return abschnitt, re.findall(r"^\| (?!Bereich)(.+?) \| (.+?) \| ([\d, ]+) \|$", abschnitt, re.M)
+
+    def test_bewertungsraster_der_kammern(self):
+        # Gewichte aus den FISI-Bögen der Kammern, gelesen am 25.12.2026; None: Bereiche ohne Gewichte.
+        erwartet = {"dortmund": [15, 15, 30, 15, 15, 10], "frankfurt": [15, 15, 30, 15, 15, 10], "hannover": [12, 18, 60, 10],
+                    "koblenz": [15, 15, 40, 10, 15, 5], "muenster": [5, 5, 20, 55, 5, 10],
+                    "berlin": None, "nuernberg": None, "stuttgart": None}
+        titel = "## Bewertungsraster Dokumentation\n"
+        mit_raster = {p.stem.removeprefix("kammer-") for p in (ROOT / "references").glob("kammer-*.md")
+                      if titel in p.read_text(encoding="utf-8")}
+        self.assertEqual(mit_raster, set(erwartet))
+        for key, gewichte in erwartet.items():
+            with self.subTest(kammer=key):
+                rel = f"references/kammer-{key}.md"
+                abschnitt, zeilen = self.raster(rel, titel)
+                self.assertEqual(len(zeilen), abschnitt.count("\n| ") - 1, "Zeile mit unerwartetem Aufbau")
+                kopf = re.search(r"^Status (V|V \(soll\)|E), Quelle ([A-Z]+-\d+)", abschnitt, re.M)
+                self.assertTrue(kopf, "Status und Quelle fehlen")
+                self.assertIn(f"- **{kopf[2]}** – [", (ROOT / rel).read_text(encoding="utf-8"))
+                self.assertLessEqual({int(n) for z in zeilen for n in z[2].split(", ")}, set(range(1, 13)))
+                if gewichte is None:
+                    self.assertEqual({z[1] for z in zeilen}, {"ohne Angabe"})
+                    self.assertIn("keine Gewichte", abschnitt)
+                else:
+                    self.assertEqual([z[1] for z in zeilen], [f"{g} %" for g in gewichte])
+                    self.assertEqual(sum(gewichte), 100)
+
+    def test_musterraster_und_geltung(self):
+        abschnitt, zeilen = self.raster("references/qualitaetspruefung.md", "### Welches Raster gewichtet\n")
+        self.assertEqual([z[1] for z in zeilen], ["15 %", "15 %", "30 %", "15 %", "15 %", "10 %"])
+        self.assertEqual({int(n) for z in zeilen for n in z[2].split(", ")}, set(range(1, 13)), "Kriterium ohne Bereich")
+        self.assertIn("Status E", abschnitt)
+        faelle = re.findall(r"^\d\. \*\*(.+?)\*\*", abschnitt, re.M)
+        self.assertEqual([f.split()[0] for f in faelle], ["IHK", "Kammer", "Alles"], "Leipzig, eigene Kammer, sonst Muster")
+        q = (ROOT / "references/qualitaetspruefung.md").read_text(encoding="utf-8")
+        self.assertIn("gelten **nur für die IHK zu Leipzig**", q)
+        self.assertIn("Bewertungsraster (nur IHK-Doku):", q.split("## Berichtsformat")[1])
+        for modus in ("review", "redteam", "ihk"):
+            with self.subTest(modus=modus):
+                m = (ROOT / "modes" / f"{modus}.md").read_text(encoding="utf-8")
+                self.assertIn("references/kammer-<key>.md", m)
+                self.assertIn("„Welches Raster gewichtet“", m)
+
     def test_standard_bleibt_fisi_leipzig(self):
         code, r = antrag(FIX / "antrag-gut-liste.md")
         self.assertEqual((code, r["beruf"], r["kammer"], r["rahmen_stunden"]), (0, "fisi", "leipzig", 40.0))

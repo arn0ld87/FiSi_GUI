@@ -20,9 +20,22 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | Abgabe | Nur online als PDF, max. 4 MB; Termin wird individuell mitgeteilt | V | U-1, Anlage 1 |
 | Eigenständigkeit | Unterschriebenes Formblatt (Prüfling und Betreuer) zu Selbstständigkeit, Kennzeichnung, Datenschutz, keine Vorlage andernorts; als erste Seite vor dem Deckblatt | V | U-1, Anlage 2 |
 | Präsentation und Fachgespräch | Präsentation max. 15 Min., mit Fachgespräch max. 30 Min.; Medien mitbringen, Flipchart vorhanden | V | U-1, S. 21, Anlage 2 |
-| Bewertung | Bogen mit sechs Bereichen: Ausgangssituation, Ressourcen- und Ablaufplan, Durchführung, Abschluss, Gestaltung, Kundendokumentation und Anhang. Die Gewichte sind nicht verifiziert | V | B-1, S. 1 |
+| Bewertung | Doku: Bogen mit sechs gewichteten Bereichen, siehe „Bewertungsraster Dokumentation“ | V | B-1, S. 1 |
 
 **NV (in den Quellen nicht genannt):** Antrag: Umfang, KI-Einsatz. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+
+## Bewertungsraster Dokumentation
+
+Status V, Quelle B-1, S. 1.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Ausgangssituation | 15 % | 2, 3 |
+| Ressourcen- und Ablaufplan | 15 % | 4, 5, 6 |
+| Durchführung und Auftragsbearbeitung | 40 % | 1, 3, 4, 6, 11 |
+| Projektabschluss | 10 % | 12 |
+| Gestaltung der Dokumentation | 15 % | 2, 8, 9, 10 |
+| Kundendokumentation und Anhang | 5 % | 7 |
 
 ## Hinweise
 

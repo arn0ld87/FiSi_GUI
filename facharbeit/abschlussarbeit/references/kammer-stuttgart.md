@@ -24,6 +24,19 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 
 **NV (in den Quellen nicht genannt):** Antragsfrist, Antrag: Umfang. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
 
+## Bewertungsraster Dokumentation
+
+Status V, Quelle S-3. Die Kammer nennt die Bereiche, aber keine Gewichte.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Ausgangssituation | ohne Angabe | 2, 3 |
+| Ressourcen- und Ablaufplanung | ohne Angabe | 2, 5 |
+| Durchführung und Auftragsbearbeitung | ohne Angabe | 1, 3, 4, 6, 11 |
+| Projektergebnisse | ohne Angabe | 12 |
+| Gestaltung | ohne Angabe | 2, 8, 9, 10 |
+| Kundendokumentation | ohne Angabe | 7 |
+
 ## Hinweise
 
 - Zur Dauer der Präsentation schreibt eine Seite der Kammer „darf höchstens“, S-1 „sollte maximal“ 15 Minuten. Mit höchstens 15 Minuten ist beides erfüllt.
