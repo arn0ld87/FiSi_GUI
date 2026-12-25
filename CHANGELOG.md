@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Der lokale Server startet auch dann sofort, wenn die Namensauflösung (DNS) des Rechners hängt. Bisher konnte die Mac-App deshalb mit „Der lokale Server ist nicht gestartet“ abbrechen.
+- Release der Mac-App: Der Selbsttest läuft mit der App aus dem fertigen DMG, bevor es in den Entwurf kommt.
 - Breite Tabellen und der Textbereich neben einer Liste lassen sich jetzt auch per Tastatur erreichen und scrollen.
 - „Dokument prüfen“ meldet ein fehlendes Fazit und ein fehlendes Quellenverzeichnis und erkennt Behauptungen wie „Studien zeigen …“ ohne Quelle. Fehlende Kapitel stehen als Aufgabe im Fahrplan.
 - Prüfungen und Fahrplan speichern den geprüften Dateistand mit Prüfart, Profil, Optionen und Regelstand. Ändert sich einer dieser Punkte, ist eine neue Prüfung nötig. Ältere Prüfberichte ohne Nachweis bleiben im Verlauf, gelten aber nicht als aktueller Prüfnachweis.

@@ -16,7 +16,6 @@ import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 GUI = Path(__file__).resolve().parent.parent
@@ -653,6 +652,15 @@ class DesktopBundle(unittest.TestCase):
             self.assertTrue(any(t == need or need.startswith(t) for t in targets), need)
 
 
+class ServerStart(unittest.TestCase):
+    def test_no_name_lookup(self):
+        """A DNS that hangs must not delay the start (seen on a Mac: 35 seconds)."""
+        with unittest.mock.patch("socket.getfqdn", side_effect=AssertionError("name lookup")):
+            httpd = server.Server(("127.0.0.1", 0), server.BaseHTTPRequestHandler)
+        self.addCleanup(httpd.server_close)
+        self.assertEqual(httpd.server_port, httpd.socket.getsockname()[1])
+
+
 class Http(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -665,7 +673,7 @@ class Http(unittest.TestCase):
         cls.project.mkdir()
         (cls.project / "doku.md").write_text("# 1 Einleitung\n\nText [[OFFEN: Datum]]\n", encoding="utf-8")
         cls.state = server.AppState(SKILL, cls.project.resolve(), "tok")
-        cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(cls.state))
+        cls.httpd = server.Server(("127.0.0.1", 0), server.make_handler(cls.state))
         cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
 

@@ -6,6 +6,7 @@ import json
 import os
 import secrets
 import signal
+import socketserver
 import sys
 import threading
 import webbrowser
@@ -370,6 +371,15 @@ def default_skill_dir() -> Path:
     return here
 
 
+class Server(ThreadingHTTPServer):
+    """HTTPServer looks up the name of its address at every start. Where DNS hangs that takes over 30 seconds
+    (the Mac app gives up after 20), and nothing here uses the name."""
+
+    def server_bind(self) -> None:
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="fisi_gui", description="Grafische Oberfläche für den Skill abschlussarbeit")
     ap.add_argument("--project", default=".", help="Projektordner mit den Unterlagen (Standard: aktueller Ordner)")
@@ -390,7 +400,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     state = AppState(skill, project, secrets.token_urlsafe(24))
-    httpd = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(state))
+    httpd = Server(("127.0.0.1", args.port), make_handler(state))
     url = f"http://127.0.0.1:{httpd.server_address[1]}/#t={state.token}"
     print(f"FISI-GUI läuft: {url}\nSkill: {skill}\nProjekt: {project}\nBeenden mit Strg+C.")
     if not args.no_browser:

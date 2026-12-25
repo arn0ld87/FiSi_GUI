@@ -90,15 +90,10 @@ jobs:
           volume=$(mktemp -d)
           copy=$(mktemp -d)/FISI-GUI.app
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "$volume" facharbeit/mac/dist/*.dmg
-          # Copied first, as a learner drags it to the applications: started on the image itself, the server
-          # never came up on the runner.
+          # Copied first, as a learner drags it to the applications.
           ditto "$volume/FISI-GUI.app" "$copy"
           hdiutil detach -quiet "$volume"
-          if ! FISI_APP="$copy" facharbeit/mac/tools/selftest.sh; then
-            # A permission question nobody answers looks like a server that does not start.
-            log show --last 3m --style compact --predicate 'process == "tccd"' | grep -iE 'fisi|python' | tail -20 || true
-            exit 1
-          fi
+          FISI_APP="$copy" facharbeit/mac/tools/selftest.sh
       - name: Add it to the draft release
         if: github.ref_type == 'tag'
         env:
