@@ -6,22 +6,30 @@ Such die Meldung, die Du siehst, oder das, was nicht klappt. Steht es hier nicht
 
 ### Windows oder macOS warnt vor der App
 
-Die Installer sind nicht signiert, deshalb kennt das Betriebssystem den Herausgeber nicht. Lade sie nur von der [Release-Seite](https://github.com/arn0ld87/FiSi_GUI/releases).
+Die Apps sind nicht signiert, deshalb kennt das Betriebssystem den Herausgeber nicht. Lade sie nur von der [Release-Seite](https://github.com/arn0ld87/FiSi_GUI/releases).
 
 - **Windows:** „Weitere Informationen“, dann „Trotzdem ausführen“.
 - **macOS:** App einmal starten und die Meldung schließen. Dann in den Systemeinstellungen unter „Datenschutz & Sicherheit“ auf „Dennoch öffnen“.
 
+### Mac-App: „Python 3 fehlt“ oder „Python 3 ist zu alt“
+
+Die Mac-App braucht Python ab Version 3.10. Installiere es von [python.org](https://www.python.org/downloads/macos/) und klick auf „Erneut versuchen“. Willst Du nichts installieren, nimm die [Web-Version](https://fisi.alex-schneider.dev). Sie prüft und rechnet genauso, exportiert aber kein PDF und nutzt kein Claude Code.
+
+### Mein Mac hat eine ältere Version als macOS 26
+
+Die Mac-App läuft dort nicht. Nimm die [Web-Version](https://fisi.alex-schneider.dev).
+
 ### „Der lokale Server antwortet nicht. Läuft das Startfenster noch?“
 
-Das Terminal, in dem Du das Programm gestartet hast, muss offen bleiben. Ist es zu, starte das Programm neu und nimm die neue Adresse.
+Das Hilfsprogramm im Hintergrund läuft nicht mehr. Beende die App und starte sie neu. Hast Du das Programm aus dem Quelltext gestartet, muss das Terminal offen bleiben. Ist es zu, starte neu und nimm die neue Adresse.
 
 ### „Der Zugang fehlt“
 
-Du hast die Adresse ohne ihren letzten Teil geöffnet. Nimm die vollständige Adresse aus dem Startfenster, sie endet auf `#t=…`. Bei jedem Start gibt es eine neue, ein altes Lesezeichen geht deshalb nicht.
+Das gibt es nur beim Start aus dem Quelltext. Du hast die Adresse ohne ihren letzten Teil geöffnet. Nimm die vollständige Adresse aus dem Startfenster, sie endet auf `#t=…`. Bei jedem Start gibt es eine neue, ein altes Lesezeichen geht deshalb nicht.
 
 ### „Der Projektordner darf nicht im Skill-Ordner liegen“
 
-Leg Deine Unterlagen in einen eigenen Ordner außerhalb von `facharbeit/abschlussarbeit` und gib diesen bei `--project` an.
+Leg Deine Unterlagen in einen eigenen Ordner außerhalb von `facharbeit/abschlussarbeit` und wähle diesen als Projektordner. Beim Start aus dem Quelltext gibst Du ihn bei `--project` an.
 
 ## Dateien hinzufügen (Web-Version)
 
@@ -67,7 +75,7 @@ Trag Deine Kammer unter „Deine Angaben“ ein, sonst nimmt die KI womöglich d
 
 ## KI in der Web-Version
 
-Den Zugang richtest Du unter „Deine Dateien“ im Abschnitt „KI“ ein. „Speichern und testen“ zeigt sofort, ob er klappt. Alle Prüfungen laufen auch ohne KI.
+Das gilt auch für die App unter Windows und Linux, solange Python oder Claude Code dort fehlen. Den Zugang richtest Du unter „Deine Dateien“ im Abschnitt „KI“ ein. „Speichern und testen“ zeigt sofort, ob er klappt. Alle Prüfungen laufen auch ohne KI.
 
 | Meldung | Was Du tun kannst |
 |---|---|
@@ -81,17 +89,21 @@ Den Zugang richtest Du unter „Deine Dateien“ im Abschnitt „KI“ ein. „S
 
 Glaubst Du, dass jemand Deinen API-Key kennt, sperre ihn beim Anbieter. „Zugang löschen“ entfernt ihn nur von Deinem Gerät.
 
-## KI mit Claude Code (lokaler Server, Desktop-App)
+## KI mit Claude Code (Apps)
 
-- **„Claude Code ist nicht installiert“:** Installiere die Claude CLI oder kopiere den Prompt und nutze ihn in einem anderen Programm.
+- **„Claude Code ist nicht installiert“:** Installiere [Claude Code](https://claude.com/claude-code) oder kopiere den Prompt und nutze ihn in einem anderen Programm.
 - **„Nicht angemeldet“:** Öffne ein Terminal, starte `claude` und gib `/login` ein.
-- **Die Desktop-App zeigt keine Claude-Modi:** Sie braucht Python und die Claude CLI. Fehlt eins davon, zeigt sie die Web-Version. Nach der Installation die App neu starten.
+- **Die App unter Windows oder Linux zeigt keine Claude-Modi:** Sie braucht Python ab 3.10 und Claude Code. Fehlt eins davon, zeigt sie die Web-Version. Nach der Installation die App neu starten.
 
 ## Export als PDF, DOCX oder HTML
 
 ### Ich finde keinen Export
 
-Den gibt es nur mit dem lokalen Server: beim Start aus dem Quelltext und in der Desktop-App, wenn Python und die Claude CLI installiert sind. In der Web-Version lädst Du einzelne Dateien unter „Deine Dateien“ herunter.
+- **Mac-App:** Der Export steht unter „Abgabe“.
+- **App für Windows und Linux:** Den Export gibt es nur, wenn Python ab 3.10 und Claude Code installiert sind. Installiere beides und starte die App neu. Anmelden musst Du Dich bei Claude Code dafür nicht.
+- **Web-Version:** Sie hat keinen Export.
+
+Ohne Export lädst Du einzelne Dateien unter „Deine Dateien“ herunter.
 
 ### „pandoc nicht gefunden“ oder „typst nicht gefunden“
 
@@ -106,15 +118,22 @@ brew install pandoc typst
 ### Wo liegen meine Dateien?
 
 - **Web-Version:** nur in diesem Browser auf diesem Gerät. Der Browser kann den Speicher leeren, zum Beispiel nach längerer Pause. Löschst Du die Browserdaten, sind sie auch weg.
-- **Lokaler Server:** in Deinem Projektordner. Verlauf und Fortschritt stehen dort im versteckten Ordner `.fisi-verlauf`.
-- **Desktop-App:** mit lokalem Server im Ordner `FISI-Projekt` unter „Dokumente“, sonst wie in der Web-Version.
+- **Mac-App:** in Deinem Projektordner, am Anfang `FISI-Projekt` unter „Dokumente“. Verlauf und Fortschritt stehen dort im versteckten Ordner `.fisi-verlauf`.
+- **App für Windows und Linux:** mit Python und Claude Code wie bei der Mac-App. Sonst im Speicher der App, wie in der Web-Version. Installierst Du beides erst später, wechselt die App zum Projektordner. Lade Deine Texte vorher unter „Deine Dateien“ einzeln herunter und leg sie danach in den Projektordner, sonst fehlen sie dort.
 
 ### Sichern und auf ein anderes Gerät mitnehmen
 
 - **Web-Version:** Unter „Deine Dateien“ auf „Projekt herunterladen“ klicken. Auf dem anderen Gerät mit „Projekt laden …“ öffnen. Mach das regelmäßig und behalte Deine Originaldateien.
-- **Lokaler Server:** Kopiere den Projektordner.
+- **Apps mit Projektordner:** Kopiere den Projektordner.
 
 Die Sicherung enthält Deine Unterlagen und den Verlauf. Gib sie nicht ungeprüft weiter.
+
+### Von der alten Mac-App umsteigen
+
+Bisher gab es auf dem Mac noch eine zweite App. Sie wird durch die neue Mac-App (ab macOS 26) ersetzt.
+
+- **Du siehst in der alten App einen Projektordner:** Wähle in der neuen App denselben Ordner. Alles ist da.
+- **Du siehst dort „Deine Dateien“:** Klick auf „Projekt herunterladen“ und öffne die Datei in der [Web-Version](https://fisi.alex-schneider.dev) mit „Projekt laden …“. Die neue Mac-App liest diese Datei nicht. Willst Du dort weiterarbeiten, lade Deine Texte in der Web-Version einzeln herunter und leg sie in den Projektordner.
 
 ### „Der Browser lässt hier kein Speichern zu“
 

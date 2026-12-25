@@ -1,10 +1,10 @@
 # FISI-GUI für den Skill `abschlussarbeit`
 
-Lokales Python-Programm, das eine Web-Oberfläche im Browser öffnet. Es macht alle 13 Modi des Skills (`/fisi-plan` bis `/fisi-export`) und alle lokalen Prüfskripte mit ihren Optionen bedienbar, geordnet nach dem Weg zur Prüfung: Antrag, Dokumentation, Prüfen, Abgabe, Fachgespräch.
+Oberfläche und lokaler Python-Server. Die Apps für [Windows und Linux](../desktop/README.md) und für den [Mac](../mac/README.md) bringen ihn mit und starten ihn selbst. Direkt startest du ihn nur zum Entwickeln, dann öffnet sich die Oberfläche im Browser. Er macht alle 13 Modi des Skills (`/fisi-plan` bis `/fisi-export`) und alle lokalen Prüfskripte mit ihren Optionen bedienbar, geordnet nach dem Weg zur Prüfung: Antrag, Dokumentation, Prüfen, Abgabe, Fachgespräch.
 
 Nur Python-Standardbibliothek, keine Pakete nötig.
 
-## Starten
+## Aus dem Quelltext starten
 
 ```bash
 # aus dem Repo-Root; --project ist der Ordner mit deinen Unterlagen (nie der Skill-Ordner)
@@ -22,7 +22,7 @@ Der Browser öffnet sich mit `http://127.0.0.1:<port>/#t=<token>`. Beenden mit S
 
 Umgebungsvariable `FISI_CLAUDE_BIN` setzt den Pfad zu `claude`, falls es nicht im `PATH` liegt.
 
-`FISI_CLAUDE_UNSAFE=1` startet Claude Code mit `--dangerously-skip-permissions`: keine Rechteprüfung, alle Befehle und MCP-Werkzeuge sind erlaubt, die Auswahl „Nur lesen / Dateien ändern“ entfällt. Nur für den eigenen Rechner und eigene Dateien gedacht; im Paket für Endnutzer ist die Variable nicht gesetzt.
+`FISI_CLAUDE_UNSAFE=1` startet Claude Code mit `--dangerously-skip-permissions`: keine Rechteprüfung, alle Befehle und MCP-Werkzeuge sind erlaubt, die Auswahl „Nur lesen / Dateien ändern“ entfällt. Nur für den eigenen Rechner und eigene Dateien gedacht.
 
 ## Was die Oberfläche macht
 

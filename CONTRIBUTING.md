@@ -24,7 +24,7 @@ docs: describe BYOK data flow
 
 ## Regeln
 
-- Lokale Variante ohne Build-Schritt und ohne Python-Abhängigkeiten halten.
+- Lokalen Server ohne Build-Schritt und ohne Python-Abhängigkeiten halten.
 - Prompts kommen aus `commands/fisi-<modus>.md` des Skills, nicht aus der Oberfläche.
 - Nie „bestanden" oder gleichwertige Urteile in Texten der Oberfläche.
 - Keine echten Unterlagen in Tests oder Beispielen; nur fiktive Daten.

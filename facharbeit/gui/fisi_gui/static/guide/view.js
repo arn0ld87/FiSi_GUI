@@ -137,7 +137,7 @@ export function createGuide(ui) {
     const warnings = warning() ? [notice(warning())] : [];
     if (backend.can.actions.includes("export")) return warnings;
     return [...warnings, notice("Diese Version kann kein PDF erstellen.", {
-      sub: "Sichere Dein Projekt unter „Deine Dateien“ mit „Projekt herunterladen“. Für den PDF-Export brauchst Du die lokale Version oder die Desktop-App mit lokalem Server."
+      sub: "Den PDF-Export gibt es in den Apps für Mac, Windows und Linux. Unter Windows und Linux müssen dafür Python und Claude Code installiert sein. Lade Deine Texte unter „Deine Dateien“ einzeln herunter und leg sie dort in den Projektordner."
     })];
   }
 
