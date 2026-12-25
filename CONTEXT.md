@@ -17,7 +17,7 @@ Die Ansicht, die den nächsten Schritt nennt, dazu Termine und Checkliste. Was d
 _Vermeiden_: Dashboard, Übersicht, Roadmap
 
 **Betriebsart**:
-Eine der vier Formen, in denen das Programm läuft: Web, lokaler Server, Desktop-App, iPhone. Was welche kann, steht unter [Betriebsarten](ARCHITECTURE.md#betriebsarten).
+Eine der drei Formen, in denen das Programm läuft: Web, lokaler Server, Desktop-App. Was welche kann, steht unter [Betriebsarten](ARCHITECTURE.md#betriebsarten).
 _Vermeiden_: Plattform, Edition; „Version“ nur in den festen Namen „Web-Version“ und „lokale Version“
 
 ## Unterlagen

@@ -2,7 +2,7 @@
 
 In diesem Ordner stehen Rechnungen aus `wirtschaftlichkeit.py` ein zweites Mal, geschrieben in [Rattle](https://github.com/anthropics/rattle) und **mathematisch bewiesen**. Ein Computer hat geprüft, dass der Code für jede Eingabe das tut, was die Spezifikation sagt. Das ist mehr als ein Test, denn ein Test prüft nur die Fälle, an die jemand gedacht hat.
 
-Die bewiesene Version ersetzt den Python-Code nicht. Rattle läuft nur unter Linux auf x86-64, FiSi GUI läuft dagegen im Browser, als Desktop-App und auf dem iPhone. Deshalb dient die bewiesene Version als Prüfinstanz: Ein Differenztest gibt Python und Rattle dieselben Eingaben, und jede Abweichung lässt die CI fehlschlagen.
+Die bewiesene Version ersetzt den Python-Code nicht. Rattle läuft nur unter Linux auf x86-64, FiSi GUI läuft dagegen im Browser und als Desktop-App. Deshalb dient die bewiesene Version als Prüfinstanz: Ein Differenztest gibt Python und Rattle dieselben Eingaben, und jede Abweichung lässt die CI fehlschlagen.
 
 > [!NOTE]
 > Rattle ist eine Forschungsvorschau von Anthropic, wird nicht gewartet und ist nicht für den produktiven Einsatz gedacht. Hier dient es nur als Prüfwerkzeug neben dem eigentlichen Programm.

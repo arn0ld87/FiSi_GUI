@@ -2,6 +2,7 @@
 
 - Status: angenommen
 - Datum: 2026-12-16
+- Geändert durch: [ADR 0004](0004-claude-api-own-endpoint.md) (freier Endpunkt), [ADR 0010](0010-three-products.md) (keine iPhone-App, auf dem Mac native App statt Tauri)
 
 ## Kontext
 

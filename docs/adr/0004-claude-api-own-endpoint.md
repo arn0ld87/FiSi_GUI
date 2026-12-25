@@ -4,7 +4,7 @@
 - Datum: 2026-12-16
 - Ändert: [ADR 0001](0001-byok-browser-first.md) (BYOK nur gegen `api.anthropic.com`) und die Entscheidung aus #8 (Web und iPhone ohne KI)
 - Geändert durch: [ADR 0006](0006-system-text-per-mode.md) (Punkt 4: Systemtext je Modus statt des ganzen Skills)
-- Nachtrag vom 22.12.2026: gilt nicht mehr für das iPhone (siehe unten)
+- Nachtrag vom 22.12.2026: gilt nicht mehr für das iPhone (siehe unten); seit [ADR 0010](0010-three-products.md) gibt es keine iPhone-App mehr
 
 ## Kontext
 

@@ -1,9 +1,8 @@
 // The window first shows the bundled web version (no AI, everything in the browser engine).
-// On desktop, if Python 3 and the Claude CLI are installed, the app starts the bundled local
+// If Python 3 and the Claude CLI are installed, the app starts the bundled local
 // server (facharbeit/gui, the same code as the local version) and switches the window to it.
 // AI then runs through the user's own `claude` login. The page never gets app commands.
 
-#[cfg(desktop)]
 mod local {
     use std::io::{BufRead, BufReader};
     use std::path::{Path, PathBuf};
@@ -193,24 +192,19 @@ mod local {
     }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
-    #[cfg(desktop)]
-    let builder = builder
+    let app = tauri::Builder::default()
         .manage(local::Server(std::sync::Mutex::new(None)))
         .setup(|app| {
             let handle = app.handle().clone();
             std::thread::spawn(move || local::start(handle));
             Ok(())
-        });
-    let app = builder
+        })
         .build(tauri::generate_context!())
         .expect("error while building the FISI app");
-    app.run(|_handle, _event| {
-        #[cfg(desktop)]
-        if let tauri::RunEvent::Exit = _event {
-            local::stop(_handle);
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            local::stop(handle);
         }
     });
 }

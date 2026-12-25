@@ -19,9 +19,7 @@
 - `FISI_CLAUDE_UNSAFE=1` hebt die Rechteprüfung auf – nur für eigene Rechner, nie im Paket für Endnutzer.
 - Verlauf (`.fisi-verlauf/`) enthält Auszüge der Unterlagen und gehört nicht in öffentliche Repositories.
 
-## Web und iPhone: lokal prüfen, KI nur im Web (BYOK, optional)
-
-Die iPhone-App hat keine KI: Sie zeigt keine API-Einstellungen, und ihre Content Security Policy sperrt externe Endpunkte. Für sie gelten nur die Punkte „Ohne KI-Lauf“ und „Verlauf und Export“.
+## Web-Version: lokal prüfen, KI über eigenen Endpunkt (BYOK, optional)
 
 Das Folgende gilt auch für die Desktop-App, wenn sie die Web-Version zeigt (ohne Python oder Claude CLI). Mit lokalem Server gilt der Abschnitt „Lokale Variante“. Die Übersicht steht in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten).
 

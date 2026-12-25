@@ -1,5 +1,5 @@
 import { capped } from "../fisi_gui/static/history.js";
-// Claude through the Messages API (web and iPhone): settings, streaming, follow-ups, errors.
+// Claude through the Messages API (web version): settings, streaming, follow-ups, errors.
 // Uses a fake fetch, no network and no cost. node gui/tests/test_claude_api.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
