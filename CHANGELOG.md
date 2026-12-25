@@ -4,6 +4,15 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Prüfungen und Fahrplan speichern den geprüften Dateistand mit Prüfart, Profil, Optionen und Regelstand. Ändert sich einer dieser Punkte, ist eine neue Prüfung nötig. Ältere Prüfberichte ohne Nachweis bleiben im Verlauf, gelten aber nicht als aktueller Prüfnachweis.
+- Web-Version: Änderungen aus zwei Fenstern werden auf Konflikte geprüft. Unabhängige Fortschrittsänderungen bleiben erhalten. Projektwechsel und Verlaufslöschung sind gegen verspätete Ergebnisse abgesichert.
+- Web-Version: Projekt-Sicherungen bis 100 MB lassen sich wieder laden. Vor einem Export oberhalb der Wiederherstellungsgrenze und vor dem Verlust von Verlaufseinträgen gibt es einen Hinweis.
+- KI-Gespräche: Bei einem geänderten oder nicht eindeutig zuordenbaren Zugang wird vor dem erneuten Senden des Gesprächskontexts gefragt. Lade- und Verbindungsfehler werden zeitlich begrenzt.
+- Unklare Berufe und Kammern werden nicht als bekannte Profile behandelt. Fristen und Hinweise gelten nur im belegten Geltungsbereich.
+- Rechner und Prüfskripte: Ungültige Nutzwert-Punkte, negative/mehrdeutige Stunden und fehlerhafte Zahlenformate werden gemeldet statt ungeprüft verrechnet. Die angezeigte Rechnung behält den tatsächlichen Einheitspreis.
+- PDF und Word: Konvertierungshinweise bleiben an der gespeicherten Textfassung erhalten; die PDF-Prüfung verdeutlicht die Grenzen der Texterkennung.
+- CI: WebKit und Chromium, auch in schmaler Ansicht, sowie native macOS-Kern- und Servertests.
+
 - „Dokument prüfen“ erkennt Beschriftungen mit Strich („Abbildung 1 - Netzplan“) und meldet dafür keinen Verweis ohne Ziel mehr. Eine Beschriftung ab Nummer 10 zählt nicht mehr als Verweis auf Abbildung oder Tabelle 1. Aufzählungen wie „Abbildungen 8, 9 und 10“ gelten als Verweis auf jede genannte Abbildung.
 - „Dokument prüfen“ sagt bei einer PDF ohne erkennbare Überschriften, dass Gliederung sowie Kunden- und Administratordokumentation nicht geprüft wurden. Bisher blieb das still.
 - KI-Unterstützung: Sie achtet jetzt auf Stundensätze, die nur aus dem Bruttogehalt gerechnet sind, und auf Umsetzungskapitel, die sich wie eine Klickanleitung lesen.

@@ -37,14 +37,26 @@ import Observation
     /// Read again whenever the form is shown; a choice made here stays until the project file says something new.
     func readProfile() {
         if key == "check_doc" || key == "check_pdf" {
-            Task { pageRule = await app.pageRule() }
+            preset = Task { [before = preset] in
+                await before?.value
+                let own = await app.profile()
+                if profile != nil && (profile?.beruf != own.beruf || profile?.kammer != own.kammer) {
+                    values["min_pages"] = nil
+                    values["max_pages"] = nil
+                }
+                profile = own
+                pageRule = await app.pageRule(own)
+            }
             return
         }
         guard key == "check_antrag" else { return }
         preset = Task { [before = preset] in
             await before?.value
             let own = await app.profile(), standard = app.info.profiles.standard
-            if own.beruf != profile?.beruf { values["beruf"] = own.beruf.isEmpty ? standard.beruf : own.beruf }
+            if own.beruf != profile?.beruf {
+                if profile != nil { values["max_stunden"] = nil }
+                values["beruf"] = own.beruf.isEmpty ? standard.beruf : own.beruf
+            }
             if own.kammer != profile?.kammer { values["kammer"] = own.kammer.isEmpty ? standard.kammer : own.kammer }
             profile = own
         }
@@ -64,6 +76,12 @@ import Observation
     private static let fields = ["amort": ["investition", "einsparung", "laufend", "periode"], "kosten": ["posten"], "nwa": ["skala"],
                                  "tco": ["jahre", "alternativen"], "strom": ["watt", "preis", "stunden"]]
 
+    func optionStamp() -> String {
+        var params: [String: JSON] = flags.mapValues(JSON.bool)
+        for (name, value) in values { params[name] = .string(value) }
+        return (try? app.core.run("checkOptions", ["action": .string(key), "params": .object(params)] as JSON)) ?? ""
+    }
+
     func run(confirmed: Bool = false) async {
         guard !busy else { return }
         busy = true
@@ -80,9 +98,17 @@ import Observation
         do {
             guard await app.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
             if key == "export", !confirmed {
-                question = try app.core.run("exportQuestion", ["progress": app.progress, "file": .string(file), "text": .string(await app.text(file))] as JSON)
+                question = try app.core.run("exportQuestion", ["progress": app.progress, "file": .string(file), "text": .string(await app.text(file)),
+                                                              "current": await app.checkState(file), "context": await app.checkContext()] as JSON)
                 if question != nil { result = nil; return }
             }
+            let checkedOptions: String = try app.core.run("checkOptions", ["action": .string(key), "params": .object(params)] as JSON)
+            var context = await app.checkContext()
+            if case .object(var fields) = context {
+                fields["options"] = .string(checkedOptions)
+                context = .object(fields)
+            }
+            guard epoch == app.epoch else { return }
             let raw: JSON = try await app.api.post("/api/script", ["action": .string(key), "params": .object(params)] as JSON)
             guard epoch == app.epoch else { return }      // the project changed meanwhile
             let shown: CheckResult = try app.core.run("result", ["ergebnis": raw, "datei": .string(file), "stand": .string(app.info.skill_version ?? "")] as JSON)
@@ -90,11 +116,8 @@ import Observation
             app.revision += 1
             if !file.isEmpty { app.markers[file] = Dictionary(uniqueKeysWithValues: shown.marken.compactMap { k, v in Int(k).map { ($0, v) } }) }
             if ["check_antrag", "check_doc"].contains(key), case .array = raw["report"]["befunde"] {
-                // First the text, then the progress: it may change while the file is read.
-                let text = await app.text(file)
-                guard epoch == app.epoch else { return }
                 let outcome: AfterRun = try app.core.run("afterRun", ["progress": app.progress, "action": .string(key), "file": .string(file),
-                                                                      "report": raw["report"], "text": .string(text)] as JSON)
+                                                                      "result": raw, "context": context] as JSON)
                 after = outcome
                 await app.keep(outcome.progress)
             }

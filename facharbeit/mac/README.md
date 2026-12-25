@@ -36,4 +36,4 @@ tools/selftest.sh        # die installierte App an einer Projektkopie; FISI_APP=
 tools/snap.sh <ordner>   # ein Bild je Ansicht
 ```
 
-Selbsttest und Bilder laufen auf einer Kopie (`PROJECT=<ordner>` wählt ein anderes Projekt) und mit `tools/fake_claude.py`. Es entsteht kein KI-Lauf und keine Gebühr. In der CI laufen sie noch nicht; `tools/test.sh` läuft beim Bau eines Release.
+Selbsttest und Bilder laufen auf einer Kopie (`PROJECT=<ordner>` wählt ein anderes Projekt) und mit `tools/fake_claude.py`. Es entsteht kein KI-Lauf und keine Gebühr. `tools/test.sh` läuft in der CI und beim Bau eines Release; Selbsttest am Gerät und Bilder bleiben manuelle Prüfschritte.

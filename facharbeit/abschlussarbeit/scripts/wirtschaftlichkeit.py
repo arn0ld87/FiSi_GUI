@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+from decimal import Decimal
 import math
 import re
 import sys
@@ -70,7 +71,7 @@ def gz(x: float) -> str:
 
 def preis(x: float) -> str:
     """Preis mit mindestens zwei Nachkommastellen, weitere nur wenn eingegeben: 0.3 -> 0,30; 0.325 -> 0,325."""
-    stellen = max(2, len(f"{x:.10f}".rstrip("0").partition(".")[2]))
+    stellen = max(2, -Decimal(repr(x)).normalize().as_tuple().exponent)
     return deutsch(x, stellen)
 
 
@@ -84,9 +85,9 @@ class Eingabefehler(Exception):
 
 def num(s: str) -> float:
     """Zahl nach derselben Regel wie die Prüfskripte; Unlesbares bricht hier ab."""
-    roh = re.sub(r"[€%\u00a0\s]", "", s)
+    roh = s.strip().rstrip("€%").strip()
     # Nur eine Zahl: „3*90“ oder „12 Stück“ dürfen nicht still zu 390 oder 12 werden.
-    x = zahl(roh) if re.fullmatch(r"-?[\d.,]+", roh) else None
+    x = zahl(roh) if re.fullmatch(r"-?[\d., \u00a0\u202f]+", roh) else None
     if x is None or not math.isfinite(x):
         raise Eingabefehler(f"„{s.strip()}“ ist keine lesbare Zahl.")
     return x
@@ -148,7 +149,7 @@ def cmd_kosten(a):
         m = re.fullmatch(r"\s*([\d.,]+)\s*(h?)\s*[*x×]\s*([\d.,]+)\s*€?\s*", expr)
         if m:
             menge, rate = num(m.group(1)), num(m.group(3))
-            val, calc = genau(menge) * genau(rate), f"{gz(menge)}{' h' if m.group(2) else ''} × {eur(rate)}"
+            val, calc = genau(menge) * genau(rate), f"{gz(menge)}{' h' if m.group(2) else ''} × {preis(rate)} €"
         else:
             val, calc = genau(num(expr)), "Betrag"
         if val < 0:   # vor dem Runden, sonst wird -0,001 zu 0
@@ -166,6 +167,8 @@ def cmd_nwa(a):
         lo, hi = (num(x) for x in a.skala.split("-", 1))
     except (ValueError, Eingabefehler):
         raise Eingabefehler(f"--skala „{a.skala}“ braucht die Form MIN-MAX, z. B. 1-10.") from None
+    if lo < 0 or hi <= lo:
+        raise Eingabefehler("Die Skala braucht 0 ≤ Minimum < Maximum.")
     try:
         roh = open(a.datei, "rb").read()
     except OSError as e:
@@ -187,7 +190,7 @@ def cmd_nwa(a):
     ausserhalb = [(r[0], alts[i], num(x)) for r in data for i, x in enumerate(r[2:2 + len(alts)])
                   if not lo <= num(x) <= hi]
     for krit, alt, p in ausserhalb:
-        print(f"WARNUNG: {krit} / {alt}: {gz(p)} Punkte liegen außerhalb der Skala {gz(lo)}–{gz(hi)}.")
+        raise Eingabefehler(f"{krit} / {alt}: {gz(p)} Punkte liegen außerhalb der Skala {gz(lo)}–{gz(hi)}.")
     for r in data:
         if num(r[1]) <= 0:
             raise Eingabefehler(f"Kriterium „{r[0]}“: Das Gewicht muss größer als 0 sein (ist {gz(num(r[1]))} %).")

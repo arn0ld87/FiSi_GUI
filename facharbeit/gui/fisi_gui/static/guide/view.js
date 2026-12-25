@@ -1,10 +1,12 @@
 // Screens of the guide: start questions, plan with one next step, phase steps, tasks, checklists, comparison.
 // Only the web version has it (backend.can.guide). Facts go to projektakte.md, progress to its own store.
+import { freshRun, optionStamp, profileContext, recordCheck } from "./check-proof.js";
 import { locate, mergeFindings, reviews } from "./ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, route, termine, unplannedRun } from "./plan.js";
+import { STUFE_LAIE, checklistGrade, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, route, termine } from "./plan.js";
+import { practiceApplies, profileFor } from "./profil.js";
 import { fileForPhase } from "./preselect.js";
-import { compare, findingKey, findingsOf, fingerprint } from "./tasks.js";
+import { compare, findingKey, fingerprint } from "./tasks.js";
 import { STUFE, field, fmtTime, h, icon, input, notice, toast } from "../ui.js";
 
 const TEMPLATE = { antrag: "ihk-projektantrag.md", doku: "ihk-projektdokumentation.md" };
@@ -32,16 +34,37 @@ export function createGuide(ui) {
     }
   };
   const save = () => backend.saveProgress(progress).catch(e => toast(e.message));
-  const reset = () => { progress = null; preselected = ""; epoch++; };
+  const optionStamps = new Map();
+  const noteOptions = (action, file, params) => {
+    if (!["check_antrag", "check_doc"].includes(action) || !file) return {};
+    const stamps = { ...optionStamps.get(file), [action]: optionStamp(action, params) };
+    optionStamps.set(file, stamps);
+    return stamps;
+  };
+  const reset = () => { progress = null; preselected = ""; optionStamps.clear(); epoch++; };
   const text = async path => (path && state.files.includes(path) ? backend.fileText(path).catch(() => "") : "");
+
+  async function checkProfile() {
+    try {
+      const files = await backend.listFiles();
+      return profileContext(files.includes(AKTE) ? await backend.fileText(AKTE) : "", state.info.profiles);
+    } catch { return null; }
+  }
+  async function checkState(path, profile) {
+    if (!profile || !backend.checkState) return null;
+    try { return { ...await backend.checkState(path), ...profile, optionStamps: optionStamps.get(path) }; }
+    catch { return null; }
+  }
 
   async function context() {
     await load();
     const akte = await text(AKTE);
     const geaendert = {};
+    const profile = await checkProfile();
     for (const role of ["antrag", "doku"]) {
       const lauf = progress.laeufe[role];
-      geaendert[role] = Boolean(lauf) && fingerprint(await text(lauf.datei)) !== lauf.hash;
+      geaendert[role] = Boolean(lauf) && !freshRun(lauf, await checkState(lauf.datei, profile),
+        role === "antrag" ? "check_antrag" : "check_doc");
     }
     return { akte, fakten: readAkte(akte), progress, guide: data, files: state.files, geaendert, phases: state.info.phases };
   }
@@ -78,7 +101,7 @@ export function createGuide(ui) {
   /** Head of the plan: the next step in large type, below it the whole way, one cell per phase. */
   function planHead(ctx, phases, current) {
     const step = current?.next;
-    const stations = route(phases, termine(ctx.fakten, data.fristen), new Date()).map((p, i) => {
+    const stations = route(phases, termine(ctx.fakten, data.fristen, state.info.profiles), new Date()).map((p, i) => {
       const li = h("li", {}, h("button", { type: "button", class: "station", "aria-current": p.current ? "step" : null,
         dataset: { done: String(p.erledigt), skipped: String(p.skipped) }, onclick: () => showPhase(p.key) },
         h("span", { class: "station-name" }, h("span", { class: "step", "aria-hidden": "true" }, p.erledigt && !p.skipped ? icon("check") : String(i + 1)), h("span", { text: p.label })),
@@ -119,7 +142,7 @@ export function createGuide(ui) {
   }
 
   function datesBlock(ctx) {
-    const rows = termine(ctx.fakten, data.fristen).map(t => {
+    const rows = termine(ctx.fakten, data.fristen, state.info.profiles).map(t => {
       let where;
       if (t.herkunft === "eigen") where = h("span", { text: "Deine Angabe" });
       else if (t.herkunft === "quelle") where = h("span", {}, "Vorschlag laut ", h("a", { href: t.quelle.url, target: "_blank", rel: "noopener noreferrer", text: t.quelle.name }), ` (${t.quelle.stand})`);
@@ -134,20 +157,25 @@ export function createGuide(ui) {
         h("button", { type: "button", class: "link", text: "Angaben ändern", onclick: () => viewIntake() }))];
   }
 
-  function checklistBlock(phaseKey) {
+  function checklistBlock(phaseKey, ctx) {
     const items = data.checklisten[phaseKey];
     if (!items) return [];
+    const profiles = state.info.profiles;
+    const fremd = profiles && !practiceApplies(profiles, profileFor(profiles, ctx.fakten));
     const count = h("span", { class: "list-count" });
     const sync = () => { count.textContent = `${items.filter(i => progress.erledigt[i.id]).length} von ${items.length} abgehakt`; };
     sync();
     return [h("h3", { id: `checkliste-${phaseKey}` }, "Checkliste ", count),
-      h("p", { class: "aside-line", text: "Diese Punkte hakst Du selbst ab. Das Prüfprogramm kann sie nicht sehen." }),
+      h("p", { class: "aside-line", text: fremd
+        ? "Die Checkliste ist eine Referenz für FISI bei der IHK zu Leipzig. Prüfe für Deinen Beruf und Deine Kammer, welche Vorgaben gelten."
+        : "Diese Punkte hakst Du selbst ab. Das Prüfprogramm kann sie nicht sehen." }),
       h("div", { class: "checklist" }, items.map(item => h("label", { class: "check" },
         h("input", { type: "checkbox", checked: Boolean(progress.erledigt[item.id]), onchange: ev => {
           if (ev.target.checked) progress.erledigt[item.id] = true; else delete progress.erledigt[item.id];
           sync(); save();
         } }),
-        tag(item.stufe), " ",   // first in the markup: the weight opens the spoken name, the stylesheet shows it on the right
+        fremd ? h("span", { class: "tag", title: checklistGrade(item.stufe, true)[1], text: checklistGrade(item.stufe, true)[0] })
+          : tag(item.stufe), " ",   // first in the markup: the weight opens the spoken name, the stylesheet shows it on the right
         h("span", { class: "check-text" }, h("span", { title: `Wortlaut im Skill: ${item.text.replace(/\*\*|`/g, "")}` }, checklistText(item.text))))))];
   }
 
@@ -174,7 +202,7 @@ export function createGuide(ui) {
       out.push(h("p", { class: "aside-line", text: "Noch keine Prüfung dieser Datei. Danach stehen die gefundenen Aufgaben hier." }));
       return out;
     }
-    if (ctx.geaendert[role]) out.push(notice("Deine Datei hat sich seit der letzten Prüfung geändert.", { sub: "Prüf sie erneut, dann siehst Du, was behoben ist." }));
+    if (ctx.geaendert[role]) out.push(notice("Datei, Prüfprofil oder Regeln sind nicht mehr auf dem geprüften Stand.", { sub: "Prüf sie erneut, dann siehst Du, was behoben ist." }));
     const tasks = openTasks(progress, role).filter(filter);
     const hidden = lauf.befunde.filter(b => b.gewicht === "hinweis" && progress.ausgeblendet[findingKey(b)]).length;
     out.push(h("p", { class: "aside-line", text: `Prüfung vom ${fmtTime(lauf.zeit)}, ${lauf.datei}. Eine Aufgabe ist erledigt, wenn die nächste Prüfung sie nicht mehr findet. Abhaken von Hand geht nicht.` }));
@@ -314,12 +342,12 @@ export function createGuide(ui) {
     const form = h("form", { class: "form", novalidate: true },
       h("div", { class: "fields" },
         field("Ausbildungsberuf", beruf),
-        field("Kammer", kammer, { hint: "Aus der Liste wählen. Fehlt Deine Kammer dort, prüft das Programm nur nach der Verordnung. Fristen schlägt es nur für die IHK zu Leipzig vor." }),
+        field("Kammer", kammer, { hint: "Aus der Liste wählen. Fehlt Deine Kammer dort, prüft das Programm nur nach der Verordnung. Fristen schlägt es nur für FISI bei der IHK zu Leipzig vor." }),
         field("Prüfungstermin", pruefung, { hint: "Sommer- oder Winterprüfung, in der Du Dein Projekt abschließt." }),
         field("Betrieb", betrieb), field("Thema", thema, { wide: true })),
       h("h3", { text: "Termine, die Du schon kennst" }),
       h("div", { class: "fields" },
-        field("Antragsfrist", dates.antragsfrist, { hint: "Leer lassen: bei der IHK zu Leipzig schlägt das Programm sie mit Quelle vor." }),
+        field("Antragsfrist", dates.antragsfrist, { hint: "Leer lassen: für FISI bei der IHK zu Leipzig schlägt das Programm sie mit Quelle vor." }),
         field("Abgabetag", dates.abgabe, { hint: "Steht im Genehmigungsbescheid." }),
         field("Präsentation und Fachgespräch", dates.fachgespraech, { hint: "Steht in der Einladung." })),
       h("div", { class: "actions" }, h("button", { type: "submit", class: "btn is-primary", text: "Speichern und weiter" }),
@@ -349,12 +377,12 @@ export function createGuide(ui) {
     try { ctx = await context(); } catch (e) { if (isOpen()) ui.mount(null, h("div", { class: "detail-inner" }, notice(e.message, { error: true }))); return; }
     if (!isOpen()) return;
     if (!progress.gestartet) { viewIntake("", isOpen); return; }
-    const phases = plan(ctx);
+    const phases = plan({ ...ctx, profiles: state.info.profiles });
     const current = phases.find(p => !p.erledigt);
     const main = [];
     if (progress.ki.length) main.push(await reviewTasks());
     if (!isOpen()) return;
-    if (current) main.push(...exportHint(current.key), ...checklistBlock(current.key));
+    if (current) main.push(...exportHint(current.key), ...checklistBlock(current.key, ctx));
     const cols = h("div", { class: `plan-cols${main.length ? " has-main" : ""}` }, main.length ? h("div", { class: "stack" }, main) : null,
       h("div", { class: "stack" }, datesBlock(ctx), current ? claudeBlock(current.key) : null));
     ui.mount(null, h("div", { class: "detail-inner is-plan" }, planHead(ctx, phases, current),
@@ -441,7 +469,7 @@ export function createGuide(ui) {
     const box = h("div", { class: "detail-inner" }, h("p", { class: "aside-line", text: "Wird geladen …" }));
     paneReady = (async () => {
       const ctx = await context();
-      const p = plan(ctx).find(x => x.key === key);
+      const p = plan({ ...ctx, profiles: state.info.profiles }).find(x => x.key === key);
       if (!p) return;
       const role = ROLE_OF_PHASE[key];
       // The bar above already names the phase, so the pane opens with what to do.
@@ -456,7 +484,7 @@ export function createGuide(ui) {
         if (r) parts.push(roleChooser(r));
       }
       if (role) parts.push(...tasksBlock(role, ctx, key === "doku" ? isGap : () => true));
-      parts.push(...checklistBlock(key));
+      parts.push(...checklistBlock(key, ctx));
       if (key === "pruefen") parts.push(await abgleichBlock());
       parts.push(h("p", { class: "aside-line" }, h("button", { type: "button", class: "link",
         text: progress.phasen[key] ? "Phase wieder aufnehmen" : "Diese Phase brauche ich nicht", onclick: () => {
@@ -469,25 +497,16 @@ export function createGuide(ui) {
   }
 
   /** After a check: remembers the run for its role and returns what changed since the last one. */
-  async function afterRun(key, file, r) {
+  async function afterRun(key, file, r, profile, started = epoch) {
     if (!["check_antrag", "check_doc"].includes(key) || !file || !r.report || !Array.isArray(r.report.befunde)) return null;
     await load();
-    let role = Object.keys(progress.rollen).find(k => progress.rollen[k] === file);
-    const content = await text(file);
-    const befunde = findingsOf(r.report, content);
-    if (!role) {
-      role = key === "check_antrag" ? "antrag" : "doku";
-      if (progress.rollen[role]) {                      // a different file: not part of the plan, but the export asks about it (#93)
-        progress.weitere = { ...progress.weitere, [file]: unplannedRun(befunde, content, key) };
-        await save();
-        return null;
-      }
-      progress.rollen[role] = file;
-    }
-    const old = progress.laeufe[role];
-    progress.laeufe[role] = { datei: file, hash: fingerprint(content), zeit: new Date().toISOString(), befunde,
-      vorher: old && old.datei === file ? old.befunde : null };
+    if (started !== epoch) return null;
+    const outcome = recordCheck(progress, key, file, r, profile);
+    if (!outcome) return notice("Kein gültiger Prüfnachweis. Der Fahrplan wurde nicht aktualisiert.");
+    if (outcome.wrongRole) return notice("Diese Prüfung passt nicht zur festgelegten Rolle der Datei. Der Fahrplan wurde nicht aktualisiert.");
+    const { role, old, befunde } = outcome;
     await save();
+    if (!role) return null;
     const tasks = openTasks(progress, role).length;
     const box = h("div", { class: "form" }, notice(`Im Fahrplan stehen daraus ${tasks} ${tasks === 1 ? "Aufgabe" : "Aufgaben"}.`, { sub: "Befunde und offene Platzhalter sind dort nach Kapitel und Art gebündelt." }));
     box.firstChild.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Zu den Aufgaben", onclick: () => showPhase(role === "antrag" ? "antrag" : "pruefen") })));
@@ -499,7 +518,7 @@ export function createGuide(ui) {
   async function exportCheck(file) {
     await load();
     const content = await text(file);
-    const gate = exportGate(progress, file, fingerprint(content));
+    const gate = exportGate(progress, file, await checkState(file, await checkProfile()));
     // "Check first" opens the check that fits the file: the application has its own.
     const ki = warning(file);
     return (gate || ki) && { art: "ki", ...gate, ki, pruefung: exportCheckFor(progress, file, content) };
@@ -517,5 +536,5 @@ export function createGuide(ui) {
   const planView = { view: "plan", label: "Fahrplan", icon: "plan", place: "phases",
     sub: "Dein Weg zur Prüfung, ein Schritt nach dem anderen", show: viewPlan };
 
-  return { get epoch() { return epoch; }, recordReview, planView, viewIntake, phasePane, preselect, handPicked, afterRun, exportCheck, exportProject, reset, load };
+  return { get epoch() { return epoch; }, recordReview, planView, viewIntake, phasePane, preselect, handPicked, afterRun, checkProfile, noteOptions, exportCheck, exportProject, reset, load };
 }

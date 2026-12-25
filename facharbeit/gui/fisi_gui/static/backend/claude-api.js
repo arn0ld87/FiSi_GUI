@@ -15,6 +15,8 @@ const ANTHROPIC_DEFAULTS = { endpoint: "https://api.anthropic.com", model: "clau
 const MAX_TOKENS = 32000;            // Anthropic only; OpenAI-compatible servers use their own limit
 const AKTE = "projektakte.md";
 const FILE_MAX = 400_000;            // characters of one project file put into a request
+const AI_TIMEOUT = 600_000;          // total wall-clock budget, including the response stream
+const TEST_TIMEOUT = 30_000;
 const FLUSH_MS = 400;                // how often streamed text is handed to the page
 // Server-side fallback on refusals exists only on the Anthropic API and for these models.
 const FALLBACK_MODELS = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"];
@@ -22,7 +24,16 @@ const FALLBACK_MODELS = ["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5"
 export function getSettings() {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS) || "null");
-    if (s && s.endpoint && s.key && s.model) return { format: FORMATS.includes(s.format) ? s.format : "anthropic", endpoint: s.endpoint, key: s.key, model: s.model };
+    if (s && s.endpoint && s.key && s.model) {
+      // The opaque receiver identifier is not an endpoint URL or credential. Migrate local settings
+      // once; old history entries have no identifier and therefore require confirmation.
+      const receiver = typeof s.receiver === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(s.receiver)
+        ? s.receiver : crypto.randomUUID();
+      if (s.receiver !== receiver) {
+        try { localStorage.setItem(SETTINGS, JSON.stringify({ ...s, receiver })); } catch { /* fail closed on resume */ }
+      }
+      return { format: FORMATS.includes(s.format) ? s.format : "anthropic", endpoint: s.endpoint, key: s.key, model: s.model, receiver };
+    }
   } catch { /* broken entry counts as none */ }
   return null;
 }
@@ -37,8 +48,8 @@ export function saveSettings({ format = "openai", endpoint, key, model }) {
   if (!FORMATS.includes(format)) throw new Error("Unbekannte Schnittstelle.");
   const clean = normalEndpoint(endpoint, format);
   key = String(key || "").trim();
+  const saved = getSettings();
   if (!key) {
-    const saved = getSettings();
     if (!saved) throw new Error("Der API-Key fehlt.");
     if (new URL(saved.endpoint).origin !== new URL(clean).origin) {
       throw new Error(`Der gespeicherte API-Key gehört zu ${new URL(saved.endpoint).host}. Für ${new URL(clean).host} gib den Key bitte neu ein. Nichts wurde gespeichert oder gesendet.`);
@@ -47,7 +58,10 @@ export function saveSettings({ format = "openai", endpoint, key, model }) {
   }
   const m = String(model || "").trim() || (format === "anthropic" ? ANTHROPIC_DEFAULTS.model : "");
   if (!m) throw new Error("Das Modell fehlt. Trag den Namen ein, den Dein Endpunkt erwartet.");
-  localStorage.setItem(SETTINGS, JSON.stringify({ format, endpoint: clean, key, model: m }));
+  // A changed URL (including its path/port), format or credential needs a new consent to send
+  // an existing conversation. Changing only the model remains supported without a warning.
+  const receiver = saved?.endpoint === clean && saved.format === format && saved.key === key ? saved.receiver : crypto.randomUUID();
+  localStorage.setItem(SETTINGS, JSON.stringify({ format, endpoint: clean, key, model: m, receiver }));
   return getSettings();
 }
 
@@ -78,6 +92,19 @@ const isAnthropicHost = s => new URL(s.endpoint).host === "api.anthropic.com";
 const KEY_MIN = 8;
 const withoutKey = (text, s) => (s.key.length < KEY_MIN ? text : text.replaceAll(s.key, "[API-Key]"));
 
+const aborted = signal => signal.reason || new DOMException("Abgebrochen", "AbortError");
+function abortable(promise, signal) {
+  // Native fetch respects AbortSignal; the outer guard also bounds a stalled body reader
+  // and a proxy or test double that does not observe cancellation promptly.
+  return new Promise((resolve, reject) => {
+    const onAbort = () => reject(aborted(signal));
+    signal.addEventListener("abort", onAbort, { once: true });
+    if (signal.aborted) onAbort();
+    Promise.resolve(promise).then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+const timedOut = () => new DOMException("Der Endpunkt antwortet zu lange nicht. Der Lauf wurde abgebrochen.", "TimeoutError");
+
 const incomplete = () => new Error("Die Antwort ist unvollständig. Prüfe Verbindung, Endpunkt und Schnittstelle und versuche es erneut.");
 
 /** One SSE stream: hands every `data:` payload to `onevent`; stops at [DONE]. */
@@ -86,22 +113,28 @@ async function readSse(res, onevent) {
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buf = (buf + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
-    let cut;
-    while ((cut = buf.indexOf("\n\n")) >= 0) {
-      const raw = buf.slice(0, cut);
-      buf = buf.slice(cut + 2);
-      const data = raw.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trim()).join("\n");
-      if (!data) continue;
-      if (data === "[DONE]") return true;
-      let ev;
-      try { ev = JSON.parse(data); } catch { throw incomplete(); }
-      if (!ev || typeof ev !== "object") throw incomplete();
-      onevent(ev);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf = (buf + decoder.decode(value, { stream: true })).replace(/\r\n/g, "\n");
+      let cut;
+      while ((cut = buf.indexOf("\n\n")) >= 0) {
+        const raw = buf.slice(0, cut);
+        buf = buf.slice(cut + 2);
+        const data = raw.split("\n").filter(l => l.startsWith("data:")).map(l => l.slice(5).trim()).join("\n");
+        if (!data) continue;
+        if (data === "[DONE]") return true;
+        let ev;
+        try { ev = JSON.parse(data); } catch { throw incomplete(); }
+        if (!ev || typeof ev !== "object") throw incomplete();
+        onevent(ev);
+      }
     }
+  } finally {
+    // [DONE] may precede the end of the network stream. Do not retain the reader.
+    void reader.cancel().catch(() => {});
+    reader.releaseLock();
   }
 }
 
@@ -193,16 +226,21 @@ const unreachable = s => new Error(`${where(s)} ist nicht erreichbar, lässt Anf
 const POST = { method: "POST", redirect: "error" };
 
 /** One short request, to check endpoint, key and model before the first real run. */
-export async function testSettings(s) {
+export async function testSettings(s, timeout = TEST_TIMEOUT) {
   const P = PROVIDERS[s.format];
-  let res;
+  const controller = new AbortController();
+  const { signal } = controller;
+  const timer = setTimeout(() => controller.abort(timedOut()), timeout);
   try {
-    res = await fetch(P.url(s), { ...POST, headers: P.headers(s), body: JSON.stringify(P.testBody(s)) });
-  } catch { throw unreachable(s); }
-  if (!res.ok) throw await failure(res, P, s);
-  const j = await res.json().catch(() => null);
-  if (j?.error || !P.hasAnswer(j)) throw new Error(`Der Endpunkt liefert keine gültige Antwort der ${P.label}. Prüfe Adresse und Schnittstelle.`);
-  return { model: hasText(j.model) ? withoutKey(j.model, s) : s.model };
+    let res;
+    try {
+      res = await abortable(fetch(P.url(s), { ...POST, headers: P.headers(s), body: JSON.stringify(P.testBody(s)), signal }), signal);
+    } catch (e) { if (signal.aborted) throw aborted(signal); throw unreachable(s); }
+    if (!res.ok) throw await abortable(failure(res, P, s), signal);
+    const j = await abortable(res.json().catch(() => null), signal);
+    if (j?.error || !P.hasAnswer(j)) throw new Error(`Der Endpunkt liefert keine gültige Antwort der ${P.label}. Prüfe Adresse und Schnittstelle.`);
+    return { model: hasText(j.model) ? withoutKey(j.model, s) : s.model };
+  } finally { clearTimeout(timer); }
 }
 
 /**
@@ -240,16 +278,36 @@ export function systemBlocks(m, mode, akte = "") {
  * @param {{ material: () => Promise<Object>, fileText: (path: string) => Promise<string|null>,
  *           history: { add: Function, update: Function, get: Function } }} deps
  */
-export function createApiRuns({ material, fileText, history }) {
+export function createApiRuns({ material, fileText, history, historyVersion = async () => null, runTimeout = AI_TIMEOUT }) {
   // Only the original live event may present the matching shortened receipt to saveAnswer.
   const receipts = new WeakMap();
+  const answerVersions = new WeakMap();
   const jobs = new Map();
-  const sessions = new Map();    // session id -> messages of the conversation so far
+  const sessions = new Map();    // session id -> messages, receiver and storage generation
+  let epoch = 0;
+  const stale = () => new Error("Das Projekt oder der Verlauf wurde inzwischen geändert. Starte den Lauf neu.");
+  const current = async ({ generation, started }) => {
+    try { return started === epoch && generation === await historyVersion() && started === epoch; }
+    catch { return false; }   // a failed generation read must not permit a stale write
+  };
 
-  function context(entry, session = entry?.session_id) {
+  function invalidate(job) {
+    if (sessions.get(job.session_id)?.generation === job.generation) sessions.delete(job.session_id);
+    job.invalid = true;
+    job.controller.abort();
+    job.events = [];
+    job.answered = false;
+    job.history_id = null;
+    job.done = true;
+    job.exit_code = 1;
+  }
+
+  function context(entry, session = entry?.session_id, generation = undefined) {
     if (entry?.session_id && session && entry.session_id !== session) return null;
-    const messages = sessions.get(session) || entry?.messages;
-    return messages?.length && messages.at(-1).role === "assistant" ? messages : null;
+    const live = sessions.get(session);
+    const chosen = live && (generation === undefined || live.generation === generation)
+      ? live : { messages: entry?.messages, receiver: entry?.receiver };
+    return chosen.messages?.length && chosen.messages.at(-1).role === "assistant" ? chosen : null;
   }
 
   /** The files that go out with the first message of a run. The note at the start button uses the same list. */
@@ -271,6 +329,9 @@ export function createApiRuns({ material, fileText, history }) {
   };
 
   const startRun = async req => {
+    const started = epoch;
+    const generation = await historyVersion();
+    const origin = { generation, started };
     const saved = getSettings();
     if (!aiEnabled()) throw new Error("KI-Unterstützung ist ausgeschaltet.");
     if (!saved) throw new Error("Die KI ist noch nicht eingerichtet. Trag Endpunkt und API-Key unter „Deine Dateien“ ein.");
@@ -282,9 +343,15 @@ export function createApiRuns({ material, fileText, history }) {
     if (req.followup) {
       if (!echo) throw new Error("Die Rückfrage ist leer.");
       entry = req.history_id ? await history.get(req.history_id) : null;
-      const before = context(entry, req.session_id);
-      if (!before?.length) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
-      messages = [...before, { role: "user", content: echo }];
+      const before = context(entry, req.session_id, generation);
+      if (!before) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
+      if (before.receiver !== saved.receiver && req.confirmReceiver !== saved.receiver) {
+        const error = new Error(`Dieses Gespräch stammt von einem anderen oder nicht mehr eindeutig bekannten KI-Zugang. Soll der bisherige Gesprächskontext einschließlich der enthaltenen Projektdateien an ${where(saved)} gesendet werden?`);
+        error.code = "provider-switch";
+        error.receiver = saved.receiver;
+        throw error;
+      }
+      messages = [...before.messages, { role: "user", content: echo }];
     } else {
       if (!req.prompt) throw new Error("Der Prompt fehlt.");
       const content = req.prompt + (await attachments(req)).map(attached).join("");
@@ -297,10 +364,14 @@ export function createApiRuns({ material, fileText, history }) {
     if ((entry?.key || req.mode) === "export") {
       system.push("Im Browser kannst Du kein PDF erstellen. Erkläre nur die Vorbereitung und den Export in der lokalen Version. Behaupte nie, eine Datei erzeugt zu haben.");
     }
+    if (!await current(origin)) throw stale();
+    // A settings change during preparation must also invalidate any previous confirmation.
+    const now = getSettings();
+    if (!aiEnabled() || now?.receiver !== saved.receiver) throw new Error("Der KI-Zugang wurde inzwischen geändert. Starte den Lauf neu.");
     const id = crypto.randomUUID();
     const session = req.followup && req.session_id ? req.session_id : crypto.randomUUID();
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
-      answered: Boolean(req.followup), controller: new AbortController() };
+      answered: Boolean(req.followup), controller: new AbortController(), ...origin };
     jobs.set(id, job);
     run(job, s, system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
     return id;
@@ -316,49 +387,60 @@ export function createApiRuns({ material, fileText, history }) {
   async function run(job, s, system, messages, info) {
     const texts = [];
     const source = { model: s.model, host: new URL(s.endpoint).hostname };
+    const { signal } = job.controller;
+    const timer = setTimeout(() => job.controller.abort(timedOut()), runTimeout);
     let failed = false;
     let last = 0;
-    const push = (i, final) => job.events.push({ kind: "text", block: `${job.session_id}-${messages.length}-${i}`, text: texts[i], partial: !final, ...source });
+    const push = (i, final) => {
+      const event = { kind: "text", block: `${job.session_id}-${messages.length}-${i}`, text: texts[i], partial: !final, ...source };
+      answerVersions.set(event, job.generation);
+      job.events.push(event);
+    };
     try {
       const P = PROVIDERS[s.format];
       let res;
       try {
-        res = await fetch(P.url(s), { ...POST, headers: P.headers(s),
-          body: JSON.stringify(P.body(s, system, messages)), signal: job.controller.signal });
-      } catch (e) { if (e.name === "AbortError") throw e; throw unreachable(s); }
-      if (!res.ok) throw await failure(res, P, s);
-      const stop = await P.read(res, (i, t, final) => {
+        res = await abortable(fetch(P.url(s), { ...POST, headers: P.headers(s),
+          body: JSON.stringify(P.body(s, system, messages)), signal }), signal);
+      } catch (e) { if (signal.aborted) throw aborted(signal); throw unreachable(s); }
+      if (!res.ok) throw await abortable(failure(res, P, s), signal);
+      const stop = await abortable(P.read(res, (i, t, final) => {
+        if (signal.aborted) throw aborted(signal);
         if (typeof t !== "string") throw incomplete();
         texts[i] = withoutKey((texts[i] || "") + t, s);
         const now = Date.now();
         if (final || now - last > FLUSH_MS) { last = now; if (texts[i]) push(i, final); }
       }, model => {
         if (typeof model === "string" && model.trim() && !model.includes(s.key)) source.model = model.trim();
-      });
+      }), signal);
       if (stop === "refusal") { failed = true; job.events.push({ kind: "error", text: "Das Modell hat diese Anfrage abgelehnt. Formuliere sie anders oder starte neu." }); }
       else if (!texts.some(hasText)) throw incomplete();
       else if (stop === "length") job.events.push({ kind: "log", text: "Die Antwort wurde an der Längengrenze abgeschnitten. Frag nach dem Rest." });
     } catch (e) {
       failed = true;
-      job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: withoutKey(e.message, s) });
-    }
+      if (!job.invalid) job.events.push(e.name === "AbortError" ? { kind: "log", text: "Abgebrochen." } : { kind: "error", text: withoutKey(e.message, s) });
+    } finally { clearTimeout(timer); }
+    if (job.invalid || !await current(job)) { invalidate(job); return; }
     const answer = !failed && texts.filter(Boolean).join("\n\n");
-    if (answer) { sessions.set(job.session_id, [...messages, { role: "assistant", content: answer }]); job.answered = true; }
+    const convo = answer ? [...messages, { role: "assistant", content: answer }] : messages.slice(0, -1);
+    if (answer) {
+      sessions.set(job.session_id, { messages: convo, receiver: s.receiver, generation: job.generation });
+      job.answered = true;
+    }
     job.exit_code = failed ? 1 : 0;
     // Keep only the last state of every text block for the history.
     const finals = new Map();
     for (const ev of job.events) if (ev.kind !== "text" || !ev.partial) finals.set(ev.block || finals.size + "x", ev);
     const events = [{ kind: "user", text: info.echo }, ...[...finals.values()].map(({ partial, ...ev }) => ev)];
     const kurz = failed ? "Fehler" : "Antwort liegt vor";
-    const convo = answer ? sessions.get(job.session_id) : messages.slice(0, -1);
     try {
       let stored;
       if (info.entry) {
         stored = await history.update(info.entry.id, { ...source, events: [...previousEvents(info.entry), ...events], exit_code: job.exit_code, kurz,
-          messages: convo, session_id: job.session_id });
+          messages: convo, session_id: job.session_id, receiver: failed ? info.entry.receiver : s.receiver }, job.generation);
       } else {
         stored = await history.add({ art: "claude", key: info.mode, label: "", ...source, datei: info.file, exit_code: job.exit_code,
-          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, events });
+          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, receiver: s.receiver, events }, job.generation);
         job.history_id = stored?.id || null;
       }
       const live = job.events.at(-1);
@@ -367,6 +449,11 @@ export function createApiRuns({ material, fileText, history }) {
         receipts.set(live, { id: stored.id, text: live.text, last });
       }
     } catch (e) { console.error("history", e); }
+    if (job.invalid || !await current(job)) {
+      if (sessions.get(job.session_id)?.generation === job.generation) sessions.delete(job.session_id);
+      invalidate(job);
+      return;
+    }
     job.done = true;
   }
 
@@ -376,15 +463,31 @@ export function createApiRuns({ material, fileText, history }) {
       const saved = receipts.get(answer);
       return saved && saved.id === id && saved.text === answer.text && saved.last.block === answer.block ? saved.last : answer;
     },
+    answerVersion(answer) {
+      if (!answerVersions.has(answer)) throw stale();
+      return answerVersions.get(answer);
+    },
+    bindHistory(entry, generation) {
+      for (const event of entry.events || []) answerVersions.set(event, generation);
+    },
     canResume: entry => Boolean(entry.session_id && context(entry)),
-    clearSessions: () => sessions.clear(),
+    clearSessions: () => {
+      epoch++;
+      sessions.clear();
+      for (const job of jobs.values()) invalidate(job);
+    },
     startRun,
     runStatus: async (id, since) => {
       const job = jobs.get(id);
       if (!job) throw new Error("Lauf nicht gefunden.");
+      if (!job.invalid && !await current(job)) invalidate(job);
       const snap = { events: job.events.slice(since), next: job.events.length, done: job.done,
         session_id: job.answered ? job.session_id : null, history_id: job.history_id };
-      if (job.done) { snap.exit_code = job.exit_code; jobs.delete(id); }
+      if (job.done) {
+        snap.exit_code = job.exit_code;
+        if (job.invalid) snap.invalidated = true;
+        jobs.delete(id);
+      }
       return snap;
     },
     outgoingNote,

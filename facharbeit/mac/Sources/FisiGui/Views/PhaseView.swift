@@ -120,7 +120,7 @@ private struct Tasks: View {
         SectionTitle("Aufgaben aus der letzten Prüfung")
         if let run = view.lauf(role) {
             let tasks = run.aufgaben.filter { !onlyGaps || $0.luecke }
-            if run.geaendert { Notice(text: "Deine Datei hat sich seit der letzten Prüfung geändert.", sub: "Prüf sie erneut, dann siehst Du, was behoben ist.") }
+            if run.geaendert { Notice(text: "Datei, Prüfprofil oder Regeln sind nicht mehr auf dem geprüften Stand.", sub: "Prüf sie erneut, dann siehst Du, was behoben ist.") }
             Text("Prüfung vom \(run.zeit), \(run.datei). Eine Aufgabe ist erledigt, wenn die nächste Prüfung sie nicht mehr findet.").hint()
             if tasks.isEmpty { Text("Die letzte Prüfung hat hier nichts mehr gefunden. Das ist kein Urteil über die Abgabe.").hint() }
             else {

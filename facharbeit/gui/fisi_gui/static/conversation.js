@@ -3,7 +3,7 @@ import { asksForFindings, instruction, parseAnswer } from "./guide/ai-findings.j
 // One active backend run across all panes. Each pane keeps its own resume identifiers.
 // The prompt of a new run is built here, before the backend (ADR 0008); a follow-up only sends what the learner wrote.
 // A review also asks for findings here and reads them from the answer; `unrestricted` says that the AI may change files anyway.
-export function createConversations(backend, { prompt, epoch, review, busy, refresh, unrestricted = () => false, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
+export function createConversations(backend, { prompt, epoch, review, busy, refresh, unrestricted = () => false, confirmProviderSwitch = () => false, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
   let active = null;
 
   return function createConversation(view) {
@@ -15,6 +15,13 @@ export function createConversations(backend, { prompt, epoch, review, busy, refr
         for (;;) {
           const snap = await backend.runStatus(run.id, since);
           since = snap.next;
+          if (snap.invalidated || run.project !== epoch()) {
+            session = historyId = last = null;
+            if (snap.invalidated) view.error(new Error("Der Lauf wurde beendet, weil Projekt oder Verlauf inzwischen gewechselt wurden."));
+            if (snap.done) break;
+            await delay();
+            continue;
+          }
           if (snap.session_id) session = snap.session_id;
           if (snap.history_id) historyId = snap.history_id;
           if (snap.events.length) {
@@ -53,8 +60,19 @@ export function createConversations(backend, { prompt, epoch, review, busy, refr
       active = run;
       busy(1);
       try {
-        run.id = await backend.startRun(followup ? { ...payload, session_id: session, history_id: historyId, followup: true }
-          : { ...payload, prompt: await prompt(payload), ...(run.review ? { system: instruction } : {}) });
+        const req = followup ? { ...payload, session_id: session, history_id: historyId, followup: true }
+          : { ...payload, prompt: await prompt(payload), ...(run.review ? { system: instruction } : {}) };
+        if (run.project !== epoch()) throw new Error("Das Projekt wurde inzwischen gewechselt.");
+        try { run.id = await backend.startRun(req); }
+        catch (error) {
+          if (!followup || error.code !== "provider-switch" || !error.receiver) throw error;
+          if (!await confirmProviderSwitch(error.message) || run.project !== epoch()) {
+            active = null;
+            busy(-1);
+            return false;
+          }
+          run.id = await backend.startRun({ ...req, confirmReceiver: error.receiver });
+        }
       } catch (error) {
         active = null;
         busy(-1);

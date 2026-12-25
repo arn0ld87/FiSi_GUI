@@ -19,8 +19,8 @@ function fakeServer() {
     if (url === "/api/state") return answer(200, { project_dir: srv.current });
     if (url === "/api/project") { srv.current = body.path; return answer(200, { project_dir: srv.current }); }
     const files = disk[srv.current];
-    if (url.startsWith("/api/text?") || url.startsWith("/api/file?")) {
-      const text = files[decodeURIComponent(url.split("path=")[1])];
+    if (/^\/api\/(text|file|source)\?/.test(url)) {
+      const text = files[new URLSearchParams(url.split("?")[1]).get("path")];
       return answer(200, { text, version: text });
     }
     if (url === "/api/text") {

@@ -12,34 +12,51 @@ const CRAFTS = ["hwk", "handwerkskammer"];
 const FILLER = new Set(["ihk", "zu", "der", "die", "fuer", "und", "industrie", "handelskammer", "kammer"]);
 const NO_PROFILE = "allgemein";   // the chamber entry for "only the regulation applies"
 
-function berufKey(profiles, text) {
+// A non-empty sentinel never means "use the default". The server rejects it until a
+// supported profession has been selected; no guessed hour limits or chamber practice.
+export const UNKNOWN_PROFESSION = "unbekannt";
+
+export function berufKey(profiles, text) {
+  if (!String(text || "").trim()) return "";
+  if (String(text).includes("?")) return UNKNOWN_PROFESSION;
   const b = norm(text);
-  if (!b) return "";
-  const hits = (profiles?.berufe || []).filter(p => b.includes(norm(p.kurz)) || b.includes(norm(p.name)));
-  return hits.length === 1 ? hits[0].key : "";
+  // Match a whole known name or abbreviation (including the usual short/long combinations).
+  // A free-text alternative, e.g. "FISI oder Koch", is not a choice yet.
+  const hits = (profiles?.berufe || []).filter(p => {
+    const name = norm(p.name), kurz = norm(p.kurz);
+    const subject = name.split("fachrichtung ").at(-1);
+    const aliases = [kurz, name, subject, `fachrichtung ${subject}`,
+      `fachinformatiker fachrichtung ${subject}`, `fachinformatiker ${subject}`, `fachinformatiker für ${subject}`,
+      `fachinformatikerin fachrichtung ${subject}`, `fachinformatikerin ${subject}`, `fachinformatikerin für ${subject}`];
+    return aliases.some(alias => alias && (b === alias || b === `${alias} ${kurz}` || b === `${kurz} ${alias}`));
+  });
+  return hits.length === 1 ? hits[0].key : UNKNOWN_PROFESSION;
 }
 
-// `suchwoerter` of profile.json: one entry has to occur with all its words ("frankfurt main", not Frankfurt (Oder)).
-// An older skill folder has none: then all telling words of the name count.
-const needles = k => (k.suchwoerter?.length ? k.suchwoerter.map(s => fold(s).split(" "))
-  : [fold(k.name).split(" ").filter(w => w && !FILLER.has(w))]).filter(words => words.length);
+// Match only complete chamber names/aliases, not an arbitrary text containing a city.
+// Otherwise "IHK Köln und Dresden" (one known, one unknown chamber) looks like Köln.
+const chamberWords = s => fold(s).split(" ").filter(w => w && !FILLER.has(w)).join(" ");
 
 function kammerKey(profiles, text) {
+  if (!String(text || "").trim()) return "";
   const tokens = fold(text).split(" ").filter(Boolean);
   const words = new Set(tokens);
-  if (!words.size) return "";
+  const alias = chamberWords(text);
   const list = profiles?.kammern || [];
-  // An explicit choice or two IHK names is ambiguous even if one of them has no profile.
-  const ambiguous = words.has("oder") || tokens.filter(w => w === "ihk").length > 1;
-  const hits = ambiguous || CRAFTS.some(w => words.has(w)) ? [] : list.filter(k => k.key !== NO_PROFILE
-    && needles(k).some(own => own.every(w => words.has(w))));
-  // A chamber the program has no profile for, or a text naming two, must not be checked by another chamber's rules.
-  return hits.length === 1 ? hits[0].key : list.some(k => k.key === NO_PROFILE) ? NO_PROFILE : "";
+  const ambiguous = words.has("oder") || words.has("bzw") || String(text).includes("?") || tokens.filter(w => w === "ihk").length > 1;
+  const hits = ambiguous || CRAFTS.some(w => words.has(w)) || !alias ? [] : list.filter(k => k.key !== NO_PROFILE
+    && [k.name, ...(k.suchwoerter || [])].some(own => chamberWords(own) === alias));
+  return hits.length === 1 ? hits[0].key : NO_PROFILE;
 }
 
+// Only the unambiguous Leipzig aliases qualify for a sourced calendar suggestion.
+// The guide does not need the whole profile catalogue to recognise this one chamber.
+export const isLeipzig = kammer => kammerKey({ kammern: [{ key: "leipzig", name: "IHK zu Leipzig", suchwoerter: ["leipzig"] }] }, kammer) === "leipzig";
+
 /**
- * Profile keys for the facts of the project file. "" means the file says nothing (or nothing known)
- * there: the standard of profile.json applies and the report names it.
+ * Profile keys for the facts of the project file. "" means there is no entry:
+ * the standard of profile.json applies and the report names it. An explicit but unrecognised
+ * profession is UNKNOWN_PROFESSION; an unrecognised/ambiguous chamber uses the general profile.
  * @param {{berufe: Object[], kammern: Object[], standard: Object}} profiles
  * @param {Object<string, {wert: string}>|null} akte  readAkte() of the project file
  * @returns {{beruf: string, kammer: string}}
@@ -67,6 +84,12 @@ export function pageRule(profiles, profile) {
 /** The profile of the open project, read from its project file; the standard without one. */
 export async function projectProfile(backend, profiles) {
   if (!backend.fileText) return profileFor(profiles, null);
-  const text = await backend.fileText(AKTE).catch(() => null);
-  return profileFor(profiles, text ? readAkte(text) : null);
+  try {
+    if (backend.listFiles && !(await backend.listFiles()).includes(AKTE)) return profileFor(profiles, null);
+    const text = await backend.fileText(AKTE);
+    return profileFor(profiles, text ? readAkte(text) : null);
+  } catch {
+    // A read failure is not evidence that the file is absent.
+    return { beruf: UNKNOWN_PROFESSION, kammer: NO_PROFILE };
+  }
 }

@@ -2,7 +2,7 @@ import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
 import { loadBackend, offered } from "./backend/backend.js";
 import { createHistory } from "./history/view.js";
 import { createGuide } from "./guide/view.js";
-import { pageRule, projectProfile } from "./guide/profil.js";
+import { pageRule, projectProfile, UNKNOWN_PROFESSION } from "./guide/profil.js";
 import { createNavigation } from "./navigation.js";
 import { createViews } from "./views.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
@@ -93,36 +93,63 @@ function fillFileSelect(sel, emptyLabel) {
 function actionFields(key) {
   const p = state.info.profiles;
   const pages = () => {
-    const max = field("Höchstens Seiten", input("max_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" }),
-      { hint: "Nur eintragen, was Deine Kammer vorgibt." });
-    // The chamber of the project file is known: say what it asks for. The numbers stay the user's entry, chambers count differently.
-    if (backend.can.guide) projectProfile(backend, p).then(own => {
-      const rule = pageRule(p, own);
-      if (rule) max.querySelector(".field-hint").textContent = `${rule} Das Programm zählt nur die Hauptkapitel.`;
-    }).catch(() => {});
-    return [field("Mindestens Seiten", input("min_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" })), max];
+    const minInput = input("min_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" });
+    const maxInput = input("max_pages", { inputmode: "numeric", placeholder: "keine Vorgabe" });
+    const max = field("Höchstens Seiten", maxInput, { hint: "Nur eintragen, was Deine Kammer vorgibt." });
+    // These are deliberate user entries, not parsed limits. Never carry the previous chamber's values
+    // into a newly resolved profile merely because the same cached form is still open.
+    if (backend.can.guide) {
+      let previous = null, pending = null;
+      maxInput.refreshProfile = () => {
+        if (pending) return pending;
+        minInput.disabled = maxInput.disabled = true;
+        pending = projectProfile(backend, p).then(own => {
+          if (previous && (previous.beruf !== own.beruf || previous.kammer !== own.kammer)) {
+            minInput.value = maxInput.value = "";
+          }
+          previous = own;
+          const rule = pageRule(p, own);
+          max.querySelector(".field-hint").textContent = rule
+            ? `${rule} Das Programm zählt nur die Hauptkapitel. Prüfe, welche Seiten die Kammer zählt, bevor Du Grenzen einträgst.`
+            : "Keine passende belegte Seitenvorgabe. Nur eintragen, was Deine Kammer für Deinen Beruf vorgibt.";
+        }).finally(() => { minInput.disabled = maxInput.disabled = false; pending = null; });
+        return pending;
+      };
+    }
+    return [field("Mindestens Seiten", minInput), max];
   };
   if (key === "check_antrag") {
-    const beruf = select("beruf", p.berufe.map(b => [b.key, `${b.kurz} · ${b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "")}`]), p.standard.beruf);
+    const beruf = select("beruf", [[UNKNOWN_PROFESSION, "Bitte eindeutigen Beruf wählen"], ...p.berufe.map(b => [b.key, `${b.kurz} · ${b.name.replace(/^Fachinformatiker\/-in Fachrichtung /, "")}`])], p.standard.beruf);
     const stunden = input("max_stunden", { inputmode: "decimal" });
     const sync = () => {
       const b = p.berufe.find(x => x.key === beruf.value);
       stunden.placeholder = b && b.max_stunden ? `${b.max_stunden} (${b.fundstelle})` : "aus dem Berufsprofil";
     };
-    beruf.addEventListener("change", sync);
+    beruf.addEventListener("change", () => { stunden.value = ""; sync(); });
     sync();
     const kammer = select("kammer", p.kammern.map(k => [k.key, k.name]), p.standard.kammer);
     // The project file decides, as in the guided form and the editor; without it the standard stays.
     if (backend.can.guide) {
       // Locked until the project file is read: no pick the preset would overwrite. Submitting waits for `preset`.
-      beruf.disabled = kammer.disabled = true;
-      beruf.preset = projectProfile(backend, p).then(own => {
-        if (own.beruf) { beruf.value = own.beruf; sync(); }
-        if (own.kammer) kammer.value = own.kammer;
-      }).catch(() => {}).finally(() => { beruf.disabled = kammer.disabled = false; });
+      let previous = null, pending = null;
+      beruf.refreshProfile = () => {
+        if (pending) return pending;
+        beruf.disabled = kammer.disabled = true;
+        pending = projectProfile(backend, p).then(own => {
+          // A manual selection stays until the corresponding fact in the project file changes.
+          if (previous?.beruf !== own.beruf) {
+            if (previous) stunden.value = "";
+            beruf.value = own.beruf || p.standard.beruf;
+            sync();
+          }
+          if (previous?.kammer !== own.kammer) kammer.value = own.kammer || p.standard.kammer;
+          previous = own;
+        }).finally(() => { beruf.disabled = kammer.disabled = false; pending = null; });
+        return pending;
+      };
     }
     return [h("div", { class: "fields" },
-      field("Beruf", beruf),
+      field("Beruf", beruf, { hint: "Ohne Angabe in der Projektakte gilt das Standardprofil. Bei unklarem Beruf musst Du hier bewusst wählen." }),
       field("Kammer", kammer,
         { hint: "Prüferpraxis ist nur für belegte Kammern und Berufe ein Maßstab." }),
       field("Stundenrahmen", stunden, { hint: "Leer lassen: Wert aus der Verordnung." })),
@@ -385,7 +412,7 @@ function exportQuestion(gate, proceed) {
   const [text, sub] = gate.art === "ki" ? ["Offene KI-Befunde", "Du entscheidest, ob Du trotzdem exportierst."] : gate.art === "ungeprueft"
     ? ["Für diese Datei liegt kein Prüfergebnis vor.", "Offene Platzhalter und Rechenfehler stünden unverändert im Export."]
     : gate.art === "geaendert"
-      ? ["Die Datei wurde seit der letzten Prüfung geändert.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
+      ? ["Datei, Prüfprofil oder Regeln sind nicht mehr auf dem geprüften Stand.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
       : [`Die letzte Prüfung zeigt noch ${n}.`, `${gate.ohnePlan ? "" : "Sie stehen als Aufgaben im Fahrplan. "}Der Export übernimmt den Text so, wie er ist.`];
   return h("div", { class: "form" }, notice(text, { sub }), gate.ki ? notice(gate.ki) : null,
     h("div", { class: "actions" },
@@ -401,11 +428,11 @@ function buildActionPane(key) {
   const labels = { check_antrag: "Antrag prüfen", check_doc: "Dokument prüfen", check_pdf: "PDF messen", wirtschaftlichkeit: "Rechnen", export: "Exportieren" };
   const submit = h("button", { type: "submit", class: "btn is-primary", text: labels[key] || "Ausführen" });
   const form = h("form", { class: "form", novalidate: true }, actionFields(key), h("div", { class: "actions" }, submit, fileNote));
-  form.addEventListener("change", updateFileNotes);
+  form.addEventListener("change", () => { updateFileNotes(); guide?.noteOptions(key, state.file, collect(form)); });
   let confirmed = false;   // export only: the learner has read what the last check says and exports anyway
   form.addEventListener("submit", async ev => {
     ev.preventDefault();
-    await Promise.all([...form.elements].map(el => el.preset));   // a preset still loading (profile of the project file)
+    await Promise.all([...form.elements].map(el => el.refreshProfile?.() || el.preset));   // a preset still loading (profile of the project file)
     const params = collect(form);
     if (needsFile(key, params)) {
       if (!state.file) {
@@ -417,7 +444,7 @@ function buildActionPane(key) {
       params.file = state.file;
     }
     if (key === "export" && guide && !confirmed) {
-      const gate = await guide.exportCheck(params.file).catch(e => { console.error("guide", e); return null; });
+      const gate = await guide.exportCheck(params.file).catch(e => { console.error("guide", e); return { art: "ungeprueft" }; });
       if (gate) {
         result.replaceChildren(exportQuestion(gate, () => { confirmed = true; form.requestSubmit(); }));
         result.firstChild.scrollIntoView({ block: "nearest" });
@@ -428,15 +455,18 @@ function buildActionPane(key) {
     submit.disabled = true;
     submit.classList.add("is-busy");
     setBusy(1);
-    const project = state.info.project_dir;
+    const project = state.info.project_dir, epoch = guide?.epoch;
     try {
+      const profile = ["check_antrag", "check_doc"].includes(key) ? await guide?.checkProfile() : null;
+      if (state.info.project_dir !== project || guide?.epoch !== epoch) return;
+      if (profile) profile.options = guide.noteOptions(key, params.file, params)[key];
       const r = await backend.runScript(key, params, text => { progress.textContent = text; });
-      if (state.info.project_dir !== project) return;   // the project changed meanwhile: this result belongs to the old one
+      if (state.info.project_dir !== project || guide?.epoch !== epoch) return;   // the project changed meanwhile: this result belongs to the old one
       const ctx = { file: params.file || "", time: null };
       result.replaceChildren(renderScriptResult(r, ctx));
       rememberMarkers(r, params.file);
       if (guide) {
-        const extra = await guide.afterRun(key, params.file, r).catch(e => { console.error("guide", e); return null; });
+        const extra = await guide.afterRun(key, params.file, r, profile, epoch).catch(e => { console.error("guide", e); return null; });
         if (extra) result.firstChild.after(extra);
       }
       if (key === "export" && r.exit_code === 0) { await refreshFiles(); toast("Export geschrieben"); }
@@ -739,7 +769,10 @@ function paneFor(toolId) {
     state.panes.set(toolId, kind === "a" ? buildActionPane(key) : buildModePane(key));
   }
   updateFileNotes();   // on every visit: the Projektakte may have been created since
-  return state.panes.get(toolId);
+  const pane = state.panes.get(toolId);
+  // A cached action pane can outlive an edit to the Projektakte.
+  for (const el of pane.querySelectorAll("input, select")) el.refreshProfile?.();
+  return pane;
 }
 
 function openTool(toolId) {
@@ -989,6 +1022,7 @@ function bindChrome() {
     createConversation = createConversations(backend, {
       prompt: promptFor, epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
       unrestricted: () => Boolean(state.info.claude_unsafe),
+      confirmProviderSwitch: message => window.confirm(message),
       review: async (data, view) => { if (guide) view.message(await guide.recordReview(data)); },
     });
     state.info = offered(await backend.state(), backend.can);

@@ -18,6 +18,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/state` | – | Zustand: Projektordner, Skill-Version, Modi, Profile, gefundene Werkzeuge |
 | `/api/files` | – | `{"files": [<relativer Pfad>, …]}` (max. 500, Dokumentendateien) |
 | `/api/file` | `path` | Dateivorschau (Text, max. 1 MB) |
+| `/api/source` | `path`, optional `text=1` | SHA-256 der vollständigen Datei (bis 20 MiB), `rules`-Hash der Prüfregeln; optional ganzer Text (bei Binärdateien null) |
 | `/api/text` | `path` | `{"text", "version"}`: ganzer Text zum Bearbeiten (`.md`, `.txt`, `.csv`, höchstens 800 KB, nur UTF-8) |
 | `/api/antrag` | – | Felder des geführten Antrags (wie `antrag.json` der Web-Version) |
 | `/api/library` | – | Vorlagen, Beispiele, Referenzen des Skills |
@@ -36,7 +37,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | Pfad | Body | Antwort |
 |---|---|---|
 | `/api/project` | `{"path": "<Ordner>"}` | neuer Zustand; Ordner im Skill-Ordner wird abgelehnt |
-| `/api/script` | `{"action", "params"}` | Skriptergebnis inkl. `history_id` |
+| `/api/script` | `{"action", "params"}` | Skriptergebnis inkl. `history_id`; Antrag/Doku zusätzlich `proof` (Hash der tatsächlich geprüften Kopie, Regelstand, Prüfart, geprüfte Optionen und Profil), `checked_text` nur in der Antwort, nicht im Verlauf |
 | `/api/template/copy` | `{"name", "target"}` | `{"file": "<Pfad>"}`; vorhandene Dateien werden nie überschrieben |
 | `/api/progress` | `{"progress": {…}}` | `{"ok": true}`; speichert den Fahrplan-Fortschritt im Projektordner |
 | `/api/text` | `{"path", "text", "version": "<Version>"\|null, "project"}` | `{"file", "version"}`; `version: null` legt eine neue Datei an. Hat die Datei inzwischen eine andere Version: `409` mit `{"error", "code": "exists"\|"changed", "version"}`, nichts wird geschrieben. Ein anderes Projekt → `400` |
@@ -110,10 +111,11 @@ Welche Betriebsart was kann, fasst die Tabelle [Betriebsarten](ARCHITECTURE.md#b
 - `runScript` liefert in beiden Fällen dasselbe Ergebnis wie `/api/script`. Parameter prüfen und Ergebnis zusammenstellen macht überall `fisi_gui/checks.py`, im Browser aufgerufen über `fisi_gui/webrun.py`.
 - `guide` liefert Checklisten und Leipziger Fristen, beim Bauen aus `references/checklisten.md`, `references/ihk-anforderungen.md` und `research/quellen.md` gelesen (`fisi_gui/guide_data.py`). Ändert sich deren Form, bricht der Bau ab.
 - Der Fortschritt (`progress`) enthält keine Fakten. Fakten schreibt die Führung als Zeilen in `projektakte.md` (Status `ANGABE`, `BELEGT` setzt nur der Prüfling). Wiedererkannt wird ein Befund über Regel, Stelle und Text ohne Zahlen, nie über die Zeile. Format der Projektdatei: `{"format": "fisi-projekt", "version": 1, "dateien", "fortschritt", "verlauf"}`; ein Import ersetzt alles oder nichts.
+- `checkState(path)` liefert den vollständigen Datei- und Regelhash. Alte Läufe ohne Prüfnachweis werden als veraltet behandelt. Die Projektakte bestimmt den Profilkontext; die Rollen bleiben an die passende Prüfart gebunden.
 - `calculate(params, csv?)` rechnet `wirtschaftlichkeit` wie `runScript`, legt aber keinen Verlaufseintrag an (Rechner mit Reglern). Bei `csv` wird daraus die Datei der Nutzwertanalyse. Diagramme lesen ihre Zahlen aus der Markdown-Tabelle des Skripts, es gibt keine zweite Rechenlogik in JavaScript.
 - `antragFields()` liefert die Felder des geführten Antrags (`skill/antrag.json` oder `/api/antrag`, aus Vorlage, Leipziger Prüfkatalog und fiktivem Beispiel 4 erzeugt): Kopf, je Feld Nummer, Titel, Erwartung, Beanstandungen, Beispiel; Feld 5 mit den Phasen des Zeitplans.
 - `checkText(action, text)` prüft ungespeicherten Text mit `check_antrag` oder `check_doc`, ohne Verlaufseintrag (Editor, nach einer Pause im Tippen).
-- `openText(path)` liest eine Datei, die danach gespeichert werden soll. `saveFile(path, text, replace, version)` legt eine Textdatei an oder ersetzt sie. In `http` ersetzt es nur die Version, die `openText` geliefert hat; sonst kommt `FileChangedError` mit der jetzigen Version. Erst wenn der Nutzer entscheidet, geht diese Version als vierter Parameter mit.
+- `openText(path)` liest eine Datei, die danach gespeichert werden soll. `saveFile(path, text, replace, version)` legt eine Textdatei an oder ersetzt sie. In `http` und `browser` ersetzt es nur die Version, die `openText` geliefert hat; sonst kommt `FileChangedError` mit der jetzigen Version. Erst wenn der Nutzer entscheidet, geht diese Version als vierter Parameter mit. Der Browser prüft Dateiversion und Projektidentität zusammen mit dem Schreiben in derselben IndexedDB-Transaktion. Nach einem Projektwechsel oder Löschen können verspätete Änderungen am alten Projekt nicht geschrieben werden. Unabhängige Fortschrittsänderungen aus zwei Tabs werden zusammengeführt; konkurrierende Änderungen desselben Werts werden abgewiesen. Export und Import von Projekt-Sicherungen haben dieselbe Obergrenze von 100 MB (Bytes). Ist eine Sicherung größer, wird kein nicht wiederherstellbarer Download erzeugt.
 - Fehler kommen als `Error` mit deutscher Meldung. `FileExistsError` heißt: Die Datei gibt es schon, erst nachfragen.
 
 ### KI

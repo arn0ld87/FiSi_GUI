@@ -1,5 +1,6 @@
 // What the native views ask the shared modules. Plain data in, plain data out: Swift passes and
 // receives JSON. Rules stay in the modules of the web UI; here they are only put together for a view.
+import { freshRun, optionStamp, profileContext, recordCheck } from "./guide/check-proof.js";
 import { offered } from "./backend/backend.js";
 import { chartData, freeName, headline, invalidMessage, nwaCsv, parseNumber, postenLines, tableText, de } from "./calc/view.js";
 import { clockText, createTimer } from "./clock.js";
@@ -8,11 +9,11 @@ import { compareWeight, findingsOf, interpret, statusText, WEIGHT, WEIGHT_ORDER,
 import { PATH, blank, compose, findingsByField, fmtHours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./antrag/form.js";
 import { asksForFindings, instruction, locate, mergeFindings, parseAnswer, prose, reviews } from "./guide/ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./guide/akte.js";
-import { STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, examOptions, exportCheckFor, exportGate, isGap, openTasks, plain, plan, route, termine, unplannedRun } from "./guide/plan.js";
+import { STUFE_LAIE, checklistGrade, addAnforderungen, anforderungenAus, checklistText, examOptions, exportCheckFor, exportGate, isGap, openTasks, plain, plan, route, termine } from "./guide/plan.js";
 import { fileForPhase } from "./guide/preselect.js";
 import { pageRule, practiceApplies, profileFor } from "./guide/profil.js";
 import { cleanProgress } from "./guide/progress.js";
-import { compare, findingKey, fingerprint } from "./guide/tasks.js";
+import { compare, findingKey } from "./guide/tasks.js";
 import { buildPrompt } from "./runs/prompt.js";
 import { STUFE, fmtTime, sourceLabel } from "./ui.js";
 
@@ -51,15 +52,17 @@ const openAi = (progress, file) => {
 };
 
 /** Everything the plan and the phases show. `texts`: path -> text of the files that matter here. */
-function overview({ progress: raw, guide, files, phases, texts }) {
+function overview({ progress: raw, guide, files, phases, texts, profiles, states = {}, context = null }) {
   const progress = cleanProgress(raw);
   const fakten = readAkte(texts[AKTE] || "");
   const geaendert = Object.fromEntries(ROLES.map(r => {
     const lauf = progress.laeufe[r];
-    return [r, Boolean(lauf) && fingerprint(texts[lauf.datei] || "") !== lauf.hash];
+    const current = states[lauf?.datei];
+    return [r, Boolean(lauf) && !freshRun(lauf, current && context ? { ...current, ...context } : null,
+      r === "antrag" ? "check_antrag" : "check_doc")];
   }));
-  const list = plan({ fakten, progress, guide, files, geaendert, phases });
-  const dates = termine(fakten, guide.fristen);
+  const list = plan({ fakten, progress, guide, files, geaendert, phases, profiles });
+  const dates = termine(fakten, guide.fristen, profiles);
   return {
     gestartet: progress.gestartet, rollen: progress.rollen,
     fakten: Object.fromEntries(Object.entries(fakten).map(([k, v]) => [k, v.wert])),
@@ -67,7 +70,8 @@ function overview({ progress: raw, guide, files, phases, texts }) {
     strecke: route(list, dates, new Date()),
     termine: dates,
     checklisten: Object.fromEntries(Object.entries(guide.checklisten).map(([phase, items]) => [phase, items.map(i => {
-      const [stufe, warum] = STUFE_LAIE[i.stufe] || [STUFE[i.stufe] || i.stufe, ""];
+      const [stufe, warum] = profiles ? checklistGrade(i.stufe, !practiceApplies(profiles, profileFor(profiles, fakten)))
+        : (STUFE_LAIE[i.stufe] || [STUFE[i.stufe] || i.stufe, ""]);
       return { id: i.id, stufe, warum, text: checklistText(i.text), wortlaut: i.text.replace(/\*\*|`/g, ""), erledigt: Boolean(progress.erledigt[i.id]) };
     })])),
     laeufe: Object.fromEntries(ROLES.map(r => [r, runOf(progress, r, geaendert[r])])),
@@ -120,35 +124,26 @@ function facts({ akte, neu, werte, gezeigt }) {
 
 // ------------------------------------------------------------------ checks
 /** After a check: remembers it for its role. `aufgaben` null: the file is not part of the plan. */
-function afterRun({ progress: raw, action, file, report, text }) {
+function afterRun({ progress: raw, action, file, result, context }) {
   const progress = cleanProgress(raw);
-  let role = ROLES.find(r => progress.rollen[r] === file);
-  const befunde = findingsOf(report, text);
-  if (!role) {
-    role = action === "check_antrag" ? "antrag" : "doku";
-    if (progress.rollen[role]) {
-      progress.weitere = { ...progress.weitere, [file]: unplannedRun(befunde, text, action) };
-      return { progress, aufgaben: null, etappe: "", vergleich: null };
-    }
-    progress.rollen[role] = file;
-  }
-  const old = progress.laeufe[role];
+  const outcome = recordCheck(progress, action, file, result, context);
+  if (!outcome || outcome.wrongRole || !outcome.role) return { progress, aufgaben: null, etappe: "", vergleich: null };
+  const { role, old, befunde } = outcome;
   const same = old && old.datei === file;
-  progress.laeufe[role] = { datei: file, hash: fingerprint(text), zeit: new Date().toISOString(), befunde, vorher: same ? old.befunde : null };
   return { progress, aufgaben: openTasks(progress, role).length, etappe: role === "antrag" ? "antrag" : "pruefen",
     vergleich: same ? difference(old.befunde, befunde) : null };
 }
 
 /** Before an export: what the last check says; null: nothing to ask. Wording as in app.js (exportQuestion). */
-function exportQuestion({ progress: raw, file, text }) {
+function exportQuestion({ progress: raw, file, text, current, context }) {
   const progress = cleanProgress(raw);
-  const gate = exportGate(progress, file, fingerprint(text));
+  const gate = exportGate(progress, file, current && context ? { ...current, ...context } : null);
   const ki = openAi(progress, file);
   if (!gate && !ki) return null;
   const n = gate ? plural(gate.anzahl, "Befund", "Befunde") : "";
   const [titel, sub] = !gate ? ["Offene KI-Befunde", "Du entscheidest, ob Du trotzdem exportierst."]
     : gate.art === "ungeprueft" ? ["Für diese Datei liegt kein Prüfergebnis vor.", "Offene Platzhalter und Rechenfehler stünden unverändert im Export."]
-      : gate.art === "geaendert" ? ["Die Datei wurde seit der letzten Prüfung geändert.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
+      : gate.art === "geaendert" ? ["Datei, Prüfprofil oder Regeln sind nicht mehr auf dem geprüften Stand.", `Die Prüfung vom ${fmtTime(gate.zeit)} zeigte ${n}. Ob sie noch gelten, zeigt erst eine neue Prüfung.`]
         : [`Die letzte Prüfung zeigt noch ${n}.`, `${gate.ohnePlan ? "" : "Sie stehen als Aufgaben im Fahrplan. "}Der Export übernimmt den Text so, wie er ist.`];
   return { titel, sub, ki, pruefung: exportCheckFor(progress, file, text) };
 }
@@ -229,9 +224,10 @@ function draft({ ergebnis: r, text }) {
 
 // ------------------------------------------------------------------ guided application
 function antragFields({ data, profiles, profil }) {
-  return { fremd: !practiceApplies(profiles, profil), felder: data.felder.map(f => ({ nr: f.nr, titel: f.titel, ebene: f.ebene, gruppe: f.gruppe, zeitplan: Boolean(f.zeitplan),
+  const fremd = !practiceApplies(profiles, profil);
+  return { fremd, felder: data.felder.map(f => ({ nr: f.nr, titel: f.titel, ebene: f.ebene, gruppe: f.gruppe, zeitplan: Boolean(f.zeitplan),
     erwartung: (f.erwartung || []).map(plain), beispiel: f.beispiel || "",
-    beanstandungen: (f.beanstandungen || []).map(b => ({ titel: b.beanstandung, stufe: (STUFE_LAIE[b.stufe] || [b.stufe])[0], pruefen: plain(b.pruefen) })) })) };
+    beanstandungen: (f.beanstandungen || []).map(b => ({ titel: b.beanstandung, stufe: checklistGrade(b.stufe, fremd)[0], pruefen: plain(b.pruefen) })) })) };
 }
 
 /** What the form makes of a file: its values and whether it may write the file back. */
@@ -320,6 +316,8 @@ const API = {
   isReview: mode => reviews.has(mode),
   offered: info => offered(info, CAN), cleanProgress, overview, change, requirements, facts,
   examOptions: () => examOptions(new Date()), readAkte: text => Object.fromEntries(Object.entries(readAkte(text)).map(([k, v]) => [k, v.wert])),
+  checkContext: ({ profiles, akte }) => profileContext(akte, profiles),
+  checkOptions: ({ action, params }) => optionStamp(action, params),
   profile: ({ profiles, akte }) => profileFor(profiles, akte ? readAkte(akte) : null),
   pageRule: ({ profiles, profile }) => pageRule(profiles, profile),
   fileForPhase: args => fileForPhase(args), afterRun, exportQuestion, result, draft,

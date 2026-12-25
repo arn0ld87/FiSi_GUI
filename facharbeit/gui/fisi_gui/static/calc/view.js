@@ -14,9 +14,10 @@ export const de = n => String(n).replace(".", ",");
  * "0,30" and "0.30" are 0.3, "1.890,50" is 1890.5, "1.890" is 1890. null if it is not one number.
  */
 export function parseNumber(text) {
-  const s = String(text).replace(/\s+/g, "");
+  let s = String(text).trim();
+  if (/^-?\d{1,3}(?:[ \u00a0\u202f]\d{3})+(?:,\d+)?$/.test(s)) s = s.replace(/[ \u00a0\u202f]/g, "");
   let n;
-  if (/^-?(\d{1,3}(\.\d{3})*|\d+),\d+$/.test(s)) n = s.replace(/\./g, "").replace(",", ".");
+  if (/^-?(?:[1-9]\d{0,2}(?:\.\d{3})+|\d+),\d+$/.test(s)) n = s.replace(/\./g, "").replace(",", ".");
   else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) n = s.replace(/\./g, "");
   else if (/^-?\d+(\.\d+)?$/.test(s)) n = s;
   else return null;

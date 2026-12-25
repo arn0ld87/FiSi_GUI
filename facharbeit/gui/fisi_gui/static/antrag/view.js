@@ -4,7 +4,7 @@ import { FileChangedError, FileExistsError } from "../backend/backend.js";
 import { freeName } from "../calc/view.js";
 import { conflictNotice, createSaver } from "../editor/view.js";
 import { AKTE, readAkte } from "../guide/akte.js";
-import { plain, STUFE_LAIE } from "../guide/plan.js";
+import { plain, checklistGrade } from "../guide/plan.js";
 import { practiceApplies, profileFor } from "../guide/profil.js";
 import { findingsOf, statusText } from "../findings.js";
 import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./form.js";
@@ -130,14 +130,23 @@ export function createAntrag(ui) {
       try {
         const r = await backend.checkText("check_antrag", text, profile);
         if (mine !== seq) return;
-        checkTotal = r.report ? r.report.gesamt_stunden : null;
+        if (!r.report || r.exit_code === 2) throw new Error(r.report?.fehler || r.stderr || r.meaning || "Die Prüfung konnte nicht ausgeführt werden.");
+        checkTotal = r.report.gesamt_stunden;
         refreshSum();
         const found = r.report ? findingsOf(r.report, text) : [];
         by = findingsByField(found, lines);
         status.textContent = statusText(found.length, r.report?.profil, true);
         counts();
         renderFindings();
-      } catch (e) { if (mine === seq) status.textContent = e.message; }
+      } catch (e) {
+        if (mine !== seq) return;
+        checkTotal = null;
+        refreshSum();
+        by = {};
+        counts();
+        renderFindings();
+        status.textContent = e.message;
+      }
     }
     const changed = () => {
       own.touch();
@@ -166,7 +175,7 @@ export function createAntrag(ui) {
           : [h("p", { class: "field-hint", text: "Diese Liste stammt aus der Prüferpraxis der IHK zu Leipzig für FISI. Für Deinen Beruf oder Deine Kammer ist sie ein Anhaltspunkt, keine Pflicht. Maßgeblich sind die Vorgaben Deiner Kammer." })]),
         h("ul", { class: "antrag-list" }, ...f.beanstandungen.map(b => h("li", {},
           h("strong", { text: `${b.beanstandung}. ` }),
-          h("span", { class: "field-hint", text: `${(STUFE_LAIE[b.stufe] || [b.stufe])[0]}. ` }),
+          h("span", { class: "field-hint", text: `${checklistGrade(b.stufe, !practiceApplies(state.info.profiles, profile))[0]}. ` }),
           plain(b.pruefen)))))
       : null);
     const example = f => (f.beispiel

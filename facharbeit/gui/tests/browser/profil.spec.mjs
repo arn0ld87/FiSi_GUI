@@ -105,3 +105,25 @@ test("a clean application check explains its limits and points to the AI review"
   expect(hint).toMatch(/Ziele, Begründungen und Wirtschaftlichkeit/);
   expect(hint).toContain("mit KI");
 });
+
+test("an explicitly ambiguous profession does not get the FISI check; selecting a known one is deliberate", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("FISI oder FIAE", "IHK Köln oder Leipzig") } });
+  await nav(page, "Antrag geführt").click();
+  await expect(status(page)).toContainText("Beruf unbekannt oder mehrdeutig", { timeout: 60_000 });
+  await expect(status(page)).not.toContainText("Geprüft als:");
+  await nav(page, "Schreiben").click();
+  await page.getByRole("tab", { name: new RegExp(`^${PATH.replace(".", "\\.")}`) }).click();
+  await expect(status(page)).toContainText("Beruf unbekannt oder mehrdeutig", { timeout: 60_000 });
+  await nav(page, "Antrag").click();
+  await page.locator("#file").selectOption(PATH);
+  await page.locator("#row-a-check_antrag").click();
+  const form = page.locator("form.form").filter({ has: page.locator("select[name=beruf]") });
+  await expect(form.locator("select[name=beruf]")).toHaveValue("unbekannt");
+  await expect(form.locator("select[name=kammer]")).toHaveValue("allgemein");
+  await nav(page, "Antrag prüfen").click();
+  await expect(page.locator(".detail-inner")).toContainText("Beruf unbekannt oder mehrdeutig");
+  await form.locator("select[name=beruf]").selectOption("fiae");
+  await nav(page, "Antrag prüfen").click();
+  await expect(page.locator(".detail-inner")).toContainText("FIAE, ohne Kammerprofil", { timeout: 60_000 });
+});

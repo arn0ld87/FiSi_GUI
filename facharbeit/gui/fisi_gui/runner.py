@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import history
+from . import history, checks
 
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
@@ -249,6 +249,33 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
     if action in JSON_ACTIONS:
         cmd.append("--json")
     try:
+        if action in checks.PROOF_ACTIONS:
+            source = Path(cmd[2])
+            try:
+                raw = checks.source_bytes(source)
+            except UserError:
+                # The skill provides its usual exit-2 report, but do not claim a snapshot.
+                raw = None
+            if raw is not None:
+                rules = checks.rule_version(skill_dir)
+                # The external checker reads the immutable copy, never a version that an editor
+                # might replace while the process runs. Keep the public command/path unchanged.
+                with tempfile.TemporaryDirectory(prefix="fisi-check-") as tmp:
+                    copy = Path(tmp) / source.name
+                    copy.write_bytes(raw)
+                    actual = [*cmd[:2], str(copy), *cmd[3:]]
+                    proc = run_group(actual, SCRIPT_TIMEOUT, cwd=project_dir, env={**os.environ, **extra})
+                result = ScriptResult(action, cmd, proc.returncode, proc.stdout, proc.stderr, extra)
+                report = result.report()
+                if report:
+                    if "datei" in report:
+                        report["datei"] = str(source)
+                        result.stdout = json.dumps(report, ensure_ascii=False)
+                    if proc.returncode in (0, 1) and isinstance(report.get("befunde"), list):
+                        if rules and rules == checks.rule_version(skill_dir):
+                            result.proof = checks.check_proof(action, cmd, raw, report, rules)
+                            result.checked_text = checks.source_text(source, raw)
+                return result
         proc = run_group(cmd, SCRIPT_TIMEOUT, cwd=project_dir, env={**os.environ, **extra})
     except subprocess.TimeoutExpired:
         return ScriptResult(action, cmd, 124, "", f"Abbruch nach {SCRIPT_TIMEOUT} s.", extra)

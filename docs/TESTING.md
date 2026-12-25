@@ -74,14 +74,16 @@ Ohne Ausgabe sind alle durchgelaufen. Einen einzelnen Test startest Du mit `node
 
 ## Oberfläche: Browser-Abläufe
 
-Playwright mit Chromium ([ADR 0005](adr/0005-playwright-browser-tests.md)). Die Tests bauen die Web-Version selbst und liefern sie auf Port 8765 aus. In `facharbeit/gui`, die ersten beiden Befehle nur einmal:
+`tests/browser/persistence.spec.mjs` prüft konkurrierende Browser-Tabs, Projektwechsel, Wiederherstellung großer Projekt-Sicherungen und verspätete Verlaufsänderungen.
+
+Playwright mit Chromium und WebKit ([ADR 0005](adr/0005-playwright-browser-tests.md)). Die Tests bauen die Web-Version selbst und liefern sie auf Port 8765 aus. In `facharbeit/gui`, die ersten beiden Befehle nur einmal:
 
 ```bash
 npm ci
 ```
 
 ```bash
-npx playwright install chromium
+npx playwright install chromium webkit
 ```
 
 ```bash
@@ -117,7 +119,8 @@ python3 scripts/gen_commands.py --check
 | Local GUI | die vier Python-Tests der Oberfläche |
 | Desktop app | `cargo fmt` und `cargo clippy` |
 | Web version | Build, ESLint (nur undefinierte Namen), alle Node-Tests |
-| Browser flows | Playwright |
+| Browser flows | Playwright (Chromium, WebKit; kein echter iPhone-Test) |
+| Native macOS | Swift-Kern und lokaler Server, ohne Fenster |
 
 [`verified.yml`](../.github/workflows/verified.yml) prüft die Beweise und vergleicht 50.000 Zufallsfälle mit der Python-Rechnung. Lokal geht das nur unter Linux auf x86-64 mit AVX2.
 

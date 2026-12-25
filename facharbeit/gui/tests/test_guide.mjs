@@ -116,6 +116,21 @@ test("Fristen nur mit Quelle oder als eigene Angabe", () => {
   assert.ok(other.every(x => x.herkunft === "offen"));
 });
 
+test("Leipziger Fristen nie für fremde oder mehrdeutige Kammern", () => {
+  const guide = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "guide.json"), "utf8"));
+  for (const name of ["IHK Köln oder Leipzig", "IHK Leipzig und Dresden", "HWK Leipzig", "Standort Leipzig", "IHK Halle-Dessau"]) {
+    const facts = readAkte(writeFeld(writeFeld("", "kammer", name), "pruefung", "Sommer 2027"));
+    assert.ok(termine(facts, guide.fristen).every(t => t.herkunft === "offen"), name);
+  }
+  const profiles = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "state.json"), "utf8")).profiles;
+  for (const p of profiles.berufe) {
+    const facts = readAkte(writeFeld(writeFeld(writeFeld("", "kammer", "IHK zu Leipzig"), "pruefung", "Sommer 2027"), "beruf", p.name));
+    assert.equal(termine(facts, guide.fristen, profiles)[0].herkunft, p.key === "fisi" ? "quelle" : "offen");
+  }
+  const unknown = readAkte(writeFeld(writeFeld(writeFeld("", "kammer", "IHK zu Leipzig"), "pruefung", "Sommer 2027"), "beruf", "FISI oder FIAE"));
+  assert.equal(termine(unknown, guide.fristen, profiles)[0].herkunft, "offen");
+});
+
 test("Strecke: ein Abschnitt je Schritt, Fristen an ihrer Etappe, nur eine zählt herunter", () => {
   const step = (id, fertig) => ({ id, fertig });
   const phase = (key, steps, skipped = false) => ({ key, label: key, steps, skipped, erledigt: skipped || steps.every(s => s.fertig) });

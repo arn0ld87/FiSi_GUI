@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Tests for the FISI-GUI. Run: python3 gui/tests/test_gui.py"""
+import hashlib
 import json
 import os
 import re
@@ -21,7 +22,7 @@ from pathlib import Path
 GUI = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GUI))
 
-from fisi_gui import modes, runner, server, textfiles  # noqa: E402
+from fisi_gui import checks, modes, runner, server, textfiles  # noqa: E402
 from fisi_gui.antrag_data import antrag_data  # noqa: E402
 
 SKILL = GUI.parent / "abschlussarbeit"
@@ -289,6 +290,39 @@ class ClaudeStatus(unittest.TestCase):
 
 @unittest.skipUnless((SKILL / "SKILL.md").is_file(), "Submodul abschlussarbeit fehlt")
 class Scripts(unittest.TestCase):
+    def test_check_snapshot_is_the_content_actually_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            file = project / "probe.md"
+            before = "# Abschnitt\n\nText.\n"
+            after = before + "\n[[OFFEN: neu]]\n"
+            file.write_text(before, encoding="utf-8")
+            original = runner.run_group
+
+            def concurrent_edit(cmd, *args, **kwargs):
+                file.write_text(after, encoding="utf-8")
+                return original(cmd, *args, **kwargs)
+
+            with unittest.mock.patch.object(runner, "run_group", side_effect=concurrent_edit):
+                result = runner.run_script(SKILL, project, "check_doc", {"file": file.name, "strict": True})
+            self.assertEqual(result.proof["hash"], hashlib.sha256(before.encode()).hexdigest())
+            self.assertEqual(result.checked_text, before)
+            self.assertEqual(result.proof["flags"], ["--strict"])
+            self.assertFalse(any(b["regel"].startswith("platzhalter") for b in result.report()["befunde"]))
+            self.assertNotEqual(result.proof["hash"], checks.source_state(SKILL, project, file.name)["hash"])
+            self.assertNotIn("checked_text", runner.history_entry(result, {"file": file.name})["result"])
+
+    def test_full_source_state_does_not_ignore_changes_after_preview_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp)
+            file = project / "probe.md"
+            prefix = "A" * runner.MAX_PREVIEW
+            file.write_text(prefix + "a", encoding="utf-8")
+            initial = checks.source_state(SKILL, project, file.name, True)
+            self.assertEqual(initial["text"], prefix + "a")
+            file.write_text(prefix + "b", encoding="utf-8")
+            self.assertNotEqual(initial["hash"], checks.source_state(SKILL, project, file.name)["hash"])
+
     def test_check_doc_on_example(self):
         r = runner.run_script(SKILL, EXAMPLES, "check_doc", {"file": "beispiel-1-backup-pbs.md"})
         self.assertEqual(r.exit_code, 0, r.stderr)
@@ -372,6 +406,11 @@ class Scripts(unittest.TestCase):
         with self.assertRaises(runner.UserError):
             runner.build_script_cmd(SKILL, EXAMPLES, "check_antrag",
                                     {"file": "beispiel-4-projektantrag-logging.md", "beruf": "--help"})
+
+    def test_ambiguous_profession_never_defaults_to_fisi(self):
+        with self.assertRaisesRegex(runner.UserError, "Beruf unbekannt oder mehrdeutig"):
+            runner.build_script_cmd(SKILL, EXAMPLES, "check_antrag",
+                                    {"file": "beispiel-4-projektantrag-logging.md", "beruf": "unbekannt"})
 
     def test_check_pdf_arguments(self):
         with self.assertRaises(runner.UserError):

@@ -21,7 +21,7 @@ public nonisolated struct Info: Codable, Sendable {
         public var fachrichtung: String { name.replacingOccurrences(of: "Fachinformatiker/-in Fachrichtung ", with: "") }
     }
     /// `suchwoerter` and `seiten` go back to the JavaScript core as they came: without them no chamber is recognised.
-    public struct Kammer: Codable, Sendable, Identifiable { public let key, name, hinweis: String; public let suchwoerter: [String]?; public let seiten: String?; public var id: String { key } }
+    public struct Kammer: Codable, Sendable, Identifiable { public let key, name, hinweis: String; public let suchwoerter: [String]?; public let seiten: String?; public let prueferpraxis_berufe: [String]?; public var id: String { key } }
     public struct Profil: Codable, Sendable {
         public var beruf, kammer: String
         public init(beruf: String, kammer: String) { (self.beruf, self.kammer) = (beruf, kammer) }

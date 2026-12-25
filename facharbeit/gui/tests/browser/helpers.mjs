@@ -7,7 +7,10 @@ import { expect } from "@playwright/test";
 /** Opens the app and waits until it has created its database. */
 export async function openApp(page) {
   await page.goto("/");
-  await expect.poll(() => page.evaluate(async () => (await indexedDB.databases()).some(d => d.name === "fisi"))).toBe(true);
+  await expect.poll(() => page.evaluate(async () => {
+    const store = await import("/backend/store.js");
+    return Array.isArray(await store.listFiles());
+  })).toBe(true);
 }
 
 /** What is stored now: files by path, history entries in order, progress record. */

@@ -98,7 +98,7 @@ def python_archive(skill: Path) -> bytes:
 
 def app_state(skill: Path) -> dict:
     """What /api/state tells about the skill, without any path of this computer."""
-    state = {"skill_version": checks.skill_version(skill), "profiles": checks.profiles(skill), **modes.catalogue(skill)}
+    state = {"skill_version": checks.skill_version(skill), "rules": checks.rule_version(skill), "profiles": checks.profiles(skill), **modes.catalogue(skill)}
     for phase in state["phases"]:
         phase["hint"] = PHASE_HINTS.get(phase["key"], phase["hint"])
     state["phases"].insert(1, WORK_PHASE)

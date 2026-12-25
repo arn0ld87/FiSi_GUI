@@ -49,7 +49,8 @@ struct CheckView: View {
         case "check_antrag":
             let p = app.info.profiles, beruf = p.berufe.first { $0.key == form.values["beruf"] }
             FieldGrid {
-                Field(label: "Beruf") { Choice(label: "Beruf", value: value("beruf"), options: p.berufe.map { ($0.key, "\($0.kurz) · \($0.fachrichtung)") }) }
+                Field(label: "Beruf", hint: "Ohne Angabe gilt das Standardprofil. Bei unklarem Beruf hier bewusst wählen.") { Choice(label: "Beruf", value: value("beruf"), options: [("unbekannt", "Bitte eindeutigen Beruf wählen")] + p.berufe.map { ($0.key, "\($0.kurz) · \($0.fachrichtung)") }) }
+                    .onChange(of: form.values["beruf"]) { _, _ in form.values["max_stunden"] = nil }
                 Field(label: "Kammer", hint: "Prüferpraxis ist nur für belegte Kammern und Berufe ein Maßstab.") { Choice(label: "Kammer", value: value("kammer"), options: p.kammern.map { ($0.key, $0.name) }) }
                 input("Stundenrahmen", "max_stunden", beruf?.max_stunden.map { "\($0.formatted(.number.locale(Locale(identifier: "de_DE")))) (\(beruf?.fundstelle ?? ""))" } ?? "aus dem Berufsprofil", hint: "Leer lassen: Wert aus der Verordnung.")
             }

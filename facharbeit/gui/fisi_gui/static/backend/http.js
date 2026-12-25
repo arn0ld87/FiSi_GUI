@@ -87,7 +87,8 @@ export function createBackend() {
       // Never drop a save silently: the server refuses one that was made for another project.
       if (res.stale) throw new Error("Nicht gespeichert: Der Projektordner wurde inzwischen gewechselt.");
     },
-    fileText: async path => (await api(`/api/file?path=${q(path)}`)).text || "",
+    fileText: async path => (await api(`/api/source?path=${q(path)}&text=1`)).text || "",
+    checkState: path => api(`/api/source?path=${q(path)}`),
     openText: async path => {
       const { text, version } = await api(`/api/text?path=${q(path)}`);
       versions.set(path, version);
