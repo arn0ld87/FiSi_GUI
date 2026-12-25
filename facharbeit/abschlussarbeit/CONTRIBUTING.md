@@ -6,12 +6,13 @@ Beiträge sind auf Deutsch oder Englisch willkommen. Die Inhalte des Skills blei
 
 ## The most useful contribution: a chamber profile
 
-Each IHK publishes its own leaflets on page limits, deadlines and formal requirements. Covered today: IHK Leipzig and the 16 chambers with the most FISI candidates, for Systems Integration only. Dates go stale and other specialisations are missing, so corrections help as much as new chambers. To add yours, follow `profiles/README.md`. In short:
+Each IHK publishes its own leaflets on page limits, deadlines and formal requirements, some also a grading rubric. Covered today: IHK Leipzig and the 16 chambers with the most FISI candidates, for Systems Integration only. Dates go stale and other specialisations are missing, so corrections help as much as new chambers. To add yours, follow `profiles/README.md`. In short:
 
 1. Use publicly available documents of the chamber only. Record URL and retrieval date in the section “Quellen” of `references/kammer-<key>.md`.
 2. Do not commit the chamber's documents themselves. Commit your own extract with citations.
 3. Give every requirement a source and a status (V, V (soll), P, E, A, NV). No source means NV.
-4. Add the chamber to `profiles/profile.json` and run the tests.
+4. If the chamber publishes a rubric for the documentation, add the section “Bewertungsraster Dokumentation”. Read the weights in the chamber's own document for Systems Integration, never in a summary, and do not copy the wording of its grade levels.
+5. Add the chamber to `profiles/profile.json` and run the tests.
 
 ## Rules that apply to every change
 

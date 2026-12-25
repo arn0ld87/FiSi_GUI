@@ -26,6 +26,6 @@ Lade: `references/ihk-anforderungen.md`, `references/checklisten.md`; **Antrag:*
 4. `python3 scripts/check_doc.py <datei>` ausführen (Umfang, Struktur, Platzhalter, Geheimnisse); liegt ein PDF vor, zusätzlich `python3 scripts/check_pdf.py <pdf>`. Ende: Ausgaben liegen vor oder Exit 2 ist gemeldet.
 5. Checkliste „Projektdokumentation“ aus `checklisten.md` durchgehen. Ende: Jede Zeile ist ja, nein oder nicht prüfbar.
 6. Prüfpunkt „KI-Kennzeichnung“ aus `qualitaetspruefung.md` anwenden. Ende: vorhanden, fehlt oder nicht prüfbar.
-7. Bericht nach dem Format in `qualitaetspruefung.md`, mit Spalte „Grundlage“ (welche Vorgabe, welcher Status).
+7. Geltendes Raster nach `qualitaetspruefung.md` („Welches Raster gewichtet“) bestimmen. Bericht nach dem Format dort, mit Spalte „Grundlage“ (welche Vorgabe, welcher Status).
 
 In jedem Fall am Ende: Simulation zur Vorbereitung, keine Entscheidung der IHK. Exit 0 eines Skripts ist kein „bestanden“.

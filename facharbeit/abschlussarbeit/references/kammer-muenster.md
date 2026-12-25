@@ -20,9 +20,22 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | Abgabe | Online-Portal, eine PDF-Datei, max. 8 MB, bis 30. April (Sommer) / 31. Oktober (Winter) | V | M-1, Abgabe / Abgabefrist |
 | KI-Einsatz | KI nur als Assistenz; KI-Inhalte kennzeichnen (außer reine Rechtschreibprüfung), Tool mit Name und URL, Prompts und Antworten vollständig als Screenshots; sonst ggf. Note 6 | V | M-1, Umgang mit KI |
 | Präsentation und Fachgespräch | Präsentation max. 15 min (wird abgebrochen), mit Fachgespräch max. 30 min; Beamer oder Bildschirm vorhanden, Ersatzgerät selbst bereithalten; keine Vorab-Abgabe genannt | V | M-1, Präsentation und Fachgespräch |
-| Bewertung | Doku: Gestaltung 5, Inhaltsübersicht 5, Auftrag 20, Phasen/Ergebnisse 55, Wirtschaftlichkeit 5, Anlagen 10 %. Präsentation/Gespräch: Aufbau 10, Technik 15, Kommunikation/Fachkompetenz 25, Fachgespräch 50 % | V (soll) | M-1, Bewertungskriterien |
+| Bewertung | Doku: siehe „Bewertungsraster Dokumentation“. Präsentation/Gespräch: Aufbau 10, Technik 15, Kommunikation/Fachkompetenz 25, Fachgespräch 50 % | V (soll) | M-1, Bewertungskriterien |
 
 **NV (in den Quellen nicht genannt):** Antrag: Anlagen, Eigenständigkeit. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+
+## Bewertungsraster Dokumentation
+
+Status V (soll), Quelle M-1, Bewertungskriterien. Die Werte gelten nur für FISI; die Handreichungen der anderen Fachrichtungen nennen andere.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Gesamtgestaltung | 5 % | 9, 10 |
+| Inhaltsübersicht | 5 % | 2, 8 |
+| Beschreibung des Auftrags | 20 % | 2, 3 |
+| Projektphasen und Ergebnisse | 55 % | 1, 3, 4, 6, 11, 12 |
+| Wirtschaftliche Betrachtung | 5 % | 5 |
+| Anlagen: praxisbezogene Dokumente | 10 % | 7 |
 
 ## Hinweise
 

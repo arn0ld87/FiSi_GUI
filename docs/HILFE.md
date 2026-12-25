@@ -57,7 +57,13 @@ Nein. Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob Dein Projek
 
 ### Meine Kammer verlangt etwas anderes
 
-Dann gilt Deine Kammer. Das Programm kennt für FiSi die Vorgaben der IHK zu Leipzig und von 16 weiteren Kammern (Stand 24.12.2026, Liste unter „Kammer“ in „Deine Angaben“). Das Merkblatt Deiner Kammer und Dein Genehmigungsbescheid gehen immer vor. Für alle anderen Kammern prüft es nach der Ausbildungsverordnung.
+Dann gilt Deine Kammer. Das Programm kennt für FiSi die Vorgaben der IHK zu Leipzig und von 16 weiteren Kammern (Stand 25.12.2026, Liste unter „Kammer“ in „Deine Angaben“). Das Merkblatt Deiner Kammer und Dein Genehmigungsbescheid gehen immer vor. Für alle anderen Kammern prüft es nach der Ausbildungsverordnung.
+
+### Nach welchem Raster gewichtet der KI-Prüfbericht?
+
+Nach dem Deiner Kammer, wenn ihre Gewichte bekannt sind: für FiSi bei Leipzig, Dortmund, Frankfurt am Main, Hannover, Koblenz und Nord Westfalen. Berlin, Hamburg, Nürnberg und Stuttgart nennen nur Kriterien ohne Gewichte; dann ordnet der Bericht nur nach Schweregrad. In allen anderen Fällen, auch bei FIAE, FIDP und FIDV, gilt das Muster von BIBB und DIHK als Empfehlung.
+
+Trag Deine Kammer unter „Deine Angaben“ ein, sonst nimmt die KI womöglich das falsche Raster. Welches sie benutzt hat, steht im Bericht unter „Grundlage“. Hast Du den Bogen Deiner Kammer, geht er vor. Die Gewichte ordnen nur die Befunde, sie ergeben keine Note.
 
 ## KI in der Web-Version
 

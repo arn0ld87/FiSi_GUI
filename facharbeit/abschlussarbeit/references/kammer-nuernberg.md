@@ -24,6 +24,16 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 
 **NV (in den Quellen nicht genannt):** Kundendokumentation, Eigenständigkeit. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
 
+## Bewertungsraster Dokumentation
+
+Status V, Quelle N-2, Abschnitt 1. Die Kammer nennt die Bereiche, aber keine Gewichte.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Gesamtgestaltung, mit wirtschaftlicher Betrachtung und Fazit | ohne Angabe | 5, 7, 8, 9, 10, 12 |
+| Beschreibung des Auftrags | ohne Angabe | 2, 3 |
+| Projektschritte und Ergebnisse | ohne Angabe | 1, 3, 4, 11 |
+
 ## Hinweise
 
 - Eine Präsentation ab 13 Minuten wird nicht als zu kurz gewertet (N-1, N-2).

@@ -61,8 +61,9 @@ test("an older skill folder without search words still knows its chambers by nam
 test("the page rule names its chamber and holds only for FISI", () => {
   assert.match(pageRule(profiles, { beruf: "", kammer: "muenster" }), /^IHK Nord Westfalen: höchstens 12 Seiten/);
   assert.match(pageRule(profiles, { beruf: "fisi", kammer: "leipzig" }), /15 bis 25 Seiten/);
+  assert.match(pageRule(profiles, { beruf: "fisi", kammer: "dortmund" }), /^IHK zu Dortmund: 20 bis 25 Seiten/);
   assert.equal(pageRule(profiles, { beruf: "fiae", kammer: "koeln" }), "", "collected for FISI only");
-  for (const kammer of ["", "allgemein", "dortmund", "bielefeld"]) assert.equal(pageRule(profiles, { beruf: "fisi", kammer }), "", kammer);
+  for (const kammer of ["", "allgemein", "bielefeld"]) assert.equal(pageRule(profiles, { beruf: "fisi", kammer }), "", kammer);
 });
 
 test("without a project file or without facts the standard applies", () => {

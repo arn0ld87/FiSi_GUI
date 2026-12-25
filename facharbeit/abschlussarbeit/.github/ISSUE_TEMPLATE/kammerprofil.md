@@ -11,7 +11,7 @@ labels: ["needs-triage"]
 
 **Öffentliche Quellen (URL, Abrufdatum):**
 
-**Welche Vorgaben sind belegt?** (Seitenumfang, Fristen, Formvorgaben, Antragsfelder, Präsentation)
+**Welche Vorgaben sind belegt?** (Seitenumfang, Fristen, Formvorgaben, Antragsfelder, Präsentation, Bewertungsraster mit Gewichten)
 
 **Was ist offen oder nicht verifiziert (NV)?**
 

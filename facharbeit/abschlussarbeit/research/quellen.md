@@ -16,6 +16,7 @@ Wartungsmaterial: wird für die Pflege der Referenz gebraucht, nicht in Prüflä
 | L-FISI | IHK Leipzig, Unterlagen FISI | https://www.leipzig.ihk.de/ (Unterlagen nach Beruf → Fachinformatiker/-in Systemintegration) | abgerufen 23.10.2026 |
 | Portal | Online-Projektantrag (Azubi-Infocenter) | https://projektantraege.gfi.ihk.de/ | Login, nicht eingesehen |
 | L-CL | IHK Leipzig, Checkliste Projektanträge mit Textbausteinen, Version 2.0 (interne Prüferhilfe, vom Nutzer bereitgestellt) | `research/L-CL-checkliste-textbausteine-v2.0.md` | ohne Datum; erwähnt PA-Beschluss vom 04.10.2021 |
+| BIBB-M | Muster-Bewertungsmatrix betriebliche Projektarbeit, Präsentation und Fachgespräch (abgerufen 25.12.2026) | https://www.bibb.de/dienst/berufesuche/de/index_berufesuche.php/practice_examples/pruefungs_und_aufgabenbeispiele/AG_FI_Kap_4_Bewertungsmatrix.pdf | 03/2020 |
 | BIBB | Umsetzungshilfe „Ausbildung gestalten“ IT-Berufe | https://www.bibb.de/dienst/publikationen/download/16661 | – |
 | DIHK-UE | DIHK-Umsetzungsempfehlung IT-Berufe | https://www.ihk-muenchen.de/Bildung/DiPa/Dokumente/4_IT-Berufe_DIHK-Umsetzungshilfe.pdf | Feb. 2023 |
 | DIHK-KI | DIHK-Handreichung KI und Projektarbeiten in den IT-Berufen | https://www.ihk.de/ (Handreichung KI und Projektarbeiten, PDF) | 11.11.2025 |

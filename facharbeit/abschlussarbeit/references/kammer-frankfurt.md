@@ -17,9 +17,22 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | Kundendokumentation | Nicht ausdrücklich verlangt; der Musterbogen vergibt 10 Punkte für Kundendokumentation und Anhang | E | B-1, Dokumentation, Nr. 6 |
 | Abgabe | Upload ins Online-Portal, max. 4 MB; Winter 2026 bis 09.12.2026 | V | M-1, S. 2; Termin: A-1 Nr. 8 |
 | Präsentation und Fachgespräch | Präsentationsmittel selbst mitbringen und funktionsfähig halten, Ersatzmedium empfohlen; Dauer in den gelesenen Quellen nicht genannt | V | M-1, S. 2, Präsentationsmittel |
-| Bewertung | 100-Punkte-Raster Doku: Ausgangssituation 15, Ressourcen-/Ablaufplan 15, Durchführung 30, Abschluss 15, Gestaltung 15, Kundendoku/Anhang 10; Gesamt = (Doku x2 + Präsentation + Fachgespräch)/4 | E | B-1, S. 1–5 |
+| Bewertung | Doku: 100 Punkte, siehe „Bewertungsraster Dokumentation“; Gesamt = (Doku x2 + Präsentation + Fachgespräch)/4 | E | B-1, S. 1–5 |
 
 **NV (in den Quellen nicht genannt):** Antragsweg, Antrag: Umfang, Antrag: Anlagen, Eigenständigkeit, KI-Einsatz. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+
+## Bewertungsraster Dokumentation
+
+Status E, Quelle B-1, S. 1–2: Der Bogen nennt Kriterien und Gewichte selbst einen Vorschlag.
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Ausgangssituation | 15 % | 2, 3 |
+| Ressourcen- und Ablaufplan | 15 % | 4, 5, 6 |
+| Durchführung und Auftragsbearbeitung | 30 % | 1, 3, 4, 6, 11 |
+| Projektabschluss | 15 % | 12 |
+| Gestaltung der Dokumentation | 15 % | 2, 8, 9, 10 |
+| Kundendokumentation und Anhang | 10 % | 7 |
 
 ## Hinweise
 

@@ -47,9 +47,34 @@ Bewertung je Kriterium auf einer **4-stufigen Skala**:
 
 Gesamtbild: Summe der Punkte / erreichbare Punkte (n. a. herausrechnen), angegeben als Prozent **nur als Orientierung**. Kein Notenwert, keine Punkteprognose nach IHK-Schlüssel.
 
+### Welches Raster gewichtet
+
+Bei IHK-Doku ordnet ein Bewertungsraster die Befunde nach ihrem Gewicht. Es ersetzt nicht die 12 Kriterien und liefert keine Note und keine Punkte. Genau ein Raster gilt, der erste zutreffende Fall:
+
+1. **IHK zu Leipzig, FISI:** das Leipziger Raster unten (V).
+2. **Kammer mit eigener Datei `references/kammer-<key>.md`, FISI:** deren Abschnitt „Bewertungsraster Dokumentation“ mit dem dort genannten Status. Steht dort „ohne Angabe“ oder nennt die Zeile „Bewertung“ nur Kriterien, gibt es keine Gewichte: das im Bericht sagen, keine schätzen und die Befunde nur nach Schweregrad ordnen.
+3. **Alles andere** (Kammerdatei ohne diesen Abschnitt, Kammer ohne Datei, andere Fachrichtung): das Musterraster unten, nur als Empfehlung (E). Im Bericht dazusagen, dass die eigene Kammer abweichen kann und der Prüfling dort nach dem Bogen fragen soll.
+
+Legt der Prüfling den Bogen seiner Kammer vor, geht dieser vor. Raster nie mischen und Gewichte nie von einer Kammer oder Fachrichtung auf eine andere übertragen.
+
+**Musterraster** (BIBB 03/2020 und DIHK-UE, Anlage 2 für FISI; Status E):
+
+| Bereich | Gewicht | Kriterien der Rubrik |
+|---|---|---|
+| Ausgangssituation | 15 % | 2, 3 |
+| Ressourcen- und Ablaufplan | 15 % | 4, 5, 6 |
+| Durchführung und Auftragsbearbeitung | 30 % | 1, 3, 4, 6, 11 |
+| Projektabschluss | 15 % | 12 |
+| Gestaltung der Dokumentation | 15 % | 2, 8, 9, 10 |
+| Kundendokumentation und Anhang | 10 % | 7 |
+
+**Zuordnen:** Ein Befund zählt zu dem Bereich, in dem seine Fundstelle inhaltlich liegt. Die Spalte „Kriterien der Rubrik“ hilft dabei; sie ist in jedem Raster eine Zuordnung dieses Skills (E), keine Aussage der Kammer. Passt kein Bereich, bleibt der Befund ohne Gewicht und wird nur nach Schweregrad geordnet.
+
+**Faustregel für den Schweregrad:** Bei gleich großem Mangel ist der Befund im Bereich mit dem höheren Gewicht eher HOCH. Ein kleines Gewicht macht einen Pflichtteil nicht verzichtbar: Fehlt er ganz, gilt die Tabelle „Schweregrade“ unverändert. Ein Dokument, das mehrere hoch gewichtete Bereiche ganz verfehlt, ist KRITISCH.
+
 ### Leipziger Raster und Weg zur Stufe 3
 
-Bei IHK-Doku hilft das Leipziger Raster (L-111, Doku gesamt 60 Punkte, Details in `ihk-anforderungen.md` §7) beim Gewichten der Befunde. Es ersetzt nicht die 12 Kriterien und liefert keine Note. Die Punkte sind belegt (V), die Spalten „Stufe 3 zeigt“ und „Leitfrage“ sind Empfehlung (E).
+Leipziger Raster: L-111, Doku gesamt 60 Punkte, Details in `ihk-anforderungen.md` §7. Die Punkte sind belegt (V) und gelten **nur für die IHK zu Leipzig**. Die Spalten „Stufe 3 zeigt“ und „Leitfrage“ sind Empfehlung (E) und helfen bei jeder Kammer.
 
 | Leipziger Unterkriterium (max. Punkte) | Kriterium oben | Stufe 3 zeigt | Leitfrage an den Prüfling |
 |---|---|---|---|
@@ -66,7 +91,7 @@ Bei IHK-Doku hilft das Leipziger Raster (L-111, Doku gesamt 60 Punkte, Details i
 | Kundendokumentation (10) | 7 | Aufgaben der Anwender Schritt für Schritt, eigene Bildschirmansichten, Hilfe bei Störungen | Wer hat die Anleitung ohne Ihre Hilfe ausprobiert? |
 | Gestaltung: inhaltliche Form (5), äußere Form (5) | 2, 9, 10 | Aufbau folgt dem Projekt; Abbildungen lesbar und im Text erklärt; Rechtschreibung geprüft | Welche Abbildung könnte fehlen, ohne dass etwas verloren geht? |
 
-Faustregel für den Schweregrad: Ein Befund in einem Kriterium mit hoher Punktzahl (Kundendokumentation 10, Tests/Abnahme 6, Wirtschaftlichkeit 4) ist eher HOCH als ein gleich großer Mangel in einem 1–2-Punkte-Kriterium. Unterhalb der Zulassungshürde für das Fachgespräch (Wert und Status in `ihk-anforderungen.md` §7) entfällt das Fachgespräch: ein Dokument, das mehrere große Kriterien ganz verfehlt, ist deshalb KRITISCH.
+Hohe Punktzahlen in Leipzig: Kundendokumentation 10, Tests/Abnahme 6, Wirtschaftlichkeit 4. Nur in Leipzig belegt ist die Zulassungshürde für das Fachgespräch (Wert und Status in `ihk-anforderungen.md` §7): Darunter entfällt das Fachgespräch.
 
 ## Schweregrade
 
@@ -94,6 +119,7 @@ Gilt bei Prüfungsleistungen in jedem Bericht nach diesem Format. Maßstab für 
 
 ## Grundlage
 Geprüftes Dokument, Dokumentationsart, angewandte Vorgaben (mit Status), nicht geprüfte Punkte.
+Bewertungsraster (nur IHK-Doku): <Kammer oder „Musterraster BIBB/DIHK“>, Status, Stand oder Abrufdatum der Quelle; ohne Gewichte: das sagen.
 
 ## Ergebnis auf einen Blick
 2–4 Sätze. Größtes Risiko zuerst.
@@ -111,7 +137,7 @@ Geprüftes Dokument, Dokumentationsart, angewandte Vorgaben (mit Status), nicht 
 (gleiche Tabelle)
 
 ## Was zur Stufe 3 fehlt
-Höchstens fünf Kriterien mit Stufe 2, die mit den meisten Punkten im Leipziger Raster zuerst.
+Höchstens fünf Kriterien mit Stufe 2, die im geltenden Raster am höchsten gewichteten zuerst; ohne Gewichte in der Reihenfolge der Rubrik.
 | Kriterium | Fundstelle | Was im Dokument fehlt | Leitfrage an den Prüfling |
 
 ## Fehlende Belege
