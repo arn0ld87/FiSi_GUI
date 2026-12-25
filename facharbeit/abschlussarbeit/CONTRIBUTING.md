@@ -27,7 +27,7 @@ Each IHK publishes its own leaflets on page limits, deadlines and formal require
 ```bash
 python3 tests/test_scripts.py
 python3 scripts/gen_commands.py --check
-shellcheck scripts/*.sh .github/bundle/*.sh
+shellcheck scripts/*.sh .github/*.sh
 ```
 
 CI runs the same checks plus a red-team suite. It rejects invisible Unicode characters, instructions hidden in HTML comments, secrets, private paths and unpinned GitHub Actions. If it flags your change, that is the reason.
