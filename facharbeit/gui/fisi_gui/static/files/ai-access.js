@@ -2,7 +2,7 @@
 import { offered } from "../backend/backend.js";
 import { field, h, input, notice, segmented, toast } from "../ui.js";
 
-// Endpoint, key and model for an API provider (web and iPhone). Stored only on this device.
+// Endpoint, key and model for an API provider (web version). Stored only on this device.
 /** @param {() => void} redraw   draws the view around this block again */
 export function aiAccess({ backend, state, renderChrome }, redraw) {
   const saved = backend.aiSettings();

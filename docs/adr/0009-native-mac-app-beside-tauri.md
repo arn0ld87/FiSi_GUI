@@ -3,6 +3,7 @@
 - Status: angenommen
 - Datum: 2026-12-24
 - Ergänzt: [ADR 0001](0001-byok-browser-first.md), [ADR 0002](0002-web-core-no-build-own-origin.md)
+- Geändert durch: [ADR 0010](0010-three-products.md) (die native App ersetzt die Tauri-App auf dem Mac)
 
 ## Kontext
 

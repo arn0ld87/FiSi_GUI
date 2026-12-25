@@ -4,6 +4,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- Entfernt: die iPhone-App samt Build-Skripten und Offline-Modus. Auf dem iPhone läuft die Web-Version im Browser ([ADR 0010](docs/adr/0010-three-products.md)).
 - KI-Prüfberichte zur Projektdokumentation gewichten Befunde nach dem Bewertungsraster der eigenen Kammer (Dortmund, Frankfurt am Main, Hannover, Koblenz, Nord Westfalen) statt immer nach dem Leipziger und nennen das benutzte Raster. Für Dortmund zeigt die App jetzt auch die Seitenvorgabe.
 - Der lokale Server startet auch dann sofort, wenn die Namensauflösung (DNS) des Rechners hängt. Bisher konnte die Mac-App deshalb mit „Der lokale Server ist nicht gestartet“ abbrechen.
 - Release der Mac-App: Der Selbsttest läuft mit der App aus dem fertigen DMG, bevor es in den Entwurf kommt.

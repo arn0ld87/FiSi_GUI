@@ -87,8 +87,6 @@ Glaubst Du, dass jemand Deinen API-Key kennt, sperre ihn beim Anbieter. „Zugan
 - **„Nicht angemeldet“:** Öffne ein Terminal, starte `claude` und gib `/login` ein.
 - **Die Desktop-App zeigt keine Claude-Modi:** Sie braucht Python und die Claude CLI. Fehlt eins davon, zeigt sie die Web-Version. Nach der Installation die App neu starten.
 
-Die iPhone-App hat keine KI.
-
 ## Export als PDF, DOCX oder HTML
 
 ### Ich finde keinen Export

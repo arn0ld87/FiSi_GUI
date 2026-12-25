@@ -35,7 +35,6 @@ body:
         - Lokal (Python-Server im Browser)
         - Web-Version
         - Desktop (Tauri)
-        - iPhone
     validations:
       required: true
   - type: input

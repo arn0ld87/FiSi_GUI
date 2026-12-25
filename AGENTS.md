@@ -10,7 +10,7 @@ FiSi GUI helps German IT trainees with their final IHK project. It is a user int
 |---|---|
 | `facharbeit/gui/` | Local Python server, web UI (`fisi_gui/static/`), web build (`build_web.py`) |
 | `facharbeit/abschlussarbeit/` | The skill: check scripts, modes, references, templates. Has its own [AGENTS.md](facharbeit/abschlussarbeit/AGENTS.md) |
-| `facharbeit/desktop/` | Tauri 2 shell for desktop and iPhone |
+| `facharbeit/desktop/` | Tauri 2 shell for desktop |
 | `facharbeit/probelauf-8021x/` | Fictional sample project, used by tests |
 | `verified/` | Proven payback calculation in Rattle |
 | `deploy/web/` | Hosting of the web version |

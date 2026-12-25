@@ -779,10 +779,3 @@ details.task + details.task { border-top: 0; }
   .check input::before { width: 12px; height: 7px; }
   @container detail (max-width: 560px) { .checklist .tag { margin-left: 34px; } }
 }
-
-/* Keep touch targets usable in the offline iPhone shell. */
-html:has(meta[name="fisi-offline"]) :is(button, select, input:not([type="checkbox"], [type="radio"])) {
-  min-height: 44px;
-  min-width: 44px;
-}
-html:has(meta[name="fisi-offline"]) :is(input, select, textarea) { font-size: 16px; }
