@@ -82,15 +82,23 @@ jobs:
           else
             facharbeit/mac/tools/make_dmg.sh
           fi
-      # The app a learner downloads, started from the image: fake Claude, copy of the examples, no costs.
+      # The app a learner downloads, copied from the image: fake Claude, copy of the examples, no costs.
       - name: Self-test of the app in the DMG
         timeout-minutes: 5
         run: |
           set -euo pipefail
           volume=$(mktemp -d)
+          copy=$(mktemp -d)/FISI-GUI.app
           hdiutil attach -quiet -nobrowse -readonly -mountpoint "$volume" facharbeit/mac/dist/*.dmg
-          trap 'hdiutil detach -quiet "$volume"' EXIT
-          FISI_APP="$volume/FISI-GUI.app" facharbeit/mac/tools/selftest.sh
+          # Copied first, as a learner drags it to the applications: started on the image itself, the server
+          # never came up on the runner.
+          ditto "$volume/FISI-GUI.app" "$copy"
+          hdiutil detach -quiet "$volume"
+          if ! FISI_APP="$copy" facharbeit/mac/tools/selftest.sh; then
+            # A permission question nobody answers looks like a server that does not start.
+            log show --last 3m --style compact --predicate 'process == "tccd"' | grep -iE 'fisi|python' | tail -20 || true
+            exit 1
+          fi
       - name: Add it to the draft release
         if: github.ref_type == 'tag'
         env:
