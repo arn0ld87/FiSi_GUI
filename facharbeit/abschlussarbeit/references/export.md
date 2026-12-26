@@ -12,14 +12,14 @@ scripts/export.sh dokument.md html   # eigenständige HTML-Datei
 
 Überschriften nummeriert das Markdown selbst (`# 1 Einleitung`), wie in den Vorlagen; nur bei unnummerierten Überschriften `NUMBER_SECTIONS=1` setzen. Eine vorhandene Ausgabedatei wird nicht ersetzt (Exit 2), außer mit `FORCE=1`. Während des Laufs liegt neben der Quelle kurz eine Datei `.fisi-export-….typ`; sie wird wieder entfernt.
 
-Wie das PDF aussieht und woran man jede Regel prüft, steht in `gestaltung.md`; was die IHK an Form verlangt, in `ihk-anforderungen.md` §4.
+Wie das PDF aussieht und woran man jede Regel prüft, steht in `gestaltung.md`; was die eigene Kammer an Form verlangt, in ihrer Kammerdatei.
 
 ## Abgabe-PDF in einem Lauf
 
 ```bash
 ANTRAG_PDF=antrag-webversion.pdf NACHWEIS_PDF=nachweisblatt.pdf \
   scripts/export.sh dokumentation.md pdf abgabe.pdf
-python3 scripts/check_pdf.py abgabe.pdf --quelle dokumentation.md --max-mb <Grenze aus §4>
+python3 scripts/check_pdf.py abgabe.pdf --quelle dokumentation.md --max-mb <Grenze der Kammer>
 ```
 
 - **Deckblatt** entsteht aus dem Front-Matter, sobald dort `pruefnummer:` steht (abschalten mit `DECKBLATT=0`, erzwingen mit `DECKBLATT=1`). Das Inhaltsverzeichnis folgt auf eigener Seite (`TOC=0` lässt es weg, z. B. beim Antrag).

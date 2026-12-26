@@ -342,9 +342,9 @@ export function createBackend() {
     // Editor: check the unsaved text; no history entry per pause in typing.
     checkText: async (action, text, profile = {}) => {
       if (!["check_antrag", "check_doc"].includes(action)) throw new Error("Diese Prüfung gibt es im Editor nicht.");
-      const params = { file: "entwurf.md" };
-      // Only the application check knows professions and chambers; "" leaves the standard of profile.json.
-      if (action === "check_antrag") Object.assign(params, { beruf: profile.beruf || "", kammer: profile.kammer || "" });
+      const params = { file: "entwurf.md", kammer: profile.kammer || "" };
+      // Only the application check knows professions; "" leaves the standard of profile.json.
+      if (action === "check_antrag") params.beruf = profile.beruf || "";
       return (await python({ action, params, files: { "entwurf.md": text } })).result;
     },
     saveFile: async (path, text, replace = true, version) => {

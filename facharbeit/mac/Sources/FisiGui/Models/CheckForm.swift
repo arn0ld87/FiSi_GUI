@@ -23,8 +23,7 @@ import Observation
         (self.key, self.app) = (key, app)
         switch key {
         case "check_antrag":
-            let standard = app.info.profiles.standard
-            values = ["beruf": standard.beruf, "kammer": standard.kammer]
+            values = ["beruf": app.info.profiles.standard.beruf, "kammer": ""]
             readProfile()
         case "check_doc", "check_pdf": values = [:]; readProfile()
         case "export": values = ["format": "pdf"]
@@ -33,7 +32,7 @@ import Observation
         }
     }
 
-    /// The project file decides; without it the standard stays. Submitting waits for this.
+    /// The project file decides. Without a profession there the standard stays; the chamber has none. Submitting waits for this.
     /// Read again whenever the form is shown; a choice made here stays until the project file says something new.
     func readProfile() {
         if key == "check_doc" || key == "check_pdf" {
@@ -44,6 +43,7 @@ import Observation
                     values["min_pages"] = nil
                     values["max_pages"] = nil
                 }
+                values["kammer"] = key == "check_doc" ? own.kammer : nil
                 profile = own
                 pageRule = await app.pageRule(own)
             }
@@ -57,7 +57,7 @@ import Observation
                 if profile != nil { values["max_stunden"] = nil }
                 values["beruf"] = own.beruf.isEmpty ? standard.beruf : own.beruf
             }
-            if own.kammer != profile?.kammer { values["kammer"] = own.kammer.isEmpty ? standard.kammer : own.kammer }
+            values["kammer"] = own.kammer
             profile = own
         }
     }
@@ -90,6 +90,7 @@ import Observation
         await preset?.value
         (error, question) = (nil, nil)
         let epoch = app.epoch, file = needsFile ? app.file : ""
+        if values["kammer"] == "" { error = app.noChamber; result = nil; return }
         if needsFile, file.isEmpty { error = "Wähle zuerst oben in der Leiste die Datei."; result = nil; return }
         var params: [String: JSON] = flags.mapValues(JSON.bool)
         let own = key == "wirtschaftlichkeit" ? Set((Self.fields[values["sub"] ?? ""] ?? []) + ["sub"]) : nil

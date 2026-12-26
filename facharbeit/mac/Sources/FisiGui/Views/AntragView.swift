@@ -85,10 +85,13 @@ private struct FieldView: View {
             }
             findings("Befunde in diesem Feld", field.gruppe ? form.felder.filter { $0.nr.hasPrefix("\(field.nr).") }.flatMap { model.check?.felder[$0.nr] ?? [] } : model.check?.felder[field.nr] ?? [])
             findings("Befunde zum ganzen Antrag", model.check?.felder[""] ?? [])
+            if !field.prueffragen.isEmpty {
+                DisclosureGroup("Fragen an Deinen Text (\(field.prueffragen.count))") { bullets(field.prueffragen).padding(.top, Space.md) }
+            }
             if !field.beanstandungen.isEmpty {
-                DisclosureGroup("Was Prüfer an dieser Stelle oft beanstanden (\(field.beanstandungen.count))") {
+                DisclosureGroup("Woran die Prüfer Deiner Kammer Anträge hier oft beanstanden (\(field.beanstandungen.count))") {
                     VStack(alignment: .leading, spacing: Space.md) {
-                        if form.fremd { Text("Diese Liste stammt aus der Prüferpraxis der IHK zu Leipzig für FISI. Für Deinen Beruf oder Deine Kammer ist sie ein Anhaltspunkt, keine Pflicht.").hint() }
+                        if form.fremd { Text("Diese Liste wurde für FISI erhoben. Für Deinen Beruf ist sie ein Anhaltspunkt, keine Pflicht.").hint() }
                         ForEach(Array(field.beanstandungen.enumerated()), id: \.offset) { _, b in
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(alignment: .firstTextBaseline, spacing: Space.sm) { Text(b.titel).font(Fonts.strong); Tag(text: b.stufe) }

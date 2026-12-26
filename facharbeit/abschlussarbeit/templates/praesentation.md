@@ -1,11 +1,11 @@
 # Präsentationsstruktur – Projektpräsentation
 
-Zeitrahmen IHK Leipzig: 13–15 min (siehe `references/ihk-anforderungen.md`). Bewertungsraster L-111: Zielgruppe, Gliederung, Fachbegriffe, Zusammenhänge, Technik, Medien, Zeit. Faustregel: ca. 1 Folie pro Minute, Kernaussage als Folientitel. Laut L-111 wird keine erneute Verlaufsbeschreibung erwartet, sondern Projektumfeld, fachliche Entscheidungen und Handlungen sowie das Ergebnis – die Umsetzungsfolie also auf Entscheidungen und Highlights beschränken.
+Zeitrahmen: höchstens 15 min als Soll (VO § 20 Abs. 3); nennt die Kammer eine engere Spanne, gilt diese (Kammerdatei). Faustregel: ca. 1 Folie pro Minute, Kernaussage als Folientitel. Empfehlung (E): den Verlauf nicht nacherzählen, sondern Projektumfeld, Entscheidungen und Ergebnis zeigen – die Umsetzungsfolie also auf Entscheidungen und Highlights beschränken.
 
 | Nr | Folie | Inhalt | Zeit |
 |---|---|---|---|
 | 1 | Titel | Thema, Name, Betrieb, Datum | 0:20 |
-| 2 | Agenda + Rolle des Ausschusses | 4–6 Punkte; Zielgruppe/Rolle vorab nennen (z. B. „Sie sind die Geschäftsleitung“) – laut L-111 vor der Präsentation anzugeben | 0:30 |
+| 2 | Agenda + Rolle des Ausschusses | 4–6 Punkte; Zielgruppe/Rolle vorab nennen (z. B. „Sie sind die Geschäftsleitung“) | 0:30 |
 | 3 | Ausgangslage | Betrieb, Problem mit Zahl, Auftrag | 1:30 |
 | 4 | Ziel und Abgrenzung | messbare Ziele | 1:00 |
 | 5 | Projektplanung | Phasen/Stunden (Grafik) | 1:00 |

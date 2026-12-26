@@ -359,6 +359,10 @@ enum Launch {
         catch { claude = ClaudeStatus(connected: false, reason: error.localizedDescription) }
     }
 
+    /// What to say when a check or a run needs the chamber and none is set.
+    var noChamber: String { (try? core.run("noChamber")) ?? "Lege zuerst Deine Kammer fest." }
+    func chamberName(_ key: String) -> String { (try? core.run("chamberName", ["profiles": try JSON(info.profiles), "key": .string(key)] as JSON)) ?? "" }
+
     /// Profession and chamber of the project file for the checks; "" where it says nothing.
     func profile() async -> Info.Profil {
         do {
@@ -367,7 +371,7 @@ enum Launch {
                 akte = try await api.open("projektakte.md").text
             } else { akte = "" }
             return try core.run("profile", ["profiles": try JSON(info.profiles), "akte": .string(akte)] as JSON)
-        } catch { return Info.Profil(beruf: "unbekannt", kammer: "allgemein") }
+        } catch { return Info.Profil(beruf: "unbekannt", kammer: "") }
     }
 
     /// Length of the documentation as the project's chamber asks for it, with the chamber's name; "" when unknown.

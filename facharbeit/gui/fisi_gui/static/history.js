@@ -3,7 +3,7 @@ const LIMIT = 400_000;
 export const HISTORY_LIMIT = 200;  // entries in a project and its restored backup
 const encoder = new TextEncoder();
 const size = value => encoder.encode(JSON.stringify(value)).length;
-const fields = ["id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz", "model", "host"];
+const fields = ["id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz", "kammer", "model", "host"];
 export const summary = entry => Object.fromEntries(fields.filter(k => entry[k] !== undefined).map(k => [k, entry[k]]));
 
 export function capped(entry) {
@@ -74,7 +74,7 @@ const textEvent = ev => isObject(ev) && EVENT_KINDS.includes(ev.kind) && isText(
 const message = m => isObject(m) && ROLES_AI.includes(m.role) && isText(m.content);
 const copy = (e, keys) => Object.fromEntries(keys.filter(k => e[k] !== undefined).map(k => [k, e[k]]));
 const BASE = [...fields, "truncated"];
-const baseOk = e => isObject(e) && isText(e.id) && e.id && isText(e.zeit) && ["key", "label", "datei", "kurz", "model", "host"].every(k => optional(e, k, isText)) && optional(e, "exit_code", isCode) && optional(e, "truncated", v => typeof v === "boolean");
+const baseOk = e => isObject(e) && isText(e.id) && e.id && isText(e.zeit) && ["key", "label", "datei", "kurz", "kammer", "model", "host"].every(k => optional(e, k, isText)) && optional(e, "exit_code", isCode) && optional(e, "truncated", v => typeof v === "boolean");
 
 const ENTRY_KINDS = {
   // Output of a local check: params and result are kept as they are, the output must be text.

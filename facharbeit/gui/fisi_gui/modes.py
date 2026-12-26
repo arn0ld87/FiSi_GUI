@@ -39,13 +39,14 @@ class Mode:
     key: str
     label: str
     chat: bool = False  # mode is naturally multi-turn
+    chamber: bool = True  # needs the chamber the learner has set; only language and export work without
 
 
 MODES: tuple[Mode, ...] = (
     Mode("plan", "Planen", chat=True),
     Mode("antrag", "Antrag schreiben", chat=True),
     Mode("write", "Abschnitt schreiben", chat=True),
-    Mode("style", "Sprache überarbeiten"),
+    Mode("style", "Sprache überarbeiten", chamber=False),
     Mode("ihk", "IHK-Vorgaben prüfen"),
     Mode("techcheck", "Technik prüfen"),
     Mode("review", "Review"),
@@ -54,7 +55,7 @@ MODES: tuple[Mode, ...] = (
     Mode("praesentation", "Präsentation vorbereiten", chat=True),
     Mode("fachgespraech", "Fachgespräch üben", chat=True),
     Mode("sources", "Quellen prüfen"),
-    Mode("export", "Abgabe-PDF bauen"),
+    Mode("export", "Abgabe-PDF bauen", chamber=False),
 )
 MODE_BY_KEY = {m.key: m for m in MODES}
 
@@ -102,7 +103,7 @@ def mode_head(skill_dir: Path, key: str) -> dict[str, str]:
 def catalogue(skill_dir: Path) -> dict:
     """Modes, local actions and phases as the GUI shows them."""
     return {
-        "modes": [{"key": m.key, "label": m.label, "chat": m.chat, **mode_head(skill_dir, m.key)} for m in MODES],
+        "modes": [{"key": m.key, "label": m.label, "chat": m.chat, "chamber": m.chamber, **mode_head(skill_dir, m.key)} for m in MODES],
         "actions": [{"key": k, "label": label, "purpose": purpose} for k, (label, purpose) in LOCAL_ACTIONS.items()],
         "phases": [{"key": p.key, "label": p.label, "hint": p.hint,
                     "modes": list(p.modes), "actions": list(p.actions)} for p in PHASES],
@@ -121,8 +122,8 @@ def command_template(skill_dir: Path, key: str) -> str:
 # Examiner roles of /fisi-fachgespraech (references/fachgespraech.md, "Prüferrollen").
 # "vorschlagen" leaves the choice to the mode, which then proposes roles that fit the documentation.
 PRUEFERROLLEN = {"vorschlagen": "", "fachlich": "fachlich-technisch", "wirtschaftlich": "wirtschaftlich",
-                 "kritisch": "kritisch nachhakend", "gemischt": "gemischt"}
-# Role the committee plays in the presentation (modes/fachgespraech.md, step 2). A named role means the mode does not ask.
+                 "grundlagen": "Grundlagen und Erklären", "kritisch": "kritisch nachhakend", "gemischt": "gemischt"}
+# Role the committee plays in the presentation (modes/fachgespraech.md, step 3). A named role means the mode does not ask.
 AUSSCHUSSROLLEN = {"keine": "keine besondere Rolle", "kunde": "Kunde", "geschaeftsleitung": "Geschäftsleitung",
                    "projektteam": "Projektteam / IT-Betrieb"}
 
@@ -138,8 +139,6 @@ API_PREAMBLE = """Du arbeitest in der FISI-App (Web-Version) über die Claude-AP
 
 # Always part of the system text: SKILL.md asks for it as soon as an IHK project or a graded work is involved (ADR 0006).
 ALWAYS_REFERENCES = ("integritaet.md",)
-# Requirements of a single chamber other than the standard one: references/kammer-<key>.md
-CHAMBER_PREFIX = "kammer-"
 # A file name in a mode, optionally with its folder. Templates and other modes are written with their folder.
 _FILE_MENTION = re.compile(r"(?<![\w/.-])((?:[a-z]+/)?[a-z0-9-]+\.md)")
 
@@ -182,22 +181,64 @@ def profiles(skill_dir: Path) -> dict:
     }
 
 
-def chamber_material(skill_dir: Path) -> dict[str, dict]:
-    """Chambers with their own requirements file (references/kammer-<key>.md), by key.
-
-    A run gets only the file of the project's chamber, so these files are not part of `references`. A profile naming
-    a file that does not exist is an error.
-    """
+def _profile(skill_dir: Path) -> dict:
+    """profiles/profile.json, {} for an older skill folder without one."""
     path = skill_dir / "profiles" / "profile.json"
-    chambers = json.loads(path.read_text(encoding="utf-8")).get("kammern", {})
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def chamber_files(skill_dir: Path) -> dict[str, list[str]]:
+    """The files that belong to one chamber only, by key: requirements, catalogue of objections, original documents.
+
+    A profile naming requirements or a catalogue that do not exist is an error. The original documents (`unterlagen`)
+    stay in the repository: the packaged apps come without them, there they are left out.
+    """
     result = {}
-    for key, entry in chambers.items():
-        rel = entry.get("anforderungen") or ""
-        if not rel.startswith("references/" + CHAMBER_PREFIX):
-            continue
-        if not (skill_dir / rel).is_file():
-            raise ValueError(f"profiles/profile.json nennt {rel}, die es nicht gibt")
-        result[key] = {"suchwoerter": entry.get("suchwoerter", []), "datei": rel, "text": _section(rel, skill_dir / rel)}
+    for key, entry in _profile(skill_dir).get("kammern", {}).items():
+        own = [f for f in (entry.get("anforderungen"), entry.get("antragskatalog")) if f]
+        for rel in own:
+            if not (skill_dir / rel).is_file():
+                raise ValueError(f"profiles/profile.json nennt {rel}, die es nicht gibt")
+        result[key] = own + [f for f in entry.get("unterlagen", []) if (skill_dir / f).is_file()]
+    return result
+
+
+OTHER_CHAMBER = "Dieses Gespräch lief mit einer anderen oder ohne festgelegte Kammer. Starte ein neues, damit sich die Regeln nicht vermischen."
+# Compare or collect the rules of several chambers: notes for maintainers, never for a run.
+COMPARISONS = ("research/quellen.md", "research/pruefungsordnungen-vergleich.md", "research/ihk-recherche-2026-10-23.md")
+
+
+def foreign_files(skill_dir: Path, chamber: str) -> list[str]:
+    """What a local run for `chamber` must not read: the files of the other chambers and the profile of all of them."""
+    other = [f for key, files in chamber_files(skill_dir).items() if key != chamber for f in files]
+    return [*other, *COMPARISONS, "profiles/profile.json"]
+
+
+def chamber_hint(skill_dir: Path, chamber: str) -> str:
+    """System text of a local run: the chamber the learner has set, with its profile entry and no other."""
+    data = _profile(skill_dir)
+    entry = data.get("kammern", {}).get(chamber)
+    files = [f"`{f}`" for f in chamber_files(skill_dir).get(chamber, [])]
+    head = (f"Kammer dieses Projekts: {entry['name']} (Schlüssel `{chamber}`), vom Prüfling festgelegt. "
+            + (f"Zu ihr gehören nur {', '.join(files)}. " if files else "Sie hat keine eigene Datei. ")) if entry else \
+        "Für dieses Projekt ist keine Kammer festgelegt; dieser Modus braucht keine. "
+    own = {k: v for k, v in (entry or {}).items() if k not in ("suchwoerter", "unterlagen")}
+    data["kammern"] = {chamber: own} if entry else {}
+    return (head + "Dateien anderer Kammern und `profiles/profile.json` sind für diesen Lauf gesperrt; versuche nicht, sie zu lesen. "
+            "Nenne keine Werte einer anderen Kammer. Dies ist der Inhalt von `profiles/profile.json` für diesen Lauf:\n"
+            + json.dumps(data, ensure_ascii=False))
+
+
+def chamber_material(skill_dir: Path) -> dict[str, dict]:
+    """What a run gets for the chamber of the project and for no other: its profile entry, its file, its catalogue."""
+    entries = json.loads((skill_dir / "profiles" / "profile.json").read_text(encoding="utf-8")).get("kammern", {})
+    result = {}
+    for key, files in chamber_files(skill_dir).items():
+        # The search words are for the page (it only warns), the original documents are not shipped.
+        entry = {k: v for k, v in entries[key].items() if k not in ("suchwoerter", "unterlagen")}
+        named = {kind: {"datei": entry[kind], "text": _section(entry[kind], skill_dir / entry[kind])}
+                 for kind in ("anforderungen", "antragskatalog") if entry.get(kind) in files}
+        result[key] = {"profil": entry, **named}
     return result
 
 
@@ -226,7 +267,8 @@ def prompt_material(skill_dir: Path) -> dict:
     """
     return {"commands": {m.key: command_template(skill_dir, m.key) for m in MODES
                          if (skill_dir / "commands" / f"fisi-{m.key}.md").is_file()},
-            "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN}
+            "rollen": PRUEFERROLLEN, "ausschuss": AUSSCHUSSROLLEN,
+            "ohne_kammer": [m.key for m in MODES if not m.chamber]}
 
 
 def api_material(skill_dir: Path) -> dict:
@@ -237,7 +279,9 @@ def api_material(skill_dir: Path) -> dict:
     """
     core = [API_PREAMBLE, _section("SKILL.md", skill_dir / "SKILL.md")]
     core += [_section(f"references/{n}", skill_dir / "references" / n) for n in ALWAYS_REFERENCES]
-    core += [_section(f"profiles/{p.name}", p) for p in sorted((skill_dir / "profiles").glob("profile.json"))]
+    # The profile goes with the run, not with the core: it may carry the values of one chamber only.
+    profile = json.loads((skill_dir / "profiles" / "profile.json").read_text(encoding="utf-8"))
+    own = {name for files in chamber_files(skill_dir).values() for name in files}
     by_mode = mode_references(skill_dir)
     used = sorted({n for names in by_mode.values() for n in names})
     templates_by_mode = mode_templates(skill_dir)
@@ -246,7 +290,8 @@ def api_material(skill_dir: Path) -> dict:
             "modes": {m.key: _section(f"modes/{m.key}.md", skill_dir / "modes" / f"{m.key}.md") for m in MODES},
             "references": {n: _section(f"references/{n}", skill_dir / "references" / n) for n in used},
             "references_by_mode": by_mode,
-            "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md") if not p.name.startswith(CHAMBER_PREFIX)),
+            "references_all": sorted(p.name for p in (skill_dir / "references").glob("*.md") if f"references/{p.name}" not in own),
+            "profil": {k: v for k, v in profile.items() if k != "kammern"},
             "profiles": profiles(skill_dir),
             "kammern": chamber_material(skill_dir),
             "always": list(ALWAYS_REFERENCES),

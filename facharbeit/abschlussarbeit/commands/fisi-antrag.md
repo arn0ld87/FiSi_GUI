@@ -1,5 +1,5 @@
 ---
-description: Projektantrag aufsetzen oder überarbeiten und gegen den Katalog prüfen (Skill abschlussarbeit)
+description: Projektantrag aufsetzen oder überarbeiten und gegen die Vorgaben prüfen (Skill abschlussarbeit)
 argument-hint: "[Notizen, Projektakte oder vorhandener Antrag]"
 ---
 

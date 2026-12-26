@@ -231,6 +231,9 @@ def _text_arg(value, name: str) -> str:
     return s
 
 
+NO_CHAMBER = "Lege zuerst Deine Kammer fest. Das Programm rät sie nicht, weil Fristen, Umfang und Regeln je Kammer verschieden sind."
+
+
 def _profile_key(skill_dir: Path, group: str, value) -> str:
     key = str(value).strip()
     known = {p["key"] for p in profiles(skill_dir)[group]}
@@ -250,6 +253,12 @@ def _page_flags(params: dict, whole: bool = False) -> list[str]:
     return out
 
 
+def _chamber(skill_dir: Path, params: dict) -> list[str]:
+    if not _filled(params, "kammer"):
+        raise UserError(NO_CHAMBER)
+    return ["--kammer", _profile_key(skill_dir, "kammern", params["kammer"])]
+
+
 def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: dict) -> list[str]:
     """Translate GUI parameters into an argument list (never a shell string)."""
     py = sys.executable
@@ -257,6 +266,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
     if action == "check_doc":
         cmd = [py, str(scripts / "check_doc.py"), str(resolve_in(project_dir, params.get("file", "")))]
         cmd += _page_flags(params)
+        cmd += _chamber(skill_dir, params)
         if params.get("strict"):
             cmd.append("--strict")
         return cmd
@@ -264,8 +274,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
         cmd = [py, str(scripts / "check_antrag.py"), str(resolve_in(project_dir, params.get("file", "")))]
         if _filled(params, "beruf"):
             cmd += ["--beruf", _profile_key(skill_dir, "berufe", params["beruf"])]
-        if _filled(params, "kammer"):
-            cmd += ["--kammer", _profile_key(skill_dir, "kammern", params["kammer"])]
+        cmd += _chamber(skill_dir, params)
         if _filled(params, "max_stunden"):
             cmd += ["--max-stunden", _limit_arg(params["max_stunden"], "Stundenrahmen")]
         if params.get("strict"):
@@ -378,6 +387,8 @@ def history_entry(result: ScriptResult, params: dict) -> dict:
     label = modes.LOCAL_ACTIONS.get(result.action, (result.action, ""))[0]
     if result.action == "wirtschaftlichkeit":
         label += f" ({params.get('sub')})"
+    kammer = str((result.report() or {}).get("kammer") or "")
     return {"art": "script", "key": result.action, "label": label, "datei": str(params.get("file") or ""),
+            **({"kammer": kammer} if kammer else {}),
             "exit_code": result.exit_code, "kurz": script_summary(result), "params": params,
             "result": result.as_dict()}

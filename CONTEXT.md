@@ -65,8 +65,12 @@ Wie ein Befund für das Ergebnis der Prüfung zählt: `immer`, `strict` (nur in 
 _Vermeiden_: Schweregrad; Stufe (das ist etwas anderes)
 
 **Stufe**:
-Worauf sich eine Vorgabe stützt: V (Verordnung oder IHK-Vorgabe), P (Prüferpraxis der IHK zu Leipzig; bei Befunden P-A für Ablehnungs- und P-H für Hinweisgründe) oder E (Empfehlung). NV heißt: nicht verifiziert.
+Worauf sich eine Vorgabe stützt: V (Verordnung oder IHK-Vorgabe), P (Prüferpraxis der festgelegten Kammer, bisher nur für Leipzig belegt; bei Befunden P-A für Ablehnungs- und P-H für Hinweisgründe) oder E (Empfehlung). NV heißt: nicht verifiziert.
 _Vermeiden_: Gewicht, Priorität
+
+**Festgelegte Kammer**:
+Die IHK, die der Prüfling für sein Projekt gewählt hat, gespeichert als Schlüssel (`koeln`), oder „Andere Kammer“ (`allgemein`). Sie wird nie aus dem Text abgeleitet.
+_Vermeiden_: erkannte Kammer, Standardkammer
 
 **Profil**:
 Was für einen Beruf (Stundenrahmen aus der Verordnung) oder eine Kammer (Seitenzahlen, Fristen, Bewertungsraster, Prüferpraxis) gilt.

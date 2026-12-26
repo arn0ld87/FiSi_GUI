@@ -147,7 +147,14 @@ class CheckDoc(unittest.TestCase):
             self.assertFalse(funde(out, "geheimnis."), f.name)
 
 
+# check_antrag.py does nothing without a chamber; calls that test something else have to name one.
+KAMMER = {"check_antrag.py": ("--kammer", "leipzig")}
+
+
 def antrag(path, *extra):
+    """Run check_antrag.py. The chamber is mandatory; tests that are not about it use the one with a catalogue."""
+    if "--kammer" not in extra:
+        extra = (*KAMMER["check_antrag.py"], *extra)
     p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(path), "--json", *extra],
                        capture_output=True, text=True)
     out = json.loads(p.stdout)
@@ -222,10 +229,10 @@ class Bericht(unittest.TestCase):
 
     def test_nichts_geprueft_ist_bei_allen_gleich(self):
         for skript in ("check_antrag.py", "check_doc.py", "check_pdf.py"):
-            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf", "--json"],
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf", "--json", *KAMMER.get(skript, ())],
                                capture_output=True, text=True)
             self.assertEqual((p.returncode, set(json.loads(p.stdout))), (2, {"exit_code", "fehler"}), skript)
-            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf"],
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), "/gibt/es/nicht.pdf", *KAMMER.get(skript, ())],
                                capture_output=True, text=True)
             self.assertEqual(p.returncode, 2, skript)
             self.assertIn("Es wurde nichts geprüft (Exit-Code 2)", p.stderr, skript)
@@ -387,7 +394,7 @@ class CheckAntrag(unittest.TestCase):
         self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
 
     def test_jede_regel_nennt_ihre_herkunft(self):
-        erlaubt = {"rechnen": {"arithmetik"}, "rahmen": {"verordnung"}, "inhalt": {"prueferpraxis", "verordnung"},
+        erlaubt = {"rechnen": {"arithmetik"}, "rahmen": {"verordnung", "kammervorgabe"}, "inhalt": {"prueferpraxis", "kammervorgabe"},
                    "praesentation": {"prueferpraxis"}, "text": {"prueferpraxis", "heuristik"}, "leeres_feld": {"heuristik"}}
         gesehen = set()
         for f in (FIX / "antrag-listenformat-fehler.md", FIX / "schwacher-antrag.md", FIX / "antrag-fiae-70h.md"):
@@ -427,7 +434,8 @@ class CheckAntrag(unittest.TestCase):
         self.assertIn("IHK zu Leipzig", r["profil"])
         code, r = antrag(ROOT / "examples" / "beispiel-4-projektantrag-logging.md", "--max-stunden", "80")
         self.assertEqual(code, 0)
-        txt = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(FIX / "antrag-gut-liste.md")],
+        txt = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(FIX / "antrag-gut-liste.md"),
+                              "--kammer", "leipzig"],
                              capture_output=True, text=True).stdout
         self.assertIn("Profil: FISI, IHK zu Leipzig", txt)
         self.assertIn("NICHT „Antrag bestanden“", txt)
@@ -512,12 +520,12 @@ class CheckAntrag(unittest.TestCase):
             (d / "kaputt.pdf").write_bytes(b"%PDF-1.4 abgeschnitten")
             for name, wort in [("fehlt.md", "nicht gefunden"), ("bad.md", "UTF-8"), ("x.xyz", "nicht unterstützt"),
                                ("kaputt.docx", "pandoc"), ("kaputt.pdf", "pdftotext")]:
-                p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(d / name)],
+                p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(d / name), "--kammer", "leipzig"],
                                    capture_output=True, text=True)
                 self.assertEqual(p.returncode, 2, name)
                 self.assertIn(wort, p.stderr, name)
                 self.assertIn("nichts geprüft", p.stderr, name)
-                q = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(d / name), "--json"],
+                q = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(d / name), "--json", "--kammer", "leipzig"],
                                    capture_output=True, text=True)
                 self.assertEqual(q.returncode, 2)
                 self.assertEqual(json.loads(q.stdout)["exit_code"], 2)
@@ -1256,7 +1264,7 @@ class AuditBefunde(unittest.TestCase):
                    "             Ausgangswerte einrichten und auswerten (2 h)        6\n"
                    "Umsetzung    Installation                                       34\n"
                    "Summe                                                           40\n")
-        profil = check_antrag.lade_profil()
+        profil = check_antrag.lade_profil(kammer="leipzig")
         _, r = check_antrag.pruefe(pdftext, profil)
         self.assertEqual(r["gesamt_stunden"], 40, "die Zeile „Summe 40“ ist eine Gesamtzeile, auch ohne Einheit")
         self.assertTrue(check_antrag.rechnung_belastbar(r, konvertiert=True))
@@ -1273,7 +1281,7 @@ class AuditBefunde(unittest.TestCase):
                    "Puffer                Reserve für Fehler (2 h)\nGesamt: 20 Stunden\n")
         from _bericht import exit_stand
         from _markdown import aus_text
-        profil = check_antrag.lade_profil()
+        profil = check_antrag.lade_profil(kammer="leipzig")
 
         def lauf(text, fmt):
             befunde, _ = check_antrag.pruefe(aus_text(text, fmt), profil)
@@ -1870,7 +1878,7 @@ class RedteamSkripte(unittest.TestCase):
                 f = Path(d) / "leer.md"
                 f.write_text(inhalt, encoding="utf-8")
                 for skript in ("check_doc.py", "check_antrag.py"):
-                    p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--strict"],
+                    p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--strict", *KAMMER.get(skript, ())],
                                        capture_output=True, text=True)
                     self.assertEqual(p.returncode, 2, skript)
                     self.assertIn("nichts geprüft", p.stderr, skript)
@@ -1942,7 +1950,7 @@ class RedteamSkripte(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "a.html"
             f.write_text("<h1>Antrag</h1><p>Analyse – 8 Stunden</p><p>Umsetzung – 30 Stunden</p>", encoding="utf-8")
-            p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(f), "--json"],
+            p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(f), "--json", "--kammer", "leipzig"],
                                capture_output=True, text=True)
             self.assertEqual(p.returncode, 2)
             self.assertEqual(json.loads(p.stdout)["exit_code"], 2)
@@ -2044,7 +2052,7 @@ class Referenzen(unittest.TestCase):
         self.assertEqual(funde, [], "IHK-Zahlen gehören nur nach ihk-anforderungen.md")
 
     def test_deckblatt_nennt_praktikumsbetrieb(self):
-        z = self.zeile("references/ihk-anforderungen.md", "| Deckblatt |")
+        z = self.zeile("references/kammer-leipzig.md", "| Deckblatt |")
         for angabe in ("Projektthema", "Name und Vorname", "Prüflingsnummer", "Ausbildungsberuf",
                        "Ausbildungsbetrieb und Praktikumsbetrieb", "Projektzeitraum"):
             self.assertIn(angabe, z)
@@ -2054,26 +2062,25 @@ class Referenzen(unittest.TestCase):
             self.assertIn(feld, kopf)
 
     def test_umschulung_praktikumsbetrieb_nicht_mehr_nv(self):
-        t = self.lies("references/ihk-anforderungen.md")
-        abschnitt = t.split("## 8a. Umschulung")[1].split("## 9.")[0]
+        t = self.lies("references/kammer-leipzig.md")
+        abschnitt = t.split("**Umschulung:**")[1].split("\n## ")[0]
         self.assertNotIn("Ob Praktikumsbetrieb oder Bildungsträger", abschnitt)
         self.assertIn("Umschüler tragen den Praktikumsbetrieb ein", abschnitt)
 
     def test_anlagenregeln_und_meilensteine(self):
-        z = self.zeile("references/ihk-anforderungen.md", "| Anlagen |")
+        z = self.zeile("references/kammer-leipzig.md", "| Anlagen |")
         for teil in ("Anlagenverzeichnis", "fortlaufend nummeriert", "auf jede Anlage verwiesen"):
             self.assertIn(teil, z)
-        self.assertTrue(z.rstrip().endswith("| V |"), "„darf maximal“ ist V, nicht V (soll)")
-        self.assertIn("Meilensteinen", self.zeile("references/ihk-anforderungen.md", "| Textteil: Inhalt |"))
+        self.assertTrue(z.rstrip().endswith("| V | L-149 |"), "„darf maximal“ ist V, nicht V (soll)")
+        self.assertIn("Meilensteinen", self.zeile("references/kammer-leipzig.md", "| Textteil: Inhalt |"))
         vorlage = self.lies("templates/ihk-projektdokumentation.md")
         self.assertIn("## Anlagenverzeichnis", vorlage)
         self.assertIn("Meilensteine", vorlage)
-        self.assertIn("Anlagenverzeichnis", self.lies("references/checklisten.md"))
+        self.assertIn("Anlagenverzeichnis", self.lies("references/kammer-leipzig.md").split("## Checkliste")[1])
 
     def test_status_soll_stellen(self):
-        t = self.lies("references/ihk-anforderungen.md")
-        self.assertIn("| V; Umfang V (soll) |", self.zeile("references/ihk-anforderungen.md", "| Kunden- und Administratordokumentation |"))
-        self.assertIn("V (soll)", self.zeile("references/ihk-anforderungen.md", "| Dauer |"))
+        t = self.lies("references/kammer-leipzig.md")
+        self.assertIn("| V; Umfang V (soll) |", self.zeile("references/kammer-leipzig.md", "| Kunden- und Administratordokumentation |"))
         self.assertNotIn("Präsentation max. 15 min", t)
         self.assertIn("gilt als nicht erbracht (L-149)", t)
         self.assertIn("0 Punkten bewertet (L-111)", t)
@@ -2093,18 +2100,17 @@ class Referenzen(unittest.TestCase):
     def test_widerspruchsstellen_behoben(self):
         c = self.lies("references/checklisten.md")
         self.assertNotIn("Kennzeichnung ergänzt", c)
-        self.assertIn("[V] Inhaltsverzeichnis auf gesondertem Blatt", c)
+        self.assertIn("[V] Inhaltsverzeichnis auf gesondertem Blatt", self.lies("references/kammer-leipzig.md"))
+        self.assertNotIn("gesondertem Blatt", c, "Vorgabe einer einzelnen Kammer")
         self.assertNotIn("(Anhang)", c)
         self.assertNotIn("Anhang (Kundendoku", self.lies("references/dokumentarten.md"))
         q = self.lies("references/qualitaetspruefung.md")
         self.assertEqual(q.count("Projektantrag"), 1, "Projektantrag nur noch im Geltungsbereich")
-        a = self.lies("references/antragspruefung-leipzig.md")
-        self.assertNotIn("wird nicht mehr abgelehnt", a)
-        zeilen = a.splitlines()
-        i = [n for n, l in enumerate(zeilen) if l[:3] in ("1. ", "2. ", "3. ", "4. ", "5. ") and "**" in l[:6]]
-        letzte5 = i[-5:]
-        self.assertEqual(letzte5, list(range(letzte5[0], letzte5[0] + 5)), "Ausgabeformat 1–5 zusammenhängend")
-        self.assertGreater(next(n for n, l in enumerate(zeilen) if l.startswith("**Profil:**")), letzte5[-1])
+        self.assertNotIn("wird nicht mehr abgelehnt", self.lies("references/antragspruefung-leipzig.md"))
+        zeilen = self.lies("references/antragspruefung.md").split("## Ausgabeformat (Antrag)")[1].splitlines()
+        i = [n for n, l in enumerate(zeilen) if re.match(r"\d\. \*\*", l)]
+        self.assertEqual(i, list(range(i[0], i[0] + 7)), "Ausgabeformat 1–7 zusammenhängend")
+        self.assertTrue(zeilen[i[0]].startswith("1. **Kammer**"), "Jeder Bericht nennt zuerst die Kammer")
         self.assertIn("V, V (soll) oder P", self.lies("modes/ihk.md"))
         self.assertIn("Ist das Dokument ein Projektantrag", self.lies("modes/redteam.md"))
 
@@ -2667,13 +2673,15 @@ class Struktur(unittest.TestCase):
             self.assertEqual(p.returncode, 2, p.stderr)
 
     def test_antragslauf_groesse(self):
-        teile = ["SKILL.md", "modes/ihk.md", "references/ihk-anforderungen.md", "references/checklisten.md",
-                 "references/antragspruefung-leipzig.md"]
-        groessen = {t: (ROOT / t).stat().st_size for t in teile}
-        summe = sum(groessen.values())
-        # Planziel waren 14.000 Tokens (49.000 Bytes); erreicht sind rund 15.400 (vorher 17.600).
-        # Die Grenze hier hält den erreichten Stand fest, damit der Lauf nicht wieder wächst.
-        self.assertLess(summe, 55000, f"Summe {summe} Bytes; Einzelgrößen {groessen}")
+        """Was ein Antragslauf liest. Leipzig liegt höher, weil nur dort ein Katalog der Prüfer dazukommt."""
+        gemeinsam = ["SKILL.md", "modes/ihk.md", "references/ihk-anforderungen.md", "references/checklisten.md",
+                     "references/antragspruefung.md"]
+        profile = json.loads((ROOT / "profiles" / "profile.json").read_text(encoding="utf-8"))["kammern"]
+        for key, k in profile.items():
+            teile = [*gemeinsam, *(k[f] for f in ("anforderungen", "antragskatalog") if k[f])]
+            groessen = {t: (ROOT / t).stat().st_size for t in teile}
+            with self.subTest(kammer=key):
+                self.assertLess(sum(groessen.values()), 63000 if key == "leipzig" else 41000, groessen)
 
     def test_lehren_ausgelagert(self):
         self.assertIn("Was gut funktioniert", self.lies("examples/antrag-lehren.md"))
@@ -2692,7 +2700,7 @@ class Profile(unittest.TestCase):
         p = self.PROFILE
         self.assertEqual(set(p["berufe"]), {"fisi", "fiae", "fidp", "fidv"})
         self.assertIn(p["standard"]["beruf"], p["berufe"])
-        self.assertIn(p["standard"]["kammer"], p["kammern"])
+        self.assertNotIn("kammer", p["standard"], "Die Kammer legt der Prüfling fest, es gibt keinen Standard")
         for key, b in p["berufe"].items():
             with self.subTest(beruf=key):
                 self.assertEqual(b["status"], "V")
@@ -2712,10 +2720,16 @@ class Profile(unittest.TestCase):
         kammern = {k: v for k, v in self.PROFILE["kammern"].items() if (v["anforderungen"] or "").startswith("references/kammer-")}
         self.assertEqual({v["anforderungen"] for v in kammern.values()},
                          {f"references/{p.name}" for p in (ROOT / "references").glob("kammer-*.md")})
-        self.assertEqual(len(kammern), 16)
+        self.assertEqual(set(kammern), set(self.PROFILE["kammern"]) - {"allgemein"})
+        self.assertEqual(len(kammern), 17)
         for key, k in kammern.items():
             with self.subTest(kammer=key):
-                self.assertEqual((k["antragskatalog"], k["prueferpraxis_berufe"]), (None, []), "Leipziger Prüferpraxis gilt nur in Leipzig")
+                self.assertEqual(k["anforderungen"], f"references/kammer-{key}.md")
+                if key == "leipzig":
+                    self.assertEqual(k["antragskatalog"], "references/antragspruefung-leipzig.md")
+                    self.assertTrue((ROOT / k["anforderungen"]).read_text(encoding="utf-8").startswith(f"# Kammerprofil: {k['name']}\n"))
+                    continue  # more kinds of status and source, see Referenzen
+                self.assertEqual((k["antragskatalog"], k["prueferpraxis_berufe"]), (None, []), "Prüferpraxis nur mit eigenem Beleg")
                 self.assertTrue(k["suchwoerter"])
                 text = (ROOT / k["anforderungen"]).read_text(encoding="utf-8")
                 self.assertTrue(text.startswith(f"# Kammerprofil: {k['name']}\n"))
@@ -2727,6 +2741,51 @@ class Profile(unittest.TestCase):
                     self.assertIn(quelle.split(",")[0], quellen, thema)
                 self.assertEqual("Dokumentation: Umfang" in {z[0] for z in zeilen}, bool(k["seiten"]), "Seitenwert ohne Fundstelle")
                 self.assertIn("**NV (in den Quellen nicht genannt):**", text)
+
+    def test_pruefungsordnung_je_kammer(self):
+        """Jede Kammer mit Profil nennt ihre Prüfungsordnung mit Fassung; der Link steht in der Kammerdatei."""
+        kammern = {k: v for k, v in self.PROFILE["kammern"].items() if k != "allgemein"}
+        self.assertEqual(len(kammern), 17)
+        vergleich = (ROOT / "research" / "pruefungsordnungen-vergleich.md").read_text(encoding="utf-8")
+        for key, k in kammern.items():
+            with self.subTest(kammer=key):
+                m = re.fullmatch(rf"Prüfungsordnung {re.escape(k['name'])}, (.+\d\d\.\d\d\.\d{{4}}) \(V\)", k["pruefungsordnung"])
+                self.assertTrue(m, k["pruefungsordnung"])
+                self.assertIn(f"| {k['name']} | {m[1]} |", vergleich)
+                text = (ROOT / k["anforderungen"]).read_text(encoding="utf-8")
+                self.assertRegex(text, rf"(?m)^\| Prüfungsordnung \| {re.escape(m[1])}; .+ \| V \| PO-1, §§ ")
+                self.assertRegex(text, rf"(?m)^- \*\*PO-1\*\* – \[.+\]\(https://\S+\), {re.escape(m[1])}, abgerufen ")
+        gemeinsam = (ROOT / "references" / "pruefungsordnung.md").read_text(encoding="utf-8")
+        self.assertFalse([k["name"] for k in kammern.values() if k["name"] in gemeinsam], "keine Fassungen einzelner Kammern")
+        self.assertNotIn("pruefungsordnung", self.PROFILE["kammern"]["allgemein"])
+
+    def test_skript_nennt_die_grundlage(self):
+        for kammer, ordnung, praxis in (("leipzig", "in Kraft seit 01.08.2026", "keine strikte Vorgabe"),
+                                        ("stuttgart", "Beschluss vom 18.03.2026", "eigene Empfehlungen (E)"),
+                                        ("allgemein", "nicht hinterlegt (NV)", "eigene Empfehlungen (E)")):
+            with self.subTest(kammer=kammer):
+                _, r = antrag(FIX / "antrag-gut-liste.md", "--kammer", kammer)
+                self.assertIn(ordnung, r["grundlage"])
+                self.assertIn(praxis, r["grundlage"])
+                self.assertIn("entscheidet der Prüfungsausschuss", r["grundlage"])
+
+    def test_keine_vorhersage_und_kein_prozentwert(self):
+        """Weder eine Prognose für den Ausschuss noch ein Gesamtwert; Übungsfragen heißen auch so."""
+        dateien = [*(ROOT / "modes").glob("*.md"), *(ROOT / "references").glob("*.md"), *(ROOT / "templates").glob("*.md"),
+                   *(ROOT / "examples").glob("*.md"), ROOT / "SKILL.md"]
+        verboten = re.compile(r"Genehmigung wahrscheinlich|Ablehnungsrisiko|Gesamtorientierung|Typische Prüferfragen|Was ein Prüfer fragen wird")
+        for d in dateien:
+            with self.subTest(datei=d.name):
+                self.assertEqual(verboten.findall(d.read_text(encoding="utf-8")), [])
+        q = (ROOT / "references/qualitaetspruefung.md").read_text(encoding="utf-8")
+        self.assertIn("Kein" "e Summe, kein Prozentwert", q)
+        self.assertIn("| Nr | Fundstelle | Befund | Grundlage (Quelle, Status) |", q)
+        self.assertIn("## Fest oder Ermessen", q)
+        f = (ROOT / "references/fachgespraech.md").read_text(encoding="utf-8")
+        self.assertIn("selbst formulierte Übungsfragen (Status E)", f)
+        self.assertIn("Keine Gedächtnisprotokolle oder echten Prüfungsfragen", f)
+        for modus in ("ihk", "review", "redteam", "fachgespraech"):
+            self.assertIn("references/pruefungsordnung.md", (ROOT / "modes" / f"{modus}.md").read_text(encoding="utf-8"), modus)
 
     @staticmethod
     def raster(rel, ueberschrift):
@@ -2740,10 +2799,15 @@ class Profile(unittest.TestCase):
         erwartet = {"dortmund": [15, 15, 30, 15, 15, 10], "frankfurt": [15, 15, 30, 15, 15, 10], "hannover": [12, 18, 60, 10],
                     "koblenz": [15, 15, 40, 10, 15, 5], "muenster": [5, 5, 20, 55, 5, 10],
                     "berlin": None, "nuernberg": None, "stuttgart": None}
+        punkte = {"leipzig": [4, 3, 3, 3, 4, 3, 4, 6, 6, 4, 10, 10]}  # Leipzig vergibt Punkte, zusammen 60
         titel = "## Bewertungsraster Dokumentation\n"
         mit_raster = {p.stem.removeprefix("kammer-") for p in (ROOT / "references").glob("kammer-*.md")
                       if titel in p.read_text(encoding="utf-8")}
-        self.assertEqual(mit_raster, set(erwartet))
+        self.assertEqual(mit_raster, set(erwartet) | set(punkte))
+        for key, werte in punkte.items():
+            _, zeilen = self.raster(f"references/kammer-{key}.md", titel)
+            self.assertEqual([z[1] for z in zeilen], [f"{w} Punkte" for w in werte])
+            self.assertEqual(sum(werte), 60)
         for key, gewichte in erwartet.items():
             with self.subTest(kammer=key):
                 rel = f"references/kammer-{key}.md"
@@ -2766,20 +2830,58 @@ class Profile(unittest.TestCase):
         self.assertEqual({int(n) for z in zeilen for n in z[2].split(", ")}, set(range(1, 13)), "Kriterium ohne Bereich")
         self.assertIn("Status E", abschnitt)
         faelle = re.findall(r"^\d\. \*\*(.+?)\*\*", abschnitt, re.M)
-        self.assertEqual([f.split()[0] for f in faelle], ["IHK", "Kammer", "Alles"], "Leipzig, eigene Kammer, sonst Muster")
+        self.assertEqual([f.split()[0] for f in faelle], ["Kammer", "Alles"], "eigene Kammer, sonst Muster")
         q = (ROOT / "references/qualitaetspruefung.md").read_text(encoding="utf-8")
-        self.assertIn("gelten **nur für die IHK zu Leipzig**", q)
         self.assertIn("Bewertungsraster (nur IHK-Doku):", q.split("## Berichtsformat")[1])
         for modus in ("review", "redteam", "ihk"):
             with self.subTest(modus=modus):
                 m = (ROOT / "modes" / f"{modus}.md").read_text(encoding="utf-8")
-                self.assertIn("references/kammer-<key>.md", m)
+                self.assertIn("die Kammerdatei", m)
                 self.assertIn("„Welches Raster gewichtet“", m)
 
-    def test_standard_bleibt_fisi_leipzig(self):
-        code, r = antrag(FIX / "antrag-gut-liste.md")
-        self.assertEqual((code, r["beruf"], r["kammer"], r["rahmen_stunden"]), (0, "fisi", "leipzig", 40.0))
-        self.assertTrue(r["prueferpraxis_belegt"])
+    def test_ohne_kammer_wird_nichts_geprueft(self):
+        """Kein Standard und kein Raten: ohne --kammer Exit 2, auch wenn der Antrag eine Stadt nennt."""
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "a.md"
+            f.write_text("# Antrag IHK Essen\n\nAnalyse – 8 Stunden\nGesamt: 8 Stunden\n", encoding="utf-8")
+            for extra in ((), ("--beruf", "fiae"), ("--kammer", ""), ("--kammer", "  ")):
+                with self.subTest(extra=extra):
+                    p = subprocess.run([sys.executable, str(ROOT / "scripts/check_antrag.py"), str(f), "--json", *extra],
+                                       capture_output=True, text=True)
+                    r = json.loads(p.stdout)
+                    self.assertEqual((p.returncode, set(r)), (2, {"exit_code", "fehler"}))
+                    self.assertIn("Keine Kammer festgelegt", r["fehler"])
+                    for key in set(self.PROFILE["kammern"]) - {"allgemein"}:
+                        self.assertIn(key, r["fehler"])
+
+    def test_festgelegte_kammer_gilt_auch_gegen_den_text(self):
+        text = "# Antrag\n\nDas Projekt läuft in Essen, geprüft wird bei der IHK Köln.\n\nAnalyse – 8 Stunden\nGesamt: 8 Stunden\n"
+        _, r = antrag_text(text, "--kammer", "muenchen")
+        self.assertEqual((r["beruf"], r["kammer"]), ("fisi", "muenchen"))
+
+    # Orte, an denen eine Kammer erkennbar ist; „essen“ und „münster“ kommen klein auch als Wort vor.
+    ORTE = {"leipzig": "Leipzig", "muenchen": "Münch(?:en|ner)", "stuttgart": "Stuttgart", "hamburg": "Hamburg", "hannover": "Hannover",
+            "berlin": "Berlin", "koeln": "Köln", "bielefeld": "Bielefeld", "muenster": "Münster|Nord Westfalen", "dortmund": "Dortmund",
+            "nuernberg": "Nürnberg", "augsburg": "Augsburg", "frankfurt": "Frankfurt", "koblenz": "Koblenz",
+            "duesseldorf": "Düsseldorf", "rhein-neckar": "Rhein-Neckar|Mannheim", "essen": "Essen"}
+
+    def test_kammerdatei_nennt_keine_andere_kammer(self):
+        self.assertEqual(set(self.ORTE), set(self.PROFILE["kammern"]) - {"allgemein"})
+        for key in self.ORTE:
+            text = re.sub(r"\]\(https://\S+\)", "]", (ROOT / f"references/kammer-{key}.md").read_text(encoding="utf-8"))
+            fremd = [o for k, o in self.ORTE.items() if k != key and re.search(rf"\b(?:{o})", text)]
+            with self.subTest(kammer=key):
+                self.assertEqual(fremd, [])
+
+    def test_gemeinsame_dateien_nennen_keine_kammer(self):
+        """Was in jeden Lauf geht, enthält keine Werte, Quellen oder Namen einer einzelnen Kammer."""
+        dateien = [ROOT / "SKILL.md", *(ROOT / "modes").glob("*.md"), *(ROOT / "templates").glob("*.md"), *(ROOT / "commands").glob("*.md"),
+                   *(p for p in (ROOT / "references").glob("*.md")
+                     if not p.name.startswith("kammer-") and p.name != "antragspruefung-leipzig.md")]
+        muster = re.compile("|".join(rf"\b(?:{o})" for o in self.ORTE.values()) + r"|antragspruefung-leipzig|\bL-(?:\d+|CL|TK|NW|KI|FISI|PO)\b")
+        for d in dateien:
+            with self.subTest(datei=str(d.relative_to(ROOT))):
+                self.assertEqual([m.group() for m in muster.finditer(d.read_text(encoding="utf-8"))], [])
 
     def test_fiae_rahmen_80(self):
         code, r = antrag(self.FIAE)
@@ -2796,27 +2898,63 @@ class Profile(unittest.TestCase):
         text = "# Antrag\n\nAnalyse – 8 Stunden\nGesamt: 8 Stunden\n\n## Präsentationsmittel\n\nSmartphone und WLAN.\n"
         _, r = antrag_text(text)
         self.assertTrue([b for b in r["befunde"] if b["stufe"] == "P-H" and b["kategorie"] != "rechnen"])
-        for extra in (("--kammer", "allgemein"), ("--beruf", "fiae")):
-            with self.subTest(extra=extra):
-                code, r = antrag_text(text, "--strict", *extra)
-                self.assertFalse(r["prueferpraxis_belegt"])
-                weich = [b for b in r["befunde"] if b["kategorie"] in ("inhalt", "praesentation", "text")]
-                self.assertTrue(weich)
-                self.assertFalse([b for b in weich if b["stufe"] in ("P-A", "P-H")], weich)
-                ab = [b for b in weich if b["hinweise"]]
-                self.assertTrue(ab)
-                self.assertTrue(all(b["hinweise"] == ["nicht_uebertragbar"] and b["stufe_katalog"] == "P-H"
-                                    for b in ab), ab)
-                self.assertNotIn("nicht belegt", befund_text(r), "der Hinweis steht im Feld, nicht im Meldungstext")
-                self.assertEqual({b["herkunft"] for b in ab}, {"prueferpraxis"})
-                self.assertFalse([b for b in r["befunde"] if b["herkunft"] != "prueferpraxis" and b["hinweise"]])
+        # Same chamber, other profession: its own practice stays visible, as a recommendation.
+        _, r = antrag_text(text, "--strict", "--beruf", "fiae")
+        self.assertFalse(r["prueferpraxis_belegt"])
+        weich = [b for b in r["befunde"] if b["kategorie"] in ("inhalt", "praesentation", "text")]
+        self.assertFalse([b for b in weich if b["stufe"] in ("P-A", "P-H")], weich)
+        ab = [b for b in weich if b["hinweise"]]
+        self.assertTrue(ab)
+        self.assertTrue(all(b["hinweise"] == ["nicht_uebertragbar"] and b["stufe_katalog"] == "P-H" for b in ab), ab)
+        self.assertNotIn("nicht belegt", befund_text(r), "der Hinweis steht im Feld, nicht im Meldungstext")
+        self.assertEqual({b["herkunft"] for b in ab}, {"prueferpraxis"})
+        self.assertFalse([b for b in r["befunde"] if b["herkunft"] != "prueferpraxis" and b["hinweise"]])
+
+    def test_andere_kammer_bekommt_nichts_aus_leipzig(self):
+        """Ohne eigenen Katalog: keine Prüferstufe, keine Geräte- und Netzregel, kein Wort über Leipzig."""
+        text = ("# Antrag\n\nAnalyse – 8 Stunden\n- Ist (3 h)\n- Soll (4 h)\nUmsetzung – 90 Stunden\nGesamt: 98 Stunden\n\n"
+                "## Präsentationsmittel\n\nSmartphone und WLAN.\n")
+        for key in set(self.PROFILE["kammern"]) - {"leipzig"}:
+            with self.subTest(kammer=key):
+                code, r = antrag_text(text, "--kammer", key)
+                self.assertEqual(code, 1, "Rechen- und Rahmenbefunde zählen in jeder Kammer")
+                self.assertLessEqual({b["stufe"] for b in r["befunde"]}, {"V", "E"})
+                self.assertFalse([b for b in r["befunde"] if b["kategorie"] == "praesentation" or "stufe_katalog" in b])
+                self.assertNotIn("eipzig", json.dumps(r, ensure_ascii=False))
+                self.assertNotIn("prueferpraxis", {b.get("herkunft") for b in r["befunde"]})
+
+    def test_praesentationsmittel_nur_wo_die_kammer_sie_verlangt(self):
+        """§ 20 FIAusbV verlangt die Angabe nicht: V nur mit Fundstelle im Kammerprofil, sonst kein Befund."""
+        text = "# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 32 Stunden\nGesamt: 40 Stunden\n"
+        for key, k in self.PROFILE["kammern"].items():
+            vorgabe = k.get("praesentationsmittel")
+            with self.subTest(kammer=key):
+                _, r = antrag_text(text, "--kammer", key)
+                treffer = [b for b in r["befunde"] if b["regel"] == "inhalt.praesentationsmittel"]
+                self.assertEqual("praesentationsmittel" in r["abdeckung"], bool(vorgabe))
+                self.assertEqual([(b["stufe"], b["herkunft"]) for b in treffer], [("V", "kammervorgabe")] if vorgabe else [])
+                if vorgabe:
+                    self.assertIn(vorgabe["fundstelle"], treffer[0]["befund"])
+                    quelle = vorgabe["fundstelle"].split(",")[0]
+                    zeilen = (ROOT / k["anforderungen"]).read_text(encoding="utf-8").splitlines()
+                    self.assertTrue([z for z in zeilen if "räsentationsmittel" in z and quelle in z and "| V" in z],
+                                    "Pflicht ohne Beleg in der Kammerdatei")
+
+    def test_mindeststunden_nur_wo_die_kammer_sie_vorgibt(self):
+        text = "# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 27 Stunden\nGesamt: 35 Stunden\n"
+        for key, k in self.PROFILE["kammern"].items():
+            with self.subTest(kammer=key):
+                code, r = antrag_text(text, "--kammer", key)
+                treffer = [b for b in r["befunde"] if b["regel"] == "rahmen.unterschritten"]
+                self.assertEqual([b["stufe"] for b in treffer], ["V"] if "mindeststunden" in k else [])
+                self.assertEqual(code, 1 if "mindeststunden" in k else 0)
 
     def test_rechen_und_rahmenbefunde_bleiben_hart(self):
         text = "# Antrag\n\nAnalyse – 8 Stunden\n- Ist (3 h)\n- Soll (4 h)\nUmsetzung – 90 Stunden\nGesamt: 98 Stunden\n"
         code, r = antrag_text(text, "--beruf", "fiae", "--kammer", "allgemein")
         self.assertEqual(code, 1)
-        hart = {b["kategorie"] for b in r["befunde"] if b["stufe"] in ("P-A", "P-H")}
-        self.assertEqual(hart, {"rechnen", "rahmen"})
+        self.assertEqual({(b["kategorie"], b["stufe"]) for b in r["befunde"] if b["gewicht"] == "immer"},
+                         {("rechnen", "E"), ("rahmen", "V")})
 
     def test_unbekanntes_profil_und_unsinniger_rahmen_exit_2(self):
         for extra in (("--beruf", "itse"), ("--kammer", "dresden"), ("--max-stunden", "nan"),
@@ -2836,7 +2974,7 @@ class Profile(unittest.TestCase):
         self.assertEqual((code, r["fehler"]), (2, "--max-stunden: „viel“ ist keine lesbare Zahl."))
 
     def test_json_nennt_den_wortlaut_der_hinweise(self):
-        _, r = antrag(FIX / "schwacher-antrag.md", "--kammer", "allgemein")
+        _, r = antrag(FIX / "schwacher-antrag.md", "--beruf", "fiae")
         kennungen = {h for b in r["befunde"] for h in b["hinweise"]}
         self.assertEqual(kennungen, {"nicht_uebertragbar"})
         self.assertEqual(set(r["hinweistexte"]), kennungen, "nur verwendete Kennungen")
@@ -2873,7 +3011,7 @@ class RedteamRepo(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "a.md"
             f.write_text(text, encoding="utf-8")
-            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--json"],
+            p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--json", *KAMMER.get(skript, ())],
                                capture_output=True, text=True, timeout=self.LIMIT_S)
         self.assertNotIn("Traceback", p.stdout + p.stderr)
         self.assertIn(p.returncode, (0, 1, 2))
@@ -2902,7 +3040,7 @@ class RedteamRepo(unittest.TestCase):
             f = Path(d) / "a.md"
             f.write_bytes(bytes(range(256)) * 50)
             for skript in ("check_antrag.py", "check_doc.py"):
-                p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--json"],
+                p = subprocess.run([sys.executable, str(ROOT / "scripts" / skript), str(f), "--json", *KAMMER.get(skript, ())],
                                    capture_output=True, text=True, timeout=self.LIMIT_S)
                 self.assertEqual(p.returncode, 2, skript)
                 self.assertNotIn("Traceback", p.stderr)
@@ -2914,7 +3052,7 @@ class RedteamRepo(unittest.TestCase):
             (Path(d) / name).write_text("# 1 Test\n\nText.\n", encoding="utf-8")
             (Path(d) / "-rf.md").write_text("# 1 Test\n\nText.\n", encoding="utf-8")
             for skript in ("check_antrag.py", "check_doc.py"):
-                subprocess.run([sys.executable, str(ROOT / "scripts" / skript), name], cwd=d, capture_output=True)
+                subprocess.run([sys.executable, str(ROOT / "scripts" / skript), name, *KAMMER.get(skript, ())], cwd=d, capture_output=True)
             if shutil.which("pandoc"):
                 for n in (name, "./-rf.md"):
                     subprocess.run(["bash", str(ROOT / "scripts/export.sh"), n, "html"], cwd=d, capture_output=True)

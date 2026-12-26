@@ -5,7 +5,7 @@ import { freeName } from "../calc/view.js";
 import { conflictNotice, createSaver } from "../editor/view.js";
 import { AKTE, readAkte } from "../guide/akte.js";
 import { plain, checklistGrade } from "../guide/plan.js";
-import { practiceApplies, profileFor } from "../guide/profil.js";
+import { NO_CHAMBER, isFisi, practiceApplies, profileFor } from "../guide/profil.js";
 import { findingsOf, statusText } from "../findings.js";
 import { PATH, blank, compose, findingsByField, fmtHours, hours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./form.js";
 import { field, h, mdEl, notice, row, tabs, toast } from "../ui.js";
@@ -128,6 +128,7 @@ export function createAntrag(ui) {
       const { text, lines } = doc();
       status.textContent = "Wird geprüft …";
       try {
+        if (!profile.kammer) throw new Error(NO_CHAMBER);
         const r = await backend.checkText("check_antrag", text, profile);
         if (mine !== seq) return;
         if (!r.report || r.exit_code === 2) throw new Error(r.report?.fehler || r.stderr || r.meaning || "Die Prüfung konnte nicht ausgeführt werden.");
@@ -167,15 +168,21 @@ export function createAntrag(ui) {
       findingsBox.replaceChildren(...block("Befunde in diesem Feld", mine), ...block("Befunde zum ganzen Antrag", general));
     }
 
-    const objections = f => (f.beanstandungen.length
+    const questions = f => (f.prueffragen.length
       ? h("details", { class: "antrag-more" },
-        h("summary", { text: `Woran die Prüfer Anträge hier oft beanstanden (${f.beanstandungen.length})` }),
-        // Collected at one chamber for one profession: elsewhere a pointer, never a duty.
+        h("summary", { text: `Fragen an Deinen Text (${f.prueffragen.length})` }),
+        h("ul", { class: "antrag-list" }, ...f.prueffragen.map(q => h("li", { text: plain(q) }))))
+      : null);
+    // Collected at one chamber: only its own learners see them.
+    const objectionsOf = f => f.beanstandungen[profile.kammer] || [];
+    const objections = f => (objectionsOf(f).length
+      ? h("details", { class: "antrag-more" },
+        h("summary", { text: `Woran die Prüfer Deiner Kammer Anträge hier oft beanstanden (${objectionsOf(f).length})` }),
         ...(practiceApplies(state.info.profiles, profile) ? []
-          : [h("p", { class: "field-hint", text: "Diese Liste stammt aus der Prüferpraxis der IHK zu Leipzig für FISI. Für Deinen Beruf oder Deine Kammer ist sie ein Anhaltspunkt, keine Pflicht. Maßgeblich sind die Vorgaben Deiner Kammer." })]),
-        h("ul", { class: "antrag-list" }, ...f.beanstandungen.map(b => h("li", {},
+          : [h("p", { class: "field-hint", text: "Diese Liste wurde für FISI erhoben. Für Deinen Beruf ist sie ein Anhaltspunkt, keine Pflicht." })]),
+        h("ul", { class: "antrag-list" }, ...objectionsOf(f).map(b => h("li", {},
           h("strong", { text: `${b.beanstandung}. ` }),
-          h("span", { class: "field-hint", text: `${checklistGrade(b.stufe, !practiceApplies(state.info.profiles, profile))[0]}. ` }),
+          h("span", { class: "field-hint", text: `${checklistGrade(b.stufe, !isFisi(state.info.profiles, profile))[0]}. ` }),
           plain(b.pruefen)))))
       : null);
     const example = f => (f.beispiel
@@ -246,7 +253,7 @@ export function createAntrag(ui) {
           parts.push(field("Dein Text", ta, { hint: "Schreib in Deinen eigenen Worten. Leer gelassene Felder meldet die Prüfung als offen." }));
         }
       }
-      parts.push(findingsBox, objections(f), example(f), status);
+      parts.push(findingsBox, questions(f), objections(f), example(f), status);
       detail.replaceChildren(...parts.filter(Boolean));
       renderFindings();
     }

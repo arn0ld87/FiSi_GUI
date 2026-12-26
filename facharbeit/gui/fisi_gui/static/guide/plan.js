@@ -1,8 +1,7 @@
 // The way to the exam as steps. Every phase offers its first open step, the plan the first open one of all.
 import { freshRun } from "./check-proof.js";
 import { findingKey, fingerprint, tasksOf } from "./tasks.js";
-import { berufKey, isLeipzig } from "./profil.js";
-export { isLeipzig } from "./profil.js";
+import { berufKey, chamberOf, chosenChamber } from "./profil.js";
 
 const DAY = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/;
 
@@ -29,12 +28,12 @@ export function examOptions(today) {
  * Dates of the plan. A day is either the learner's own entry or comes with its source.
  * Anything the source only gives roughly stays "offen"; the rough wording is shown as a remark.
  */
-const sourcedCalendar = (fakten, profiles) => isLeipzig(fakten.kammer.wert)
-  && (!fakten.beruf?.wert || berufKey(profiles, fakten.beruf.wert) === "fisi");
+const sourcedCalendar = (fakten, fristen, profiles) => (!fakten.beruf?.wert || berufKey(profiles, fakten.beruf.wert) === "fisi")
+  && Object.hasOwn(fristen, chamberOf(fakten)) ? fristen[chamberOf(fakten)] : null;
 
 export function termine(fakten, fristen, profiles) {
   const exam = /^(Sommer|Winter) (\d{4})/.exec(fakten.pruefung.wert);
-  const known = exam && sourcedCalendar(fakten, profiles) ? fristen.leipzig[exam[1].toLowerCase()] : null;
+  const known = exam ? sourcedCalendar(fakten, fristen, profiles)?.[exam[1].toLowerCase()] : null;
   const row = (key, label, vorschlag, hinweis) => {
     const eigen = fakten[key].wert;
     if (eigen) return { key, label, wert: eigen, herkunft: "eigen", hinweis: "" };
@@ -43,8 +42,8 @@ export function termine(fakten, fristen, profiles) {
   };
   return [
     row("antragsfrist", "Antrag einreichen bis", known ? `${known.antrag}${exam[2]}` : "", ""),
-    row("abgabe", "Dokumentation abgeben", "", known ? `In Leipzig ${known.abgabe}. Der genaue Tag steht im Genehmigungsbescheid.` : "Der Tag steht im Genehmigungsbescheid."),
-    row("fachgespraech", "Präsentation und Fachgespräch", "", known ? `In Leipzig ${known.fachgespraech}. Den Tag nennt die Einladung.` : "Den Tag nennt die Einladung."),
+    row("abgabe", "Dokumentation abgeben", "", known ? `Bei Deiner Kammer ${known.abgabe}. Der genaue Tag steht im Genehmigungsbescheid.` : "Der Tag steht im Genehmigungsbescheid."),
+    row("fachgespraech", "Präsentation und Fachgespräch", "", known ? `Bei Deiner Kammer ${known.fachgespraech}. Den Tag nennt die Einladung.` : "Den Tag nennt die Einladung."),
   ];
 }
 
@@ -93,9 +92,15 @@ export const STUFE_LAIE = {
   "NV": ["Nicht belegt", "Nicht sicher belegt; beim Prüfungsausschuss nachfragen"],
 };
 
-/** The checklist is the Leipzig FISI reference; abroad/other programmes the labels must not imply a verified duty. */
+/** The points of a phase: the general list, with the wording and weight of the chosen chamber where it has its own, then its further points. */
+export function checklistFor(guide, phase, kammer) {
+  const general = guide.checklisten[phase], own = guide.checklisten_kammer?.[kammer]?.[phase] || [];
+  return general && [...general.map(i => own.find(o => o.id === i.id) || i), ...own.filter(o => !general.some(i => i.id === o.id))];
+}
+
+/** The checklists were collected for FISI; for another profession the labels must not imply a verified duty. */
 export function checklistGrade(stufe, fremd) {
-  if (fremd && stufe !== "E") return ["Geltung prüfen", "Bezug: Checkliste für FISI bei der IHK zu Leipzig. Prüfe für Deinen Beruf und Deine Kammer, welche Vorgabe gilt."];
+  if (fremd && stufe !== "E") return ["Geltung prüfen", "Bezug: Checkliste für FISI. Prüfe für Deinen Beruf, welche Vorgabe gilt."];
   return STUFE_LAIE[stufe] || [stufe, ""];
 }
 
@@ -221,17 +226,18 @@ function steps(key, ctx) {
       fertig: Boolean(progress.laeufe[r]) && !t };   // without a check nothing has been looked for yet
   };
   const list = (phase, titel) => {
-    const items = guide.checklisten[phase];
+    const items = checklistFor(guide, phase, chamberOf(fakten));
     const open = items.filter(i => !progress.erledigt[i.id]).length;
     return { id: `checkliste:${phase}`, titel, warum: `Das Prüfprogramm kann nicht alles sehen. Noch ${open} von ${items.length} Punkten offen.`,
       knopf: "Checkliste öffnen", ziel: { art: "checkliste", phase }, fertig: open === 0 };
   };
 
   if (key === "antrag") return [
+    { ...fact("kammerprofil", "Deine Kammer festlegen", "Fristen, Umfang und Regeln unterscheiden sich von Kammer zu Kammer. Das Programm rät sie nicht. Ohne sie startet keine Prüfung."),
+      knopf: "Kammer festlegen", fertig: Boolean(ctx.profiles ? chosenChamber(ctx.profiles, fakten) : chamberOf(fakten)) },
     fact("betrieb", "Betrieb für das Projekt klären", "Das Projekt muss echt sein und in einem Betrieb stattfinden. Ohne Betrieb gibt es kein Thema."),
     fact("thema", "Thema finden", "Such ein Problem im Betrieb, das Du in der erlaubten Zeit selbst lösen kannst. Ein Arbeitstitel reicht."),
-    fact("kammer", "Deine Kammer eintragen", "Fristen und Vorgaben unterscheiden sich von Kammer zu Kammer."),
-    ...(termine(fakten, guide.fristen, ctx.profiles)[0].wert ? [] : [sourcedCalendar(fakten, ctx.profiles)
+    ...(termine(fakten, guide.fristen, ctx.profiles)[0].wert ? [] : [sourcedCalendar(fakten, guide.fristen, ctx.profiles)
       ? fact("pruefung", "Prüfungstermin eintragen", "Daraus ergibt sich, bis wann der Antrag eingereicht sein muss.")
       : fact("antragsfrist", "Antragsfrist eintragen", "Die Frist nennt Dir Deine Kammer, meist im Merkblatt oder in der Einladung. Das Programm schätzt sie nicht.")]),
     role("antrag", "Projektantrag anlegen", "Nimm die Vorlage oder Deine eigene Datei. Die Vorlage sagt Dir in jedem Feld, was hineingehört."),

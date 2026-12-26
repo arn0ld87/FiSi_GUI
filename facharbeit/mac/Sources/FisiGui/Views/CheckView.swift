@@ -51,7 +51,7 @@ struct CheckView: View {
             FieldGrid {
                 Field(label: "Beruf", hint: "Ohne Angabe gilt das Standardprofil. Bei unklarem Beruf hier bewusst wählen.") { Choice(label: "Beruf", value: value("beruf"), options: [("unbekannt", "Bitte eindeutigen Beruf wählen")] + p.berufe.map { ($0.key, "\($0.kurz) · \($0.fachrichtung)") }) }
                     .onChange(of: form.values["beruf"]) { _, _ in form.values["max_stunden"] = nil }
-                Field(label: "Kammer", hint: "Prüferpraxis ist nur für belegte Kammern und Berufe ein Maßstab.") { Choice(label: "Kammer", value: value("kammer"), options: p.kammern.map { ($0.key, $0.name) }) }
+                Field(label: "Kammer", hint: "Aus Deinen Angaben. Ändern kannst Du sie links unter „Kammer“.") { Choice(label: "Kammer", value: value("kammer"), options: [("", "Noch nicht festgelegt")] + p.kammern.map { ($0.key, app.chamberName($0.key)) }).disabled(true) }
                 input("Stundenrahmen", "max_stunden", beruf?.max_stunden.map { "\($0.formatted(.number.locale(Locale(identifier: "de_DE")))) (\(beruf?.fundstelle ?? ""))" } ?? "aus dem Berufsprofil", hint: "Leer lassen: Wert aus der Verordnung.")
             }
             flag("strict", "Streng prüfen", "Auch Inhalts- und Textbefunde zählen, nicht nur Rechen- und Rahmenfehler.")
@@ -154,6 +154,7 @@ struct ResultView: View {
                     Button("Aufgaben zeigen") { Task { await app.go(.phase(after.etappe), tool: .steps) } }.buttonStyle(.textLink)
                 }
             }
+            if !result.grundlage.isEmpty { Text("Grundlage: \(result.grundlage)").hint().fixedSize(horizontal: false, vertical: true) }
             if let w = result.warnung { Notice(text: w.text, sub: w.sub) }
             ForEach(result.hinweise, id: \.self) { Notice(text: $0) }
             if !result.kennzahlen.isEmpty { numbers }

@@ -55,7 +55,7 @@ enum AgentRun {
         check("progress is on disk", disk(".fisi-verlauf/fortschritt.json").contains("\"gestartet\": true") || disk(".fisi-verlauf/fortschritt.json").contains("\"gestartet\":true"))
 
         let facts = app.overview?.fakten ?? [:]
-        do { try await app.saveFacts(facts.merging(["betrieb": "Selbsttest GmbH"]) { _, new in new }, shown: facts); check("the start questions are saved", disk("projektakte.md").contains("Selbsttest GmbH")) }
+        do { try await app.saveFacts(facts.merging(["betrieb": "Selbsttest GmbH", "kammerprofil": "leipzig"]) { _, new in new }, shown: facts); check("the start questions are saved", disk("projektakte.md").contains("Selbsttest GmbH")) }
         catch { check("the start questions are saved", false, error.localizedDescription) }
         await app.change("abgleich-neu", wert: "Selbsttest-Anforderung")
         check("a requirement can be added", app.overview?.abgleich.contains { $0.text == "Selbsttest-Anforderung" } == true)

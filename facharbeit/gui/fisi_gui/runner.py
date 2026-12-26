@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from . import history, checks
+from . import checks, history, modes
 
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
@@ -409,11 +409,11 @@ class History:
                 return False
         return True
 
-    def summaries(self) -> list[dict]:
-        return [history.summary(e) for e in reversed(self._read())]
-
     def get(self, entry_id: str) -> dict | None:
         return next((e for e in self._read() if e.get("id") == entry_id), None)
+
+    def summaries(self) -> list[dict]:
+        return [history.summary(e) for e in reversed(self._read())]
 
     def clear(self) -> None:
         with self._lock:
@@ -512,7 +512,7 @@ def script_hint(skill_dir: Path) -> str:
 
 
 def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
-                     session_id: str | None, model: str | None, system: str = "") -> list[str]:
+                     session_id: str | None, model: str | None, system: str = "", chamber: str = "") -> list[str]:
     if permission not in PERMISSIONS:
         raise UserError(f"Unbekannte Berechtigung: {permission}")
     if session_id and not _SESSION_ID.fullmatch(session_id):
@@ -528,7 +528,7 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
     # Claude then always uses the stored claude.ai login.
     cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose",
            "--setting-sources", "", "--add-dir", str(skill_dir),
-           "--append-system-prompt", "\n\n".join(filter(None, [script_hint(skill_dir), system]))]
+           "--append-system-prompt", "\n\n".join(filter(None, [script_hint(skill_dir), modes.chamber_hint(skill_dir, chamber), system]))]
     if claude_unsafe():
         cmd += ["--dangerously-skip-permissions"]
     else:
@@ -540,7 +540,9 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
         # prompt injected through a project document must not be able to rewrite them.
         # "//" marks an absolute path in permission rules.
         skill_rule = "/" + str(skill_dir.resolve()) + "/**"
-        cmd += ["--disallowedTools", f"Edit({skill_rule})", f"Write({skill_rule})"]
+        # Nor may it read the rules of another chamber: values must not mix.
+        foreign = [f"Read(/{(skill_dir / name).resolve()})" for name in modes.foreign_files(skill_dir, chamber)]
+        cmd += ["--disallowedTools", f"Edit({skill_rule})", f"Write({skill_rule})", *foreign]
     if session_id:
         cmd += ["--resume", session_id]
     if model:

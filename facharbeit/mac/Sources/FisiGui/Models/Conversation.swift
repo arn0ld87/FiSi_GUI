@@ -40,21 +40,23 @@ import Observation
         add(entry.events ?? [])
     }
 
-    private var payload: [String: JSON] {
+    /// The chamber comes from the project file at this moment, for every run alike.
+    private func payload() async -> [String: JSON] {
         var p: [String: JSON] = ["mode": .string(mode), "file": .string(app.file), "request": .string(request), "model": .string(model)]
+        p["kammer"] = .string(await app.profile().kammer)
         if !app.info.claude_unsafe { p["permission"] = .string(permission) }
         if mode == "praesentation" { p["folien"] = .string(folien) }
         if mode == "fachgespraech" { p["ausschuss"] = .string(ausschuss); p["rolle"] = .string(rolle) }
         return p
     }
 
-    private func plan() async throws -> RunStart {
+    private func plan(_ payload: [String: JSON]) async throws -> RunStart {
         let prompts: JSON = try await app.api.get("/api/prompts")
         return try app.core.run("startRun", ["prompts": prompts, "request": .object(payload), "unrestricted": .bool(app.info.claude_unsafe)] as JSON)
     }
 
     func prompt() async -> String? {
-        do { return try await plan().prompt } catch { app.say(error.localizedDescription); return nil }
+        do { return try await plan(await payload()).prompt } catch { app.say(error.localizedDescription); return nil }
     }
 
     func start() async {
@@ -64,8 +66,8 @@ import Observation
         let echo = [file.isEmpty ? "" : "Datei: \(file)", request.trimmingCharacters(in: .whitespacesAndNewlines)].filter { !$0.isEmpty }.joined(separator: "\n")
         do {
             guard await app.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
-            let plan = try await plan()
-            var body = payload
+            var body = await payload()
+            let plan = try await plan(body)
             body["prompt"] = .string(plan.prompt)
             if let system = plan.system { body["system"] = .string(system) }
             let id = try await send(body)
@@ -83,7 +85,7 @@ import Observation
         app.activeTalk = self
         do {
             guard await app.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
-            var body = payload
+            var body = await payload()
             body["request"] = .string(text)
             body["session_id"] = .string(session)
             body["history_id"] = historyId.map(JSON.string) ?? .null

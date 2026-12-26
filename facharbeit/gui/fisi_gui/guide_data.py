@@ -9,7 +9,7 @@ import hashlib
 import re
 from pathlib import Path
 
-# phase -> (section of checklisten.md, group inside the section or None)
+# phase -> (section of checklisten.md, group inside the section or None); a chamber file calls it "section: group"
 CHECKLISTS = {"antrag": ("Projektantrag (IHK)", None),
               "doku": ("Projektdokumentation (IHK)", "Inhalt"),
               "abgabe": ("Projektdokumentation (IHK)", "Formales"),
@@ -17,6 +17,14 @@ CHECKLISTS = {"antrag": ("Projektantrag (IHK)", None),
 
 _ITEM = re.compile(r"^- \[ \] \[([^\]]+)\] (.+)$")
 _DAY = r"(\d{2}\.\d{2}\.)"
+
+
+def _item(line: str, section: str, source: str) -> dict:
+    m = _ITEM.match(line)
+    if not m:
+        raise ValueError(f"{source}: Punkt ohne Kennzeichnung: {line[:60]}")
+    # The id follows the wording: a changed requirement has to be looked at again.
+    return {"id": hashlib.sha256(f"{section}|{m[2]}".encode()).hexdigest()[:12], "stufe": m[1], "text": m[2]}
 
 
 def _items(text: str, section: str, group: str | None) -> list[dict]:
@@ -28,17 +36,30 @@ def _items(text: str, section: str, group: str | None) -> list[dict]:
     for line in bodies[section].splitlines():
         line = line.strip()
         if line.startswith("- [ ]"):
-            m = _ITEM.match(line)
-            if not m:
-                raise ValueError(f"checklisten.md: Punkt ohne Kennzeichnung: {line[:60]}")
+            item = _item(line, section, "checklisten.md")
             if group is None or current == group:
-                # The id follows the wording: a changed requirement has to be looked at again.
-                key = hashlib.sha256(f"{section}|{m[2]}".encode()).hexdigest()[:12]
-                out.append({"id": key, "stufe": m[1], "text": m[2]})
+                out.append(item)
         elif line:
             current = line
     if not out:
         raise ValueError(f"checklisten.md: keine Punkte in „{section}“ / {group}.")
+    return out
+
+
+def _chamber_items(text: str, source: str) -> dict[str, list[dict]]:
+    """Section „Checkliste“ of a chamber file by phase, {} without one. Same ids as the general list for the same wording."""
+    part = re.search(r"^## Checkliste\n(.*?)(?=^## |\Z)", text, re.M | re.S)
+    if not part:
+        return {}
+    phases = {re.sub(r" \(IHK\)$", "", section) + (f": {group}" if group else ""): (phase, section)
+              for phase, (section, group) in CHECKLISTS.items()}
+    out: dict[str, list[dict]] = {}
+    for block in re.split(r"^### ", part[1], flags=re.M)[1:]:
+        title, _, body = block.partition("\n")
+        if title.strip() not in phases:
+            raise ValueError(f"{source}: Checkliste „{title.strip()}“ gehört zu keiner Phase.")
+        phase, section = phases[title.strip()]
+        out[phase] = [_item(line.strip(), section, source) for line in body.splitlines() if line.strip().startswith("- [ ]")]
     return out
 
 
@@ -47,7 +68,7 @@ def _deadlines(text: str, sources: str) -> dict:
     for key, name in (("sommer", "Frist Sommerprüfung"), ("winter", "Frist Winterprüfung")):
         row = re.search(rf"^\| {name} \| (.+?) \| V \| (L-\w+) \|$", text, re.M)
         if not row:
-            raise ValueError(f"ihk-anforderungen.md: Zeile „{name}“ fehlt.")
+            raise ValueError(f"kammer-leipzig.md: Zeile „{name}“ fehlt.")
         found = {
             "antrag": re.search(rf"Antrag bis {_DAY}", row[1]),
             "bestaetigung": re.search(rf"[Bb]estätigung bis {_DAY}", row[1]),
@@ -57,7 +78,7 @@ def _deadlines(text: str, sources: str) -> dict:
         }
         missing = [k for k, m in found.items() if not m]
         if missing:
-            raise ValueError(f"ihk-anforderungen.md: „{name}“ ohne {', '.join(missing)}.")
+            raise ValueError(f"kammer-leipzig.md: „{name}“ ohne {', '.join(missing)}.")
         out[key] = {k: (list(m.groups()) if k == "durchfuehrung" else m[1]) for k, m in found.items()}
         src = re.search(rf"^\| {row[2]} \| ([^|]+) \| (https://\S+) \| ([^|]+) \|$", sources, re.M)
         if not src:
@@ -69,5 +90,8 @@ def _deadlines(text: str, sources: str) -> dict:
 def guide_data(skill: Path) -> dict:
     read = lambda *p: skill.joinpath(*p).read_text(encoding="utf-8")  # noqa: E731
     lists = read("references", "checklisten.md")
+    chambers = {f.stem.removeprefix("kammer-"): _chamber_items(f.read_text(encoding="utf-8"), f.name)
+                for f in sorted((skill / "references").glob("kammer-*.md"))}
     return {"checklisten": {k: _items(lists, *where) for k, where in CHECKLISTS.items()},
-            "fristen": {"leipzig": _deadlines(read("references", "ihk-anforderungen.md"), read("research", "quellen.md"))}}
+            "checklisten_kammer": {k: v for k, v in chambers.items() if v},
+            "fristen": {"leipzig": _deadlines(read("references", "kammer-leipzig.md"), read("research", "quellen.md"))}}

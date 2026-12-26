@@ -56,7 +56,7 @@ function planMarkdown(v) {
  * @returns {{text: string, lines: string[]}} lines[i] = field number of line i+1 ("" for the head)
  */
 export function compose(data, values) {
-  const out = [...data.kopf.trimEnd().split("\n"), ""];
+  const out = [...(values.kopf || data.kopf).trimEnd().split("\n"), ""];
   const owner = out.map(() => "");
   for (const f of data.felder) {
     const v = values[f.nr];
@@ -91,6 +91,10 @@ export function parse(data, text) {
   const lines = String(text || "").replace(/\r\n/g, "\n").split("\n");
   const at = data.felder.map(f => ({ f, i: lines.findIndex(l => headRe(f).test(l)) }));
   let known = 0;
+  // An own head (name, chamber, note) stays as it is; it only appears in values when it differs.
+  const first = Math.min(...at.map(x => x.i).filter(i => i >= 0));
+  const head = Number.isFinite(first) ? lines.slice(0, first).join("\n").trim() : "";
+  if (head && head !== data.kopf.trim()) values.kopf = head;
   at.forEach(({ f, i }) => {
     if (i < 0) return;
     known++;
@@ -102,7 +106,8 @@ export function parse(data, text) {
   return { values, known };
 }
 
-const squash = t => String(t ?? "").replace(/\s+/g, "");
+// "4 h" and "4" are the same entry in the hours column.
+const squash = t => String(t ?? "").replace(/(\|\s*\**\d{1,3}(?:[.,]\d{1,2})?)\s*h(?=\**\s*\|\s*$)/gim, "$1").replace(/\s+/g, "");
 
 /**
  * True when reading the text and writing it back keeps everything (up to whitespace). Only then may the

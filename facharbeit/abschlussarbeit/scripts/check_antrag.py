@@ -3,16 +3,19 @@
 
 Prüft: Stundensummen (Teilaufgaben -> Phase -> Gesamt), Überschreitung des Rahmens,
 mehrere Gesamtsummen ("ODER"), Gesamtstunden im Fließtext, Pufferzeile, leere Felder, unmögliche Daten, Stichwort-Abdeckung der Punkte,
-die Prüfer in Leipzig häufig beanstanden (references/antragspruefung-leipzig.md),
-Präsentationsmittel (Smartphone, WLAN), doppelte Wörter, Zweifel im Antragstext.
+die in einen Antrag gehören (references/antragspruefung.md),
+Präsentationsmittel, doppelte Wörter, Zweifel im Antragstext.
 
-Profil: --beruf (fisi, fiae, fidp, fidv) und --kammer (z. B. leipzig, berlin, allgemein) aus
-profiles/profile.json. Standard ist FISI, IHK zu Leipzig, Rahmen "höchstens 40 Stunden"
+Profil: --kammer ist Pflicht (Schlüssel aus profiles/profile.json, "allgemein" für eine Kammer
+ohne Profil). Ohne Angabe wird nichts geprüft: Das Skript rät keine Kammer und hat keinen Standard.
+--beruf (fisi, fiae, fidp, fidv) ist ohne Angabe FISI, Rahmen "höchstens 40 Stunden"
 inklusive Dokumentation (FIAusbV § 20). Der Stundenrahmen kommt aus der Verordnung und
-hängt nur vom Beruf ab (FIAE: 80 h); --max-stunden überschreibt ihn. Die Stichwort-,
-Präsentations- und Textregeln sind Leipziger Prüferpraxis für FISI: Bei jeder anderen
-Kombination aus Beruf und Kammer werden sie zur Empfehlung (Stufe E) herabgestuft.
-Weniger als der Rahmen ist kein Fehler.
+hängt nur vom Beruf ab (FIAE: 80 h); --max-stunden überschreibt ihn. Weniger ist nur dort ein
+Fehler, wo die Kammer eine Untergrenze vorgibt.
+Die Stufen P-A und P-H gibt es nur, wenn die Kammer einen eigenen Katalog hat (antragskatalog im
+Profil). Ohne Katalog sind Stichwort- und Textregeln Empfehlungen (Stufe E), verletzte Vorgaben
+Stufe V, und die Regeln zu Geräten und Netz in der Prüfung entfallen: Sie stammen aus dem Katalog
+einer Kammer. Hat die Kammer einen Katalog, aber nicht für diesen Beruf, gilt er als Empfehlung.
 
 Eingabeformate: .md/.txt direkt; .docx/.odt/.rtf/.html über Pandoc; .pdf über pdftotext
 (nur mit Textebene). Bei konvertierten Formaten steht eine Warnung in der Ausgabe:
@@ -23,18 +26,18 @@ mit Stundenspalte (Teilaufgaben dort als Unterzeilen oder als "(2 h)" in der Tä
 Stunden, Gesamtzeilen beginnen mit "Gesamt", "Summe" oder "Zeitplanung:".
 
 EXIT-CODE-VERTRAG (scripts/_bericht.py; die Stichwortprüfung ist eine Heuristik):
-  0  Kein Rechen- und kein Rahmenbefund der Stufen P-A/P-H. Das heißt NICHT "Antrag bestanden"
+  0  Kein Rechen- und kein Rahmenbefund mit Gewicht „immer“. Das heißt NICHT "Antrag bestanden"
      oder "genehmigungsfähig": Inhalts-, Präsentations- und Textbefunde stehen trotzdem im
      Bericht und ändern den Exit-Code nur mit --strict.
-  1  Mindestens ein Rechen- oder Rahmenbefund der Stufe P-A/P-H (Gewicht „immer“). Bei PDF-Eingabe
+  1  Mindestens ein Rechen- oder Rahmenbefund (Gewicht „immer“). Bei PDF-Eingabe
      sind Summenvergleiche nur Hinweise der Stufe E (Tabellen kommen als Fließtext an); die
      Rahmenprüfung gilt. Mit --strict zusätzlich bei jedem Befund der Stufen P-A, P-H oder V
-     (Gewicht „strict“). Befunde der Stufe E lösen nie Exit 1 aus.
-  2  Eingabe- oder Umgebungsfehler, oder im extrahierten Text (PDF/DOCX) keine Gesamtzeile
+     (Gewicht „strict“). Andere Befunde der Stufe E lösen nie Exit 1 aus.
+  2  Keine Kammer angegeben, Eingabe- oder Umgebungsfehler, oder im extrahierten Text (PDF/DOCX) keine Gesamtzeile
      erkennbar. Es wurde nichts geprüft.
 
 Aufruf:
-  python3 check_antrag.py antrag.md [--beruf fisi] [--kammer leipzig] [--max-stunden N] [--strict] [--json]
+  python3 check_antrag.py antrag.md --kammer <key> [--beruf fisi] [--max-stunden N] [--strict] [--json]
 """
 from __future__ import annotations
 
@@ -55,7 +58,7 @@ PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.jso
 KAT_CALC = {"rechnen", "rahmen"}  # Feststellungen dieser Kategorien zählen auch ohne --strict
 # Hinweise an abgewerteten Befunden: Kennung im Feld "hinweise", Wortlaut in der Textausgabe und in "hinweistexte".
 HINWEISTEXT = {
-    "nicht_uebertragbar": "(Leipziger Prüferpraxis für FISI; für dieses Profil nicht belegt, daher Empfehlung.)",
+    "nicht_uebertragbar": "(Prüferpraxis dieser Kammer, für diesen Beruf nicht belegt, daher Empfehlung.)",
     "pdf_unsicher": "Aus PDF-Text abgeleitet (Tabellen kommen als Fließtext an): am Original prüfen.",
 }
 # Im PDF-Text nicht belastbar: die Aussage hängt an Zeilen, die pdftotext zerlegt.
@@ -72,12 +75,33 @@ class Profil:
     max_stunden: float  # aus der Verordnung, hängt nur vom Beruf ab
     paragraf: str
     prueferpraxis_belegt: bool  # False: Befunde aus Prüferpraxis sind nur Empfehlungen
+    katalog: bool = False  # eigener Beanstandungskatalog der Kammer; ohne ihn keine Stufen P-A/P-H
     kammer_hinweis: str = ""
+    pruefungsordnung: str = ""  # Kurzangabe aus dem Kammerprofil, leer ohne Kammerprofil
+    min_anteil: float = 0.0  # kleinster Anteil am Rahmen, den die Kammer zulässt; 0 = keine Vorgabe
+    min_fundstelle: str = ""
+    mittel_fundstelle: str = ""  # wo die Kammer Präsentationsmittel im Antrag verlangt; leer = keine Vorgabe belegt
 
     @property
     def text(self) -> str:
         return (f"{self.kurz}, {self.kammer_name} (FIAusbV 2020, Rahmen höchstens {fmt(self.max_stunden)} h "
                 "inkl. Dokumentation)")
+
+    @property
+    def min_stunden(self) -> float:
+        return self.max_stunden * self.min_anteil
+
+    @property
+    def grundlage(self) -> str:
+        """Worauf sich die Befunde stützen: Verordnung und Prüfungsordnung sind fest, Prüferpraxis nicht."""
+        ordnung = self.pruefungsordnung or "Prüfungsordnung der Kammer nicht hinterlegt (NV)"
+        if self.prueferpraxis_belegt:
+            praxis = "Prüfer-Checkliste der Kammer (P, keine strikte Vorgabe)"
+        elif self.katalog:
+            praxis = "Prüfer-Checkliste der Kammer, für diesen Beruf nicht belegt, nur als Empfehlung (E)"
+        else:
+            praxis = "keine belegte Prüferpraxis, Hinweise zum Inhalt sind eigene Empfehlungen (E)"
+        return f"FIAusbV {self.paragraf} (V); {ordnung}; {praxis}. Über die Genehmigung entscheidet der Prüfungsausschuss."
 
 
 def lade_profil(beruf: str | None = None, kammer: str | None = None, max_stunden: float | None = None) -> Profil:
@@ -94,7 +118,11 @@ def lade_profil(beruf: str | None = None, kammer: str | None = None, max_stunden
 
 def _profil(daten: dict, beruf: str | None, kammer: str | None, max_stunden: float | None) -> Profil:
     beruf = (beruf or daten["standard"]["beruf"]).lower()
-    kammer = (kammer or daten["standard"]["kammer"]).lower()
+    kammer = (kammer or "").strip().lower()
+    if not kammer:
+        raise LoadError("Keine Kammer festgelegt. Mit --kammer die zuständige IHK angeben: "
+                        f"{', '.join(sorted(k for k in daten['kammern'] if k != 'allgemein'))}. "
+                        "Für eine Kammer ohne Profil --kammer allgemein verwenden.")
     if beruf not in daten["berufe"]:
         raise LoadError(f"Unbekannter Beruf „{beruf}“. Bekannt: {', '.join(sorted(daten['berufe']))}.")
     if kammer not in daten["kammern"]:
@@ -104,8 +132,16 @@ def _profil(daten: dict, beruf: str | None, kammer: str | None, max_stunden: flo
     max_h = float(b["max_stunden"]) if max_stunden is None else max_stunden
     if not 0 < max_h < 10000:  # auch NaN und inf fallen hier durch
         raise LoadError("--max-stunden muss eine positive, endliche Zahl sein.")
+    mindest = k.get("mindeststunden") or {}
+    if beruf not in mindest.get("berufe", []):
+        mindest = {}
+    mittel = k.get("praesentationsmittel") or {}
+    if beruf not in mittel.get("berufe", []):
+        mittel = {}
     return Profil(beruf, kammer, b["kurz"], k["name"], max_h, b["projekt_paragraf"],
-                  beruf in k["prueferpraxis_berufe"], k.get("hinweis", ""))
+                  beruf in k["prueferpraxis_berufe"], bool(k.get("antragskatalog")), k.get("hinweis", ""),
+                  k.get("pruefungsordnung", ""),
+                  float(mindest.get("anteil", 0)), mindest.get("fundstelle", ""), mittel.get("fundstelle", ""))
 
 
 def abgewertet(f: Befund, hinweis: str) -> Befund:
@@ -116,19 +152,36 @@ def abgewertet(f: Befund, hinweis: str) -> Befund:
 def gewichtet(befunde: list[Befund]) -> list[Befund]:
     """Gewicht für den Exit-Code: Rechnen und Rahmen zählen immer, andere Feststellungen mit --strict."""
     def gewicht(f: Befund) -> str:
-        if f.kategorie in KAT_CALC and f.stufe in ("P-A", "P-H"):
+        if f.kategorie in KAT_CALC and f.stufe in ("P-A", "P-H", "V"):
             return "immer"
         return "strict" if f.stufe in ("P-A", "P-H", "V") else "hinweis"
     return [replace(f, gewicht=gewicht(f)) for f in befunde]
 
 
 def praxis_abwerten(befunde: list[Befund]) -> list[Befund]:
-    """Prüferpraxis einer anderen Kammer oder Fachrichtung ist keine Feststellung.
+    """Prüferpraxis der eigenen Kammer, die nur für einen anderen Beruf belegt ist, ist keine Feststellung.
 
     Arithmetik und Verordnung gelten überall; nur was aus der Prüferpraxis stammt, wird zur Empfehlung.
     """
     return [abgewertet(f, "nicht_uebertragbar") if f.herkunft == "prueferpraxis" and f.stufe in ("P-A", "P-H") else f
             for f in befunde]
+
+
+def ohne_katalog(befunde: list[Befund]) -> list[Befund]:
+    """Kammer ohne eigenen Katalog: keine Prüferstufen, nichts aus dem Katalog einer anderen Kammer.
+
+    Läuft nach gewichtet(): Rechen- und Rahmenbefunde behalten ihr Gewicht, nur die Stufe ändert sich.
+    """
+    ergebnis = []
+    for f in befunde:
+        if f.herkunft == "prueferpraxis":
+            if f.kategorie == "praesentation":  # was in der Prüfung erlaubt ist, regelt jede Kammer selbst
+                continue
+            f = replace(f, stufe="E", herkunft="heuristik", gewicht="hinweis")
+        elif f.stufe in ("P-A", "P-H"):
+            f = replace(f, stufe="V" if f.herkunft == "verordnung" else "E")
+        ergebnis.append(replace(f, stufe_katalog=None))
+    return ergebnis
 
 
 def pdf_abwerten(befunde: list[Befund]) -> list[Befund]:
@@ -212,8 +265,8 @@ NEG_RE = re.compile(r"\b(kein(e[nmrs]?)?|ohne|nicht|weder)\b", re.IGNORECASE)
 MOBIL_RE = re.compile(r"smartphone|handy|tablet|ipad|iphone", re.IGNORECASE)
 NETZ_RE = re.compile(r"\b(wlan|wifi|internet|online|cloud)", re.IGNORECASE)
 
-# (Schlüssel, Beschriftung, Muster, Stufe laut antragspruefung-leipzig.md)
-# Stufe V stammt aus der Verordnung, P-H aus der Leipziger Prüferpraxis.
+# (Schlüssel, Beschriftung, Muster, Stufe). V ist eine Vorgabe der Kammer, P-H stammt aus dem Katalog der IHK zu Leipzig
+# (antragspruefung-leipzig.md). Ohne eigenen Katalog der Kammer wird P-H zur Empfehlung, siehe ohne_katalog().
 TOPICS = [
     ("abgrenzung", "Abgrenzung / nicht Bestandteil", r"abgrenz|nicht bestandteil|nicht teil|außerhalb des projekts", "P-H"),
     ("schnittstellen", "Projektschnittstellen", r"schnittstelle", "P-H"),
@@ -226,6 +279,7 @@ TOPICS = [
      r"\b\d+\s*(nutzer|benutzer|anwender|clients?|server|vms?|hosts?|standorte?|mitarbeiter|beschäftigte|geräte|endgeräte|endpunkte"
      r"|knoten|arbeitsplätze|arbeitsplatzrechner|pcs?|notebooks?|switch(e[sn]?)?|access[- ]?points?|ports?|drucker|telefone"
      r"|postfächer|lizenzen|accounts?)", "P-H"),
+    # § 20 FIAusbV verlangt die Angabe nicht. Sie zählt nur, wo die Kammer sie im Antrag vorschreibt (Profil).
     ("praesentationsmittel", "Präsentationsmittel angegeben", r"präsentationsmittel", "V"),
 ]
 
@@ -827,7 +881,7 @@ def regel_summen(a: Antrag, p: Profil):
 
 
 def regel_rahmen(a: Antrag, p: Profil):
-    """Stundenrahmen der Verordnung. Weniger als der Rahmen ist kein Fehler."""
+    """Stundenrahmen der Verordnung. Weniger ist nur dort ein Fehler, wo die Kammer eine Untergrenze vorgibt."""
     def b(regel, text):
         return Befund(f"rahmen.{regel}", text, stelle="Zeitplanung", stufe="P-A", herkunft="verordnung")
 
@@ -838,6 +892,11 @@ def regel_rahmen(a: Antrag, p: Profil):
     elif a.gesamt > p.max_stunden + 1e-9:
         yield b("ueberschritten",
                 f"Gesamtaufwand {fmt(a.gesamt)} h überschreitet den Rahmen von {fmt(p.max_stunden)} h.")
+    elif a.gesamt < p.min_stunden - 0.01:
+        yield Befund("rahmen.unterschritten",
+                     f"Gesamtaufwand {fmt(a.gesamt)} h liegt unter der Untergrenze der Kammer von "
+                     f"{fmt(round(p.min_stunden, 1))} h ({p.min_fundstelle}).",
+                     stelle="Zeitplanung", stufe="V", herkunft="kammervorgabe")
 
 
 def regel_leere_felder(a: Antrag, p: Profil):
@@ -852,19 +911,29 @@ def regel_leere_felder(a: Antrag, p: Profil):
                      stelle="Inhalt", stufe="E", herkunft="heuristik")
 
 
+def themen_der_kammer(a: Antrag, p: Profil) -> dict[str, bool]:
+    """Abdeckung ohne Themen, die diese Kammer im Antrag nicht verlangt."""
+    return {k: v for k, v in a.abdeckung.items() if k != "praesentationsmittel" or p.mittel_fundstelle}
+
+
 def regel_themen(a: Antrag, p: Profil):
-    """Stichwort-Abdeckung der Punkte aus dem Leipziger Beanstandungskatalog."""
-    abdeckung = a.abdeckung
+    """Stichwort-Abdeckung der Punkte, die in einen Antrag gehören."""
+    abdeckung = themen_der_kammer(a, p)
     for key, label, _, stufe in TOPICS:
-        if not abdeckung[key]:
+        if abdeckung.get(key, True):
+            continue
+        if key == "praesentationsmittel":
+            yield Befund(f"inhalt.{key}", f"Kein Hinweis gefunden: {label} ({p.mittel_fundstelle}).", stelle="Inhalt",
+                         stufe=stufe, herkunft="kammervorgabe")
+        else:
             yield Befund(f"inhalt.{key}", f"Kein Hinweis gefunden: {label}.", stelle="Inhalt", stufe=stufe,
-                         herkunft="verordnung" if stufe == "V" else "prueferpraxis")
+                         herkunft="prueferpraxis")
 
 
 def regel_feldqualitaet(a: Antrag, p: Profil):
     """Grobe Muster in Feldern, die das Stichwort-Raster nicht prüft (ausgefüllt, aber ohne Zahl).
 
-    Nicht im Leipziger Katalog belegt, daher Stufe E (Empfehlung): kein Einfluss auf den Exit-Code.
+    In keinem Katalog belegt, daher Stufe E (Empfehlung): kein Einfluss auf den Exit-Code.
     """
     ziele = feld_text(a.dok.text, ZIELE_RE)
     if ziele and not ZAHL_RE.search(ziele):
@@ -940,6 +1009,7 @@ def kennzahlen(a: Antrag, p: Profil) -> dict:
     return {
         "gesamt_stunden": a.gesamt,
         "rahmen_stunden": p.max_stunden,
+        "mindest_stunden": round(p.min_stunden, 1) or None,
         # Listen- und Tabellenformat nebeneinander werden beide gezeigt
         "phasen": [{"zeile": ph["line"], "text": ph["text"], "stunden": ph["hours"],
                     "teilaufgaben_summe": sum(c["hours"] for c in ph["children"]) if ph["children"] else None}
@@ -949,11 +1019,12 @@ def kennzahlen(a: Antrag, p: Profil) -> dict:
         "gesamtzeilen": [{"zeile": t["line"], "stunden": t["hours"]} for t in a.gesamtzeilen],
         "tabellen_gesamt": [t["total"]["hours"] for t in a.tabellen if t["total"]],
         "doku_stunden": doku or None,  # nur Information
-        "abdeckung": a.abdeckung,
+        "abdeckung": themen_der_kammer(a, p),
         "platzhalter": [{"typ": x.typ, "text": x.text, "zeile": x.zeile} for x in a.platzhalter],
         "beruf": p.beruf,
         "kammer": p.kammer,
         "prueferpraxis_belegt": p.prueferpraxis_belegt,
+        "grundlage": p.grundlage,
     }
 
 
@@ -965,9 +1036,10 @@ def pruefe(dok: Dokument | str, profil: Profil) -> tuple[list[Befund], dict]:
     befunde = [b for regel in REGELN for b in regel(antrag, profil)]
     if dok.fmt == "PDF":
         befunde = pdf_abwerten(befunde)
-    if not profil.prueferpraxis_belegt:
+    if profil.katalog and not profil.prueferpraxis_belegt:
         befunde = praxis_abwerten(befunde)
-    return gewichtet(befunde), kennzahlen(antrag, profil)
+    befunde = gewichtet(befunde)
+    return befunde if profil.katalog else ohne_katalog(befunde), kennzahlen(antrag, profil)
 
 
 def rechnung_belastbar(kz: dict, konvertiert: bool) -> bool:
@@ -983,7 +1055,7 @@ def rechnung_belastbar(kz: dict, konvertiert: bool) -> bool:
 NICHT_BELASTBAR = ("Im extrahierten Text wurde keine Gesamt- oder Summenzeile mit Stunden erkannt; "
                    "eine Stundensumme wäre nicht belastbar. Quelldatei (Markdown oder DOCX) prüfen "
                    "oder die Gesamtzeile mit Einheit schreiben („Gesamt: 40 Stunden“).")
-GRUENDE = {"immer": "Rechen- oder Rahmenbefund (P-A/P-H)",
+GRUENDE = {"immer": "Rechen- oder Rahmenbefund",
            "strict": "--strict: Befund der Stufe P-A, P-H oder V",
            "ok": "kein Rechen-/Rahmenbefund; kein Urteil über die Genehmigungsfähigkeit"}
 SCHLUSS = "Exit-Code 0 bedeutet NICHT „Antrag bestanden“. Heuristik – ersetzt weder /fisi-ihk noch ein Review."
@@ -993,7 +1065,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("datei")
     ap.add_argument("--beruf", default=None, help="Berufsprofil aus profiles/profile.json (Standard dort)")
-    ap.add_argument("--kammer", default=None, help="Kammerprofil aus profiles/profile.json (Standard dort)")
+    ap.add_argument("--kammer", default=None, help="Pflicht: Schlüssel der Kammer aus profiles/profile.json, ohne Profil „allgemein“")
     ap.add_argument("--max-stunden", default=None, help="Stundenrahmen; ohne Angabe aus dem Berufsprofil")
     ap.add_argument("--strict", action="store_true", help="Exit 1 auch bei Befunden der Stufen P-A, P-H, V")
     ap.add_argument("--json", action="store_true")
@@ -1007,12 +1079,15 @@ def main() -> int:
     if not rechnung_belastbar(kz, dok.konvertiert):
         return nichts_geprueft(NICHT_BELASTBAR, args.json, dok.quelle)
     g = kz["gesamt_stunden"]
-    kopf = [f"Profil: {profil.text}. Andere Berufe/Kammern: --beruf und --kammer setzen."]
+    kopf = [f"Profil: {profil.text}. Anderer Beruf: --beruf setzen.",
+            f"Grundlage: {profil.grundlage}"]
     if not profil.prueferpraxis_belegt:
         kopf.append(f"HINWEIS: {profil.kammer_hinweis}")
     kopf += [f"WARNUNG: {w}" for w in dok.warnungen]
+    untergrenze = (f"Untergrenze der Kammer {fmt(round(profil.min_stunden, 1))} h" if profil.min_stunden
+                   else "weniger ist kein Fehler")
     kopf.append(f"Gesamtaufwand: {fmt(g) + ' h' if g is not None else 'nicht erkannt'} "
-                f"(Rahmen {fmt(profil.max_stunden)} h; weniger ist kein Fehler)")
+                f"(Rahmen {fmt(profil.max_stunden)} h; {untergrenze})")
     for ph in kz["phasen"]:
         extra = f", Teilaufgaben {fmt(ph['teilaufgaben_summe'])} h" if ph["teilaufgaben_summe"] is not None else ""
         kopf.append(f"  Z{ph['zeile']}: {fmt(ph['stunden'])} h{extra} – {ph['text'][:70]}")
@@ -1020,7 +1095,7 @@ def main() -> int:
         kopf.append(f"Dokumentation im Zeitplan: {fmt(kz['doku_stunden'])} h (nur Information)")
     if kz["platzhalter"]:
         kopf.append(f"Offene Platzhalter: {len(kz['platzhalter'])}")
-    kopf.append("\nStufen der Befunde nach references/antragspruefung-leipzig.md.")
+    kopf.append("\nStufen der Befunde nach references/antragspruefung.md.")
     return melde(befunde, datei=args.datei, als_json=args.json, strict=args.strict, gruende=GRUENDE, schluss=SCHLUSS,
                  quelle=dok.quelle, profil=profil.text, kopf=kopf, hinweistexte=HINWEISTEXT, kennzahlen=kz)
 

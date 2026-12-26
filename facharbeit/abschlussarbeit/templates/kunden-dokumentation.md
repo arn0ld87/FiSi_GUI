@@ -1,9 +1,9 @@
 # Kundendokumentation: [[OFFEN: System/Dienst]]
 
-> Zielgruppe: [[OFFEN: z. B. Mitarbeitende im Vertrieb ohne IT-Kenntnisse]]. Sprache: einfach, ohne unerklärte Fachbegriffe. Bei IHK Leipzig: eigener Teil, eigene Seitenzählung, max. 10 Seiten.
+> Zielgruppe: [[OFFEN: z. B. Mitarbeitende im Vertrieb ohne IT-Kenntnisse]]. Sprache: einfach, ohne unerklärte Fachbegriffe. Ob als eigener Teil und mit welchem Umfang, gibt die Kammer vor.
 
 <!--
-Eigener Teil der Bewertung (references/ihk-anforderungen.md §7), kein gekürzter Fachteil. Leitfragen (Empfehlung, E):
+Eigenständige Anleitung, kein gekürzter Fachteil. Leitfragen (Empfehlung, E):
 - Welche drei bis fünf Aufgaben erledigen die Anwender wirklich mit dem System? Je Aufgabe ein Abschnitt in Kapitel 3.
 - Was ist für sie neu oder anders als vorher? Installation, Konfiguration und Architektur gehören in die Administratordokumentation.
 - Steht nach jedem Schritt, woran man erkennt, dass er geklappt hat?

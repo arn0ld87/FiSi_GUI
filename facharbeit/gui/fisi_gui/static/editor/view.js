@@ -2,7 +2,7 @@
 // The learner writes; the editor only marks what the check scripts find. No text is suggested.
 import { FileChangedError } from "../backend/backend.js";
 import { AKTE } from "../guide/akte.js";
-import { projectProfile } from "../guide/profil.js";
+import { NO_CHAMBER, projectProfile } from "../guide/profil.js";
 import { findingsOf, statusText, WEIGHT, weightKey } from "../findings.js";
 import { field, h, notice, row, tabs, toast } from "../ui.js";
 
@@ -117,7 +117,10 @@ export function createEditor(ui) {
   async function check(text, action, status, live = () => true) {
     status.textContent = "Wird geprüft …";
     // The same profile as in the guided form and the single check: the one of the project file.
-    const r = await backend.checkText(action, text, await projectProfile(backend, state.info.profiles));
+    const profile = await projectProfile(backend, state.info.profiles);
+    if (!live()) return null;
+    if (!profile.kammer) { status.textContent = NO_CHAMBER; return { found: [], hints: {} }; }
+    const r = await backend.checkText(action, text, profile);
     if (!live()) return null;
     const report = r.report;
     if (!report) { status.textContent = (r.stderr || r.stdout || r.meaning).trim().split("\n").pop(); return { found: [], hints: {} }; }

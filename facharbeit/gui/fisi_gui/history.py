@@ -3,7 +3,7 @@ import json
 from decimal import Decimal
 
 LIMIT = 400_000
-FIELDS = ("id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz", "model", "host")
+FIELDS = ("id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz", "kammer", "model", "host")
 
 
 def encode(value):

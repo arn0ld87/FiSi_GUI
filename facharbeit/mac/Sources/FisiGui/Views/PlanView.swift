@@ -13,6 +13,13 @@ struct PlanView: View {
     private func plan(_ view: Overview) -> some View {
         let current = view.etappen.first { !$0.erledigt }
         return Detail(width: 1040) {
+            if let open = view.kammer.hinweis {
+                VStack(alignment: .leading, spacing: Space.sm) {
+                    Notice(text: open.text, sub: open.sub)
+                    // The next step right below has the same button.
+                    if current?.naechster?.id != "fakt:kammerprofil" { Button(open.knopf ?? "Kammer festlegen") { app.intake = "kammerprofil" }.buttonStyle(.primary) }
+                }
+            }
             VStack(alignment: .leading, spacing: Space.xxl) {
                 if let current, let step = current.naechster { NextStep(step: step, phase: current.key) }
                 else { Notice(text: "Alle Schritte sind erledigt.", sub: "Das ist kein Urteil über Deine Prüfung. Was die Kammer erwartet, steht in ihren Vorgaben.") }
@@ -252,32 +259,33 @@ struct IntakeView: View {
     @State private var exams: [String] = []
     @State private var error: String?
     @State private var busy = false
-    private static let keys = ["beruf", "kammer", "pruefung", "betrieb", "thema", "antragsfrist", "abgabe", "fachgespraech"]
+    private static let keys = ["beruf", "kammerprofil", "kammer", "pruefung", "betrieb", "thema", "antragsfrist", "abgabe", "fachgespraech"]
 
     var body: some View {
         Detail {
             PageHead(title: view.gestartet ? "Deine Angaben" : "Wo stehst Du?",
-                     lede: "Fünf kurze Fragen. Jede darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md).")
+                     lede: "Fünf kurze Fragen. Deine Kammer legst Du selbst fest, alles andere darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md).")
             FieldGrid {
                 Field(label: "Ausbildungsberuf") {
                     Choice(label: "Ausbildungsberuf", value: text("beruf"), options: [("", "Noch nicht sicher")] + app.info.profiles.berufe.map { ($0.name, "\($0.kurz) · \($0.fachrichtung)") })
                 }
-                Field(label: "Kammer", hint: "Aus der Liste wählen. Fehlt Deine Kammer dort, prüft das Programm nur nach der Verordnung. Fristen schlägt es nur für die IHK zu Leipzig vor.") {
-                    HStack(spacing: Space.xs) {
-                        InputBox(text: text("kammer"), placeholder: "zum Beispiel IHK zu Leipzig")
-                        Menu("Kammer auswählen", systemImage: "chevron.up.chevron.down") { ForEach(app.info.profiles.kammern) { k in Button(k.name) { values["kammer"] = k.name } } }
-                            .labelStyle(.iconOnly).menuIndicator(.hidden).fixedSize().help("Bekannte Kammern")
-                    }
+                // Nothing is preselected and nothing is guessed: the learner sets the chamber, its key goes to the project file.
+                Field(label: "Kammer (Pflicht)", hint: "Bestimmt Fristen, Umfang und Regeln jeder Prüfung. Steht Deine nicht in der Liste, nimm „Andere Kammer“: Dann prüft das Programm nur nach der Verordnung.") {
+                    Choice(label: "Kammer (Pflicht)", value: text("kammerprofil"), options: [("", "Bitte wählen")] + chambers.map { ($0.key, app.chamberName($0.key)) })
+                }
+                if values["kammerprofil"] == Self.other {
+                    Field(label: "Name Deiner Kammer") { InputBox(text: text("kammer"), placeholder: "Name laut Einladung oder Merkblatt") }
                 }
                 Field(label: "Prüfungstermin", hint: "Sommer- oder Winterprüfung, in der Du Dein Projekt abschließt.") {
                     Choice(label: "Prüfungstermin", value: text("pruefung"), options: [("", "Noch nicht sicher")] + exams.map { ($0, $0) })
                 }
                 Field(label: "Betrieb", hint: "Leer lassen, wenn noch keiner feststeht.") { InputBox(text: text("betrieb"), placeholder: "Name des Betriebs") }
             }
+            if let note { Notice(text: note.text, sub: note.sub) }
             Field(label: "Thema", hint: "Arbeitstitel genügt. Leer lassen, wenn noch offen.") { InputBox(text: text("thema")) }
             SectionTitle("Termine, die Du schon kennst")
             FieldGrid {
-                Field(label: "Antragsfrist", hint: "Leer lassen: Bei der IHK zu Leipzig schlägt das Programm sie mit Quelle vor.") { DayField(value: text("antragsfrist")) }
+                Field(label: "Antragsfrist", hint: "Leer lassen, wenn Du sie nicht kennst. Liegt für Deine Kammer eine Quelle vor, schlägt das Programm sie vor.") { DayField(value: text("antragsfrist")) }
                 Field(label: "Abgabetag", hint: "Steht im Genehmigungsbescheid.") { DayField(value: text("abgabe")) }
                 Field(label: "Präsentation und Fachgespräch", hint: "Steht in der Einladung.") { DayField(value: text("fachgespraech")) }
             }
@@ -285,26 +293,38 @@ struct IntakeView: View {
             HStack(spacing: Space.sm) {
                 Button("Speichern und weiter") { Task { await save() } }.buttonStyle(.primary).disabled(busy)
                 if view.gestartet { Button("Abbrechen") { app.intake = nil }.buttonStyle(.secondary) }
-                else { Button("Überspringen") { Task { await app.change("gestartet"); app.intake = nil } }.buttonStyle(.secondary) }
             }
             Text("Alles bleibt in Deinem Projektordner auf diesem Gerät.").hint()
         }
         .onAppear {
             shown = Dictionary(uniqueKeysWithValues: Self.keys.map { ($0, view.fakten[$0] ?? "") })
             if !app.info.profiles.berufe.contains(where: { $0.name == shown["beruf"] }) { shown["beruf"] = "" }
+            shown["kammerprofil"] = view.kammer.key      // an unknown key counts as none
             values = shown
             exams = (try? app.core.run("examOptions")) ?? []
             if let own = shown["pruefung"], !own.isEmpty, !exams.contains(own) { exams.append(own) }
         }
     }
 
+    private static let other = "allgemein"
+    /// The entry without rules of its own stands last.
+    private var chambers: [Info.Kammer] { app.info.profiles.kammern.filter { $0.key != Self.other } + app.info.profiles.kammern.filter { $0.key == Self.other } }
+    private func chamberFacts() throws -> [String: JSON] {
+        ["profiles": try JSON(app.info.profiles), "akte": try JSON(view.fakten), "key": .string(values["kammerprofil"] ?? "")]
+    }
+    private var note: ChamberNotice? { (try? app.core.run("choiceNotice", JSON.object(try chamberFacts()), as: ChamberNotice?.self)) ?? nil }
+
     private func text(_ key: String) -> Binding<String> { Binding(get: { values[key] ?? "" }, set: { values[key] = $0 }) }
 
     private func save() async {
         busy = true
         defer { busy = false }
+        guard values["kammerprofil"]?.isEmpty == false else { error = app.noChamber; return }
         do {
-            try await app.saveFacts(values, shown: shown)
+            var answers = values, ask = try chamberFacts()
+            ask["eigen"] = .string(values["kammer"] ?? "")
+            answers["kammer"] = try app.core.run("chamberLabel", JSON.object(ask))
+            try await app.saveFacts(answers, shown: shown)
             app.intake = nil
         } catch { self.error = error.localizedDescription }
     }

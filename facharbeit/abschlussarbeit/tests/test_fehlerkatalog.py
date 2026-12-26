@@ -25,7 +25,7 @@ from _markdown import aus_text, lade  # noqa: E402
 
 DOKU = (FIX / "doku-ohne-befund.md").read_text(encoding="utf-8")
 ANTRAG = (FIX / "antrag-gut-nummeriert.md").read_text(encoding="utf-8")
-PROFIL = check_antrag.lade_profil(None, None, None)
+PROFIL = check_antrag.lade_profil(None, "leipzig", None)  # the chamber with a catalogue of its own
 
 
 def ersetze(alt, neu):
@@ -163,7 +163,7 @@ def regeln_antrag(text):
 
 def kennungen_doku():
     """All rule ids check_doc.py can report, read from its source."""
-    return set(re.findall(r'"([a-z]+\.[a-z_]+)"', inspect.getsource(check_doc)))
+    return set(re.findall(r'"([a-z]+\.[a-z_]+)"', inspect.getsource(check_doc))) - {"profile.json"}
 
 
 def kennungen_antrag():
@@ -214,7 +214,7 @@ class Fehlerkatalog(unittest.TestCase):
 
     def test_every_rule_has_a_fault(self):
         self.assertEqual(kennungen_doku(), {r for r, *_ in DOKU_FEHLER} | {"umfang.ueber", "umfang.unter"})
-        self.assertEqual(kennungen_antrag(), {r for r, *_ in ANTRAG_FEHLER})
+        self.assertEqual(kennungen_antrag(), {r for r, *_ in ANTRAG_FEHLER} | {"rahmen.unterschritten"})
 
     def pruefe_katalog(self, katalog, text, regeln):
         for regel, aendern, *mit in katalog:
@@ -232,6 +232,21 @@ class Fehlerkatalog(unittest.TestCase):
     def test_length_limits(self):
         self.assertEqual(set(regeln_doku(DOKU, max_pages=0.1)), {"umfang.ueber"})
         self.assertEqual(set(regeln_doku(DOKU, min_pages=15)), {"umfang.unter"})
+
+    def test_minimum_hours_only_where_the_chamber_sets_them(self):
+        def regeln(stunden, beruf, kammer):
+            text = nacheinander(ersetze("Umsetzung des Skriptpakets – 10 h", f"Umsetzung des Skriptpakets – {stunden - 28} h"),
+                                ersetze("38 Stunden", f"{stunden} Stunden"))(ANTRAG)
+            profil = check_antrag.lade_profil(beruf, kammer, None)
+            return {b.regel for b in check_antrag.pruefe(aus_text(text), profil)[0]}
+        for kammer in ("muenster", "nuernberg"):
+            self.assertEqual(regeln(35, "fisi", kammer), {"rahmen.unterschritten"}, kammer)
+            self.assertEqual(regeln(36, "fisi", kammer), set(), kammer)
+        for beruf in ("fisi", "fidv"):  # Stuttgart: genau 40 h ohne Puffer
+            self.assertEqual(regeln(39, beruf, "stuttgart"), {"rahmen.unterschritten"}, beruf)
+            self.assertEqual(regeln(40, beruf, "stuttgart"), set(), beruf)
+        for beruf, kammer in (("fisi", "leipzig"), ("fisi", "hamburg"), ("fidv", "nuernberg")):
+            self.assertEqual(regeln(35, beruf, kammer), set(), f"{beruf} {kammer}")
 
     def test_sample_projects_keep_their_findings(self):
         if not (REPO / "facharbeit/probelauf-8021x").is_dir():

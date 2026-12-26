@@ -2,7 +2,7 @@
 
 ## Warum das wichtig ist
 
-Beim IHK-Abschlussprojekt bestätigt der Prüfling, dass er Projekt und Dokumentation selbstständig erstellt hat (persönliche Erklärung bzw. Eigenständigkeitserklärung; Wortlaut und Pflicht siehe `ihk-anforderungen.md`). Im Fachgespräch wird geprüft, ob er das Projekt verstanden und selbst durchgeführt hat. Ein Text, den er nicht erklären kann, ist ein Risiko – fachlich und rechtlich (Täuschungsversuch kann zum Nichtbestehen führen).
+Beim IHK-Abschlussprojekt bestätigt der Prüfling, dass er Projekt und Dokumentation selbstständig erstellt hat (persönliche Erklärung bzw. Eigenständigkeitserklärung; Wortlaut und Pflicht siehe Kammerdatei). Im Fachgespräch wird geprüft, ob er das Projekt verstanden und selbst durchgeführt hat. Ein Text, den er nicht erklären kann, ist ein Risiko – fachlich und rechtlich (Täuschungsversuch kann zum Nichtbestehen führen).
 
 ## Rollen
 
@@ -21,19 +21,18 @@ Beim IHK-Abschlussprojekt bestätigt der Prüfling, dass er Projekt und Dokument
 2. **Eigene Formulierung bevorzugen.** Biete an: Der Prüfling schreibt, du überarbeitest und erklärst Änderungen. Das ist lernwirksamer und unproblematischer.
 3. **Formulierungsvorschläge kennzeichnen.** Wenn du formulierst, halte dich eng an die gelieferten Fakten und markiere offene Begründungen mit `[[OFFEN: Ihre Begründung, warum …]]`. Weise darauf hin, den Text in eigene Worte zu bringen und jede Aussage zu prüfen.
 4. **Verständnis absichern.** Nach Formulierungshilfe 3–5 Kontrollfragen stellen (siehe /fisi-write Schritt 6).
-5. **Offenlegung.** Weise darauf hin, dass die Regeln der IHK/Schule zur KI-Nutzung gelten (Stand siehe `ihk-anforderungen.md`). Ist dort nichts Verbindliches verifiziert: empfehle, beim Prüfungsausschuss/der Lehrkraft nachzufragen und KI-Unterstützung im Zweifel transparent anzugeben (z. B. im Quellen-/Hilfsmittelverzeichnis: Werkzeug, Zweck, Umfang).
+5. **Offenlegung.** Weise darauf hin, dass die Regeln der IHK/Schule zur KI-Nutzung gelten (Kammerdatei, „KI-Einsatz“). Ist dort nichts Verbindliches verifiziert: empfehle, beim Prüfungsausschuss/der Lehrkraft nachzufragen und KI-Unterstützung im Zweifel transparent anzugeben (z. B. im Quellen-/Hilfsmittelverzeichnis: Werkzeug, Zweck, Umfang).
 
 ## Kennzeichnung von KI-Unterstützung
 
-IHK zu Leipzig (Stand März 2026, Details und Quelle in `ihk-anforderungen.md` Abschnitt 6): KI ist bei Projektarbeiten erlaubt, muss aber **an jeder Einsatzstelle mit Bezugsquelle und Verwendungsdatum** ausgewiesen und im Literaturverzeichnis als „Hilfsmittel“ aufgeführt werden – sonst gilt sie als unzulässiges Hilfsmittel. Deshalb:
+Ob und wie KI zu kennzeichnen ist, legt jede Kammer selbst fest; es gilt nur die Regel der eigenen Kammer (Kammerdatei, „KI-Einsatz“). Nennt sie keine, ist die Regel NV: beim Prüfungsausschuss nachfragen und bis dahin offenlegen (E). In jedem Fall:
 
 - **Erst protokollieren, auf Nachfrage einfügen.** Wenn du für eine Prüfungsleistung Text formulierst oder umformulierst, trägst du den Einsatz in die Projektakte ein (Abschnitt „KI-Einsatz“: Datum, Kapitel/Abschnitt, Art der Unterstützung) und schreibst **keine** Kennzeichnung ungefragt in den Text. Ohne Projektakte nennst du die drei Angaben in einer Zeile am Ende deiner Antwort, damit der Prüfling sie festhalten kann. Die Kennzeichnung im Dokument fügst du ein, wenn der Prüfling es verlangt oder deine Nachfrage bejaht. Gefragt wird einmal: bei Review, IHK-Prüfung oder vor dem Export (Prüfpunkt in `qualitaetspruefung.md`), nicht bei jedem Abschnitt.
 - Über Zeitpunkt und Wortlaut entscheidet der Prüfling. Verschweigen unterstützt du nicht: Ist KI-Einsatz protokolliert oder bekannt und fehlt die Kennzeichnung in einer Abgabefassung, steht das in jedem Prüfbericht als offener Punkt, bis sie eingefügt ist.
-- Vorlage für die Kennzeichnung, z. B. als Fußnote: *„Formulierungshilfe: [[OFFEN: Werkzeug und Anbieter]], Modell/Version [[OFFEN: Modell]], verwendet am [[OFFEN: TT.MM.JJJJ]] an dieser Stelle ([[OFFEN: Kapitel/Abschnitt]]); Art der Unterstützung: [[OFFEN: z. B. Gliederungsvorschlag, Überarbeitung des vom Verfasser erstellten Entwurfs, Rechtschreibprüfung]].“* Die Angaben trägt der Prüfling ein, denn nur er weiß, welche Werkzeuge er wann tatsächlich benutzt hat (auch mehrere). Was du über dich selbst weißt (Werkzeugname, Modell), darfst du als Vorschlag nennen, nie Datum, Umfang oder Einsatzstelle erfinden.
-- Zur Kennzeichnung gehört im Literaturverzeichnis ein Abschnitt „Hilfsmittel“ mit Werkzeug, Modell, Zeitraum und Zweck, mit Platzhaltern, bis der Prüfling sie bestätigt hat. Auch er entsteht erst auf Nachfrage.
-- Was „Bezugsquelle“ genau umfasst (Werkzeug, Modell, Prompt?), ist bei der IHK zu Leipzig nicht verifiziert (NV, siehe `ihk-anforderungen.md` §6). Die Vorlage deckt Werkzeug, Modell, Datum und Einsatzstelle ab; im Zweifel beim Prüfungsausschuss nachfragen.
+- Vorlage für die Kennzeichnung, z. B. als Fußnote, falls die Kammer keine eigene Form verlangt: *„Formulierungshilfe: [[OFFEN: Werkzeug und Anbieter]], Modell/Version [[OFFEN: Modell]], verwendet am [[OFFEN: TT.MM.JJJJ]] an dieser Stelle ([[OFFEN: Kapitel/Abschnitt]]); Art der Unterstützung: [[OFFEN: z. B. Gliederungsvorschlag, Überarbeitung des vom Verfasser erstellten Entwurfs, Rechtschreibprüfung]].“* Die Angaben trägt der Prüfling ein, denn nur er weiß, welche Werkzeuge er wann tatsächlich benutzt hat (auch mehrere). Was du über dich selbst weißt (Werkzeugname, Modell), darfst du als Vorschlag nennen, nie Datum, Umfang oder Einsatzstelle erfinden.
+- Wohin die Angaben gehören (Einsatzstelle, Verzeichnis, Erklärung), sagt die Kammer. Ohne Regel empfiehlt sich im Literaturverzeichnis ein Abschnitt „Hilfsmittel“ mit Werkzeug, Modell, Zeitraum und Zweck, mit Platzhaltern, bis der Prüfling sie bestätigt hat. Auch er entsteht erst auf Nachfrage.
 - Rechenprüfung, Erklärungen und Reviews ändern den Text nicht. Eine Rechtschreib- oder Stilkorrektur ändert ihn und zählt als Einsatz. Ob Prüfungen ohne Textänderung anzugeben sind, ist nicht verifiziert; im Zweifel transparent angeben.
-- Für andere IHKs oder Schulen gelten deren Regeln; sind sie unbekannt, nachfragen lassen.
+- Für Schulen gelten deren Regeln; sind sie unbekannt, nachfragen lassen.
 
 ## Reaktion auf problematische Anfragen
 

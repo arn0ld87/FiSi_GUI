@@ -9,9 +9,9 @@ import { compareWeight, findingsOf, interpret, statusText, WEIGHT, WEIGHT_ORDER,
 import { PATH, blank, compose, findingsByField, fmtHours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./antrag/form.js";
 import { asksForFindings, instruction, locate, mergeFindings, parseAnswer, prose, reviews } from "./guide/ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./guide/akte.js";
-import { STUFE_LAIE, checklistGrade, addAnforderungen, anforderungenAus, checklistText, examOptions, exportCheckFor, exportGate, isGap, openTasks, plain, plan, route, termine } from "./guide/plan.js";
+import { STUFE_LAIE, checklistFor, checklistGrade, addAnforderungen, anforderungenAus, checklistText, examOptions, exportCheckFor, exportGate, isGap, openTasks, plain, plan, route, termine } from "./guide/plan.js";
 import { fileForPhase } from "./guide/preselect.js";
-import { pageRule, practiceApplies, profileFor } from "./guide/profil.js";
+import { NO_CHAMBER, chamberLabel, chamberName, chamberNotice, choiceNotice, isFisi, pageRule, profileFor } from "./guide/profil.js";
 import { cleanProgress } from "./guide/progress.js";
 import { compare, findingKey } from "./guide/tasks.js";
 import { buildPrompt } from "./runs/prompt.js";
@@ -63,14 +63,16 @@ function overview({ progress: raw, guide, files, phases, texts, profiles, states
   }));
   const list = plan({ fakten, progress, guide, files, geaendert, phases, profiles });
   const dates = termine(fakten, guide.fristen, profiles);
+  const own = profileFor(profiles, fakten);
   return {
+    kammer: { key: own.kammer, name: chamberName(profiles, own.kammer), hinweis: profiles ? chamberNotice(profiles, fakten) : null },
     gestartet: progress.gestartet, rollen: progress.rollen,
     fakten: Object.fromEntries(Object.entries(fakten).map(([k, v]) => [k, v.wert])),
     etappen: list.map(p => ({ key: p.key, label: p.label, schritte: p.steps, naechster: p.next, erledigt: p.erledigt, uebersprungen: p.skipped })),
     strecke: route(list, dates, new Date()),
     termine: dates,
-    checklisten: Object.fromEntries(Object.entries(guide.checklisten).map(([phase, items]) => [phase, items.map(i => {
-      const [stufe, warum] = profiles ? checklistGrade(i.stufe, !practiceApplies(profiles, profileFor(profiles, fakten)))
+    checklisten: Object.fromEntries(Object.keys(guide.checklisten).map(phase => [phase, checklistFor(guide, phase, own.kammer).map(i => {
+      const [stufe, warum] = profiles ? checklistGrade(i.stufe, !isFisi(profiles, own))
         : (STUFE_LAIE[i.stufe] || [STUFE[i.stufe] || i.stufe, ""]);
       return { id: i.id, stufe, warum, text: checklistText(i.text), wortlaut: i.text.replace(/\*\*|`/g, ""), erledigt: Boolean(progress.erledigt[i.id]) };
     })])),
@@ -128,10 +130,9 @@ function afterRun({ progress: raw, action, file, result, context }) {
   const progress = cleanProgress(raw);
   const outcome = recordCheck(progress, action, file, result, context);
   if (!outcome || outcome.wrongRole || !outcome.role) return { progress, aufgaben: null, etappe: "", vergleich: null };
-  const { role, old, befunde } = outcome;
-  const same = old && old.datei === file;
+  const { role, vorher, befunde } = outcome;
   return { progress, aufgaben: openTasks(progress, role).length, etappe: role === "antrag" ? "antrag" : "pruefen",
-    vergleich: same ? difference(old.befunde, befunde) : null };
+    vergleich: vorher ? difference(vorher, befunde) : null };
 }
 
 /** Before an export: what the last check says; null: nothing to ask. Wording as in app.js (exportQuestion). */
@@ -171,7 +172,7 @@ function result({ ergebnis: r, datei, zeit, stand }) {
   const report = r.report;
   const checked = report && Array.isArray(report.befunde);
   const isCheck = ["check_antrag", "check_doc", "check_pdf"].includes(r.action);
-  const out = { zustand: "none", titel: "", sub: "", kennzahlen: [], hinweise: [], befunde: [], filter: [], phasen: [], stichworte: [], text: "", roh: "", warnung: null };
+  const out = { zustand: "none", titel: "", sub: "", grundlage: report?.grundlage || "", kennzahlen: [], hinweise: [], befunde: [], filter: [], phasen: [], stichworte: [], text: "", roh: "", warnung: null };
   if (checked) {
     const view = interpret(report, r.exit_code);
     const n = report.befunde.length;
@@ -205,7 +206,7 @@ function result({ ergebnis: r, datei, zeit, stand }) {
     out.roh = ((r.stderr || "").trim() || (r.stdout || "").trim()).slice(0, 2000);
   }
   const cap = s => (s.length > 20000 ? `${s.slice(0, 20000)}\n… (gekürzt)` : s);
-  out.vermerk = [["Datei", datei || "–"], ["Profil", report?.profil || "–"], ["Prüfskript", r.action === "export" ? "export.sh" : `${r.action}.py`],
+  out.vermerk = [["Datei", datei || "–"], ["Profil", report?.profil || report?.kammer_name || "–"], ["Prüfskript", r.action === "export" ? "export.sh" : `${r.action}.py`],
     ["Regelstand", `abschlussarbeit ${stand || ""}`.trim()], ["Zeitpunkt", fmtTime(zeit)], ["Befunde", checked ? String(report.befunde.length) : "–"],
     ["Ergebnis", r.meaning], ["Nicht geprüft", r.not_checked || "–"]].map(([label, wert]) => ({ label, wert }));
   out.technik = [Object.entries(r.env || {}).map(([k, v]) => `${k}=${v}`).join("\n"), r.cmd.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(" "),
@@ -224,10 +225,11 @@ function draft({ ergebnis: r, text }) {
 
 // ------------------------------------------------------------------ guided application
 function antragFields({ data, profiles, profil }) {
-  const fremd = !practiceApplies(profiles, profil);
+  const fremd = !isFisi(profiles, profil);
   return { fremd, felder: data.felder.map(f => ({ nr: f.nr, titel: f.titel, ebene: f.ebene, gruppe: f.gruppe, zeitplan: Boolean(f.zeitplan),
     erwartung: (f.erwartung || []).map(plain), beispiel: f.beispiel || "",
-    beanstandungen: (f.beanstandungen || []).map(b => ({ titel: b.beanstandung, stufe: checklistGrade(b.stufe, fremd)[0], pruefen: plain(b.pruefen) })) })) };
+    prueffragen: (f.prueffragen || []).map(plain),
+    beanstandungen: (f.beanstandungen?.[profil.kammer] || []).map(b => ({ titel: b.beanstandung, stufe: checklistGrade(b.stufe, fremd)[0], pruefen: plain(b.pruefen) })) })) };
 }
 
 /** What the form makes of a file: its values and whether it may write the file back. */
@@ -245,8 +247,9 @@ function antragCopy({ data, werte }) {
 }
 
 function antragCheck({ data, werte, ergebnis: r }) {
+  if (!r.report) return { summe: null, status: r.stderr || r.meaning || "", felder: {} };
   const { text, lines } = compose(data, werte);
-  const found = r.report ? findingsOf(r.report, text) : [];
+  const found = findingsOf(r.report, text);
   const by = findingsByField(found, lines);
   return { summe: typeof r.report?.gesamt_stunden === "number" ? r.report.gesamt_stunden : null, status: statusText(found.length, r.report?.profil, true),
     felder: Object.fromEntries(Object.entries(by).map(([k, v]) => [k, v.map(b => b.befund)])) };
@@ -312,6 +315,8 @@ function clock(what) {
   return clockText(timer.read());
 }
 
+/** Shown facts ("kammer": "IHK …") back in the form of readAkte(). */
+const asFacts = werte => Object.fromEntries(["kammer", "kammerprofil"].map(k => [k, { wert: werte[k] || "", status: "" }]));
 const API = {
   isReview: mode => reviews.has(mode),
   offered: info => offered(info, CAN), cleanProgress, overview, change, requirements, facts,
@@ -319,6 +324,9 @@ const API = {
   checkContext: ({ profiles, akte }) => profileContext(akte, profiles),
   checkOptions: ({ action, params }) => optionStamp(action, params),
   profile: ({ profiles, akte }) => profileFor(profiles, akte ? readAkte(akte) : null),
+  noChamber: () => NO_CHAMBER, chamberName: ({ profiles, key }) => chamberName(profiles, key),
+  choiceNotice: ({ profiles, akte, key }) => choiceNotice(profiles, asFacts(akte), key),
+  chamberLabel: ({ profiles, akte, key, eigen }) => chamberLabel(profiles, asFacts(akte), key, eigen),
   pageRule: ({ profiles, profile }) => pageRule(profiles, profile),
   fileForPhase: args => fileForPhase(args), afterRun, exportQuestion, result, draft,
   checkFor: ({ path, rollen }) => checkFor(path, rollen), kindLabel: ({ path, rollen }) => kindLabel(path, rollen),

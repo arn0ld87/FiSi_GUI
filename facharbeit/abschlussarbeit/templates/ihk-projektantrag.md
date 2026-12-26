@@ -1,6 +1,6 @@
 # Projektantrag – betriebliche Projektarbeit FISI
 
-> Die verbindlichen Felder und Zeichenbegrenzungen gibt das Antragsformular bzw. Online-Portal der IHK vor (siehe `references/ihk-anforderungen.md`). Diese Vorlage folgt der Feldreihenfolge, die sich aus der Prüfer-Checkliste der IHK zu Leipzig ergibt (`references/antragspruefung-leipzig.md`, Status NV bis zum Abgleich mit dem Portal). Zum Vorschreiben und Prüfen; Feldnamen bei Abweichung an das Portal anpassen. Ein Beispiel: `examples/beispiel-4-projektantrag-logging.md`.
+> Die verbindlichen Felder und Zeichenbegrenzungen gibt das Antragsformular bzw. Online-Portal der eigenen Kammer vor. Die Feldreihenfolge hier ist ein Vorschlag (E), keine Vorgabe. Zum Vorschreiben und Prüfen; Feldnamen bei Abweichung an das Portal anpassen. Ein Beispiel: `examples/beispiel-4-projektantrag-logging.md`.
 
 ## 1. Thema der Projektarbeit
 
@@ -76,7 +76,7 @@ Die Summe darf den Stundenrahmen aus `references/ihk-anforderungen.md` nicht üb
 | Puffer | benannte Reserve innerhalb des Rahmens | [[OFFEN]] |
 | **Summe** | | **[[OFFEN: höchstens Stundenrahmen]]** |
 
-Prüfen mit `python3 scripts/check_antrag.py <datei>` (Summen, Rahmen, Pufferzeile).
+Prüfen mit `python3 scripts/check_antrag.py <datei> --kammer <schlüssel>` (Summen, Rahmen, Pufferzeile).
 
 ## 6. Anlagen
 
@@ -84,7 +84,7 @@ Prüfen mit `python3 scripts/check_antrag.py <datei>` (Summen, Rahmen, Pufferzei
 
 ## 7. Präsentationsmittel
 
-[[OFFEN: Laptop des Prüflings, Beamer/Monitor der Prüfung, Handout. Kein Internet/WLAN und keine Smartphones einplanen; Demos vorab aufzeichnen.]]
+[[OFFEN: Laptop des Prüflings, Beamer/Monitor der Prüfung, Handout. Welche Geräte und Verbindungen erlaubt sind, steht in der Kammerdatei; Demos vorab aufzeichnen.]]
 
 ## 8. Hinweis auf Eigenleistung
 

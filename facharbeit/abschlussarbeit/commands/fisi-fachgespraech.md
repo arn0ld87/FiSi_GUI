@@ -1,5 +1,5 @@
 ---
-description: Fachgespräch simulieren, Antworten bewerten (Skill abschlussarbeit)
+description: Begründen im Fachgespräch üben, Antworten bewerten (Skill abschlussarbeit)
 argument-hint: <doku oder projektakte> [Rolle des Ausschusses]
 ---
 
@@ -8,4 +8,4 @@ Nutze den Skill `abschlussarbeit` im Modus `/fisi-fachgespraech`. Lies zuerst `S
 
 Eingabe: $ARGUMENTS
 
-Ist die Eingabe leer: nach der Projektgrundlage fragen (Dokumentation, Antrag oder Projektakte); ohne Grundlage nur allgemeine Fragen, das sagen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.
+Ist die Eingabe leer: nach der Projektgrundlage fragen (Dokumentation, Antrag oder Projektakte); ohne Grundlage nur Grundlagenfragen, das sagen. Wird eine Datei genannt, die es nicht gibt: das melden und nachfragen, nicht raten.

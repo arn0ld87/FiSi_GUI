@@ -49,6 +49,18 @@ export async function seed(page, { files = {}, history = [], progress } = {}) {
   await page.reload();
 }
 
+/** Project file with the facts every check asks for. Without a chamber no check and no run starts. */
+export const akte = (kammer = "leipzig", { beruf = "Fachinformatiker/-in Fachrichtung Systemintegration", stelle = "" } = {}) =>
+  "# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n"
+  + [["Ausbildungsberuf", beruf], ["Zuständige Stelle", stelle], ["Kammerprofil", kammer]].map(([k, v]) => `| ${k} | ${v} | ${v ? "ANGABE" : "OFFEN"} |\n`).join("");
+
+/** Answers the start questions with nothing but the chamber, the only one that must be answered. */
+export async function setChamber(page, name = "IHK zu Leipzig") {
+  await page.getByLabel("Kammer (Pflicht)", { exact: true }).selectOption({ label: name });
+  await page.getByRole("button", { name: "Speichern und weiter" }).click();
+  await expect(page.getByRole("button", { name: "Speichern und weiter" })).toHaveCount(0);   // saved
+}
+
 const SERVER = path.resolve(import.meta.dirname, "../../fisi-gui.py");
 
 /** Starts the local server for a project folder; resolves with the URL it prints (token included). */

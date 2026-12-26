@@ -64,4 +64,4 @@ Ehrliche Einordnung: Eine monetäre Amortisation gibt es hier nicht – das Proj
 
 - Negativtests sind bei Segmentierung wichtiger als Positivtests.
 - VLANs allein trennen nichts, solange zwischen ihnen frei geroutet wird – die Firewallregeln sind der Kern.
-- Typische Prüferfragen: Tagged vs. untagged, Native VLAN; warum Default deny am Ende; stateful Inspection; wie DHCP in mehreren VLANs funktioniert (DHCP-Relay oder Dienst auf der Firewall); warum Management-VLAN getrennt.
+- Mögliche Nachfragen (Übungsfragen, keine echten Prüfungsfragen): Tagged vs. untagged, Native VLAN; warum Default deny am Ende; stateful Inspection; wie DHCP in mehreren VLANs funktioniert (DHCP-Relay oder Dienst auf der Firewall); warum Management-VLAN getrennt.

@@ -112,8 +112,10 @@ import Observation
 extension AppModel {
     /// Check of unsaved text; nothing goes to the history.
     func check(draft text: String, action: String) async -> JSON? {
-        var params: JSON = [:]
-        if action == "check_antrag" { let p = await profile(); params = ["beruf": .string(p.beruf), "kammer": .string(p.kammer)] }
+        let p = await profile()
+        // Said in the status line, not as a message after every key.
+        guard !p.kammer.isEmpty else { return ["stderr": .string(noChamber)] }
+        let params: JSON = action == "check_antrag" ? ["beruf": .string(p.beruf), "kammer": .string(p.kammer)] : ["kammer": .string(p.kammer)]
         do { return try await api.post("/api/draft", ["action": .string(action), "text": .string(text), "params": params] as JSON) }
         catch { if !Task.isCancelled { say(error.localizedDescription) }; return nil }
     }

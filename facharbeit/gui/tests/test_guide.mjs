@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readAkte, writeFeld } from "../fisi_gui/static/guide/akte.js";
-import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistText, exportCheckFor, exportGate, isGap, plan, route, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
+import { REFERENCE, STUFE_LAIE, addAnforderungen, anforderungenAus, checklistFor, checklistText, exportCheckFor, exportGate, isGap, plan, route, termine, unplannedRun } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 import { chapters, compare, findingKey, findingsOf, fingerprint, ruleText, tasksOf } from "../fisi_gui/static/guide/tasks.js";
 
@@ -107,28 +107,40 @@ test("Fristen nur mit Quelle oder als eigene Angabe", () => {
   const fakten = readAkte("");
   const empty = termine(fakten, guide.fristen);
   assert.ok(empty.every(t => t.herkunft === "offen" && !t.wert));
-  const leipzig = readAkte(writeFeld(writeFeld("", "kammer", "IHK zu Leipzig"), "pruefung", "Sommer 2027"));
+  const leipzig = readAkte(writeFeld(writeFeld("", "kammerprofil", "leipzig"), "pruefung", "Sommer 2027"));
   const t = termine(leipzig, guide.fristen);
   assert.equal(t[0].wert, "01.03.2027");
   assert.ok(t[0].quelle.url.startsWith("https://"));
   assert.ok(t.slice(1).every(x => x.herkunft === "offen" && !x.wert), "Abgabe und Fachgespräch werden nie geschätzt");
-  const other = termine(readAkte(writeFeld(writeFeld("", "kammer", "IHK Berlin"), "pruefung", "Sommer 2027")), guide.fristen);
+  const other = termine(readAkte(writeFeld(writeFeld("", "kammerprofil", "berlin"), "pruefung", "Sommer 2027")), guide.fristen);
   assert.ok(other.every(x => x.herkunft === "offen"));
 });
 
-test("Leipziger Fristen nie für fremde oder mehrdeutige Kammern", () => {
+test("Fristen nur für die festgelegte Kammer, nie nach dem Namen im Text", () => {
   const guide = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "guide.json"), "utf8"));
-  for (const name of ["IHK Köln oder Leipzig", "IHK Leipzig und Dresden", "HWK Leipzig", "Standort Leipzig", "IHK Halle-Dessau"]) {
+  for (const name of ["IHK zu Leipzig", "IHK Köln oder Leipzig", "IHK Leipzig und Dresden", "HWK Leipzig", "Standort Leipzig", "IHK Halle-Dessau"]) {
     const facts = readAkte(writeFeld(writeFeld("", "kammer", name), "pruefung", "Sommer 2027"));
     assert.ok(termine(facts, guide.fristen).every(t => t.herkunft === "offen"), name);
   }
   const profiles = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "state.json"), "utf8")).profiles;
   for (const p of profiles.berufe) {
-    const facts = readAkte(writeFeld(writeFeld(writeFeld("", "kammer", "IHK zu Leipzig"), "pruefung", "Sommer 2027"), "beruf", p.name));
+    const facts = readAkte(writeFeld(writeFeld(writeFeld("", "kammerprofil", "leipzig"), "pruefung", "Sommer 2027"), "beruf", p.name));
     assert.equal(termine(facts, guide.fristen, profiles)[0].herkunft, p.key === "fisi" ? "quelle" : "offen");
   }
-  const unknown = readAkte(writeFeld(writeFeld(writeFeld("", "kammer", "IHK zu Leipzig"), "pruefung", "Sommer 2027"), "beruf", "FISI oder FIAE"));
+  const unknown = readAkte(writeFeld(writeFeld(writeFeld("", "kammerprofil", "leipzig"), "pruefung", "Sommer 2027"), "beruf", "FISI oder FIAE"));
   assert.equal(termine(unknown, guide.fristen, profiles)[0].herkunft, "offen");
+});
+
+test("Checkliste: allgemeine Punkte für alle, eigene Punkte nur für die festgelegte Kammer", () => {
+  const guide = JSON.parse(readFileSync(join(here, "..", "build", "web", "skill", "guide.json"), "utf8"));
+  assert.doesNotMatch(JSON.stringify(guide.checklisten), /Leipzig|L-\d|L-CL|P-A|P-H/, "the shared list carries no value of a chamber");
+  for (const phase of Object.keys(guide.checklisten)) {
+    assert.deepEqual(checklistFor(guide, phase, "koeln"), guide.checklisten[phase], phase);
+    const own = checklistFor(guide, phase, "leipzig"), ids = own.map(i => i.id);
+    assert.equal(new Set(ids).size, ids.length, "no point twice");
+    for (const i of guide.checklisten_kammer.leipzig[phase]) assert.deepEqual(own.find(o => o.id === i.id), i, "the weight of the chamber counts");
+  }
+  assert.equal(checklistFor(guide, "gibtsnicht", "leipzig"), undefined);
 });
 
 test("Strecke: ein Abschnitt je Schritt, Fristen an ihrer Etappe, nur eine zählt herunter", () => {
@@ -170,7 +182,9 @@ test("Jede Phase hat einen nächsten Schritt oder ist ohne offene Schritte", () 
   const result = plan(ctx);
   assert.equal(result.length, 6);
   for (const p of result) assert.ok(p.next || p.erledigt);
-  assert.equal(result[0].next.id, "fakt:betrieb");
+  assert.equal(result[0].next.id, "fakt:kammerprofil", "the chamber comes first: no check starts without it");
+  const chosen = plan({ ...ctx, fakten: readAkte(writeFeld("", "kammerprofil", "koeln")) });
+  assert.equal(chosen[0].next.id, "fakt:betrieb");
   const words = JSON.stringify(result).toLowerCase();
   assert.ok(!/bestanden|abgabefertig/.test(words), "keine Zusage über das Ergebnis");
 });

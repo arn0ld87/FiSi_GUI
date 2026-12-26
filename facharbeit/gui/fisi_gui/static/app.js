@@ -2,7 +2,7 @@ import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
 import { loadBackend, offered } from "./backend/backend.js";
 import { createHistory } from "./history/view.js";
 import { createGuide } from "./guide/view.js";
-import { pageRule, projectProfile, UNKNOWN_PROFESSION } from "./guide/profil.js";
+import { NO_CHAMBER, chamberName, pageRule, projectProfile, UNKNOWN_PROFESSION } from "./guide/profil.js";
 import { createNavigation } from "./navigation.js";
 import { createViews } from "./views.js";
 import { AKTE, extractBlock } from "./runs/akte.js";
@@ -71,7 +71,13 @@ const COVER = { abgrenzung: "Abgrenzung", schnittstellen: "Schnittstellen", alte
 const mode = key => state.info.modes.find(m => m.key === key);
 const action = key => state.info.actions.find(a => a.key === key);
 const phase = key => state.info.phases.find(p => p.key === key);
+// The chamber always comes from the project file, for every check and every run alike.
+const ownChamber = async () => (await projectProfile(backend, state.info.profiles)).kammer;
+const withChamber = async request => ({ ...request, kammer: await ownChamber() });
 const promptFor = async request => buildPrompt(await backend.prompts(), request);
+const setChamber = () => guide?.viewIntake("kammerprofil");
+const chamberMissing = () => h("div", { class: "form" }, notice(NO_CHAMBER, { error: true }),
+  h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Kammer festlegen", onclick: setChamber })));
 
 // ------------------------------------------------------------------ forms
 const filesWith = (...suffixes) => state.files.filter(f => suffixes.includes(suffix(f)));
@@ -127,14 +133,15 @@ function actionFields(key) {
     };
     beruf.addEventListener("change", () => { stunden.value = ""; sync(); });
     sync();
-    const kammer = select("kammer", p.kammern.map(k => [k.key, k.name]), p.standard.kammer);
-    // The project file decides, as in the guided form and the editor; without it the standard stays.
+    // The project file decides, as in the guided form and the editor. The chamber is only shown here: one value for the whole app.
+    const kammer = select("kammer", [["", "Noch nicht festgelegt"], ...p.kammern.map(k => [k.key, chamberName(p, k.key)])], "");
+    kammer.disabled = true;
     if (backend.can.guide) {
       // Locked until the project file is read: no pick the preset would overwrite. Submitting waits for `preset`.
       let previous = null, pending = null;
       beruf.refreshProfile = () => {
         if (pending) return pending;
-        beruf.disabled = kammer.disabled = true;
+        beruf.disabled = true;
         pending = projectProfile(backend, p).then(own => {
           // A manual selection stays until the corresponding fact in the project file changes.
           if (previous?.beruf !== own.beruf) {
@@ -142,16 +149,16 @@ function actionFields(key) {
             beruf.value = own.beruf || p.standard.beruf;
             sync();
           }
-          if (previous?.kammer !== own.kammer) kammer.value = own.kammer || p.standard.kammer;
+          kammer.value = own.kammer;
           previous = own;
-        }).finally(() => { beruf.disabled = kammer.disabled = false; pending = null; });
+        }).finally(() => { beruf.disabled = false; pending = null; });
         return pending;
       };
     }
     return [h("div", { class: "fields" },
       field("Beruf", beruf, { hint: "Ohne Angabe in der Projektakte gilt das Standardprofil. Bei unklarem Beruf musst Du hier bewusst wählen." }),
       field("Kammer", kammer,
-        { hint: "Prüferpraxis ist nur für belegte Kammern und Berufe ein Maßstab." }),
+        { hint: "Aus Deinen Angaben. Ändern kannst Du sie links unter „Kammer“." }),
       field("Stundenrahmen", stunden, { hint: "Leer lassen: Wert aus der Verordnung." })),
     check("strict", "Streng prüfen", "Auch Inhalts- und Textbefunde zählen, nicht nur Rechen- und Rahmenfehler.")];
   }
@@ -337,7 +344,7 @@ function vermerk(r, ctx) {
   return h("dl", { class: "vermerk", "aria-label": "Prüfvermerk" },
     cell("Prüfvermerk", "Was geprüft wurde, womit, und was nicht.", "is-4 vermerk-head"),
     cell("Datei", ctx.file || "–", "is-2"),
-    cell("Profil", (report && report.profil) || "–", "is-2 is-end"),
+    cell("Profil", (report && (report.profil || report.kammer_name)) || "–", "is-2 is-end"),
     cell("Prüfskript", script),
     cell("Regelstand", `abschlussarbeit ${state.info.skill_version || ""}`.trim()),
     cell("Zeitpunkt", fmtTime(ctx.time)),
@@ -377,6 +384,7 @@ function renderScriptResult(r, ctx) {
     out.append(resultHead(result.stateKey, title, grund));
     const facts = factsBlock(report);
     if (facts) out.append(facts);
+    if (report.grundlage) out.append(h("p", { class: "legend", text: `Grundlage: ${report.grundlage}` }));
     for (const w of (report.quelle && report.quelle.warnungen) || []) out.append(notice(w));
     if (befunde.length) out.append(...findingsBlock(result, ctx.file, report.hinweistexte));
     if (r.action === "check_antrag") out.append(...antragTables(report));
@@ -434,6 +442,10 @@ function buildActionPane(key) {
     ev.preventDefault();
     await Promise.all([...form.elements].map(el => el.refreshProfile?.() || el.preset));   // a preset still loading (profile of the project file)
     const params = collect(form);
+    if (["check_antrag", "check_doc"].includes(key)) {
+      params.kammer = await ownChamber();
+      if (!params.kammer) { result.replaceChildren(chamberMissing()); result.firstChild.scrollIntoView({ block: "nearest" }); return; }
+    }
     if (needsFile(key, params)) {
       if (!state.file) {
         result.replaceChildren(notice("Wähle zuerst oben in der Leiste die Datei, die geprüft werden soll.", { error: true }));
@@ -585,7 +597,7 @@ function conversation({ modeKey, getPayload, permission }) {
   const flow = createConversation({
     reset: () => talk.replaceChildren(),
     blocked: () => toast(`Es läuft schon eine Anfrage an ${backend.texts.aiName}.`),
-    error: e => talk.append(notice(e.message, { error: true })),
+    error: e => talk.append(e.message === NO_CHAMBER ? chamberMissing() : notice(e.message, { error: true })),
     message: text => talk.append(notice(text)),
     events(events, live) {
       renderEvents(talk, events);
@@ -679,7 +691,7 @@ function buildModePane(key) {
       ? [segmented("ausschuss", [["keine", "Keine besondere Rolle"], ["kunde", "Kunde"], ["geschaeftsleitung", "Geschäftsleitung"],
           ["projektteam", "Projektteam / IT-Betrieb"]], "keine", "Rolle des Ausschusses in Deiner Präsentation"),
          segmented("rolle", [["gemischt", "Gemischt"], ["fachlich", "Fachlich-technisch"], ["wirtschaftlich", "Wirtschaftlich"],
-          ["kritisch", "Kritisch nachhakend"], ["vorschlagen", "Vorschlagen lassen"]], "gemischt", "Prüferrolle"),
+          ["grundlagen", "Grundlagen"], ["kritisch", "Kritisch nachhakend"], ["vorschlagen", "Vorschlagen lassen"]], "gemischt", "Prüferrolle"),
          h("p", { class: "field-hint", text: "Nur Texteingabe. Am Ende gibt es Punkte und eine Note als unverbindliche Übungseinschätzung: keine Prognose, kein Bestehen." })]
       : []),
     more(field("Modell", model, { hint: "Leer lassen, wenn Du nichts Bestimmtes brauchst." })));
@@ -688,11 +700,11 @@ function buildModePane(key) {
   const chat = conversation({ modeKey: key, getPayload: payload });
   const showPrompt = h("button", { type: "button", class: "btn", text: "Prompt anzeigen", onclick: async () => {
     if (!promptBox.hidden) { promptBox.hidden = true; showPrompt.textContent = "Prompt anzeigen"; return; }
-    try { promptBox.textContent = await promptFor(payload()); promptBox.hidden = false; showPrompt.textContent = "Prompt ausblenden"; }
+    try { promptBox.textContent = await promptFor(await withChamber(payload())); promptBox.hidden = false; showPrompt.textContent = "Prompt ausblenden"; }
     catch (e) { toast(e.message); }
   } });
   const copyPrompt = h("button", { type: "button", class: "btn", text: "Prompt kopieren", onclick: async () => {
-    try { await navigator.clipboard.writeText(await promptFor(payload())); toast("Prompt kopiert"); }
+    try { await navigator.clipboard.writeText(await promptFor(await withChamber(payload()))); toast("Prompt kopiert"); }
     catch (e) { toast(e.message); }
   } });
   const status = claudeStatusLine();
@@ -712,6 +724,7 @@ function buildModePane(key) {
   if (clock) form.addEventListener("submit", clock.reset);
   return h("div", { class: "detail-inner" },
     h("h2", { text: m.label }), h("p", { class: "lede", text: m.purpose ? m.purpose + "." : "" }), notForLine(m),
+    h("p", { class: "aside-line", dataset: { chamber: "" }, text: chamberLine() }),
     hasClaude ? null : h("div", { class: "form" }, notice(backend.aiEnabled && !backend.aiEnabled() ? "KI ausgeschaltet. Unter „Deine Dateien“ kannst Du sie einschalten." : backend.texts.noClaude || "Claude Code wurde auf diesem Rechner nicht gefunden.",
       { sub: backend.texts.noClaude ? "" : "Du kannst den Prompt kopieren und in Claude einfügen. Die Aufgaben „Ohne KI“ funktionieren ohne Claude Code." })),
     form, promptBox, chat.talk, clock?.line, chat.composer);
@@ -923,12 +936,25 @@ async function refreshFiles() {
     if (request !== fileRequest) return;
     state.files = files;
     paintFiles();
+    paintChamber();
   } catch (e) {
     if (request !== fileRequest) return;
     toast(e.message);
     return e;
   }
 }
+
+/** The chamber stands in the sidebar and above every run, so nobody has to look for what a report was based on. */
+async function paintChamber() {
+  const request = fileRequest, key = await ownChamber();
+  if (request !== fileRequest) return;
+  state.chamber = key;
+  const name = chamberName(state.info.profiles, key) || "Noch nicht festgelegt";
+  $("#chamber-name").textContent = name;
+  $("#chamber-button").title = `Kammer: ${name}. Ändern unter Deinen Angaben.`;
+  for (const pane of state.panes.values()) pane.querySelectorAll("[data-chamber]").forEach(el => { el.textContent = chamberLine(); });
+}
+const chamberLine = () => `Kammer: ${chamberName(state.info.profiles, state.chamber) || "noch nicht festgelegt"}`;
 
 function paintFiles() {
   const sel = $("#file");
@@ -950,6 +976,7 @@ function renderChrome() {
   $("#reload-files").hidden = !backend.can.projectFolder;
   $("#add-file").hidden = backend.can.projectFolder;
   $("#project-button").title = info.project_dir;
+  $("#chamber-button").hidden = !backend.can.guide;
   const item = v => h("li", {}, h("button", { type: "button", class: "side-item", dataset: { view: v.view }, onclick: () => go(v.view) },
     icon(v.icon), h("span", { text: v.label }),
     v.view === "history" ? h("span", { class: "side-count", id: "count-history" }) : null));
@@ -999,6 +1026,7 @@ function bindChrome() {
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));
   $("#close-inspector").addEventListener("click", () => setInspector(false));
   $("#project-button").addEventListener("click", () => go("setup"));
+  $("#chamber-button").addEventListener("click", setChamber);
   const side = open => {
     $("#app").dataset.sidebar = open ? "open" : "closed";
     $("#toggle-sidebar").setAttribute("aria-expanded", String(open));
@@ -1020,7 +1048,7 @@ function bindChrome() {
   try {
     backend = await loadBackend();
     createConversation = createConversations(backend, {
-      prompt: promptFor, epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
+      prompt: promptFor, complete: withChamber, epoch: () => guide?.epoch, busy: setBusy, refresh: refreshHistory,
       unrestricted: () => Boolean(state.info.claude_unsafe),
       confirmProviderSwitch: message => window.confirm(message),
       review: async (data, view) => { if (guide) view.message(await guide.recordReview(data)); },

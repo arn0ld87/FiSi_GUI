@@ -43,7 +43,7 @@ Tabelle 2: Nutzwertanalyse (Nachrechnung: `scripts/wirtschaftlichkeit.py nwa bei
 | Bedienbarkeit | 10 % | 7 | 8 | 5 |
 | **Nutzwert** | 100 % | **8,40** | **6,85** | **6,25** |
 
-*Was gut ist:* Gewichtung begründet, Kriterien aus Anforderungen abgeleitet, Sieger hat nicht überall Höchstwerte. *Was ein Prüfer fragen wird:* „Warum bekommt Veeam bei der Integration nur 6 Punkte?“ – die Begründung muss in der Doku stehen.
+*Was gut ist:* Gewichtung begründet, Kriterien aus Anforderungen abgeleitet, Sieger hat nicht überall Höchstwerte. *Was sich hier hinterfragen lässt:* „Warum bekommt Veeam bei der Integration nur 6 Punkte?“ – die Begründung muss in der Doku stehen.
 
 ## Auszug Wirtschaftlichkeit
 
@@ -74,4 +74,4 @@ Tabelle 4: Testfälle (Auszug)
 - Problem mit Belegen statt „veraltet“.
 - Ziele als RPO/RTO messbar, Tests direkt darauf bezogen.
 - Snapshot ≠ Backup, RAID ≠ Backup werden im Konzept ausdrücklich behandelt (im Auszug nicht gezeigt).
-- Typische Prüferfragen: Unterschied inkrementell/differenziell und wie PBS dedupliziert; Schlüsselverwahrung; was bei Ransomware auf dem PVE-Host mit dem PBS passiert; Restore einzelner Dateien.
+- Mögliche Nachfragen (Übungsfragen, keine echten Prüfungsfragen): Unterschied inkrementell/differenziell und wie PBS dedupliziert; Schlüsselverwahrung; was bei Ransomware auf dem PVE-Host mit dem PBS passiert; Restore einzelner Dateien.

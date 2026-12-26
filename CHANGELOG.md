@@ -4,6 +4,13 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- **Kammer festlegen:** Jedes Projekt braucht eine von Hand gewählte Kammer: eine der 17 IHKs oder „Andere Kammer“. Nichts ist vorausgewählt, auch Leipzig nicht. Prüfungen und KI-Läufe starten erst danach; Sprachprüfung und Export gehen ohne. Bestehende Projekte fragen einmal nach. Steht im Text eine andere Kammer, meldet die App den Widerspruch und stellt nichts um.
+- **Kammern getrennt:** Jede Prüfung und jeder KI-Lauf bekommt nur die Vorgaben der gewählten Kammer. Fristen, Checklisten und Beanstandungen aus Leipzig erscheinen nur noch bei Leipzig. Berichte und Verlauf nennen die Kammer, für die sie gelten.
+- **Prüfungsordnungen:** Für alle 17 Kammern sind Fassung und Link hinterlegt. Die Antragsprüfung zeigt unter dem Ergebnis, worauf sie sich stützt.
+- **Keine Prognose:** Berichte sagen nicht mehr „Genehmigung wahrscheinlich“ und nennen keinen Prozentwert. Jeder Befund nennt seine Grundlage. Im Fachgespräch hängt jede Übungsfrage an einer Stelle der eigenen Arbeit, dazu gibt es die Prüferrolle „Grundlagen“.
+- Antragsprüfung: meldet, wenn die Stunden unter der Untergrenze der Kammer liegen (Nord Westfalen, Nürnberg, Stuttgart). Fehlende Präsentationsmittel meldet sie nur noch, wo die Kammer die Angabe verlangt.
+- „Antrag geführt“ öffnet jetzt auch Anträge mit eigener Kopfzeile und mit Stunden wie „4 h“. Bisher hielt das Formular solche Dateien für nicht sicher bearbeitbar.
+
 ## [0.5.0] – 2026-12-25
 
 - Mac-App: Fehlt Python, verweist die Startmeldung auch auf die Web-Version. Der Selbsttest prüft jetzt den Start ohne Python und die PDF-Prüfung.
