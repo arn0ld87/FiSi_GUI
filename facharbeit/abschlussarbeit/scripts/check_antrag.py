@@ -182,6 +182,9 @@ ZEITRAUM_RES = tuple(re.compile(muster, re.IGNORECASE) for muster in (
 VERSION_DAVOR_RE = re.compile(r"(?:version|release|build|v)\W*$", re.IGNORECASE)
 TEILSUMME_RE = re.compile(r"^\W*(?:zwischensumme|teilsumme)\b", re.IGNORECASE)
 STUNDENSPALTE_RE = re.compile(r"stunden|std|aufwand|dauer|zeit(?!raum|punkt|plan)|^h$|\(h\)", re.IGNORECASE)
+GELD_RE = re.compile(r"€|\b(?:eur|euro)\b", re.IGNORECASE)
+KOSTENWORT_RE = re.compile(r"kosten|(?:stunden|verrechnungs)satz", re.IGNORECASE)
+KOSTENABSCHNITT_RE = re.compile(r"wirtschaftlichkeit|kosten|amortisation", re.IGNORECASE)
 KEINE_STUNDENSPALTE_RE = re.compile(r"satz|kosten|preis|€|\beur\b", re.IGNORECASE)
 # Teilaufgabe mit Stunden in Klammern innerhalb einer Tabellenzelle: „Ist-Prozess aufnehmen (2 h)“.
 # Nur Klammerangaben, damit „Wiederherstellung in unter 2 Stunden“ nicht als Teilaufgabe zählt.
@@ -391,12 +394,16 @@ def parse_hours(lines: list[str]) -> dict:
     Punkte ihre Teilaufgaben. Besteht der Zeitplan nur aus einer Aufzählung („- Analyse (8 h)“,
     „- Planung (10 h)“) oder stehen die Punkte unter Überschriften ohne Stunden, ist jeder Punkt
     eine eigene Phase. Tiefer eingerückte Unterpunkte erläutern ihre Teilaufgabe und zählen nicht mit.
+
+    Kostenzeilen („- Personalkosten: 6 h × 65 €/h“) sind eine Rechnung und keine Phase: Zeilen mit einem
+    Geldbetrag, die in einem Kostenabschnitt stehen oder selbst von Kosten sprechen.
     """
     phases: list[dict] = []
     totals: list[dict] = []
     unlesbar: list[dict] = []
     im_text = gesamt_im_text(lines)
     satzzeilen = {t["line"] for t in im_text}
+    kostenabschnitt = 0  # Ebene der Überschrift, unter der gerechnet wird; 0 = kein Kostenabschnitt
     neu_beginnen = True  # nach einer Überschrift ohne Stunden gehört ein Punkt nicht zur vorigen Phase
 
     def phase(no, hours, text, bullet, indent):
@@ -406,11 +413,20 @@ def parse_hours(lines: list[str]) -> dict:
     for no, line in enumerate(lines, 1):
         if line.lstrip().startswith("|"):
             continue  # Tabellen separat
+        if ueberschrift := re.match(r"^(#{1,6})\s", line):
+            ebene = len(ueberschrift.group(1))
+            if not kostenabschnitt or ebene <= kostenabschnitt:
+                # Der Dokumenttitel (Ebene 1) darf „Kosten“ enthalten; eine Überschrift mit Stunden ist eine Phase.
+                ist_kosten = ebene > 1 and KOSTENABSCHNITT_RE.search(line) and not HOURS_RE.search(line)
+                kostenabschnitt = ebene if ist_kosten else 0
         if re.match(r"^#\s", line):
             continue  # Dokumenttitel (Überschrift Ebene 1) ist keine Phase
         if no in satzzeilen:
             continue  # „Der Gesamtaufwand beträgt 40 Stunden.“ ist keine Phase
         text = line.strip()
+        geld = GELD_RE.search(line)
+        if geld and kostenabschnitt:
+            continue  # Rechnung in der Wirtschaftlichkeit, auch deren Summenzeile
         if TEILSUMME_RE.match(text):
             continue  # Zwischensumme: weder Phase noch Gesamtzeile
         m = HOURS_RE.search(line)
@@ -422,6 +438,8 @@ def parse_hours(lines: list[str]) -> dict:
                 else:
                     totals.append({"line": no, "hours": hours, "text": text})
             continue
+        if geld and KOSTENWORT_RE.search(line):
+            continue  # Kostenzeile außerhalb eines erkannten Abschnitts, z. B. aus PDF oder Word
         if not m:
             if re.match(r"^#{2,6}\s", line):
                 neu_beginnen = True

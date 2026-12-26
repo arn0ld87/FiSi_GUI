@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`check_antrag.py` – Kostenzeilen sind keine Phasen:** Eine Zeile wie „- Personalkosten: 6 h × 65 €/h“ zählt nicht mehr als Phase des Zeitplans. Bisher stand sie mit in der Liste, und ohne Summenzeile ersetzten ihre Stunden die des Zeitplans: Ein Plan mit 44 h blieb ohne Befund.
 
 ## 2.2.0 – 2026-12-25
 - **Entfernt:** Komplettpaket mit Startdateien (`.github/bundle/`) und die Workflows im Skill-Ordner. Beide liefen nur im früheren eigenen Repository. Der Skill wird nur noch hier gepflegt, die CI liegt im Root. `scripts/dist.sh` baut weiter das Paket für Claude.ai. `test_workflows_gehaertet` prüft jetzt die Workflows, die wirklich laufen.

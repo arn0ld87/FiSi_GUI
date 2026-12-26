@@ -344,6 +344,42 @@ class CheckAntrag(unittest.TestCase):
                               "Umsetzung – 28 Stunden\nGesamt: 40 Stunden\n")
         self.assertEqual((code, len(r["phasen"]), len(r["gesamtzeilen"])), (0, 3, 1), befund_text(r))
 
+    def test_kostenzeile_ist_keine_phase(self):
+        # A cost line with hours is a calculation, not an entry of the time plan.
+        def antrag(zeile, umsetzung=20, ende="| **Summe** | **40** |\n"):
+            return antrag_text("# Antrag\n\n## 4.5 Wirtschaftlichkeit\n\n" + zeile + "\n\n## 5. Zeitplanung\n\n"
+                               f"| Phase | Stunden |\n|---|---|\n| Analyse | 20 |\n| Umsetzung | {umsetzung} |\n" + ende)
+
+        for zeile in ("- Personalkosten des Administrators: 65 €/h (N4), Stundenzahl geplant 6 h (Annahme)",
+                      "- Administrator: 6 h × 65 €/h = 390 €",
+                      "- Prüfling: 40 h à 25 EUR",
+                      "### Personal\n\n- Administrator: 6 h × 65 €/h",
+                      "- Summe: 46 h = 1.390 €"):
+            for ende in ("| **Summe** | **40** |\n", "\nGesamt: 40 h\n"):
+                code, r = antrag(zeile, ende=ende)
+                self.assertEqual((code, r["gesamt_stunden"], [p["text"] for p in r["phasen"]]),
+                                 (0, 40, ["Analyse", "Umsetzung"]), zeile + befund_text(r))
+            # Without a total row the cost line must not hide that the plan is over the limit.
+            _, r = antrag(zeile, umsetzung=24, ende="")
+            self.assertEqual(r["gesamt_stunden"], 44, zeile)
+            self.assertIn("rahmen.ueberschritten", regeln(r), zeile)
+
+    def test_personalkosten_ohne_ueberschrift_sind_keine_phase(self):
+        # Text from PDF or Word may come without Markdown headings.
+        code, r = antrag_text("# Antrag\n\nWirtschaftlichkeit\n\n- Personalkosten: 6 h à 65 €\n\n"
+                              "Zeitplanung\n\nAnalyse – 8 Stunden\nUmsetzung – 32 Stunden\nGesamt: 40 Stunden\n")
+        self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
+
+    def test_phasen_rund_um_kosten_zaehlen_weiter(self):
+        # Words about costs, or money inside the time plan, do not turn a phase into a cost line.
+        code, r = antrag_text("# Antrag\n\n## 4. Wirtschaftlichkeit\n\n- Administrator: 6 h × 65 €/h\n\n## 5. Zeitplanung\n\n"
+                              "- Kosten-Nutzen-Analyse (4 h)\n- Personalkosten ermitteln (2 h)\n"
+                              "- Analyse (8 h, 200 €)\n- Umsetzung (26 h)\n\nGesamt: 40 Stunden\n")
+        self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [4, 2, 8, 26]), befund_text(r))
+        # The document title is no section: "costs" in the topic must not affect the whole plan.
+        code, r = antrag_text("# Senkung der Druckkosten\n\n## 5. Zeitplanung\n\n- Analyse (8 h, 200 €)\n- Umsetzung (32 h)\n\nGesamt: 40 h\n")
+        self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
+
     def test_codeblock_ist_kein_antragstext(self):
         text = ("# Antrag\n\nAnalyse – 8 Stunden\nUmsetzung – 32 Stunden\n\n```\nbackup --keep 12 Stunden\n"
                 "Test – 5 Stunden\n```\n\nGesamt: 40 Stunden\n")
