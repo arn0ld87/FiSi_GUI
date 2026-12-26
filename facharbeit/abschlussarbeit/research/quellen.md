@@ -25,6 +25,10 @@ Wartungsmaterial: wird für die Pflege der Referenz gebraucht, nicht in Prüflä
 
 Die Hinweise „Stundensatz ohne Lücke“ (`references/wirtschaftlichkeit.md`) und „Entscheidung statt Klickweg“ (`references/schreibstil.md`) stützen sich auf die öffentlichen Kommentare eines IHK-Prüfers zu elf benoteten FISI-Projektdokumentationen (https://it-berufe-podcast.de/tag/projektdokumentation/, abgerufen 24.12.2026). Den Stundensatz bemängelt er in sechs, die Klickanleitung oder triviale Schritte in vier Arbeiten. Es ist die Sicht einer Person, die für Anwendungsentwicklung prüft, keine Vorgabe einer Kammer. Alle elf Arbeiten bekamen von ihrem Ausschuss trotzdem 90 bis 98 Prozent.
 
+## Prüferaussagen zum Fachgespräch
+
+43 öffentliche Aussagen von 13 IHK-Prüfern (IT-Berufe, 2020 bis 2026) mit Link, Datum, Kammer und Beleg für den Prüferstatus: `research/fachgespraech-prueferaussagen-2026-12-26.md`. Es sind Erfahrungen Einzelner (E), keine Vorgabe und keine Leipziger Prüferpraxis (P).
+
 ## Offene Punkte (bei Gelegenheit klären)
 
 1. Pflichtfelder des FISI-Antragsformulars im Portal.
