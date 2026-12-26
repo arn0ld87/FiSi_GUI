@@ -10,7 +10,7 @@ const RULES = {
     "Ersetze jedes [[…]] durch Deinen eigenen Text. Was Du nicht weißt, fragst Du im Betrieb nach. Nichts erfinden."],
   "leeres_feld": [c => `${n(c, "leeren Abschnitt", "leere Abschnitte")} füllen`, "Unter der Überschrift steht nichts.",
     "Schreib die fehlenden Angaben unter die Überschrift. Passt der Abschnitt nicht zu Deinem Projekt, begründe das in einem Satz."],
-  "teil": [c => `${n(c, "eigenen Dokumentteil", "eigene Dokumentteile")} ergänzen`, "Deine Kammer erwartet Kunden- und Administratordokumentation als eigene Teile Deiner Abgabe.",
+  "teil": [c => `${n(c, "eigenen Dokumentteil", "eigene Dokumentteile")} ergänzen`, "Kunden- oder Administratordokumentation fehlt oder ist leer. Ob Deine Kammer sie als eigene Teile verlangt, steht im Befund der Prüfung und im Merkblatt Deiner Kammer.",
     "Schreib sie ans Ende derselben Datei, unter die Überschriften „# Kundendokumentation“ und „# Administratordokumentation“. Gibt es keine Benutzer, begründe dort, warum die Kundendokumentation entfällt."],
   "kapitel": [c => `${n(c, "fehlendes Kapitel", "fehlende Kapitel")} ergänzen`, "Fazit und Quellenverzeichnis erwartet jeder Prüfer. Ohne sie wirkt die Arbeit unfertig.",
     "Leg das Kapitel mit eigener Überschrift an, zum Beispiel „Fazit“ oder „Quellenverzeichnis“. Steht es unter einem anderen Titel schon da, ist alles gut."],

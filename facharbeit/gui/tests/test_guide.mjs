@@ -260,6 +260,7 @@ test("missing customer and administrator documentation is one gap task in the do
   const tasks = tasksOf(found);
   assert.equal(tasks.length, 1);
   assert.equal(tasks[0].titel, "2 eigene Dokumentteile ergänzen");
+  assert.match(JSON.stringify(tasks[0]), /Ob Deine Kammer sie als eigene Teile verlangt/, "the task must not claim a requirement the profile may not have");
   assert.ok(isGap(tasks[0]));
   assert.notEqual(findingKey(found[0]), findingKey(found[1]), "hiding one part must not hide the other");
 });
