@@ -77,7 +77,7 @@ test("journey: from an empty project to the export", async ({ page }) => {
     await page.getByRole("button", { name: "Speichern und weiter" }).click();
     await expect(page.getByRole("region", { name: "Nächster Schritt" })).toBeVisible();
     expect((await stored(page)).files["projektakte.md"]).toContain("Erfundene Büro GmbH");
-    expect((await stored(page)).files["projektakte.md"]).toContain("| Kammerprofil | leipzig | ANGABE |");
+    expect((await stored(page)).files["projektakte.md"]).toMatch(/^\| Kammerprofil[^|]*\| leipzig \| ANGABE \|$/m);
     await expect(page.locator("#chamber-name")).toHaveText("IHK zu Leipzig");
   });
 

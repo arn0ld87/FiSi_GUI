@@ -2,11 +2,12 @@
 // The app has one theme only (dark, "color-scheme: dark"), so there is no second pass for a light one.
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
-import { openApp, seed } from "./helpers.mjs";
+import { akte, openApp, seed } from "./helpers.mjs";
 
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const SAMPLE = {
   files: {
+    "projektakte.md": akte(),
     "antrag.md": "# Projektantrag\n\n## 4. Projektziel\n\n- Protokolle zentral sammeln\n",
     "doku.md": "# Projektdokumentation\n\n## Kosten\n\n| Posten | Betrag |\n|---|---|\n| Hardware | 100 |\n| Software | 200 |\n| **Summe** | 999 |\n",
   },
