@@ -126,6 +126,12 @@ struct TalkView: View {
         case .error(let text): Notice(text: text, isError: true)
         case .notice(let text): Notice(text: text)
         case .note(let text): Text(text).hint()
+        case .deniedExport(let export):
+            VStack(alignment: .leading, spacing: Space.md) {
+                Notice(text: "Claude durfte einen Aufruf des Export-Skripts nicht ausführen.",
+                       sub: "Dieser Aufruf hat nichts geschrieben. Eine vorhandene Ausgabedatei kann also älter sein. Der lokale Export läuft ohne KI.")
+                Button("Lokal exportieren") { Task { await app.exportLocally(export) } }.buttonStyle(.secondary)
+            }
         }
     }
 }

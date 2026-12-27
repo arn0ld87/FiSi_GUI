@@ -30,7 +30,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/history/<id>` | – | Vollständiger Verlaufseintrag |
 | `/api/prompts` | – | `{"commands", "rollen", "ausschuss"}`: Vorlagen der Modi und Namen der Rollen, aus denen die Oberfläche den Prompt baut (`static/runs/prompt.js`, [ADR 0008](docs/adr/0008-run-before-backends.md)) |
 | `/api/claude/status` | – | `{"connected": bool, "via"?, "reason"?, "expires"?}` aus `claude auth status`, ohne kostenpflichtige Anfrage. Zählt nur der gespeicherte claude.ai-Login oder `ANTHROPIC_API_KEY`, weil Läufe keine Einstellungsdateien lesen (weder global noch im Projektordner) |
-| `/api/job/<id>` | `since` (Ereignisindex, Standard 0) | Stand eines Claude-Laufs: neue Ereignisse, Status, Exit-Code |
+| `/api/job/<id>` | `since` (Ereignisindex, Standard 0) | Stand eines Claude-Laufs: neue Ereignisse, Status, Exit-Code. Wurde ein Aufruf von `export.sh` nicht zugelassen, trägt das Ereignis `result` das Feld `denied_export` (`{"file", "params"}`, Namen wie bei `/api/script`, nie `force`); die Oberfläche füllt damit den lokalen Export vor |
 
 ### POST (Body: JSON, max. 1 MB)
 

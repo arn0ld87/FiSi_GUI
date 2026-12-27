@@ -62,6 +62,22 @@ import Observation
         }
     }
 
+    /// Takes over what a denied run wanted to export. Everything else goes back to the start, above all "replace the file".
+    func fill(_ params: [String: JSON]) {
+        guard !busy else { return }
+        (values, flags) = (["format": "pdf"], [:])
+        (result, error, question, after) = (nil, nil, nil, nil)
+        for (name, value) in params where name != "force" {
+            switch value {
+            case .string(let text):
+                if ["antrag_pdf", "nachweis_pdf", "reference_docx"].contains(name), !app.files.contains(text) { continue }
+                values[name] = text
+            case .bool(let on): flags[name] = on
+            default: break
+            }
+        }
+    }
+
     var button: String {
         ["check_antrag": "Antrag prüfen", "check_doc": "Dokument prüfen", "check_pdf": "PDF messen",
          "wirtschaftlichkeit": "Rechnen", "export": "Exportieren"][key] ?? "Ausführen"

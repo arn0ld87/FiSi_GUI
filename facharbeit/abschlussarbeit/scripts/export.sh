@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Export einer Markdown-Arbeit nach PDF (Pandoc → Typst), DOCX oder HTML.
-# Aufruf: export.sh <datei.md> <pdf|docx|html> [ausgabedatei]
+# Aufruf: export.sh <datei.md> <pdf|docx|html> [ausgabedatei] [NAME=wert …]
 # Gestaltung des PDF: assets/fisi.typ (Regeln in references/gestaltung.md). Die Standardwerte
 # stehen nur dort; dieses Skript reicht ausschließlich durch, was gesetzt ist.
-# Optionen per Umgebungsvariable:
+# Optionen per Umgebungsvariable oder als NAME=wert hinter dem Format. Die zweite Form braucht ein KI-Lauf:
+# Seine Freigabe gilt nur für Aufrufe, die mit „bash …/export.sh“ beginnen. TYPST, MMDC (Programme, die gestartet
+# würden) und FORCE gehen nur als Umgebungsvariable.
 #   TYPST=/pfad/zu/typst          Typst-Programm, falls nicht im PATH (PDF)
 #   FONT=…  FONTSIZE=…pt  MARGIN=…mm                              (PDF)
 #   ZEILENVORSCHUB=…pt            Zeilenabstand im Fließtext
@@ -33,7 +35,23 @@ ende() { echo "$1" >&2; exit 2; }
 
 in="${1:?Eingabedatei fehlt}"
 fmt="${2:?Format fehlt (pdf|docx|html)}"
-out="${3:-${in%.*}.$fmt}"
+out=""
+shift 2
+for arg in "$@"; do
+  if [[ "$arg" =~ ^([A-Z][A-Z_]*)=(.*)$ ]]; then
+    name="${BASH_REMATCH[1]}" wert="${BASH_REMATCH[2]}"
+    case "$name" in
+      FONT|FONTSIZE|MARGIN|ZEILENVORSCHUB|TABELLENZEILE|MAXIMGHEIGHT|FONTPATH|DECKBLATT|TOC|LOF|LOT|ANTRAG_PDF|NACHWEIS_PDF|KURZTITEL|FUSSTEXT|REFERENCE_DOCX|NUMBER_SECTIONS)
+        export "$name=$wert" ;;
+      FORCE) ende "FORCE geht nicht als Angabe hinter dem Format – nichts geschrieben. Ob eine vorhandene Datei ersetzt wird, entscheidet der Nutzer; sonst eine andere Zieldatei nennen." ;;
+      TYPST|MMDC) ende "$name geht nur als Umgebungsvariable – nichts geschrieben." ;;
+      *) ende "Unbekannte Option: $name – nichts geschrieben." ;;
+    esac
+  elif [[ -z "$out" ]]; then out="$arg"
+  else ende "Mehr als eine Ausgabedatei angegeben: $out und $arg – nichts geschrieben."
+  fi
+done
+out="${out:-${in%.*}.$fmt}"
 skill="$(cd "$(dirname "$0")/.." && pwd -P)"
 
 [[ -f "$in" ]] || ende "Eingabedatei nicht gefunden: $in"

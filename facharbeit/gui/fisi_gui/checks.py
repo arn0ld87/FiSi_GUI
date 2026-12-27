@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import shlex
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -130,6 +131,51 @@ _FLAG = {"lof": "LOF", "lot": "LOT", "number_sections": "NUMBER_SECTIONS", "forc
 _TEXT = {"kurztitel": "KURZTITEL", "fusstext": "FUSSTEXT"}
 _FILE = {"antrag_pdf": ("ANTRAG_PDF", ".pdf"), "nachweis_pdf": ("NACHWEIS_PDF", ".pdf"),
          "reference_docx": ("REFERENCE_DOCX", ".docx")}
+
+
+def export_handoff(command: str, cwd: Path | None = None) -> dict | None:
+    """What a denied call of export.sh was meant to do, as input for the local export; None for any other command.
+
+    Only what the export form knows is taken over, and never FORCE: replacing a file stays a choice of the user.
+    The values come from the model and only fill the form; build_script_cmd and build_script_env check them as usual.
+    """
+    try:
+        words = shlex.split(command)
+    except ValueError:   # unbalanced quotes: still a denied export, but nothing to take over
+        return {"file": "", "params": {}} if "export.sh" in command else None
+    at = next((i for i, w in enumerate(words) if w.rsplit("/", 1)[-1] == "export.sh"), None)
+    if at is None:
+        return None
+
+    def local(path: str) -> str:
+        """Relative to the project folder, as the file lists of the GUI name it."""
+        if cwd is not None and path.startswith("/"):
+            for base in (cwd, cwd.resolve()):
+                if Path(path).is_relative_to(base):
+                    return Path(path).relative_to(base).as_posix()
+        return path.removeprefix("./")
+
+    known = {**{var: (key, "switch") for key, var in _SWITCH.items()}, **{var: (key, "text") for key, var in _TEXT.items()},
+             **{var: (key, "flag") for key, var in _FLAG.items() if var != "FORCE"},
+             **{var: (key, "file") for key, (var, _suffix) in _FILE.items()}}
+    params: dict = {}
+    plain: list[str] = []
+    for i, word in enumerate(words):
+        if i > at and re.fullmatch(r"[|&;<>].*|\d?>.*", word):
+            break   # what follows belongs to another command
+        name, eq, value = word.partition("=")
+        if eq and name in known:
+            key, kind = known[name]
+            if kind == "flag":
+                if value in {"1", "true", "yes", "ja", "on"}:
+                    params[key] = True
+            elif kind != "switch" or value in {"0", "1"}:
+                params[key] = local(value) if kind == "file" else value[:120]
+        elif i > at and not re.fullmatch(r"[A-Z_]+", name if eq else ""):
+            plain.append(word)
+    if len(plain) > 1 and plain[1] in {"pdf", "docx", "html"}:
+        params["format"] = plain[1]
+    return {"file": local(plain[0]) if plain else "", "params": params}
 
 
 def diagram_reason(stderr: str) -> str:
