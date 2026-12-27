@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { blank, compose, limitFor } from "../fisi_gui/static/antrag/form.js";
-import { pageRule, practiceApplies, profileFor, projectProfile } from "../fisi_gui/static/guide/profil.js";
+import { chamberConflict, pageRule, practiceApplies, profileFor, projectProfile } from "../fisi_gui/static/guide/profil.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SKILL = join(here, "../../abschlussarbeit");
@@ -19,7 +19,7 @@ const profiles = {
     suchwoerter: v.suchwoerter ?? [], seiten: v.seiten ?? "" })),
   standard: raw.standard,
 };
-const akte = (beruf, kammer) => ({ beruf: { wert: beruf }, kammer: { wert: kammer } });
+const akte = (beruf, key, name = "") => ({ beruf: { wert: beruf }, kammerprofil: { wert: key }, kammer: { wert: name } });
 
 test("the profession of the project file becomes its profile key", () => {
   assert.equal(profileFor(profiles, akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "")).beruf, "fiae");
@@ -28,34 +28,27 @@ test("the profession of the project file becomes its profile key", () => {
   assert.equal(profileFor(profiles, akte("FISI oder FIAE", "")).beruf, "unbekannt");
 });
 
-test("a known chamber gets its profile, any other chamber the one without chamber rules", () => {
-  assert.equal(profileFor(profiles, akte("", "IHK zu Leipzig")).kammer, "leipzig");
-  assert.equal(profileFor(profiles, akte("", "ihk leipzig")).kammer, "leipzig");
-  assert.equal(profileFor(profiles, akte("", "IHK Halle-Dessau")).kammer, "allgemein");
-  assert.equal(profileFor(profiles, akte("", "IHK Dresden")).kammer, "allgemein");
+test("the chamber is the key the learner has set, never a name, a town or a guess", () => {
+  for (const k of profiles.kammern) assert.equal(profileFor(profiles, akte("", k.key)).kammer, k.key);
+  assert.equal(profileFor(profiles, akte("", " `Koeln` ")).kammer, "koeln", "as Claude Code may write it");
+  for (const wert of ["", "IHK zu Leipzig", "Köln", "leipzig oder koeln", "dresden"]) assert.equal(profileFor(profiles, akte("", wert)).kammer, "", wert);
+  for (const k of profiles.kammern) assert.equal(profileFor(profiles, akte("", "", k.name)).kammer, "", `${k.name} is only a name`);
+  assert.equal(profileFor(profiles, akte("", "koeln", "IHK zu Leipzig")).kammer, "koeln", "the name changes nothing");
 });
 
-test("every chamber is found by its own name, and only that one", () => {
-  for (const k of profiles.kammern.filter(x => x.key !== "allgemein")) assert.equal(profileFor(profiles, akte("", k.name)).kammer, k.key, k.name);
-});
-
-test("chambers are found by the names people write", () => {
-  const cases = { "IHK München": "muenchen", "ihk muenchen": "muenchen", "IHK Stuttgart": "stuttgart", "IHK Koeln": "koeln", "IHK Bielefeld": "bielefeld",
+test("another known chamber in the project file is reported, and only that", () => {
+  const named = (key, text) => chamberConflict(profiles, key, text)?.key;
+  const cases = { "IHK zu Leipzig": "leipzig", "ihk leipzig": "leipzig", "IHK München": "muenchen", "ihk muenchen": "muenchen", "IHK Stuttgart": "stuttgart", "IHK Bielefeld": "bielefeld",
     "IHK Münster": "muenster", "IHK Nord-Westfalen": "muenster", "IHK Nürnberg": "nuernberg", "IHK Augsburg": "augsburg", "IHK Mannheim": "rhein-neckar",
     "IHK Essen": "essen", "Frankfurt/Main": "frankfurt", "IHK Frankfurt a. M.": "frankfurt" };
-  for (const [text, key] of Object.entries(cases)) assert.equal(profileFor(profiles, akte("", text)).kammer, key, text);
-});
-
-test("similar names, two chambers and chambers of crafts get no chamber profile", () => {
-  for (const text of ["IHK Frankfurt (Oder)", "IHK Ostbrandenburg", "IHK Hessen", "IHK Bodensee-Oberschwaben", "IHK Lippe zu Detmold", "IHK Mittlerer Niederrhein",
-    "IHK Köln oder Düsseldorf", "IHK Köln oder IHK zu Leipzig", "IHK Köln oder Dresden", "IHK Köln und IHK Dresden", "IHK Köln und Dresden", "IHK Köln / Dresden", "HWK Berlin", "Handwerkskammer zu Leipzig", "Handwerkskammer für München und Oberbayern"])
-    assert.equal(profileFor(profiles, akte("", text)).kammer, "allgemein", text);
-});
-
-test("an older skill folder without search words still knows its chambers by name", () => {
-  const old = { kammern: [{ key: "leipzig", name: "IHK zu Leipzig" }, { key: "allgemein", name: "ohne Kammerprofil" }] };
-  assert.equal(profileFor(old, akte("", "ihk leipzig")).kammer, "leipzig");
-  assert.equal(profileFor(old, akte("", "IHK Berlin")).kammer, "allgemein");
+  for (const [text, key] of Object.entries(cases)) {
+    assert.equal(named("koeln", text), key, text);
+    assert.equal(named(key, text), undefined, `${text} fits`);
+    assert.equal(named("", text), undefined, "nothing set yet: that is a question, not a conflict");
+  }
+  for (const k of profiles.kammern.filter(x => x.key !== "allgemein")) assert.equal(named("allgemein", k.name), k.key, k.name);
+  for (const text of ["", "Berufsschule", "IHK Frankfurt (Oder)", "IHK Hessen", "IHK Köln oder Düsseldorf", "IHK Köln und Dresden", "HWK Berlin", "Handwerkskammer zu Leipzig",
+    "Die Server stehen in Essen", "IHK Halle-Dessau"]) assert.equal(named("hamburg", text), undefined, text);
 });
 
 test("the page rule names its chamber and holds only for FISI", () => {
@@ -66,23 +59,24 @@ test("the page rule names its chamber and holds only for FISI", () => {
   for (const kammer of ["", "allgemein", "bielefeld"]) assert.equal(pageRule(profiles, { beruf: "fisi", kammer }), "", kammer);
 });
 
-test("without a project file or without facts the standard applies", () => {
+test("without a project file or without facts the standard profession applies and no chamber", () => {
   assert.deepEqual(profileFor(profiles, null), { beruf: "", kammer: "" });
   assert.deepEqual(profileFor(profiles, akte("", "")), { beruf: "", kammer: "" });
 });
 
 test("the examiners' practice counts only where it was collected", () => {
-  assert.equal(practiceApplies(profiles, { beruf: "", kammer: "" }), true);            // standard: FISI, Leipzig
+  assert.equal(practiceApplies(profiles, { beruf: "", kammer: "leipzig" }), true);   // standard: FISI
+  assert.equal(practiceApplies(profiles, { beruf: "fisi", kammer: "" }), false);
   assert.equal(practiceApplies(profiles, { beruf: "fiae", kammer: "leipzig" }), false);
   assert.equal(practiceApplies(profiles, { beruf: "fisi", kammer: "allgemein" }), false);
 });
 
 test("the profile of a project is read from its project file", async () => {
   const text = "# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n"
-    + "| Ausbildungsberuf | Fachinformatiker/-in Fachrichtung Anwendungsentwicklung | ANGABE |\n| Zuständige Stelle | IHK Dresden | ANGABE |\n";
+    + "| Ausbildungsberuf | Fachinformatiker/-in Fachrichtung Anwendungsentwicklung | ANGABE |\n| Zuständige Stelle | IHK Dresden | ANGABE |\n| Kammerprofil (Schlüssel) | allgemein | ANGABE |\n";
   assert.deepEqual(await projectProfile({ fileText: async () => text }, profiles), { beruf: "fiae", kammer: "allgemein" });
   assert.deepEqual(await projectProfile({ fileText: async () => null }, profiles), { beruf: "", kammer: "" });
-  assert.deepEqual(await projectProfile({ fileText: async () => { throw new Error("read failed"); } }, profiles), { beruf: "unbekannt", kammer: "allgemein" });
+  assert.deepEqual(await projectProfile({ fileText: async () => { throw new Error("read failed"); } }, profiles), { beruf: "unbekannt", kammer: "" });
   assert.deepEqual(await projectProfile({ listFiles: async () => [], fileText: async () => { throw new Error("not found"); } }, profiles), { beruf: "", kammer: "" });
   assert.deepEqual(await projectProfile({}, profiles), { beruf: "", kammer: "" });
 });
@@ -101,8 +95,8 @@ test("a 70-hour plan passes for FIAE and is flagged for FISI, and the report nam
     return JSON.parse(spawnSync("python3", args, { encoding: "utf8" }).stdout);
   };
   const over = r => r.befunde.filter(b => b.regel.startsWith("rahmen."));
-  const fiae = run(profileFor(profiles, akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "IHK Dresden")));
-  const fisi = run(profileFor(profiles, akte("", "")));
+  const fiae = run(profileFor(profiles, akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "allgemein")));
+  const fisi = run(profileFor(profiles, akte("", "leipzig")));
   assert.equal(fiae.gesamt_stunden, 70);
   assert.equal(over(fiae).length, 0, "FIAE: 70 of 80 hours");
   assert.ok(over(fisi).length, "FISI: 70 of 40 hours");
@@ -114,7 +108,7 @@ test("a 70-hour plan passes for FIAE and is flagged for FISI, and the report nam
 test("known professions use their own hours and explicit uncertainty has no FISI limit or chamber practice", () => {
   for (const p of profiles.berufe) {
     for (const name of [p.kurz, p.name, `${p.name} (${p.kurz})`]) {
-      const resolved = profileFor(profiles, akte(name, "IHK zu Leipzig"));
+      const resolved = profileFor(profiles, akte(name, "leipzig"));
       assert.equal(resolved.beruf, p.key, name);
       assert.equal(limitFor(profiles, name).stunden, p.max_stunden, name);
       assert.equal(practiceApplies(profiles, resolved), p.key === "fisi");
@@ -122,7 +116,7 @@ test("known professions use their own hours and explicit uncertainty has no FISI
     }
   }
   for (const name of ["Koch", "Nicht-FISI", "FISI oder FIAE", "FISI / Koch", "FISI (vielleicht)", "?"]) {
-    const resolved = profileFor(profiles, akte(name, "IHK zu Leipzig"));
+    const resolved = profileFor(profiles, akte(name, "leipzig"));
     assert.equal(resolved.beruf, "unbekannt", name);
     assert.equal(limitFor(profiles, name), null);
     assert.equal(practiceApplies(profiles, resolved), false);

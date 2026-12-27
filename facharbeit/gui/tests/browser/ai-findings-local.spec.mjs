@@ -3,7 +3,7 @@ import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
-import { startServer } from "./helpers.mjs";
+import { setChamber, startServer } from "./helpers.mjs";
 
 const CLAUDE = String.raw`#!/usr/bin/env python3
 # Stand-in for Claude Code: answers a review with one finding, no AI involved.
@@ -33,8 +33,7 @@ test("local: a review that only reads creates a task, one that may change files 
   try {
     const start = new URL(await url);
     await page.goto(start.href);
-    await page.getByRole("button", { name: "Überspringen" }).click();
-    await expect(page.getByRole("button", { name: "Überspringen" })).toHaveCount(0);   // saved
+    await setChamber(page);
     await page.goto(start.origin + "/?mode=review");
     await page.locator("#file").selectOption("doku.md");
     await page.getByRole("radio", { name: "Dateien ändern" }).check();

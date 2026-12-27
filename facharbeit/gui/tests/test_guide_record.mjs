@@ -8,6 +8,7 @@ import { emptyProgress } from "../fisi_gui/static/guide/progress.js";
 
 const TEMPLATE = readFileSync(new URL("../../abschlussarbeit/templates/projektakte.md", import.meta.url), "utf-8");
 const AKTE = "projektakte.md";
+const KAMMERN = [{ key: "koeln", name: "IHK Köln", suchwoerter: ["köln"] }, { key: "essen", name: "IHK zu Essen", suchwoerter: ["essen"] }, { key: "allgemein", name: "ohne Kammerprofil" }];
 
 // Just enough DOM for the form.
 function el(tag) {
@@ -59,7 +60,7 @@ async function open(akte, progress = {}) {
   };
   const backend = createBackend();
   await backend.state();
-  const state = { files: await backend.listFiles(), info: { phases: [], profiles: { berufe: [], kammern: [] } } };
+  const state = { files: await backend.listFiles(), info: { phases: [], profiles: { berufe: [], kammern: KAMMERN } } };
   const page = { srv, state, root: null };
   const guide = createGuide({ backend, state, mount: (_, detail) => { page.root = detail; }, go: view => srv.gone.push(view),
     refreshFiles: async () => { state.files = await backend.listFiles(); } });
@@ -69,7 +70,8 @@ async function open(akte, progress = {}) {
   page.submit = () => find(page.root, n => n.tagName === "FORM").listeners.submit({ preventDefault() {} });
   return page;
 }
-const record = (facts = {}) => Object.entries(facts).reduce((t, [k, v]) => writeFeld(t, k, v), `${TEMPLATE}\n## Eigene Notizen\n\nWichtig\n`);
+const chosen = { kammerprofil: "koeln", kammer: "IHK Köln" };
+const record = (facts = {}) => Object.entries({ ...chosen, ...facts }).reduce((t, [k, v]) => writeFeld(t, k, v), `${TEMPLATE}\n## Eigene Notizen\n\nWichtig\n`);
 
 test("a record that cannot be read when saving is not replaced by the template", async () => {
   const page = await open(record({ betrieb: "Muster GmbH" }));
@@ -118,6 +120,7 @@ test("a record created or deleted while the form was open", async () => {
   await made.show();
   made.srv.akte = record({ betrieb: "Muster GmbH" });
   made.input("thema").value = "WLAN";
+  made.input("kammerprofil").value = "koeln";
   await made.submit();
   assert.match(made.srv.akte, /Wichtig/);
   assert.equal(readAkte(made.srv.akte).betrieb.wert, "Muster GmbH");
@@ -127,14 +130,15 @@ test("a record created or deleted while the form was open", async () => {
   await deleted.show();
   deleted.srv.akte = null;
   await deleted.submit();
-  assert.equal(deleted.srv.akte, writeFeld(TEMPLATE, "betrieb", "Muster GmbH"), "a new record gets every answer of the form");
+  assert.equal(deleted.srv.akte, Object.entries({ ...chosen, betrieb: "Muster GmbH" }).reduce((t, [k, v]) => writeFeld(t, k, v), TEMPLATE), "a new record gets every answer of the form");
 });
 
 test("without a record the answers go into a copy of the template", async () => {
   const page = await open(null);
   await page.show();
+  page.input("kammerprofil").value = "koeln";
   await page.submit();
-  assert.equal(page.srv.akte, TEMPLATE);
+  assert.equal(page.srv.akte, writeFeld(writeFeld(TEMPLATE, "kammerprofil", "koeln"), "kammer", "IHK Köln"));
   assert.deepEqual(page.srv.gone, ["plan"]);
 });
 
@@ -148,4 +152,44 @@ test("a finding of the AI without a quote does not claim that its place got lost
   assert.doesNotMatch(await shown({ ...finding, datei: "doku.pdf" }), noJump);
   assert.match(await shown({ ...finding, zitat: "Steht nicht mehr da" }), lost);
   assert.match(await shown({ ...finding, datei: "doku.pdf", zitat: "Summe" }), noJump);
+});
+
+test("the chamber has to be set by hand: nothing is preselected and nothing is saved without it", async () => {
+  for (const akte of [null, writeFeld(TEMPLATE, "kammer", "IHK Köln")]) {
+    const page = await open(akte);
+    await page.show();
+    assert.equal(page.input("kammerprofil").value, "", "a name in the file is not a choice");
+    assert.equal(find(page.root, n => n.textContent === "Überspringen"), null);
+    await page.submit();
+    assert.equal(page.srv.akte, akte);
+    assert.deepEqual(page.srv.gone, []);
+    assert.match(allText(page.root), /Lege zuerst Deine Kammer fest/);
+  }
+});
+
+test("the name follows the choice, words of the learner stay, and a change says what older reports were based on", async () => {
+  const page = await open(record());
+  await page.show();
+  const choice = page.input("kammerprofil");
+  assert.doesNotMatch(allText(page.root), /Bisherige Berichte/);
+  choice.value = "essen";
+  choice.listeners.change();
+  assert.match(allText(page.root), /Bisherige Berichte, Gespräche und KI-Befunde galten für: IHK Köln/);
+  await page.submit();
+  let facts = readAkte(page.srv.akte);
+  assert.deepEqual([facts.kammerprofil.wert, facts.kammer.wert], ["essen", "IHK zu Essen"]);
+
+  const school = await open(record({ kammer: "Berufsschule 7" }));
+  await school.show();
+  school.input("kammerprofil").value = "essen";
+  await school.submit();
+  facts = readAkte(school.srv.akte);
+  assert.deepEqual([facts.kammerprofil.wert, facts.kammer.wert], ["essen", "Berufsschule 7"]);
+});
+
+test("the plan asks for a missing chamber and reports a contradiction, it changes neither", async () => {
+  const shown = async akte => { const page = await open(akte, { gestartet: true }); await page.plan(); assert.equal(page.srv.akte, akte); return allText(page.root); };
+  assert.match(await shown(record({ kammerprofil: "", kammer: "IHK Köln" })), /Lege zuerst Deine Kammer fest[\s\S]*IHK Köln/);
+  assert.match(await shown(record({ kammer: "IHK Essen" })), /steht als zuständige Stelle „IHK Essen“, festgelegt ist aber: IHK Köln/);
+  assert.doesNotMatch(await shown(`${record()}\nDie Server stehen in Essen.\n`), /Lege zuerst|festgelegt ist aber/);
 });

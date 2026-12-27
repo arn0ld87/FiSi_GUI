@@ -1,6 +1,6 @@
 # Fachgespräch – eigener Fragenkatalog
 
-Zum Selbsttraining: zu jedem Kapitel der eigenen Doku die Fragen notieren, die ein Prüfer stellen könnte, und die Antwort in Stichpunkten **selbst** formulieren. Anschließend mit `/fisi-fachgespraech` simulieren lassen.
+Zum Selbsttraining: zu jedem Kapitel der eigenen Doku die Entscheidungen, Zahlen und Begriffe notieren, die sich hinterfragen lassen, und die Antwort in Stichpunkten **selbst** formulieren. Anschließend mit `/fisi-fachgespraech` simulieren lassen. Das sind Übungsfragen aus der eigenen Arbeit, keine echten Prüfungsfragen.
 
 | Nr | Kapitel/Thema | Frage | Meine Antwort (Stichpunkte) | Sicher? (ja/unsicher/nein) | Nachlesen in |
 |---|---|---|---|---|---|

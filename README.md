@@ -70,8 +70,8 @@ Was in welcher Form geht, steht genau in der Tabelle [Betriebsarten](ARCHITECTUR
 
 ## Grenzen
 
-- **Kammer:** Ausgelegt ist das Programm auf die IHK zu Leipzig. Für FiSi kennt die KI-Unterstützung außerdem die öffentlichen Vorgaben von [16 weiteren Kammern](facharbeit/abschlussarbeit/profiles/README.md) (Stand 25.12.2026). KI-Prüfberichte zur Dokumentation gewichten Befunde nach dem Bewertungsraster deiner Kammer, soweit sie eines veröffentlicht, sonst nach dem Muster von BIBB und DIHK. Eine Note sagen sie nicht voraus. Fristen, Checklisten und der geführte Antrag folgen weiter Leipzig. Für alle übrigen Kammern prüft das Programm nur nach der Ausbildungsverordnung.
-- **Erfahrungswerte:** Was Prüfer oft bemängeln, ist bisher nur für FiSi belegt.
+- **Kammer:** Du legst sie selbst fest, das Programm rät sie nicht. Für FiSi kennt es die öffentlichen Vorgaben und Prüfungsordnungen von [17 Kammern](facharbeit/abschlussarbeit/profiles/README.md) (Stand 26.12.2026) und benutzt nur die deiner Kammer. KI-Prüfberichte zur Dokumentation gewichten Befunde nach dem Bewertungsraster deiner Kammer, soweit sie eines veröffentlicht, sonst nach dem Muster von BIBB und DIHK. Eine Note sagen sie nicht voraus. Termine im Fahrplan und ein Katalog häufiger Beanstandungen sind nur für Leipzig hinterlegt. Mit „Andere Kammer“ prüft das Programm nur nach der Ausbildungsverordnung.
+- **Erfahrungswerte:** Was Prüfer oft bemängeln, ist bisher nur für FiSi in Leipzig belegt. Ob ein Antrag genehmigt wird, entscheidet der Ausschuss.
 - **Inhalt:** Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob dein Projekt fachlich trägt, beurteilt es nicht.
 - **Export:** PDF, DOCX und HTML gibt es in der Mac-App und in der App für Windows und Linux, dort nur mit Python und Claude Code. Die Web-Version exportiert nicht; einzelne Dateien lassen sich dort herunterladen.
 

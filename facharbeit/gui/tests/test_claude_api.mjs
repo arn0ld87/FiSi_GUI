@@ -27,7 +27,10 @@ const answer = text => sse([{ type: "message_start", message: {} },
   ...text.match(/.{1,5}/gs).map(t => ({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: t } })),
   { type: "content_block_stop", index: 0 }, { type: "message_delta", delta: { stop_reason: "end_turn" } }, { type: "message_stop" }]);
 
+const akteOf = (key, beruf = "FISI", stelle = "") => `# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Ausbildungsberuf | ${beruf} | ANGABE |\n| Zuständige Stelle | ${stelle} | ANGABE |\n| Kammerprofil | ${key} | ANGABE |\n`;
+
 function setup(files = {}, options = {}) {
+  files = "projektakte.md" in files ? files : Object.assign(files, { "projektakte.md": akteOf("koeln") });
   const calls = [];
   const stored = [];
   const runs = api.createApiRuns({
@@ -40,7 +43,7 @@ function setup(files = {}, options = {}) {
   });
   // As conversation.js does it: a new run comes with its finished prompt.
   const { startRun } = runs;
-  runs.startRun = async req => startRun(req.followup ? req : { ...req, prompt: buildPrompt(material, req) });
+  runs.startRun = async req => startRun(req.followup ? req : { ...req, prompt: buildPrompt(material, { kammer: "koeln", ...req }) });
   return { runs, calls, stored };
 }
 const until = async (runs, id) => {
@@ -68,62 +71,76 @@ test("endpoint is normalised per format and must be https", () => {
 
 test("system text per mode: shared part first, then the mode and only its references (ADR 0006)", () => {
   assert.ok(material.commands.plan.includes("$ARGUMENTS"));
-  const [core, own] = api.systemBlocks(material, "plan");
+  const [core, own] = api.systemBlocks(material, "plan", akteOf("koeln"));
   assert.match(core, /===== SKILL\.md =====/);
   assert.match(core, /===== references\/integritaet\.md =====/);
-  assert.equal(api.systemBlocks(material, "sources")[0], core, "the shared part is the same for every mode");
+  assert.equal(api.systemBlocks(material, "sources", akteOf("berlin"))[0], core, "the shared part is the same for every mode");
   assert.match(own, /^===== Beigelegt für diesen Auftrag \(Modus plan\) =====/);
   assert.match(own, /===== modes\/plan\.md =====/);
   assert.doesNotMatch(own, /===== modes\/antrag\.md =====/);
   for (const n of material.references_by_mode.plan) assert.ok(own.includes(`===== references/${n} =====`), n);
   assert.doesNotMatch(own, /===== references\/quellen\.md =====/);
-  assert.match(own, /Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen, Kammerprofile .* und die Referenzen .*`references\/quellen\.md`/);
-  assert.doesNotMatch(own.split("\n")[2], /integritaet/, "integritaet.md is in the shared part, not missing");
+  assert.match(own, /Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen und die Referenzen .*`references\/quellen\.md`/);
+  assert.doesNotMatch(own.split("\n")[3], /integritaet/, "integritaet.md is in the shared part, not missing");
   assert.ok(core.length + own.length < 100_000, `plan: ${core.length + own.length} Zeichen`);
   assert.throws(() => api.systemBlocks(material, "toString"), /Unbekannter Modus/);
 });
 
 test("system text per mode: templates the mode names go with it (#126)", () => {
-  const own = api.systemBlocks(material, "antrag")[1];
+  const own = api.systemBlocks(material, "antrag", akteOf("koeln"))[1];
   assert.match(own, /===== templates\/ihk-projektantrag\.md =====/);
   assert.match(own.split("\n")[1], /Vorlagen `templates\/ihk-projektantrag\.md`/);
-  assert.match(api.systemBlocks(material, "plan")[1], /===== templates\/ihk-projektantrag\.md =====/);
-  const write = api.systemBlocks(material, "write")[1];
+  assert.match(api.systemBlocks(material, "plan", akteOf("koeln"))[1], /===== templates\/ihk-projektantrag\.md =====/);
+  const write = api.systemBlocks(material, "write", akteOf("koeln"))[1];
   for (const name of ["kunden-dokumentation", "admin-dokumentation", "testprotokoll"])
     assert.ok(write.includes(`===== templates/${name}.md =====`), name);
   const style = api.systemBlocks(material, "style")[1];   // names no template
   assert.doesNotMatch(style, /===== templates\//);
   assert.doesNotMatch(style.split("\n")[1], /Vorlagen/);
-  assert.match(style.split("\n")[2], /die übrigen Vorlagen/);
+  assert.match(style.split("\n")[3], /die übrigen Vorlagen/);
 });
 
-const akteOf = (kammer, beruf = "FISI") => `# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Ausbildungsberuf | ${beruf} | ANGABE |\n| Zuständige Stelle | ${kammer} | ANGABE |\n`;
-
-test("system text per chamber: only the file of the project's chamber goes along, in every mode", () => {
-  for (const mode of Object.keys(material.modes)) {
-    const own = api.systemBlocks(material, mode, akteOf("IHK Köln"))[1];
-    assert.deepEqual([...own.matchAll(/===== references\/(kammer-[a-z-]+)\.md =====/g)].map(x => x[1]), ["kammer-koeln"], mode);
+test("exactly the files of the chosen chamber go along, in every mode and for every chamber", () => {
+  const names = Object.fromEntries(Object.entries(material.kammern).map(([k, c]) => [k, c.profil.name]));
+  assert.equal(Object.keys(names).length, 18);
+  for (const [key, chamber] of Object.entries(material.kammern)) for (const mode of Object.keys(material.modes)) {
+    const [core, own] = api.systemBlocks(material, mode, akteOf(key)), at = `${key}: ${mode}`;
+    const files = [...own.matchAll(/===== (references\/(?:kammer|antragspruefung)-[a-z-]+\.md) =====/g)].map(x => x[1]);
+    const wanted = [chamber.anforderungen, material.references_by_mode[mode].includes("antragspruefung.md") && chamber.antragskatalog].filter(Boolean);
+    assert.deepEqual(files, wanted.map(f => f.datei), at);
+    const rest = core + wanted.reduce((s, f) => s.replace(f.text, ""), own);   // what the run gets besides the chamber's own files
+    for (const [other, name] of Object.entries(names)) if (other !== key && other !== "allgemein") assert.ok(!rest.includes(name), `${at} names ${name}`);
+    const profile = JSON.parse(/===== profiles\/profile\.json =====\n(\{[\s\S]*?\n\})\n\n/.exec(own)[1]);
+    assert.deepEqual(Object.keys(profile.kammern), [key], at);
+    assert.equal(core, material.core, "the shared part stays the same, so its cache holds");
   }
-  const [core, own] = api.systemBlocks(material, "write", akteOf("IHK Köln"));
-  assert.match(own.split("\n")[1], /`references\/kammer-koeln\.md`: Seine Werte ersetzen die Leipziger/);
-  assert.equal(core, api.systemBlocks(material, "write")[0], "the shared part stays the same, so its cache holds");
-  for (const kammer of ["IHK zu Leipzig", "IHK Dresden", ""])
-    assert.deepEqual(api.systemBlocks(material, "check", akteOf(kammer)), api.systemBlocks(material, "check"), kammer);
+  assert.match(api.systemBlocks(material, "check", akteOf("allgemein"))[1], /keine eigene Datei, ihre Werte sind NV/);
+});
+
+test("without a chosen chamber only language and export start, whatever the project file says in words", () => {
+  for (const akte of ["", akteOf("", "FISI", "IHK zu Essen"), akteOf("Köln"), akteOf("", "FISI", "IHK zu Leipzig") + "\nDer Standort Essen bekommt neue Server.\n"]) {
+    for (const mode of Object.keys(material.modes)) {
+      const run = () => api.systemBlocks(material, mode, akte)[1];
+      if (material.ohne_kammer.includes(mode)) assert.doesNotMatch(run(), /===== references\/kammer-/, mode);
+      else assert.throws(run, /Lege zuerst Deine Kammer fest/, mode);
+    }
+  }
+  assert.deepEqual(material.ohne_kammer, ["style", "export"]);
+  const own = api.systemBlocks(material, "check", akteOf("koeln", "FISI", "IHK Berlin") + "\nDer Standort Essen bekommt neue Server.\n")[1];
+  assert.deepEqual([...own.matchAll(/===== references\/(kammer-[a-z-]+)\.md =====/g)].map(x => x[1]), ["kammer-koeln"], "a name in the text changes nothing");
 });
 
 test("a review gets the rubric of the project's chamber, and the sample rubric with the rule when to use it", () => {
   const rubric = text => text.split("## Bewertungsraster Dokumentation\n")[1]?.split("\n## ")[0].match(/\d+(?= % \|)/g)?.map(Number);
   for (const mode of ["review", "redteam", "ihk"]) {
     const own = kammer => api.systemBlocks(material, mode, akteOf(kammer))[1];
-    assert.deepEqual(rubric(own("IHK Hannover")), [12, 18, 60, 10], mode);
-    assert.deepEqual(rubric(own("IHK Koblenz")), [15, 15, 40, 10, 15, 5], mode);
-    for (const kammer of ["IHK Hannover", "IHK Koblenz", "IHK zu Leipzig", "IHK Dresden"]) {
+    assert.deepEqual(rubric(own("hannover")), [12, 18, 60, 10], mode);
+    assert.deepEqual(rubric(own("koblenz")), [15, 15, 40, 10, 15, 5], mode);
+    for (const kammer of ["hannover", "koblenz", "leipzig", "allgemein"]) {
       assert.match(own(kammer), /### Welches Raster gewichtet\n/, `${mode}: ${kammer}`);
       assert.match(own(kammer), /\*\*Musterraster\*\* \(BIBB[^)]*Status E\)/, `${mode}: ${kammer}`);
-      assert.match(own(kammer), /gelten \*\*nur für die IHK zu Leipzig\*\*/, `${mode}: ${kammer}`);
     }
-    // Leipzig and a chamber without a profile must not see the weights of some other chamber.
-    for (const kammer of ["IHK zu Leipzig", "IHK Dresden"]) assert.equal(rubric(own(kammer)), undefined, `${mode}: ${kammer}`);
+    assert.equal(rubric(own("allgemein")), undefined, mode);
   }
 });
 
@@ -131,35 +148,39 @@ test("FISI chamber material is not sent for other or unknown professions", () =>
   for (const beruf of ["FIAE", "Fachinformatiker Anwendungsentwicklung",
     "Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "FIDP", "FIDV", "Koch", "FISI oder FIAE"]) {
     for (const mode of Object.keys(material.modes)) {
-      const own = api.systemBlocks(material, mode, akteOf("IHK Köln", beruf))[1];
+      const own = api.systemBlocks(material, mode, akteOf("koeln", beruf))[1];
       assert.doesNotMatch(own, /===== references\/kammer-/, `${beruf}: ${mode}`);
+      assert.match(own, /IHK Köln \(Schlüssel `koeln`\)[^\n]*nur für FISI erhoben/, `${beruf}: ${mode}`);
     }
   }
   // With no profession given the skill's explicit FISI standard still applies.
-  assert.match(api.systemBlocks(material, "check", akteOf("IHK Köln", ""))[1], /===== references\/kammer-koeln\.md =====/);
+  assert.match(api.systemBlocks(material, "check", akteOf("koeln", ""))[1], /===== references\/kammer-koeln\.md =====/);
 });
 
-test("ambiguous chambers never send a chamber file, including Leipzig", () => {
-  for (const kammer of ["IHK Köln oder IHK zu Leipzig", "IHK Köln oder IHK Berlin",
-    "IHK zu Leipzig oder IHK Köln", "IHK Köln oder IHK Dresden", "IHK Köln und IHK Dresden"]) {
-    assert.deepEqual(api.systemBlocks(material, "check", akteOf(kammer)),
-      api.systemBlocks(material, "check"), kammer);
-  }
-  assert.match(api.systemBlocks(material, "check", akteOf("IHK Köln"))[1], /===== references\/kammer-koeln\.md =====/);
-});
-
-test("a run takes the chamber from the project file", async () => {
+test("a run takes the chamber from the project file, and a conversation never changes it", async () => {
   api.saveSettings({ format: "anthropic", endpoint: "https://router.example.ts.net", key: "test-key", model: "claude-sonnet-5-5" });
-  const { runs } = setup({ "doku.md": "# Doku", "projektakte.md": akteOf("IHK Berlin") });
-  let body;
-  globalThis.fetch = async (url, init) => { body = JSON.parse(init.body); return answer("Fertig."); };
-  await until(runs, await runs.startRun({ mode: "check", file: "doku.md", request: "Bitte prüfen" }));
+  const files = { "doku.md": "# Doku", "projektakte.md": akteOf("berlin") };
+  const { runs, stored } = setup(files);
+  let body, sent = 0;
+  globalThis.fetch = async (url, init) => { body = JSON.parse(init.body); sent++; return answer("Fertig."); };
+  const first = await until(runs, await runs.startRun({ mode: "check", file: "doku.md", request: "Bitte prüfen" }));
   assert.match(body.system[1].text, /# Kammerprofil: IHK Berlin/);
+  assert.equal(stored[0].kammer, "berlin");
+  const next = { mode: "check", request: "Weiter", followup: true, session_id: first.session_id, history_id: first.history_id };
+  files["projektakte.md"] = akteOf("koeln");
+  await assert.rejects(runs.startRun(next), /anderen oder ohne festgelegte Kammer/);
+  files["projektakte.md"] = akteOf("");
+  await assert.rejects(runs.startRun(next), /Lege zuerst Deine Kammer fest/);
+  await assert.rejects(runs.startRun({ mode: "check", file: "doku.md", request: "IHK Essen" }), /Lege zuerst Deine Kammer fest/);
+  assert.equal(sent, 1, "nothing was sent");
+  files["projektakte.md"] = akteOf("berlin");
+  await until(runs, await runs.startRun(next));
+  assert.equal(sent, 2);
 });
 
 test("Anthropic: a run streams text, sends file and Projektakte, and can be continued", async () => {
   api.saveSettings({ format: "anthropic", endpoint: "https://router.example.ts.net", key: "test-key", model: "claude-sonnet-5-5" });
-  const { runs, stored } = setup({ "projektantrag.md": "# Mein Antrag", "projektakte.md": "Beruf: FISI" });
+  const { runs, stored } = setup({ "projektantrag.md": "# Mein Antrag", "projektakte.md": akteOf("koeln") });
   const bodies = [];
   globalThis.fetch = async (url, init) => {
     assert.equal(url, "https://router.example.ts.net/v1/messages");
@@ -175,12 +196,12 @@ test("Anthropic: a run streams text, sends file and Projektakte, and can be cont
   const body = bodies[0];
   assert.equal(body.model, "claude-sonnet-5-5");
   assert.equal(body.stream, true);
-  assert.deepEqual(body.system.map(b => b.text), api.systemBlocks(material, "plan"));
+  assert.deepEqual(body.system.map(b => b.text), api.systemBlocks(material, "plan", akteOf("koeln")));
   assert.ok(body.system.every(b => b.cache_control.type === "ephemeral"), "a cache point after each block");
   assert.equal(body.fallbacks, undefined, "no Anthropic-only fields to a router");
   assert.match(body.messages[0].content, /Datei: projektantrag\.md\nIst das tragfähig\?/);
   assert.match(body.messages[0].content, /===== Datei: projektantrag\.md =====\n# Mein Antrag/);
-  assert.match(body.messages[0].content, /Projektakte \(Kontext\): projektakte\.md =====\nBeruf: FISI/);
+  assert.match(body.messages[0].content, /Projektakte \(Kontext\): projektakte\.md =====\n# Projektakte/);
   const texts = done.all.filter(e => e.kind === "text");
   assert.equal(texts.at(-1).text, "Erster Schritt: Thema schärfen.");
   assert.ok(texts.every(e => e.block === texts[0].block), "snapshots of one block");
@@ -199,24 +220,25 @@ test("Anthropic: a run streams text, sends file and Projektakte, and can be cont
 
 test("the note at the start button names what the request really holds (#149)", async () => {
   api.saveSettings({ format: "anthropic", endpoint: "https://llm.example:8443/v1", key: "k", model: "m" });
-  const all = { "antrag.md": "# Antrag", "projektakte.md": "Beruf: FISI", "lang.md": "x".repeat(500_000), "leer.md": "" };
+  const all = { "antrag.md": "# Antrag", "projektakte.md": akteOf("koeln"), "lang.md": "x".repeat(500_000), "leer.md": "" };
   const cases = [
     [all, "antrag.md", "Gesendet werden Dein Anliegen, antrag.md und die Projektakte an llm.example:8443."],
-    [{ "antrag.md": "# Antrag" }, "antrag.md", "Gesendet werden Dein Anliegen und antrag.md an llm.example:8443."],
+    [{ "antrag.md": "# Antrag", "projektakte.md": null }, "antrag.md", "Gesendet werden Dein Anliegen und antrag.md an llm.example:8443."],
     [all, "projektakte.md", "Gesendet werden Dein Anliegen und die Projektakte an llm.example:8443."],
     [all, "", "Gesendet werden Dein Anliegen und die Projektakte an llm.example:8443."],
-    [{}, "", "Gesendet wird Dein Anliegen an llm.example:8443."],
-    [{}, "weg.md", "Gesendet wird Dein Anliegen an llm.example:8443."],
+    [{ "projektakte.md": null }, "", "Gesendet wird Dein Anliegen an llm.example:8443."],
+    [{ "projektakte.md": null }, "weg.md", "Gesendet wird Dein Anliegen an llm.example:8443."],
     [all, "lang.md", "Gesendet werden Dein Anliegen, lang.md (gekürzt) und die Projektakte an llm.example:8443."],
     [all, "leer.md", "Gesendet werden Dein Anliegen, leer.md und die Projektakte an llm.example:8443."],
   ];
   for (const [files, file, want] of cases) {
     const { runs } = setup(files);
-    const note = await runs.outgoingNote({ mode: "plan", file });
+    const mode = files["projektakte.md"] ? "plan" : "style";     // without a chamber only language work starts
+    const note = await runs.outgoingNote({ mode, file });
     assert.equal(note, want);
     let sent;
     globalThis.fetch = async (url, init) => { sent = { host: new URL(url).host, text: JSON.parse(init.body).messages[0].content }; return answer("Ok."); };
-    await until(runs, await runs.startRun({ mode: "plan", file, request: "Hi" }));
+    await until(runs, await runs.startRun({ mode, file, request: "Hi" }));
     assert.ok(note.endsWith(`an ${sent.host}.`), "the host of the request");
     const names = [...sent.text.matchAll(/^===== (?:Datei|Projektakte \(Kontext\)): (.+) =====$/gm)].map(m => m[1]);
     assert.deepEqual(names.map(n => (n === "projektakte.md" ? "Projektakte" : n)).filter(n => !note.includes(n)), [], "all attachments are named");
@@ -307,7 +329,7 @@ test("OpenAI-compatible: chat completions with system message, stream, follow-up
   assert.equal(b.model, "gpt-irgendwas");
   assert.equal(b.stream, true);
   assert.equal(b.messages[0].role, "system");
-  assert.equal(b.messages[0].content, api.systemBlocks(material, "plan").join("\n\n"));
+  assert.equal(b.messages[0].content, api.systemBlocks(material, "plan", akteOf("koeln")).join("\n\n"));
   assert.match(b.messages[1].content, /===== Datei: projektantrag\.md =====\n# Antrag/);
   assert.equal(done.all.filter(e => e.kind === "text").at(-1).text, "Erst das Thema.");
   await until(runs, await runs.startRun({ mode: "plan", request: "Weiter", followup: true, session_id: done.session_id, history_id: done.history_id }));
@@ -464,7 +486,7 @@ test("Präsentation: documentation and slides both reach the endpoint, and the n
   globalThis.fetch = async (url, init) => { sent = JSON.parse(init.body).messages[0].content; return answer("Ok."); };
   try {
     const req = { mode: "praesentation", file: "doku.md", folien: "folien.md", request: "Passt das?" };
-    assert.match(await runs.outgoingNote(req), /doku\.md und folien\.md an llm\.example/);
+    assert.match(await runs.outgoingNote(req), /doku\.md, folien\.md und die Projektakte an llm\.example/);
     await until(runs, await runs.startRun(req));
     assert.match(sent, /Datei: doku\.md\nFolien: folien\.md/);
     assert.match(sent, /===== Datei: doku\.md =====\n# Doku 6,75/);
@@ -545,7 +567,7 @@ test("backup preserves each answer's model and host and still accepts older repl
 
 test("continuing a legacy conversation keeps the original first answer's source (#87)", async () => {
   const { runs, stored } = setup();
-  stored.push({ id: "h0", model: "original", host: "old.example", messages: [
+  stored.push({ id: "h0", kammer: "koeln", model: "original", host: "old.example", messages: [
     { role: "user", content: "Hi" }, { role: "assistant", content: "Hallo" },
   ], events: [{ kind: "user", text: "Hi" }, { kind: "text", text: "Hallo" }] });
   api.saveSettings({ format: "anthropic", endpoint: "https://new.example", key: "key", model: "new" });
@@ -720,4 +742,36 @@ test("timeouts bound a stalled connection or response stream even without cooper
   }
   globalThis.fetch = async () => new Promise(() => {});
   await assert.rejects(api.testSettings(api.getSettings(), 10), /zu lange/);
+});
+
+test("the material of a run holds the file of the chosen chamber and of no other", () => {
+  const files = Object.entries(material.kammern).filter(([, k]) => k.anforderungen);
+  assert.equal(files.length, 17);
+  for (const [key, own] of files) {
+    for (const mode of Object.keys(material.modes)) {
+      const text = api.systemBlocks(material, mode, akteOf(key)).join("\n\n");
+      assert.ok(text.includes(own.anforderungen.text), `${mode}: ${key} has its own file`);
+      for (const [other, k] of files) {
+        if (other === key) continue;
+        assert.ok(!text.includes(k.anforderungen.text), `${mode}: ${key} gets the file of ${other}`);
+        assert.ok(!text.includes(k.profil.name), `${mode}: ${key} reads the name ${k.profil.name}`);
+        if (k.antragskatalog) assert.ok(!text.includes(k.antragskatalog.text), `${mode}: ${key} gets the catalogue of ${other}`);
+      }
+    }
+  }
+});
+
+test("a chamber named in words starts nothing and changes nothing", async () => {
+  api.saveSettings({ format: "openai", endpoint: "https://llm.example/v1", key: "k", model: "m" });
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return answer("Ok."); };
+  for (const akte of [akteOf("", "FISI", "IHK zu Essen"), "Beruf: FISI, IHK zu Essen", ""]) {
+    assert.throws(() => api.systemBlocks(material, "ihk", akte), /Lege zuerst Deine Kammer fest/);
+    const { runs } = setup({ "projektakte.md": akte, "doku.md": "Wir gehen essen. Standort Essen." });
+    await assert.rejects(runs.startRun({ mode: "ihk", file: "doku.md", request: "" }), /Lege zuerst Deine Kammer fest/);
+  }
+  assert.equal(calls, 0, "nothing was sent");
+  const text = api.systemBlocks(material, "ihk", akteOf("koeln", "FISI", "IHK zu Essen")).join("\n\n");
+  assert.ok(text.includes(material.kammern.koeln.anforderungen.text) && !text.includes(material.kammern.essen.anforderungen.text), "the key counts, not the name");
+  api.clearSettings();
 });

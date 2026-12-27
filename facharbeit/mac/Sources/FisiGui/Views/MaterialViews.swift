@@ -122,7 +122,7 @@ struct HistoryView: View {
         Detail {
             if let error { Notice(text: error, isError: true) }
             if let entry {
-                PageHead(title: entry.label ?? entry.key, lede: [entry.datei ?? "", time(entry.zeit)].filter { !$0.isEmpty }.joined(separator: " · "))
+                PageHead(title: entry.label ?? entry.key, lede: [entry.datei ?? "", time(entry.zeit), entry.kammer.map(app.chamberName) ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                 if entry.reportOmitted == true { Notice(text: "Der Prüfbericht war zu groß für den Verlauf.", sub: "Für die vollständigen Befunde starte die Prüfung erneut.") }
                 else if let shown { ResultView(result: shown, file: entry.datei ?? "") }
                 if entry.truncated == true { Notice(text: "Gespräch gekürzt.", sub: "Teile des Gesprächs waren zu groß für den Verlauf und fehlen hier.") }

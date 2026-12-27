@@ -2,7 +2,7 @@
 
 **Recherchestand: 24.12.2026.** Gilt für Fachinformatiker/-in Systemintegration (FIAusbV 2020). Für andere Fachrichtungen können eigene Werte gelten: NV. Im Zweifel gilt: **Genehmigungsbescheid > aktuelles Merkblatt der Kammer > diese Datei.** Termine mit Jahreszahl gelten nur für die genannte Prüfung; vor jeder Abgabe die verlinkte Seite öffnen.
 
-Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis §7. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
+Alle Werte gelten nur für diese Kammer; was hier fehlt, ist NV. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
 
 ## Vorgaben
 
@@ -19,8 +19,9 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | Abgabe | PDF-Upload, max. 4 MB, bis 24 Uhr des Abgabedatums; Sommer 2027: bis 25.05.2027 | V | M-1, Merkblatt Teil 2, Dokumentation (Termin: M-4) |
 | Eigenständigkeit | Eigenständige Erstellung ist erforderlich; ein eigenes Erklärungsformular wird nicht genannt | V | M-2, §6 |
 | Präsentation und Fachgespräch | Höchstens 15 Minuten (insgesamt 30 Minuten mit Fachgespräch); Vorab-Abgabe und Handout nicht geregelt | E | M-6, S. 4 |
+| Prüfungsordnung | Fassung vom 26.06.2026; Notenschlüssel, Bewertungsverfahren, Täuschung und Wiederholung wie in `pruefungsordnung.md` | V | PO-1, §§ 6, 19, 22, 24, 25, 29 |
 
-**NV (in den Quellen nicht genannt):** Antrag: Umfang, Antrag: Anlagen, KI-Einsatz, Bewertung. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+**NV (in den Quellen nicht genannt):** Antrag: Umfang, Antrag: Anlagen, KI-Einsatz, Bewertung. Nicht aus Werten anderer Kammern ableiten, sondern bei der Kammer erfragen.
 
 ## Hinweise
 
@@ -35,3 +36,4 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 - **M-3** – [Merkblatt Projektantrag erfolgreich einreichen IT-Berufe](https://www.ihk-muenchen.de/Bildung/DiPa/Dokumente/Merkblatt_Projektantrag-_2025.pdf), Stand 25.08.2026, abgerufen 24.12.2026
 - **M-4** – [Prüfungstermine IT-Berufe](https://www.ihk-muenchen.de/de/berufsbildung-berufszugang/auszubildende/ausbildungspruefung/termine/it-berufe/), ohne Datum, abgerufen 24.12.2026
 - **M-6** – [Umsetzungsempfehlung IT-Berufe (DIHK-Dokument, von der IHK München bereitgestellt)](https://www.ihk-muenchen.de/Bildung/DiPa/Dokumente/4_IT-Berufe_DIHK-Umsetzungshilfe.pdf), Stand Februar 2023, abgerufen 24.12.2026
+- **PO-1** – [Prüfungsordnung für die Durchführung von Abschluss- und Umschulungsprüfungen](https://www.ihk-muenchen.de/Bildung/Barrierefreie-Dokumente_sph/APO_Ausbildungspruefungsordnung_IHK_26062026_a11y.pdf), Fassung vom 26.06.2026, abgerufen 26.12.2026

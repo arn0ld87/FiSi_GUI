@@ -1,4 +1,5 @@
 // "Verlauf": earlier checks and conversations. Also owns the counter in the sidebar, which changes while other views are open.
+import { chamberName } from "../guide/profil.js";
 import { $, ACTION_ICON, fmtTime, h, markSelected, notice, row, sourceLabel, tabs, toast } from "../ui.js";
 
 /** @returns {import("../navigation.js").View & { refresh: () => Promise<{ entries?: Object[], error?: Error }> }} */
@@ -19,7 +20,7 @@ export function createHistory({ backend, state, mount, setDetail, go, conversati
 
   function renderEntry(entry) {
     const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
-      h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), sourceLabel(entry)].filter(Boolean).join(" · ") }));
+      h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), chamberName(state.info.profiles, entry.kammer), sourceLabel(entry)].filter(Boolean).join(" · ") }));
     if (entry.art === "script" && entry.result) {
       if (entry.reportOmitted) inner.append(notice("Der Prüfbericht war zu groß für den Verlauf. Für die vollständigen Befunde starte die Prüfung erneut."));
       else inner.append(renderScriptResult(entry.result, { file: entry.datei, time: entry.zeit }));
@@ -70,7 +71,7 @@ export function createHistory({ backend, state, mount, setDetail, go, conversati
         " · ", h("button", { type: "button", class: "link", text: "Abbrechen", onclick: ask }));
     } }));
     ask();
-    list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz, sourceLabel(e)].filter(Boolean).join(" · "),
+    list.replaceChildren(tabs("Verlauf", entries.map(e => row({ id: `h:${e.id}`, title: e.label || e.key, sub: [e.datei, e.kurz, chamberName(state.info.profiles, e.kammer), sourceLabel(e)].filter(Boolean).join(" · "),
       meta: [fmtTime(e.zeit)], iconName: e.art === "claude" ? "chat" : (ACTION_ICON[e.key] || "doc"), onselect: () => showEntry(e) }))), clear);
     showEntry(entries[0]);
   }

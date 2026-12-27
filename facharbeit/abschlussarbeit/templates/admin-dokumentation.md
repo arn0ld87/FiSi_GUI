@@ -1,6 +1,6 @@
 # Administratordokumentation: [[OFFEN: System]]
 
-> Zielgruppe: Administratoren. Keine Passwörter/Schlüssel – Verweis auf Passwortmanager-Eintrag. Bei IHK Leipzig: eigener Teil, eigene Seitenzählung, max. 10 Seiten.
+> Zielgruppe: Administratoren. Keine Passwörter/Schlüssel – Verweis auf Passwortmanager-Eintrag. Ob als eigener Teil und mit welchem Umfang, gibt die Kammer vor.
 
 | Version | Datum | Autor | Änderung |
 |---|---|---|---|

@@ -1,11 +1,11 @@
 name: IHK-Abweichung melden
-description: Bei deiner Kammer gilt etwas anderes als in Leipzig. Das will ich wissen.
+description: Bei deiner Kammer gilt etwas anderes, als das Programm sagt. Das will ich wissen.
 title: "[IHK] "
 body:
   - type: markdown
     attributes:
       value: |
-        Die Formalien sind bisher auf die IHK Leipzig ausgelegt. Wenn es bei dir anders läuft, schreib es hier rein.
+        Das Programm kennt die öffentlichen Vorgaben von 17 Kammern. Wenn es bei dir anders läuft, schreib es hier rein.
         Besonders hilft mir ein Link zur Vorgabe deiner Kammer, wenn es einen gibt.
   - type: dropdown
     id: fachrichtung

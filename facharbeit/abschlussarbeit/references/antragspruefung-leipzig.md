@@ -1,13 +1,14 @@
-# Antragsprüfung – Maßstab der IHK zu Leipzig
+# Antragsprüfung – belegte Beanstandungen der IHK zu Leipzig
 
-Zweck: Den Projektantrag so prüfen, wie ihn die Prüfer in Leipzig beurteilen. Grundlage ist die **Prüfer-Checkliste mit Textbausteinen (Version 2.0, L-CL)**. Volltext: `research/L-CL-checkliste-textbausteine-v2.0.md`. Formale Zahlen (Stunden, Fristen) stehen weiter nur in `ihk-anforderungen.md`.
+Gilt **nur** für FISI bei der IHK zu Leipzig. Stufen, Regeln und Ausgabeformat stehen in `antragspruefung.md`.
+
+Zweck: Den Projektantrag gegen schriftlich belegte Beanstandungen prüfen. Grundlage: **Prüfer-Checkliste mit Textbausteinen (Version 2.0, L-CL)**, Volltext `research/L-CL-checkliste-textbausteine-v2.0.md`. Fristen stehen in `kammer-leipzig.md`, der Stundenrahmen in `ihk-anforderungen.md`.
 
 ## Einordnung von L-CL
 
-- Interne Arbeitshilfe der Prüfer für wiederkehrende Beanstandungen. Das Dokument sagt selbst, dass es **keine strikte Vorgabe** ist und Fälle individuell entschieden werden. Es trägt kein Datum; der Nutzer hat es als Datei bereitgestellt.
-- Status in diesem Skill: **P** (Prüferpraxis Leipzig). P ist verlässlicher als E (reine Empfehlung), aber keine Verordnung. Nie als „die IHK verlangt per Verordnung“ darstellen, sondern als „die Prüfer beanstanden das erfahrungsgemäß“.
+- Interne Arbeitshilfe der Prüfer, laut eigenem Vorwort **keine strikte Vorgabe**; Fälle werden individuell entschieden. Ohne Datum, vom Nutzer bereitgestellt.
+- Status in diesem Skill: **P** (Prüferpraxis Leipzig). Verlässlicher als E, aber keine Verordnung. Formulieren als „steht als Beanstandung in der Prüfer-Checkliste; ob Ihr Ausschuss es beanstandet, entscheidet er“.
 - Zwei Schweregrade, wie im Dokument: **P-H** = Hinweis (Antrag kann genehmigt werden, der Hinweis ist in der Projektarbeit zu beachten), **P-A** = Ablehnungsgrund.
-- Wo eine Zeile zwischen Hinweis und Ablehnung steht („Hinweis / Ablehnung“), entscheidet die Schwere im Einzelfall. Im Bericht als „Hinweis, bei deutlichem Mangel Ablehnung“ ausweisen.
 
 ## Antragsfelder (erschlossen)
 
@@ -39,7 +40,7 @@ Spalte „Prüfen“ ist die Frage, die der Skill an den Antrag stellt.
 
 | Beanstandung | Stufe | Prüfen |
 |---|---|---|
-| Zeitraum zu kurz oder zu lang | P-H | Passen Kalenderzeitraum und Stundenumfang zusammen (Urlaub, Betriebsabläufe, Termine des Kunden)? Termine gegen `ihk-anforderungen.md` §3 prüfen. |
+| Zeitraum zu kurz oder zu lang | P-H | Passen Kalenderzeitraum und Stundenumfang zusammen (Urlaub, Betriebsabläufe, Termine des Kunden)? Termine gegen `kammer-leipzig.md` („Projektantrag und Ablauf“) prüfen. |
 
 ### 3 Ausgangssituation und 4 Projektziel
 
@@ -81,11 +82,11 @@ Lasten-/Pflichtenheft, Entwicklerdokumentation und QS-Maßnahmen sind dort Ableh
 | Beanstandung | Stufe | Prüfen |
 |---|---|---|
 | Rechtschreibung und Grammatik | P-H | Antrag vor Einreichung gegenlesen lassen; im Skill: `check_antrag.py` meldet nur grobe Auffälligkeiten (doppelte Wörter), keine Rechtschreibung. |
-| Hinweis auf die Handreichung | P-H | Handreichung zur Durchführung der Projektarbeit beachten (L-149, `ihk-anforderungen.md` §4). |
+| Hinweis auf die Handreichung | P-H | Handreichung zur Durchführung der Projektarbeit beachten (L-149, `kammer-leipzig.md`). |
 
 ## Warum die Prüfer genau das beanstanden: Bezug zum Bewertungsraster
 
-Was später in der Doku Punkte bringt, muss im Antrag schon angelegt sein. Punkte aus L-111 (Doku gesamt 60), siehe `ihk-anforderungen.md` §7:
+Was später in der Doku Punkte bringt, muss im Antrag schon angelegt sein. Punkte aus L-111 (Doku gesamt 60), siehe `kammer-leipzig.md`:
 
 | Antragsbeanstandung | Später bewertet als | Punkte |
 |---|---|---|
@@ -105,45 +106,22 @@ Die Prüfer-Checkliste und das Merkblatt stützen sich gegenseitig: „abgegrenz
 ## Entscheidungslogik
 
 - **Genehmigt mit Hinweisen:** Antrag ist angenommen, die Hinweise gelten als Auftrag für die Projektarbeit und werden in der Doku sichtbar umgesetzt. Ein Hinweis, der in der Doku fehlt, fällt im Prüfergebnis auf.
-- **Abgelehnt:** Neuer Antrag zum Termin laut Ablehnungsbescheid (`ihk-anforderungen.md` §3).
+- **Abgelehnt:** Neuer Antrag zum Termin laut Ablehnungsbescheid (`kammer-leipzig.md`).
 - **Genehmigung mit Auflage nach wiederholt fehlerhaftem Antrag:** L-CL enthält einen Baustein „3. fehlerhafter Projektantrag“, der alle nicht beachteten Hinweise aufführt und verlangt, sie in der Projektarbeit zu beachten. Ob und ab wann statt einer Ablehnung mit Auflage genehmigt wird, lässt sich daraus nicht ableiten (NV). Belegt ist nur: Bei Nichtgenehmigung ist ein Nachbesserungsversuch möglich (L-TK). Dem Prüfling nie in Aussicht stellen, dass ein weiterer fehlerhafter Antrag genehmigt wird; im Zweifel bei der IHK nachfragen.
-
-## Zeitplan und Puffer
-
-Häufige Frage: „35 Stunden ausweisen und der Puffer ist dann ‚frei‘, oder 40 mit Puffer?“
-
-- Der Antrag braucht **eine** eindeutige Gesamtsumme. Eine Darstellung „35 Stunden ODER 40 Stunden“ ist keine Planung.
-- Der Rahmen von 40 h gilt für Projektarbeit **und** Dokumentation (VO § 20). Also muss die Summe einschließlich Puffer ≤ 40 sein.
-- Empfehlung (E): Puffer als eigene benannte Position in den Rahmen aufnehmen (z. B. 36 h Phasen + 4 h Puffer = 40 h) oder bewusst unter 40 h bleiben und im Antrag schreiben, dass der Rest als Reserve gilt. Der Puffer ist keine Zusatzzeit über 40 h.
-- Im Fazit der Doku Soll-Ist-Vergleich: Wurde der Puffer genutzt, wofür?
-- Dokumentation, Tests und Übergabe sollen im Zeitplan sichtbar und nicht zu knapp sein. Als Erfahrungswert (E) wirken 2 h für die komplette Projektdokumentation bei einem 40-h-Projekt unglaubwürdig, wenn zugleich Testprotokolle, Runbook oder Kundendoku angekündigt sind.
 
 ## Lehren aus zwei echten Anträgen (Sommer 2026)
 
 Verallgemeinerte Lehren aus zwei echten Anträgen (was gut funktioniert, was Prüfer wahrscheinlich bemängeln) stehen in `examples/antrag-lehren.md`; nur lesen, wenn der Nutzer Beispiele für gute oder schwache Antragsstellen braucht.
 
-## Ausgabeformat im Modus `/fisi-ihk` (Antrag)
+## Entscheidungshilfe P-A oder P-H
 
-Beim Antrag gilt **nur** dieses Format. Nicht anwenden: die 12-Kriterien-Rubrik und ihre 0–3-Stufen, eine Gesamtorientierung in Prozent, die Schweregrade KRITISCH/HOCH/MITTEL/NIEDRIG und `qualitaetspruefung.md` insgesamt. Die Gewichtung läuft über die Stufe (P-A, P-H, E); Rasterpunkte aus L-111 dürfen in der Empfehlung stehen, ersetzen aber die Stufe nicht.
+Damit die Einstufung nicht schwankt:
 
-1. **Vorab-Einschätzung** in einer Zeile: *Genehmigung wahrscheinlich* / *mit Hinweisen* / *Ablehnungsrisiko*. Mit Hinweis: Simulation, keine Entscheidung der IHK.
-2. **Tabelle** `Nr | Feld | Befund | Stufe (P-A / P-H / E) | Textbaustein-Vorschlag`. Der Textbaustein ist der Satz, den ein Prüfer sinngemäß schreiben würde, nicht eine Formulierung für den Antrag.
-3. **Rechenprüfung** aus `check_antrag.py`.
-4. **Konkrete Überarbeitung** je P-A-Befund: was im Antrag stehen müsste, ohne Fakten zu erfinden (Platzhalter `[[OFFEN: …]]`).
-5. **Offene Punkte:** Portal-Feldliste, Genehmigungsbescheid, bisherige Hinweise der IHK.
-
-**Entscheidungshilfe P-A oder P-H (damit die Einstufung nicht schwankt):**
 - *Projektgegenstand unverständlich* ist **P-A**, wenn man nach Titel, Ausgangssituation und Ziel nicht in zwei Sätzen sagen kann, was am Ende existiert (nur Eigenschaftslisten wie „stabil, skalierbar, wirtschaftlich“, kein benennbares Ergebnis). Ist das Ergebnis benennbar und fehlen nur Details, ist es ein Hinweis (P-H).
 - *Gliederung nicht nachvollziehbar* ist **P-A**, wenn eine Kernphase fehlt (Analyse, Konzept/Entscheidung, Umsetzung, Test, Übergabe) oder die Reihenfolge der Logik widerspricht (z. B. Soll-Konzept vor Variantenvergleich und Entscheidung). Ist nur eine Teilaufgabe unglücklich einsortiert, ist es ein Hinweis (P-H).
 - *Gesamtaufwand* ist **P-A** nur bei Summe über dem Rahmen. Weniger als der Rahmen ist kein Befund; das Ausschöpfen ist eine Empfehlung.
 - Trifft keines der Kriterien eindeutig zu, nimm die niedrigere Stufe und begründe in einem Satz, was zur höheren fehlt.
-- Bei mehreren gleichzeitig vorliegenden P-A-Kriterien lautet die Vorab-Einschätzung *Ablehnungsrisiko*; bei keinem *Genehmigung mit Hinweisen* bzw. *wahrscheinlich*.
-
-**Regeln für Stufe und Textbaustein (keine Verschärfung):**
-- Die Stufe stammt aus dem Katalog oben. P-H bleibt P-H, auch wenn der Mangel groß wirkt. Steht im Katalog „Hinweis / Ablehnung“, schreibe „Hinweis, bei deutlichem Mangel Ablehnung“ und begründe, was den Einzelfall bestimmt.
-- Der Baustein trägt die Schärfe der Stufe: bei P-H ein Hinweis („bitte berücksichtigen Sie …“), nur bei P-A eine Ablehnungsformulierung. Keine Wörter wie „nicht genehmigungsfähig“, „Pflichtfeld“ oder „können nicht genehmigt werden“ bei P-H.
-- Was nicht im Katalog steht, bekommt Stufe **E** und **keinen** Baustein, sondern eine Empfehlung in eigenen Worten. Dazu gehören zum Beispiel: leeres Feld, mehrere Gesamtsummen oder „ODER“-Varianten, Zweifelssätze im Text, fehlende Eigenleistung, nicht messbare Ziele, fachliche Widersprüche, Bezug zur Terminlage.
-- Textbausteine sind sinngemäß formuliert, solange der Originalwortlaut (`research/L-CL-checkliste-textbausteine-v2.0.md`) nicht geladen wurde; das im Bericht in einem Satz sagen.
+- Ergebniszeile: P-A vorhanden → *Ablehnungsgrund der Checkliste erfüllt*; nur P-H → *Hinweise gefunden*; sonst *kein Ablehnungsgrund gefunden*.
 
 **Beispiele für die Schärfe (zulässig / unzulässig):**
 
@@ -153,5 +131,3 @@ Beim Antrag gilt **nur** dieses Format. Nicht anwenden: die 12-Kriterien-Rubrik 
 | Summe der Teilaufgaben falsch, Gesamt im Rahmen (P-H) | „Bitte prüfen Sie die Berechnung der Stunden je Phase.“ | „Der Zeitplan ist fehlerhaft und wird abgelehnt.“ |
 | Feld Anlagen leer (nicht im Katalog, E) | kein Baustein; Empfehlung: „Anlagen mit Aussage ergänzen, was jede belegt.“ | „Pflichtfeld nicht ausgefüllt.“ |
 | Projektgegenstand unklar (P-A) | „Bitte präzisieren Sie den Projektgegenstand: …“ (Ablehnungsformulierung erlaubt) | – |
-
-**Profil:** Der Katalog und `check_antrag.py` gelten für Fachinformatiker/-in Systemintegration bei der IHK zu Leipzig. Für andere Berufe oder Kammern sind der Stundenrahmen (`--max-stunden`) und die Prüfermaßstäbe nicht übertragbar (NV); L-CL nennt selbst „80 h | 40 h“ je Beruf, ohne die Zuordnung zu belegen.

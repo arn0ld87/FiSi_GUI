@@ -32,7 +32,7 @@ Unterschied A vs. B: Die schulische Facharbeit beantwortet eine **Fragestellung*
 
 ## B IHK-Abschlussprojekt FISI
 
-Formale Rahmendaten (Stunden, Seitenumfang, Fristen, Präsentationsdauer) stehen **ausschließlich** in `ihk-anforderungen.md` mit Status – hier nicht duplizieren.
+Formale Rahmendaten stehen mit Status in `ihk-anforderungen.md` (Verordnung) und in der Kammerdatei (Seiten, Fristen, Präsentationsdauer) – hier nicht duplizieren.
 
 ### B.1 Projektfähigkeit – Prüfraster (Ampel)
 
@@ -51,7 +51,7 @@ Formale Rahmendaten (Stunden, Seitenumfang, Fristen, Präsentationsdauer) stehen
 
 ### B.2 Typische Schwächen von Anträgen (Erfahrungswerte, keine IHK-Vorgabe)
 
-Die Leipziger Beanstandungen (Hinweis/Ablehnung je Antragsfeld, Status P) stehen in `antragspruefung-leipzig.md`; die Liste unten ergänzt sie um Erfahrungswerte.
+Prüffragen je Antragsfeld stehen in `antragspruefung.md`; die Liste unten ergänzt sie um Erfahrungswerte.
 
 - Reine Installation/Routinetätigkeit ohne Konzeption („Installation von 20 Clients“).
 - Lösung steht schon im Titel fest, keine Alternativen.
@@ -75,7 +75,7 @@ Ein Umbau macht aus derselben betrieblichen Situation ein Projekt mit Analyse, E
 
 ### B.3 Struktur Projektdokumentation (Vorlage `templates/ihk-projektdokumentation.md`)
 
-1 Einleitung (Projektumfeld, Projektziel, Begründung, Schnittstellen, Abgrenzung) · 2 Projektplanung (Phasen, Ressourcen, Entwicklungs-/Vorgehensmodell) · 3 Analysephase (Ist-Analyse, Wirtschaftlichkeit/Amortisation, Anforderungen) · 4 Entwurf/Soll-Konzept (Alternativen, Nutzwertanalyse, Zielplattform, Architektur/Netzplan) · 5 Umsetzung · 6 Test/Qualitätssicherung · 7 Einführung/Übergabe (inkl. Schulung, Doku) · 8 Fazit (Soll-Ist-Vergleich, Lessons Learned, Ausblick) · danach Quellenverzeichnis mit Hilfsmitteln · Glossar und Abkürzungen · Anlagen (Konfigurationsauszüge, Testprotokolle) · Kundendokumentation · Administratordokumentation (eigene Teile, keine Anlagen). Reihenfolge der gesamten PDF und der Ort der persönlichen Erklärung (Nachweisformular, vorn) stehen in `ihk-anforderungen.md` §4 und §5.
+1 Einleitung (Projektumfeld, Projektziel, Begründung, Schnittstellen, Abgrenzung) · 2 Projektplanung (Phasen, Ressourcen, Entwicklungs-/Vorgehensmodell) · 3 Analysephase (Ist-Analyse, Wirtschaftlichkeit/Amortisation, Anforderungen) · 4 Entwurf/Soll-Konzept (Alternativen, Nutzwertanalyse, Zielplattform, Architektur/Netzplan) · 5 Umsetzung · 6 Test/Qualitätssicherung · 7 Einführung/Übergabe (inkl. Schulung, Doku) · 8 Fazit (Soll-Ist-Vergleich, Lessons Learned, Ausblick) · danach Quellenverzeichnis mit Hilfsmitteln · Glossar und Abkürzungen · Anlagen (Konfigurationsauszüge, Testprotokolle) · Kundendokumentation · Administratordokumentation (eigene Teile, keine Anlagen). Reihenfolge der gesamten PDF und der Ort der persönlichen Erklärung stehen in der Kammerdatei.
 
 ### B.4 Qualitätsregeln
 

@@ -2,7 +2,7 @@
 
 **Recherchestand: 24.12.2026.** Gilt für Fachinformatiker/-in Systemintegration (FIAusbV 2020). Für andere Fachrichtungen können eigene Werte gelten: NV. Im Zweifel gilt: **Genehmigungsbescheid > aktuelles Merkblatt der Kammer > diese Datei.** Termine mit Jahreszahl gelten nur für die genannte Prüfung; vor jeder Abgabe die verlinkte Seite öffnen.
 
-Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis §7. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
+Alle Werte gelten nur für diese Kammer; was hier fehlt, ist NV. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
 
 ## Vorgaben
 
@@ -21,8 +21,9 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | KI-Einsatz | Doku nicht überwiegend mit generativer KI; Nutzung in Tabelle (Tool, Anbieter, URL, letzter Aufruf, Zweck, Stelle) ausweisen; fehlender Hinweis = Täuschung, 0 Punkte | V | N-1, S. 3, Verwendung von KI |
 | Präsentation und Fachgespräch | Präsentation max. 15 min, Fachgespräch ca. 15 min, zusammen max. 30 min; Beamer/Display, Flipchart, Pinnwand vorhanden; eigenes Notebook und 3 m HDMI-Kabel; Aufbau 15 min | V | N-1, S. 3 |
 | Bewertung | Kriterienkatalog (Gestaltung, Auftrag, Projektschritte, Präsentation, Fachgespräch) ohne Punkte je Kriterium; Doku und mündlicher Teil je 50 % | V | N-2, Abschnitte 1-2 |
+| Prüfungsordnung | Beschluss vom 08.07.2026, ausgefertigt am 23.09.2026; Notenschlüssel, Bewertungsverfahren, Täuschung und Wiederholung wie in `pruefungsordnung.md` | V | PO-1, §§ 6, 19, 22, 24, 25, 29 |
 
-**NV (in den Quellen nicht genannt):** Kundendokumentation, Eigenständigkeit. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+**NV (in den Quellen nicht genannt):** Kundendokumentation, Eigenständigkeit. Nicht aus Werten anderer Kammern ableiten, sondern bei der Kammer erfragen.
 
 ## Bewertungsraster Dokumentation
 
@@ -43,3 +44,4 @@ Status V, Quelle N-2, Abschnitt 1. Die Kammer nennt die Bereiche, aber keine Gew
 - **N-1** – [Merkblatt Abschlussprüfung Teil 2 Fachinformatiker/-in (VO 2020)](https://www.ihk-nuernberg.de/fileadmin/IHK_Nuernberg/Ausbildung/Dokumente/Merkblatt_Fachinformatiker_mit_KI-Hinweis_Neu_V4.pdf), Stand September 2026, abgerufen 24.12.2026
 - **N-2** – [Erläuterungen zum Bewertungsbogen](https://www.ihk-nuernberg.de/fileadmin/IHK_Nuernberg/Ausbildung/Dokumente/NEU_Erlaeuterungen_zum_Bewertungsbogen.pdf), Stand September 2026, abgerufen 24.12.2026
 - **N-3** – [IT-Berufe: Informationen zur Abschlussprüfung für Auszubildende](https://www.ihk-nuernberg.de/fileadmin/IHK_Nuernberg/Ausbildung/Dokumente/2026_09_IT-Berufe_Informationen_Azubis.pdf), Stand 09/2026 (laut Dateiname), abgerufen 24.12.2026
+- **PO-1** – [Prüfungsordnung für die Durchführung von Abschluss- und Umschulungsprüfungen](https://www.ihk-nuernberg.de/fileadmin/IHK_Nuernberg/Ausbildung/Pruefung/Pruefungsordnung_APO.pdf), Beschluss vom 08.07.2026, ausgefertigt am 23.09.2026, abgerufen 26.12.2026

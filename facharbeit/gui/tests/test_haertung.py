@@ -4,6 +4,7 @@ import http.client
 import json
 import os
 import re
+import shutil
 import socket
 import stat
 import subprocess
@@ -249,6 +250,7 @@ class ScriptProcesses(unittest.TestCase):
         self.skill = self.base / "skill"
         (self.skill / "scripts").mkdir(parents=True)
         (self.skill / "SKILL.md").write_text("---\nname: x\n---\n", encoding="utf-8")
+        shutil.copytree(SKILL / "profiles", self.skill / "profiles")   # a check needs a known chamber
         self.project = self.base / "p"
         self.project.mkdir()
         (self.project / "a.md").write_text("# A\n", encoding="utf-8")
@@ -272,7 +274,7 @@ class ScriptProcesses(unittest.TestCase):
                 self.pid.unlink(missing_ok=True)
                 self.slow_check(**args)
                 started = time.time()
-                res = runner.run_script(self.skill, self.project, "check_doc", {"file": "a.md"})
+                res = runner.run_script(self.skill, self.project, "check_doc", {"file": "a.md", "kammer": "koeln"})
                 self.assertEqual(res.exit_code, 124)
                 self.assertIn("Abbruch nach 1 s", res.stderr)
                 self.assertLess(time.time() - started, 6)
@@ -287,7 +289,7 @@ class ScriptProcesses(unittest.TestCase):
             url = srv.stdout.readline().split()[-1]
             host, token = url.removeprefix("http://").split("/#t=")
             con = http.client.HTTPConnection(host, timeout=5)
-            con.request("POST", "/api/script", json.dumps({"action": "check_doc", "params": {"file": "a.md"}}), {"X-Fisi-Token": token})
+            con.request("POST", "/api/script", json.dumps({"action": "check_doc", "params": {"file": "a.md", "kammer": "koeln"}}), {"X-Fisi-Token": token})
             pid = self.child()
             srv.terminate()
             srv.wait(timeout=10)
@@ -314,7 +316,7 @@ class Shutdown(unittest.TestCase):
                 url = srv.stdout.readline().split()[-1]
                 host, token = url.removeprefix("http://").split("/#t=")
                 con = http.client.HTTPConnection(host, timeout=5)
-                con.request("POST", "/api/claude", json.dumps({"mode": "review", "prompt": "x"}), {"X-Fisi-Token": token})
+                con.request("POST", "/api/claude", json.dumps({"mode": "review", "prompt": "x", "kammer": "koeln"}), {"X-Fisi-Token": token})
                 self.assertEqual(con.getresponse().status, 200)
                 con.close()
                 self.assertTrue(wait_for(lambda: (base / "pid").is_file() and (base / "pid").read_text()))

@@ -303,10 +303,10 @@ class Scripts(unittest.TestCase):
                 return original(cmd, *args, **kwargs)
 
             with unittest.mock.patch.object(runner, "run_group", side_effect=concurrent_edit):
-                result = runner.run_script(SKILL, project, "check_doc", {"file": file.name, "strict": True})
+                result = runner.run_script(SKILL, project, "check_doc", {"file": file.name, "strict": True, "kammer": "koeln"})
             self.assertEqual(result.proof["hash"], hashlib.sha256(before.encode()).hexdigest())
             self.assertEqual(result.checked_text, before)
-            self.assertEqual(result.proof["flags"], ["--strict"])
+            self.assertEqual(result.proof["flags"], ["--kammer", "koeln", "--strict"])
             self.assertFalse(any(b["regel"].startswith("platzhalter") for b in result.report()["befunde"]))
             self.assertNotEqual(result.proof["hash"], checks.source_state(SKILL, project, file.name)["hash"])
             self.assertNotIn("checked_text", runner.history_entry(result, {"file": file.name})["result"])
@@ -323,12 +323,12 @@ class Scripts(unittest.TestCase):
             self.assertNotEqual(initial["hash"], checks.source_state(SKILL, project, file.name)["hash"])
 
     def test_check_doc_on_example(self):
-        r = runner.run_script(SKILL, EXAMPLES, "check_doc", {"file": "beispiel-1-backup-pbs.md"})
+        r = runner.run_script(SKILL, EXAMPLES, "check_doc", {"file": "beispiel-1-backup-pbs.md", "kammer": "koeln"})
         self.assertEqual(r.exit_code, 0, r.stderr)
         self.assertIn("Lauf erfolgreich", r.as_dict()["meaning"])
 
     def test_check_antrag_on_example(self):
-        r = runner.run_script(SKILL, EXAMPLES, "check_antrag", {"file": "beispiel-4-projektantrag-logging.md"})
+        r = runner.run_script(SKILL, EXAMPLES, "check_antrag", {"file": "beispiel-4-projektantrag-logging.md", "kammer": "leipzig"})
         self.assertIn(r.exit_code, (0, 1), r.stderr)
 
     def test_nwa(self):
@@ -367,7 +367,7 @@ class Scripts(unittest.TestCase):
 
     def test_hours_and_pages_in_german_notation(self):
         def value(action, params, flag):
-            cmd = runner.build_script_cmd(SKILL, EXAMPLES, action, params)
+            cmd = runner.build_script_cmd(SKILL, EXAMPLES, action, {"kammer": "koeln", **params})
             return cmd[cmd.index(flag) + 1]
         pdf = {"file": "x.pdf", "quelle": "beispiel-1-backup-pbs.md"}
         self.assertEqual(value("check_antrag", {"file": "a.md", "max_stunden": "15,5"}, "--max-stunden"), "15.5")
@@ -382,7 +382,7 @@ class Scripts(unittest.TestCase):
                 "Jahre muss eine ganze Zahl sein: 2,5"))
         for action, params, message in bad:
             with self.subTest(message=message), self.assertRaises(runner.UserError) as caught:
-                runner.build_script_cmd(SKILL, EXAMPLES, action, params)
+                runner.build_script_cmd(SKILL, EXAMPLES, action, {"kammer": "koeln", **params})
             self.assertEqual(str(caught.exception), message)
 
     def test_number_validation(self):
@@ -391,7 +391,7 @@ class Scripts(unittest.TestCase):
                                     {"sub": "amort", "investition": "--help", "einsparung": "1"})
 
     def test_check_scripts_return_a_report(self):
-        r = runner.run_script(SKILL, SKILL / "tests" / "fixtures", "check_antrag", {"file": "schwacher-antrag.md"})
+        r = runner.run_script(SKILL, SKILL / "tests" / "fixtures", "check_antrag", {"file": "schwacher-antrag.md", "kammer": "leipzig"})
         report = r.as_dict()["report"]
         self.assertEqual(r.exit_code, 1, r.stderr)
         self.assertTrue(any(b["regel"].startswith("rechnen.") for b in report["befunde"]))
@@ -901,7 +901,7 @@ class Http(unittest.TestCase):
 
     def test_drafts_and_calculators_leave_no_trace(self):
         before, files = self.req("/api/history")[1], self.req("/api/files")[1]
-        code, r = self.req("/api/draft", {"action": "check_antrag", "text": "# Antrag\n", "params": {"beruf": "", "kammer": ""}})
+        code, r = self.req("/api/draft", {"action": "check_antrag", "text": "# Antrag\n", "params": {"beruf": "", "kammer": "koeln"}})
         self.assertEqual(code, 200)
         self.assertIn("befunde", r["report"])
         code, r = self.req("/api/draft", {"action": "wirtschaftlichkeit",
@@ -962,14 +962,16 @@ class Http(unittest.TestCase):
         self.assertEqual(self.req("/api/files")[1]["files"], ["doku.md"])
 
     def test_script_endpoint(self):
-        code, r = self.req("/api/script", {"action": "check_doc", "params": {"file": "doku.md", "strict": True}})
+        code, r = self.req("/api/script", {"action": "check_doc", "params": {"file": "doku.md", "strict": True, "kammer": "koeln"}})
         self.assertEqual(code, 200)
         self.assertEqual(r["exit_code"], 1)
+        self.assertEqual((r["report"]["kammer"], r["report"]["kammer_name"]), ("koeln", "IHK Köln"))
         self.assertEqual(r["report"]["befunde"][0]["regel"], "platzhalter.offen")
         code, hist = self.req("/api/history")
         self.assertIn(r["history_id"], [e["id"] for e in hist["entries"]])
         code, entry = self.req(f"/api/history/{r['history_id']}")
         self.assertEqual(entry["result"]["exit_code"], 1)
+        self.assertEqual(entry["kammer"], "koeln")
         self.assertTrue((self.project / ".fisi-verlauf" / "verlauf.jsonl").is_file())
         self.assertEqual(self.req("/api/files")[1]["files"], ["doku.md"])  # history stays out of the file list
 
@@ -984,7 +986,7 @@ class Http(unittest.TestCase):
             return result
         runner.run_script = switch_during_run
         try:
-            _, r = self.req("/api/script", {"action": "check_doc", "params": {"file": "doku.md"}})
+            _, r = self.req("/api/script", {"action": "check_doc", "params": {"file": "doku.md", "kammer": "koeln"}})
         finally:
             runner.run_script = run_script
             self.state.project_dir = original
@@ -1037,14 +1039,14 @@ class Http(unittest.TestCase):
         self.fail("Job wurde nicht fertig")
 
     def test_extra_system_text_reaches_claude_code(self):
-        run = {"mode": "review", "file": "doku.md", "prompt": "Los"}
+        run = {"mode": "review", "file": "doku.md", "prompt": "Los", "kammer": "koeln"}
         code, r = self.req("/api/claude", {**run, "system": "Zusatz für diesen Lauf"})
         self.assertEqual(code, 200, r)
         self.assertEqual(self._wait(r["job"])["events"][2]["text"], "PROMPT:Los\nZUSATZ")
         self.assertEqual(self.req("/api/claude", {**run, "system": ["x"]})[0], 400)
 
     def test_claude_run_and_followup(self):
-        code, r = self.req("/api/claude", {"mode": "fachgespraech", "file": "doku.md", "request": "Los",
+        code, r = self.req("/api/claude", {"mode": "fachgespraech", "file": "doku.md", "request": "Los", "kammer": "koeln",
                                            "prompt": "Modus /fisi-fachgespraech\nLos"})
         self.assertEqual(code, 200, r)
         snap = self._wait(r["job"])
@@ -1057,12 +1059,29 @@ class Http(unittest.TestCase):
         first_entry = snap["history_id"]
         self.assertTrue(first_entry)
         code, r = self.req("/api/claude", {"mode": "fachgespraech", "request": "Meine Antwort",
-                                           "session_id": "sess-1", "history_id": first_entry, "followup": True})
+                                           "session_id": "sess-1", "history_id": first_entry, "followup": True, "kammer": "koeln"})
         snap = self._wait(r["job"])
         self.assertEqual(snap["events"][2]["text"], "PROMPT:Meine Antwort")
         code, entry = self.req(f"/api/history/{first_entry}")  # one conversation, one entry
         self.assertEqual([e["text"] for e in entry["events"] if e["kind"] == "user"], ["Los", "Meine Antwort"])
-        self.assertEqual(entry["session_id"], "sess-1")
+        self.assertEqual((entry["session_id"], entry["kammer"]), ("sess-1", "koeln"))
+
+        code, r = self.req("/api/claude", {"mode": "fachgespraech", "request": "Weiter", "session_id": "sess-1",
+                                           "history_id": first_entry, "followup": True, "kammer": "berlin"})
+        self.assertEqual((code, r["error"]), (400, modes.OTHER_CHAMBER), "a conversation never changes its chamber")
+
+    def test_nothing_that_depends_on_the_chamber_starts_without_one(self):
+        for action in ("check_antrag", "check_doc"):
+            for route, body in (("/api/script", {"params": {"file": "doku.md"}}), ("/api/draft", {"text": "# Essen\n", "params": {}})):
+                code, r = self.req(route, {"action": action, **body})
+                self.assertEqual((code, r["error"]), (400, checks.NO_CHAMBER), (route, action))
+        code, r = self.req("/api/claude", {"mode": "review", "file": "doku.md", "prompt": "IHK Essen"})
+        self.assertEqual((code, r["error"]), (400, checks.NO_CHAMBER), "a name in the text sets nothing")
+        self.assertEqual(self.req("/api/claude", {"mode": "review", "prompt": "Los", "kammer": "Köln"})[0], 400, "only a key counts")
+        for mode in ("style", "export"):
+            code, r = self.req("/api/claude", {"mode": mode, "file": "doku.md", "prompt": "Los"})
+            self.assertEqual(code, 200, (mode, r))
+            self._wait(r["job"])
 
 
 class SystemPerMode(unittest.TestCase):
@@ -1076,10 +1095,12 @@ class SystemPerMode(unittest.TestCase):
         return (len(m["core"]) + len(m["modes"][key]) + sum(len(m["references"][n]) for n in m["references_by_mode"][key])
                 + sum(len(m["templates"][n]) for n in m["templates_by_mode"][key]))
 
-    def test_core_is_skill_integrity_and_profile_without_modes(self):
+    def test_core_is_skill_and_integrity_without_modes(self):
         core = self.m["core"]
-        for section in ("SKILL.md", "references/integritaet.md", "profiles/profile.json"):
+        for section in ("SKILL.md", "references/integritaet.md"):
             self.assertIn(f"===== {section} =====", core)
+        self.assertNotIn("profiles/profile.json =====", core, "it goes with the run, reduced to one chamber")
+        self.assertNotIn("kammern", self.m["profil"])
         self.assertNotIn("===== modes/", core)
         self.assertNotIn("steht vollständig unten", core)
 
@@ -1119,19 +1140,55 @@ class SystemPerMode(unittest.TestCase):
 
     def test_prompt_matcher_gets_the_full_profile_catalogue(self):
         self.assertEqual(self.m["profiles"], runner.profiles(SKILL))
-        self.assertIn("leipzig", {k["key"] for k in self.m["profiles"]["kammern"]})
-        self.assertNotIn("leipzig", self.m["kammern"])
+        self.assertEqual({k["key"] for k in self.m["profiles"]["kammern"]}, set(self.m["kammern"]))
+        self.assertNotIn("kammer", self.m["profiles"]["standard"], "no chamber is the default")
 
     def test_every_chamber_file_is_shipped_once_and_apart(self):
         chambers = self.m["kammern"]
         files = {p.name for p in (SKILL / "references").glob("kammer-*.md")}
-        self.assertEqual({c["datei"].rpartition("/")[2] for c in chambers.values()}, files)
-        self.assertEqual(len(chambers), 16)
-        self.assertFalse([n for n in [*self.m["references"], *self.m["references_all"]] if n.startswith("kammer-")])
+        self.assertEqual({c["anforderungen"]["datei"].rpartition("/")[2] for c in chambers.values() if "anforderungen" in c}, files)
+        self.assertEqual((len(chambers), len(files)), (18, 17))
+        self.assertEqual([k for k, c in chambers.items() if "antragskatalog" in c], ["leipzig"])
+        shared = "".join([self.m["core"], *self.m["modes"].values(), *self.m["references"].values(), *self.m["templates"].values()])
+        self.assertFalse([n for n in [*self.m["references"], *self.m["references_all"]] if n.startswith(("kammer-", "antragspruefung-"))])
         for key, c in chambers.items():
-            self.assertTrue(c["text"].startswith(f"===== {c['datei']} =====\n"), key)
-            self.assertTrue(c["suchwoerter"], key)
-            self.assertNotIn(c["text"], self.m["core"])
+            self.assertNotIn("suchwoerter", c["profil"], key)
+            for part in (c[k] for k in ("anforderungen", "antragskatalog") if k in c):
+                self.assertTrue(part["text"].startswith(f"===== {part['datei']} =====\n"), key)
+                self.assertNotIn(part["text"], shared)
+        for name in (c["profil"]["name"] for key, c in chambers.items() if key != "allgemein"):
+            self.assertNotIn(name, shared, "shared material names no chamber")
+
+    def test_a_local_run_may_read_only_the_files_of_its_own_chamber(self):
+        everything = {f for files in modes.chamber_files(SKILL).values() for f in files}
+        self.assertEqual(everything & {str(p.relative_to(SKILL)) for p in (SKILL / "references").glob("kammer-*.md")},
+                         {str(p.relative_to(SKILL)) for p in (SKILL / "references").glob("kammer-*.md")})
+        for key in [*self.m["kammern"], ""]:
+            with self.subTest(kammer=key):
+                cmd = runner.build_claude_cmd("claude", "hi", SKILL, "read", None, None, chamber=key)
+                denied = {f for f in everything if f"Read(/{(SKILL / f).resolve()})" in cmd}
+                self.assertEqual(everything - denied, set(modes.chamber_files(SKILL).get(key, [])))
+                for f in [*modes.COMPARISONS, "profiles/profile.json"]:
+                    self.assertTrue((SKILL / f).is_file(), f)
+                    self.assertIn(f"Read(/{(SKILL / f).resolve()})", cmd)
+                system = cmd[cmd.index("--append-system-prompt") + 1]
+                named = [k for k, c in self.m["kammern"].items() if k != "allgemein" and c["profil"]["name"] in system]
+                self.assertEqual(named, [key] if key not in ("", "allgemein") else [])
+
+    def test_a_run_starts_in_the_packaged_app(self):
+        """The apps ship the skill without the original documents of research/ (mac/build.sh, desktop/src-tauri/tauri.conf.json)."""
+        named = [f for c in json.loads((SKILL / "profiles" / "profile.json").read_text(encoding="utf-8"))["kammern"].values() for f in c.get("unterlagen", [])]
+        self.assertTrue(named)
+        for f in named:
+            self.assertTrue((SKILL / f).is_file(), f)
+        with tempfile.TemporaryDirectory() as tmp:
+            skill = Path(tmp) / "skill"
+            for part in ("commands", "modes", "profiles", "references", "scripts", "templates"):
+                shutil.copytree(SKILL / part, skill / part, ignore=shutil.ignore_patterns("__pycache__"))
+            shutil.copy(SKILL / "SKILL.md", skill)
+            for key in ("leipzig", "koeln", ""):
+                cmd = runner.build_claude_cmd("claude", "hi", skill, "read", None, None, chamber=key)
+                self.assertNotIn(named[0], cmd[cmd.index("--append-system-prompt") + 1], key)
 
     def test_missing_chamber_file_stops_the_build(self):
         with tempfile.TemporaryDirectory() as tmp:

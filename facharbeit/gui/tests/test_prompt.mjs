@@ -10,7 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const prompts = JSON.parse(execFileSync("python3", ["-c",
   "import json,sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from fisi_gui import modes; "
   + "print(json.dumps(modes.prompt_material(Path(sys.argv[2]))))", join(here, ".."), join(here, "../../abschlussarbeit")], { encoding: "utf-8" }));
-const build = req => buildPrompt(prompts, req);
+const build = req => buildPrompt(prompts, { kammer: "koeln", ...req });
 
 test("file and request fill the command of the mode", () => {
   const p = build({ mode: "review", file: "doku.md", request: "  Kapitel 3 prüfen " });
@@ -18,6 +18,13 @@ test("file and request fill the command of the mode", () => {
   assert.match(p, /Datei: doku\.md\nKapitel 3 prüfen/);
   assert.doesNotMatch(p, /\$ARGUMENTS/);
   assert.doesNotMatch(p, /^---/);
+});
+
+test("the chamber key goes along, and without one only language and export start", () => {
+  assert.match(build({ mode: "review", file: "doku.md" }), /Kammerprofil: koeln\nDatei: doku\.md/);
+  const started = Object.keys(prompts.commands).filter(mode => { try { return build({ mode, kammer: "", request: "IHK Essen" }); } catch (e) { assert.match(e.message, /Lege zuerst Deine Kammer fest/); return false; } });
+  assert.deepEqual(started, ["style", "export"]);
+  assert.doesNotMatch(build({ mode: "style", kammer: "" }), /Kammerprofil:/);
 });
 
 test("text of the learner is taken literally, also with replacement patterns", () => {
@@ -44,8 +51,8 @@ test("unknown modes and roles are errors", () => {
 
 test("a mode without a command in the skill says what is missing, the others still work", () => {
   const { praesentation: _, ...commands } = prompts.commands;
-  assert.throws(() => buildPrompt({ ...prompts, commands }, { mode: "praesentation" }), /fisi-praesentation\.md fehlt im Skill-Ordner/);
-  assert.match(buildPrompt({ ...prompts, commands }, { mode: "review" }), /fisi-review/);
+  assert.throws(() => buildPrompt({ ...prompts, commands }, { mode: "praesentation", kammer: "koeln" }), /fisi-praesentation\.md fehlt im Skill-Ordner/);
+  assert.match(buildPrompt({ ...prompts, commands }, { mode: "review", kammer: "koeln" }), /fisi-review/);
 });
 
 test("slides go to the presentation mode only", () => {

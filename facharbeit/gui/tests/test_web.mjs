@@ -17,12 +17,12 @@ if (!existsSync(join(WEB, "skill", "python.zip"))) {
 }
 
 const CASES = [
-  ["check_doc", { file: "projektdokumentation.md" }],
-  ["check_doc", { file: "projektdokumentation.md", strict: true, min_pages: "10", max_pages: "15,5" }],
-  ["check_doc", { file: "projektantrag.md" }],
-  ["check_antrag", { file: "projektantrag.md" }],
+  ["check_doc", { file: "projektdokumentation.md", kammer: "koeln" }],
+  ["check_doc", { file: "projektdokumentation.md", strict: true, min_pages: "10", max_pages: "15,5", kammer: "koeln" }],
+  ["check_doc", { file: "projektantrag.md", kammer: "koeln" }],
+  ["check_antrag", { file: "projektantrag.md", kammer: "koeln" }],
   ["check_antrag", { file: "projektantrag.md", strict: true, max_stunden: "35", beruf: "fisi", kammer: "leipzig" }],
-  ["check_antrag", { file: "projektakte.md" }],
+  ["check_antrag", { file: "projektakte.md", kammer: "koeln" }],
   ["wirtschaftlichkeit", { sub: "amort", investition: "3.710", einsparung: "385", laufend: "12,50", periode: "Monat" }],
   ["wirtschaftlichkeit", { sub: "kosten", posten: "Prüfling:40h*15\nFachgespräche:4h*55\nHardware:1890" }],
   ["wirtschaftlichkeit", { sub: "nwa", file: NWA }],
@@ -85,7 +85,7 @@ test("a Word file is converted in the browser exactly as by python3, and the che
   assert.equal(answer.error, undefined);
   assert.equal(answer.text, text);
   assert.deepEqual(answer.notes, notes);
-  const { entry } = run({ action: "check_doc", params: { file: "doku.docx.md" }, files: { "doku.docx.md": answer.text } });
+  const { entry } = run({ action: "check_doc", params: { file: "doku.docx.md", kammer: "koeln" }, files: { "doku.docx.md": answer.text } });
   assert.equal(entry.result.report.quelle.format, "DOCX");
   assert.ok(entry.result.report.befunde.filter(b => b.regel === "platzhalter.offen").length > 100);
   assert.match(run({ convert: "docx", data: new TextEncoder().encode("kein Word") }).error, /kein DOCX-Dokument/);
@@ -93,8 +93,8 @@ test("a Word file is converted in the browser exactly as by python3, and the che
 
 test("input problems come back as text, without hints to install programs", () => {
   const bad = [
-    ["check_doc", { file: "a.docx" }], ["check_antrag", { file: "a.csv" }], ["wirtschaftlichkeit", { sub: "nwa", file: "a.md" }],
-    ["check_doc", { file: "../a.md" }], ["check_doc", {}], ["check_pdf", { file: "a.pdf" }], ["export", { file: "a.md", format: "pdf" }],
+    ["check_doc", { file: "a.docx", kammer: "koeln" }], ["check_antrag", { file: "a.csv", kammer: "koeln" }], ["check_doc", { file: "a.md" }], ["check_antrag", { file: "a.md" }], ["wirtschaftlichkeit", { sub: "nwa", file: "a.md" }],
+    ["check_doc", { file: "../a.md", kammer: "koeln" }], ["check_doc", { kammer: "koeln" }], ["check_pdf", { file: "a.pdf" }], ["export", { file: "a.md", format: "pdf" }],
   ];
   for (const [action, params] of bad) {
     const { error, entry } = run({ action, params, files: {} });

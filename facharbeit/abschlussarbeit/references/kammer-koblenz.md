@@ -2,7 +2,7 @@
 
 **Recherchestand: 24.12.2026.** Gilt für Fachinformatiker/-in Systemintegration (FIAusbV 2020). Für andere Fachrichtungen können eigene Werte gelten: NV. Im Zweifel gilt: **Genehmigungsbescheid > aktuelles Merkblatt der Kammer > diese Datei.** Termine mit Jahreszahl gelten nur für die genannte Prüfung; vor jeder Abgabe die verlinkte Seite öffnen.
 
-Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis §7. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
+Alle Werte gelten nur für diese Kammer; was hier fehlt, ist NV. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
 
 ## Vorgaben
 
@@ -21,8 +21,9 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | Eigenständigkeit | Unterschriebenes Formblatt (Prüfling und Betreuer) zu Selbstständigkeit, Kennzeichnung, Datenschutz, keine Vorlage andernorts; als erste Seite vor dem Deckblatt | V | U-1, Anlage 2 |
 | Präsentation und Fachgespräch | Präsentation max. 15 Min., mit Fachgespräch max. 30 Min.; Medien mitbringen, Flipchart vorhanden | V | U-1, S. 21, Anlage 2 |
 | Bewertung | Doku: Bogen mit sechs gewichteten Bereichen, siehe „Bewertungsraster Dokumentation“ | V | B-1, S. 1 |
+| Prüfungsordnung | Beschluss vom 17.04.2026, genehmigt am 11.05.2026; Notenschlüssel, Bewertungsverfahren, Täuschung und Wiederholung wie in `pruefungsordnung.md` | V | PO-1, §§ 6, 19, 22, 24, 25, 29 |
 
-**NV (in den Quellen nicht genannt):** Antrag: Umfang, KI-Einsatz. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+**NV (in den Quellen nicht genannt):** Antrag: Umfang, KI-Einsatz. Nicht aus Werten anderer Kammern ableiten, sondern bei der Kammer erfragen.
 
 ## Bewertungsraster Dokumentation
 
@@ -48,3 +49,4 @@ Status V, Quelle B-1, S. 1.
 - **W-1** – [Prüfungstermine für Ausbildungsprüfungen](https://www.ihk.de/koblenz/bildung/ausbildung/ausbildungspruefungen/pruefungstermine-1494754), ohne Datum, abgerufen 24.12.2026
 - **W-2** – [Digitale Prüfungsabwicklung in der Ausbildung](https://www.ihk.de/koblenz/bildung/ausbildung/ausbildungspruefungen/elektronische-antraege-fuer-die-abschlusspruefung-1494756), ohne Datum, abgerufen 24.12.2026
 - **B-1** – [Gesamt-Bewertungsbogen Projektdokumentation FISI VO 2020](https://www.ihk.de/blueprint/servlet/resource/blob/5696004/59fcc8c5ee6bfdb4437ff79f0e04fb44/bewertungsbogen-projektdokumentation-fisi-vo-2020-data.pdf), Stand 25.01.2023, abgerufen 24.12.2026
+- **PO-1** – [Prüfungsordnung für die Durchführung von Abschluss- und Umschulungsprüfungen](https://www.ihk.de/blueprint/servlet/resource/blob/4915562/e8eec69d31a29b83cc7aa41df6530d45/pruefungsordnung-ausbildung-data.pdf), Beschluss vom 17.04.2026, genehmigt am 11.05.2026, abgerufen 26.12.2026

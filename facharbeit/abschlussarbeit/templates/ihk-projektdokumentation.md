@@ -12,15 +12,10 @@ lang: de-DE
 ---
 
 <!--
-IHK zu Leipzig (L-149, Stand 08/2026 – references/ihk-anforderungen.md Abschnitt 4):
-Deckblatt = Seite 1 mit sechs Angaben: Projektthema, Name und Vorname, Prüflingsnummer, Ausbildungsberuf,
-Ausbildungsbetrieb und Praktikumsbetrieb, Projektzeitraum (Felder oben im Front-Matter; `pruefnummer` schaltet das Deckblatt ein).
-Thema wörtlich aus dem genehmigten Antrag übernehmen. Kein Logo, kein Bild, keine Farbe auf dem Deckblatt.
-Reihenfolge der PDF: Deckblatt → Inhaltsverzeichnis (eigenes Blatt) → Projektantrag (Webversion + Screenshot Genehmigungsstatus)
-→ Nachweisblatt mit Zeitnachweis → Textteil (15–25 S.) → Literatur/Hilfsmittel/Glossar/Abkürzungen → Anlagen (max. 20 S.,
-mit Anlagenverzeichnis, fortlaufend nummeriert, jede Anlage im Textteil genannt)
-→ Kundendokumentation und Administratordokumentation (je max. 10 S., eigene Seitenzählung).
-Layout: 11 pt, 1,5-zeilig, Blocksatz, einseitig, A4. Abgabe: eine PDF, max. 4 MB.
+Umfang, Reihenfolge, Pflichtteile, Schrift und Abgabeform gibt die eigene Kammer vor (Kammerdatei, sonst Merkblatt oder Bescheid).
+Der Aufbau unten ist ein Vorschlag (E): Teile, die die Kammer nicht verlangt, streichen oder verschieben.
+Die Felder im Front-Matter füllen das Deckblatt; `pruefnummer` schaltet es ein.
+Thema wörtlich aus dem genehmigten Antrag übernehmen.
 -->
 
 [[OFFEN: Projektantrag (Webversion) + Screenshot Genehmigungsstatus einfügen]]
@@ -66,7 +61,7 @@ Tabelle 1: Geplante Projektphasen
 [[OFFEN: z. B. Wasserfall/Phasenmodell – Begründung in 2–3 Sätzen]]
 
 ## 2.4 Zeitliche Ablaufplanung und Meilensteine
-<!-- L-149 Nr. 5b verlangt die zeitliche Ablaufplanung mit Meilensteinen. Meilenstein = prüfbares Zwischenergebnis mit Termin. -->
+<!-- Meilenstein = prüfbares Zwischenergebnis mit Termin. -->
 Tabelle 2: Meilensteine
 
 | Nr | Meilenstein (prüfbares Ergebnis) | geplant am | erreicht am |
@@ -121,12 +116,12 @@ Tabelle 3: Soll-Ist-Vergleich der Projektzeit
 # Quellenverzeichnis
 
 ## Hilfsmittel
-<!-- KI-Werkzeuge: Werkzeug, Modell, Zeitraum, Zweck. Zusätzlich an jeder Einsatzstelle mit Bezugsquelle + Datum kennzeichnen (IHK Leipzig, L-KI). -->
+<!-- KI-Werkzeuge: Werkzeug, Modell, Zeitraum, Zweck. Form der Kennzeichnung: Regel der eigenen Kammer. -->
 
 # Glossar und Abkürzungsverzeichnis
 
 # Anlagen
-<!-- max. 20 Seiten, davon max. 3 Seiten Quellcode als Auszug (L-149). Jede Anlage steht im Verzeichnis, ist fortlaufend nummeriert
+<!-- Umfang: Vorgabe der eigenen Kammer. Jede Anlage steht im Verzeichnis, ist fortlaufend nummeriert
      und wird im Textteil genannt („siehe Anlage A1“), sodass der Verweis auch im Ausdruck auffindbar ist. -->
 
 ## Anlagenverzeichnis
@@ -138,10 +133,9 @@ Tabelle 4: Anlagenverzeichnis
 | A2 | [[OFFEN: z. B. Konfigurationsauszüge, geschwärzt]] | [[OFFEN]] |
 
 # Kundendokumentation
-<!-- Eigener Teil, eigene Seitenzählung ab 1, soll 10 Seiten einschließlich Anlagen nicht überschreiten (L-149). Vorlage: templates/kunden-dokumentation.md.
-     Entfällt nur bei rein technischem Projekt ohne Benutzer – dann hier begründen. -->
+<!-- Ob, in welchem Umfang und wo dieser Teil steht: Vorgabe der eigenen Kammer. Vorlage: templates/kunden-dokumentation.md. -->
 
 # Administratordokumentation
-<!-- Eigener Teil, eigene Seitenzählung ab 1, soll 10 Seiten einschließlich Anlagen nicht überschreiten (L-149). Vorlage: templates/admin-dokumentation.md -->
+<!-- Ob, in welchem Umfang und wo dieser Teil steht: Vorgabe der eigenen Kammer. Vorlage: templates/admin-dokumentation.md -->
 
-<!-- Die persönliche Erklärung steckt in Leipzig im Nachweisformular (L-NW), das vorn eingefügt wird. Wortlaut nie frei formulieren. -->
+<!-- Persönliche Erklärung: Formular oder Wortlaut der eigenen Kammer verwenden, nie frei formulieren. -->

@@ -67,6 +67,6 @@ Einsparung: (8 h − 2 h) × 55 € = 330 €/Monat. Amortisation: 765 € / 330
 
 ## Was dieses Beispiel zeigt
 
-- Code nur als kurzer, kommentierter Auszug mit Version und Begründung; das komplette Playbook in die Anlage (Leipzig: max. 3 Seiten Quellcode).
+- Code nur als kurzer, kommentierter Auszug mit Version und Begründung; das komplette Playbook in die Anlage (Obergrenze: Vorgabe der eigenen Kammer).
 - Sicherheitsfolgen (sudo, Schlüssel) werden offen benannt.
-- Typische Prüferfragen: Was bedeutet Idempotenz? Unterschied `upgrade: safe`/`dist`? Wie verhindern Sie, dass ein fehlerhaftes Update alle Server lahmlegt? Wo liegen Secrets (Ansible Vault)?
+- Mögliche Nachfragen (Übungsfragen, keine echten Prüfungsfragen): Was bedeutet Idempotenz? Unterschied `upgrade: safe`/`dist`? Wie verhindern Sie, dass ein fehlerhaftes Update alle Server lahmlegt? Wo liegen Secrets (Ansible Vault)?

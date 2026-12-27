@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { akte } from "./helpers.mjs";
 
 // Browser-level regression tests using the real IndexedDB backend and fake worker/fetch.
 // No provider receives test data and no paid request is made.
@@ -36,9 +37,10 @@ test("a delayed check never writes history into a replaced project", async ({ pa
 
 test("clearing a project's history invalidates a delayed AI job and its conversation", async ({ page }) => {
   await page.goto("/");
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async projektakte => {
     const { createBackend } = await import("/backend/browser.js");
     const a = createBackend(), b = createBackend();
+    await a.saveFile("projektakte.md", projektakte, false);   // without a chamber no run starts
     await a.saveFile("old.md", "old project", false);
     await b.listFiles();
     a.saveAiSettings({ endpoint: "https://synthetic.invalid/v1", key: "test-key", model: "fake", format: "openai" });
@@ -59,7 +61,7 @@ test("clearing a project's history invalidates a delayed AI job and its conversa
       await new Promise(resolve => setTimeout(resolve, 10));
       return { snap, history: await b.history(), aborted: signal.aborted };
     } finally { window.fetch = nativeFetch; }
-  });
+  }, akte());
   expect(result.snap).toMatchObject({ done: true, invalidated: true, exit_code: 1, session_id: null, history_id: null, events: [] });
   expect(result.history).toEqual([]);
   expect(result.aborted).toBe(true);

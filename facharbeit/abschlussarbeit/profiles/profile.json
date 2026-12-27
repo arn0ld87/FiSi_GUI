@@ -5,7 +5,7 @@
     "url": "https://www.gesetze-im-internet.de/fiausbv/BJNR025000020.html",
     "abruf": "2026-12-09"
   },
-  "standard": {"beruf": "fisi", "kammer": "leipzig"},
+  "standard": {"beruf": "fisi"},
   "berufe": {
     "fisi": {
       "kurz": "FISI",
@@ -91,12 +91,19 @@
   "kammern": {
     "leipzig": {
       "name": "IHK zu Leipzig",
-      "anforderungen": "references/ihk-anforderungen.md",
+      "anforderungen": "references/kammer-leipzig.md",
       "antragskatalog": "references/antragspruefung-leipzig.md",
+      "unterlagen": ["research/L-CL-checkliste-textbausteine-v2.0.md", "research/L-111-merkblatt-ausdruck.pdf"],
       "prueferpraxis_berufe": ["fisi"],
       "suchwoerter": ["leipzig"],
       "seiten": "15 bis 25 Seiten ohne Anlagen, Verzeichnisse, Kunden- und Administratordokumentation",
-      "hinweis": "Prüferpraxis (P-A/P-H) wurde für FISI erhoben. Für andere Fachrichtungen gilt sie nur als Empfehlung (E), bis ein Beleg vorliegt."
+      "pruefungsordnung": "Prüfungsordnung IHK zu Leipzig, in Kraft seit 01.08.2026 (V)",
+      "praesentationsmittel": {"berufe": ["fisi"], "fundstelle": "L-149"},
+      "hinweis": "Prüferpraxis (P-A/P-H) wurde für FISI erhoben. Für andere Fachrichtungen gilt sie nur als Empfehlung (E), bis ein Beleg vorliegt.",
+      "doku_vorgaben": {
+        "teile": "Die IHK zu Leipzig verlangt sie als eigenen Teil.",
+        "quellen": "Die IHK zu Leipzig verlangt es, auch für KI als „Hilfsmittel“."
+      }
     },
     "muenchen": {
       "name": "IHK für München und Oberbayern",
@@ -105,7 +112,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["münchen", "oberbayern"],
       "seiten": "höchstens 20 Seiten inklusive Anlagen, ohne Deckblatt und Gliederung",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK für München und Oberbayern, Fassung vom 26.06.2026 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "stuttgart": {
       "name": "IHK Region Stuttgart",
@@ -114,7 +122,10 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["stuttgart"],
       "seiten": "etwa 10 bis 15 Seiten, dazu Anlagen nur wenn nötig, etwa 10 bis 15 Seiten",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Region Stuttgart, Beschluss vom 18.03.2026 (V)",
+      "praesentationsmittel": {"berufe": ["fisi", "fiae", "fidp", "fidv"], "fundstelle": "S-1, Abschnitt Projektantrag"},
+      "mindeststunden": {"anteil": 1.0, "berufe": ["fisi", "fiae", "fidp", "fidv"], "fundstelle": "S-1, Abschnitt Projektantrag"},
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "hamburg": {
       "name": "Handelskammer Hamburg",
@@ -123,7 +134,9 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["hamburg"],
       "seiten": "10 bis 12 reine Textseiten, ohne Anlagen",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung Handelskammer Hamburg, Fassung vom 04.10.2007, zuletzt geändert am 31.03.2026 (V)",
+      "praesentationsmittel": {"berufe": ["fisi"], "fundstelle": "H-1, 2.2.1"},
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "hannover": {
       "name": "IHK Hannover",
@@ -132,7 +145,9 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["hannover"],
       "seiten": "etwa 10 bis 15 Seiten ohne Anlagen",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Hannover, Fassung vom 12.11.2020, zuletzt geändert am 24.08.2026 (V)",
+      "praesentationsmittel": {"berufe": ["fisi"], "fundstelle": "N-3, Formular S. 1-3"},
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "berlin": {
       "name": "IHK Berlin",
@@ -141,7 +156,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["berlin"],
       "seiten": "höchstens 15 Seiten ohne Deckblatt und Verzeichnisse, dazu höchstens 17 Seiten Unterlagen",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Berlin, Beschluss vom 03.12.2025, genehmigt am 15.01.2026 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "koeln": {
       "name": "IHK Köln",
@@ -150,7 +166,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["köln"],
       "seiten": "Projektbericht höchstens 15 Seiten, gesamt mit Deckblatt, Verzeichnissen und Anlagen höchstens 50 Seiten",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Köln, Beschluss vom 26.10.2022, genehmigt am 15.12.2022 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "bielefeld": {
       "name": "IHK Ostwestfalen zu Bielefeld",
@@ -159,7 +176,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["ostwestfalen", "bielefeld"],
       "seiten": null,
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E). Die Kammer nennt öffentlich keine Seitenzahl für die Dokumentation: dort nachfragen."
+      "pruefungsordnung": "Prüfungsordnung IHK Ostwestfalen zu Bielefeld, Beschluss vom 22.04.2026 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt. Die Kammer nennt öffentlich keine Seitenzahl für die Dokumentation: dort nachfragen."
     },
     "muenster": {
       "name": "IHK Nord Westfalen",
@@ -168,7 +186,9 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["nord westfalen", "nordwestfalen", "münster"],
       "seiten": "höchstens 12 Seiten ohne Deckblatt, Inhaltsverzeichnis und Anlagen, dazu höchstens 30 Seiten Anlagen",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Nord Westfalen, Beschluss vom 21.03.2023 (V)",
+      "mindeststunden": {"anteil": 0.9, "berufe": ["fisi"], "fundstelle": "M-1, Projektphasen"},
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "dortmund": {
       "name": "IHK zu Dortmund",
@@ -177,7 +197,9 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["dortmund"],
       "seiten": "20 bis 25 Seiten ohne Deckblatt, Inhaltsverzeichnis, Erklärung und Anhang, dazu höchstens 20 Seiten Kundendokumentation und Unterlagen",
-      "hinweis": "Vorgaben für FISI, Stand 25.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK zu Dortmund, Beschluss vom 10.08.2023, genehmigt am 17.08.2023 (V)",
+      "praesentationsmittel": {"berufe": ["fisi"], "fundstelle": "D-3, Abschnitt 3, S. 9"},
+      "hinweis": "Vorgaben für FISI, Stand 25.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "nuernberg": {
       "name": "IHK Nürnberg für Mittelfranken",
@@ -186,7 +208,10 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["nürnberg", "mittelfranken"],
       "seiten": "15 bis 25 Seiten inklusive Anhang, ohne Deckblatt und Inhaltsverzeichnis",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Nürnberg für Mittelfranken, Beschluss vom 08.07.2026, ausgefertigt am 23.09.2026 (V)",
+      "praesentationsmittel": {"berufe": ["fisi"], "fundstelle": "N-1, S. 2"},
+      "mindeststunden": {"anteil": 0.9, "berufe": ["fisi"], "fundstelle": "N-1, S. 2"},
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "augsburg": {
       "name": "IHK Schwaben",
@@ -195,7 +220,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["schwaben", "augsburg"],
       "seiten": "10 bis 15 Seiten, mit Anlagen höchstens 20, jeweils ohne Deckblatt und Inhaltsverzeichnis",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Schwaben, Beschluss vom 25.10.2022 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "frankfurt": {
       "name": "IHK Frankfurt am Main",
@@ -204,7 +230,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["frankfurt main", "frankfurt a m"],
       "seiten": "höchstens 15 Seiten, dazu höchstens 20 Seiten Anlagen",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Frankfurt am Main, Beschluss vom 11.03.2026 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "koblenz": {
       "name": "IHK Koblenz",
@@ -213,7 +240,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["koblenz"],
       "seiten": "höchstens 12 Seiten, angestrebt 10, ohne Formblatt, Verzeichnisse und Anlage",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Koblenz, Beschluss vom 17.04.2026, genehmigt am 11.05.2026 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "duesseldorf": {
       "name": "IHK Düsseldorf",
@@ -222,7 +250,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["düsseldorf"],
       "seiten": "höchstens 15 Seiten ohne Deckblatt, Inhaltsverzeichnis und Anlagen, dazu höchstens 15 Seiten Anhang",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Düsseldorf, Beschluss vom 04.11.2020 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "rhein-neckar": {
       "name": "IHK Rhein-Neckar",
@@ -231,7 +260,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["rhein neckar", "mannheim"],
       "seiten": "12 bis 15 Seiten ohne Deckblatt, Verzeichnisse, Glossar, Kundendokumentation und Anlagen",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK Rhein-Neckar, Beschluss vom 21.03.2023 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "essen": {
       "name": "IHK für Essen, Mülheim an der Ruhr, Oberhausen zu Essen",
@@ -240,7 +270,8 @@
       "prueferpraxis_berufe": [],
       "suchwoerter": ["essen", "meo"],
       "seiten": "höchstens 15 Seiten ohne Deckblatt, Inhaltsverzeichnis und Quellenangaben",
-      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Leipziger Prüferpraxis nur als Empfehlung (E)."
+      "pruefungsordnung": "Prüfungsordnung IHK für Essen, Mülheim an der Ruhr, Oberhausen zu Essen, Beschluss vom 30.06.2024, genehmigt am 03.12.2025 (V)",
+      "hinweis": "Vorgaben für FISI, Stand 24.12.2026. Prüferpraxis dieser Kammer ist nicht belegt."
     },
     "allgemein": {
       "name": "ohne Kammerprofil",

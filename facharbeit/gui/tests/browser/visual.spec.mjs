@@ -1,7 +1,7 @@
 // Screenshots of a few stable views. Baselines come from the Linux CI runner and only from Chromium.
 // A first run without baselines fails and writes them into visual.spec.mjs-snapshots/ (uploaded by CI).
 import { test, expect } from "@playwright/test";
-import { openApp, seed } from "./helpers.mjs";
+import { akte, openApp, seed } from "./helpers.mjs";
 
 const NOW = new Date("2026-03-02T09:00:00");            // countdowns and exam options depend on the day
 const SIZES = [{ name: "desktop", width: 1280, height: 800 }, { name: "narrow", width: 680, height: 800 }];
@@ -11,6 +11,7 @@ const PROGRESS = {
   ausgeblendet: {}, laeufe: { antrag: null, doku: null }, weitere: {}, abgleich: [],
 };
 const FILES = {
+  "projektakte.md": akte(),
   "antrag.md": "# Projektantrag\n\n## 4. Projektziel\n\n- Protokolle zentral sammeln\n",
   "doku.md": "# Projektdokumentation\n\n## Kosten\n\n| Posten | Betrag |\n|---|---|\n| Hardware | 100 |\n| Software | 200 |\n| **Summe** | 999 |\n",
 };

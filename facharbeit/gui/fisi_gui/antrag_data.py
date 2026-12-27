@@ -1,16 +1,18 @@
 """Fields of the guided application form, read from the skill at build time.
 
-Template (headings, what is expected), Leipzig catalogue (typical objections) and the
-fictitious example 4 stay the only sources. If one of them changes its form, the build
+Template (headings, what is expected), the questions for every chamber, the catalogues of single
+chambers (typical objections) and the fictitious example 4 stay the only sources. If one of them changes its form, the build
 stops here instead of quietly leaving something out.
 """
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
 TEMPLATE = ("templates", "ihk-projektantrag.md")
-CATALOGUE = ("references", "antragspruefung-leipzig.md")
+QUESTIONS = ("references", "antragspruefung.md")
+PROFILES = ("profiles", "profile.json")
 EXAMPLE = ("examples", "beispiel-4-projektantrag-logging.md")
 
 _HEAD = re.compile(r"^(#{2,3}) (\d+(?:\.\d+)?)\.? (.+)$", re.M)
@@ -56,11 +58,24 @@ def _phases(body: str) -> list[dict]:
     return out
 
 
-def _objections(catalogue: str) -> dict[str, list[dict]]:
+def _questions(text: str) -> dict[str, list[str]]:
+    """Questions of antragspruefung.md by top-level field number. They hold for every chamber."""
+    part = text.split("## Prüffragen je Feld", 1)
+    out: dict[str, list[str]] = {}
+    for line in part[-1].split("\n## ", 1)[0].splitlines() if len(part) == 2 else []:
+        m = re.match(r"^\| (\d[^|]*) \| ([^|]+) \|$", line.strip())
+        for n in re.findall(r"\b(\d)\b", m[1]) if m else []:
+            out.setdefault(n, []).append(m[2].strip())
+    if not out:
+        raise ValueError("antragspruefung.md: keine Prüffragen je Feld.")
+    return out
+
+
+def _objections(catalogue: str, name: str) -> dict[str, list[dict]]:
     """Catalogue rows by top-level field number („3 Ausgangssituation und 4 Projektziel“ -> 3 and 4)."""
     part = catalogue.split("## Katalog der Beanstandungen", 1)
     if len(part) != 2:
-        raise ValueError("antragspruefung-leipzig.md: Katalog fehlt.")
+        raise ValueError(f"{name}: Katalog fehlt.")
     out: dict[str, list[dict]] = {}
     for block in re.split(r"^### ", part[1].split("\n## ", 1)[0], flags=re.M)[1:]:
         title, _, rest = block.partition("\n")
@@ -75,7 +90,7 @@ def _objections(catalogue: str) -> dict[str, list[dict]]:
         for n in numbers:
             out.setdefault(n, []).extend(rows)
     if not out:
-        raise ValueError("antragspruefung-leipzig.md: keine Beanstandungen je Feld.")
+        raise ValueError(f"{name}: keine Beanstandungen je Feld.")
     return out
 
 
@@ -88,13 +103,18 @@ def _examples(example: str) -> dict[str, str]:
 def antrag_data(skill: Path) -> dict:
     read = lambda p: skill.joinpath(*p).read_text(encoding="utf-8")  # noqa: E731
     head, fields = _fields(read(TEMPLATE))
-    objections = _objections(read(CATALOGUE))
+    questions = _questions(read(QUESTIONS))
+    chambers = json.loads(read(PROFILES))["kammern"]
+    # Only the chamber a catalogue was collected at gets its objections.
+    objections = {k: _objections(read(v["antragskatalog"].split("/")), v["antragskatalog"])
+                  for k, v in chambers.items() if v.get("antragskatalog")}
     examples = _examples(read(EXAMPLE))
     for f in fields:
         top = f["nr"].split(".")[0]
         # Objections and example belong to the top-level section; sub-fields share them via the group.
         own = "." not in f["nr"]
-        f["beanstandungen"] = objections.get(top, []) if own else []
+        f["prueffragen"] = questions.get(top, []) if own else []
+        f["beanstandungen"] = {k: v[top] for k, v in objections.items() if v.get(top)} if own else {}
         f["beispiel"] = examples.get(top, "") if own else ""
     plan = next((f for f in fields if f["nr"] == "5"), None)
     if not plan:

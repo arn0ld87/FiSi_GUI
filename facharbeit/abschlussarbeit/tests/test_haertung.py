@@ -27,6 +27,8 @@ G = "\nGesamt: 40 Stunden\n"
 
 def skript(name, *args, cwd=None, env=None, limit=LIMIT):
     """Skript starten. Ein Hänger bricht den Test ab (AssertionError), statt ihn zu blockieren."""
+    if name == "check_antrag.py" and "--kammer" not in args:
+        args = (*args, "--kammer", "leipzig")  # mandatory; without it the script stops before it reads anything
     try:
         return subprocess.run([sys.executable, str(SCRIPTS / name), *map(str, args)], capture_output=True,
                               text=True, cwd=cwd, env=env, timeout=limit)
@@ -222,7 +224,7 @@ class ProfilUndGroesse(unittest.TestCase):
             for inhalt in ('{"standard": {}}', "[]", '{"standard": {"beruf": "fisi", "kammer": "leipzig"}, "berufe": 5}', "{"):
                 with self.subTest(inhalt=inhalt):
                     (d / "profiles" / "profile.json").write_text(inhalt, encoding="utf-8")
-                    p = subprocess.run([sys.executable, str(d / "scripts/check_antrag.py"), str(md), "--json"],
+                    p = subprocess.run([sys.executable, str(d / "scripts/check_antrag.py"), str(md), "--json", "--kammer", "leipzig"],
                                        capture_output=True, text=True, timeout=LIMIT)
                     self.assertEqual(p.returncode, 2, p.stdout[:200] + p.stderr[-200:])
                     self.assertNotIn("Traceback", p.stderr)

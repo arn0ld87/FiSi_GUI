@@ -7,6 +7,7 @@ export const AKTE = "projektakte.md";
 export const FELDER = {
   beruf: ["Rahmen", "Ausbildungsberuf"],
   kammer: ["Rahmen", "Zuständige Stelle"],
+  kammerprofil: ["Rahmen", "Kammerprofil"],
   pruefung: ["Rahmen", "Prüfungstermin"],
   antragsfrist: ["Rahmen", "Antragsfrist"],
   abgabe: ["Rahmen", "Abgabetag laut Genehmigungsbescheid"],

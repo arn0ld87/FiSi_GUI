@@ -297,6 +297,18 @@ def make_handler(state: AppState):
                 raise runner.UserError("Der Prompt fehlt.")
             return prompt
 
+        def _chamber(self, body: dict, mode: modes.Mode | None, entry: dict | None) -> str:
+            """The chamber the learner has set. A conversation stays with the one it was started for."""
+            key = str(body.get("kammer") or "").strip()
+            if key:
+                key = runner.checks._profile_key(state.skill_dir, "kammern", key)
+            if mode and mode.chamber:
+                if not key:
+                    raise runner.UserError(runner.checks.NO_CHAMBER)
+                if entry and entry.get("kammer") != key:
+                    raise runner.UserError(modes.OTHER_CHAMBER)
+            return key
+
         def _script(self, body: dict):
             action = str(body.get("action"))
             params = body.get("params") or {}
@@ -338,9 +350,10 @@ def make_handler(state: AppState):
             else:
                 prompt = self._prompt(body)
                 session_id = history_id = None
+            chamber = self._chamber(body, mode, state.history.get(history_id) if history_id else None)
             cmd = runner.build_claude_cmd(binary, prompt, state.skill_dir,
                                           str(body.get("permission", "read")), session_id,
-                                          str(body.get("model") or "") or None, system)
+                                          str(body.get("model") or "") or None, system, chamber)
             history = state.history  # bound to the project folder the run started in
             user_event = {"kind": "user", "text": request}
 
@@ -353,7 +366,7 @@ def make_handler(state: AppState):
                     return
                 entry = history.add({"art": "claude", "key": mode.key if mode else "", "datei": file or "",
                                      "label": mode.label if mode else "Claude", "exit_code": job.exit_code,
-                                     "kurz": kurz, "session_id": job.session_id,
+                                     "kurz": kurz, "session_id": job.session_id, **({"kammer": chamber} if chamber else {}),
                                      "permission": str(body.get("permission", "read")), "events": events})
                 job.meta["history_id"] = entry["id"]
 

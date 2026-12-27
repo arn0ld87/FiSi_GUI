@@ -69,12 +69,16 @@ test("journey: from an empty project to the export", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "Wo stehst Du?" })).toBeVisible();
     expect((await stored(page)).files).toEqual({});
     await page.getByLabel("Ausbildungsberuf", { exact: true }).selectOption("Fachinformatiker/-in Fachrichtung Systemintegration");
-    await page.getByLabel("Kammer", { exact: true }).fill("IHK zu Leipzig");
+    // The chamber is never preselected, and without it the answers are not saved.
+    await expect(page.getByLabel("Kammer (Pflicht)", { exact: true })).toHaveValue("");
+    await page.getByLabel("Kammer (Pflicht)", { exact: true }).selectOption({ label: "IHK zu Leipzig" });
     await page.getByLabel("Betrieb", { exact: true }).fill("Erfundene Büro GmbH");
     await page.getByLabel("Thema", { exact: true }).fill("Zentrale Protokollsammlung");
     await page.getByRole("button", { name: "Speichern und weiter" }).click();
     await expect(page.getByRole("region", { name: "Nächster Schritt" })).toBeVisible();
     expect((await stored(page)).files["projektakte.md"]).toContain("Erfundene Büro GmbH");
+    expect((await stored(page)).files["projektakte.md"]).toMatch(/^\| Kammerprofil[^|]*\| leipzig \| ANGABE \|$/m);
+    await expect(page.locator("#chamber-name")).toHaveText("IHK zu Leipzig");
   });
 
   await stage("application: the guided form is filled and saved", async () => {

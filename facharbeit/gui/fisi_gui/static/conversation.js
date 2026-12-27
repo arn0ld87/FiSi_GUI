@@ -3,7 +3,7 @@ import { asksForFindings, instruction, parseAnswer } from "./guide/ai-findings.j
 // One active backend run across all panes. Each pane keeps its own resume identifiers.
 // The prompt of a new run is built here, before the backend (ADR 0008); a follow-up only sends what the learner wrote.
 // A review also asks for findings here and reads them from the answer; `unrestricted` says that the AI may change files anyway.
-export function createConversations(backend, { prompt, epoch, review, busy, refresh, unrestricted = () => false, confirmProviderSwitch = () => false, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
+export function createConversations(backend, { prompt, complete, epoch, review, busy, refresh, unrestricted = () => false, confirmProviderSwitch = () => false, delay = () => new Promise(resolve => setTimeout(resolve, 700)) }) {
   let active = null;
 
   return function createConversation(view) {
@@ -52,14 +52,15 @@ export function createConversations(backend, { prompt, epoch, review, busy, refr
       }
     }
 
-    async function start(payload, echo, followup = false) {
+    async function start(given, echo, followup = false) {
       if (active) { view.blocked(); return false; }
       if (followup && !session) return false;
       const run = { owner: view, project: epoch(), id: null, cancelled: false,
-        review: !followup && !unrestricted() && asksForFindings(payload) ? { mode: payload.mode, file: payload.file } : null };
+        review: !followup && !unrestricted() && asksForFindings(given) ? { mode: given.mode, file: given.file } : null };
       active = run;
       busy(1);
       try {
+        const payload = complete ? await complete(given) : given;   // the chamber as it stands now, the same for prompt and run
         const req = followup ? { ...payload, session_id: session, history_id: historyId, followup: true }
           : { ...payload, prompt: await prompt(payload), ...(run.review ? { system: instruction } : {}) };
         if (run.project !== epoch()) throw new Error("Das Projekt wurde inzwischen gewechselt.");

@@ -1,7 +1,7 @@
 // Claude (or another model) for the web version, where there is no Claude Code.
 // Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
 import { readAkte } from "../guide/akte.js";
-import { profileFor } from "../guide/profil.js";
+import { NO_CHAMBER, OTHER_CHAMBER, isFisi, profileFor } from "../guide/profil.js";
 import { slidesOf } from "../runs/prompt.js";
 export const aiEnabled = () => localStorage.getItem("fisi.ai.disabled") !== "1";
 export const enableAi = on => localStorage.setItem("fisi.ai.disabled", on ? "0" : "1");
@@ -249,29 +249,36 @@ export async function testSettings(s, timeout = TEST_TIMEOUT) {
  *          references_by_mode: Object<string, string[]>, references_all: string[], always: string[],
  *          templates?: Object<string, string>, templates_by_mode?: Object<string, string[]>,
  *          profiles?: {berufe: Object[], kammern: Object[], standard: Object},
- *          kammern?: Object<string, {suchwoerter: string[], datei: string, text: string}>}} m  contents of ai.json
- * @param {string} [akte]  text of the project file: names the chamber whose requirements go with every mode (its AI rule also binds writing)
+ *          profil?: Object, ohne_kammer?: string[],
+ *          kammern?: Object<string, {profil: Object, anforderungen?: {datei: string, text: string}, antragskatalog?: {datei: string, text: string}}>}} m  contents of ai.json
+ * @param {string} [akte]  text of the project file: its key names the one chamber whose files go along
  * @returns {string[]}
  */
 export function systemBlocks(m, mode, akte = "") {
   if (!Object.hasOwn(m.modes || {}, mode)) throw new Error(`Unbekannter Modus: ${mode}`);
+  const profile = profileFor(m.profiles, readAkte(akte));
+  if (!profile.kammer && needsChamber(m, mode)) throw new Error(NO_CHAMBER);
   const refs = m.references_by_mode[mode] || [];
   const given = [...m.always, ...refs];
   const templates = m.templates_by_mode?.[mode] || [];   // #126
-  // Detect against the full catalogue, not just chambers with an extra file (Leipzig has none).
-  const facts = readAkte(akte);
-  const profile = profileFor(m.profiles, facts);
-  // Only a missing profession uses the skill's standard; an explicit unknown or non-FISI profession does not.
-  const beruf = facts.beruf.wert ? profile.beruf : m.profiles?.standard?.beruf;
-  const chamber = beruf === "fisi" && Object.hasOwn(m.kammern || {}, profile.kammer) ? m.kammern[profile.kammer] : null;
-  const kammer = chamber ? ` und das Kammerprofil \`${chamber.datei}\`: Seine Werte ersetzen die Leipziger` : "";
+  // One chamber or none: no other one is named, not even as "not included".
+  const chamber = profile.kammer ? m.kammern[profile.kammer] : null;
+  const fisi = isFisi(m.profiles, profile);   // the values of the chambers were collected for FISI
+  const own = fisi ? [chamber?.anforderungen, refs.includes("antragspruefung.md") && chamber?.antragskatalog].filter(Boolean) : [];
   const list = names => names.map(n => `\`references/${n}\``).join(", ") || "keine";
   const vorlagen = templates.length ? `, die Vorlagen ${templates.map(n => `\`templates/${n}\``).join(", ")}` : "";
+  const kammer = !chamber ? "Eine Kammer ist nicht festgelegt; dieser Modus braucht keine."
+    : `Kammer dieses Projekts: ${chamber.profil.name} (Schlüssel \`${profile.kammer}\`), vom Prüfling festgelegt. `
+      + (own.length ? `Zu ihr gehören ${own.map(f => `\`${f.datei}\``).join(" und ")}.`
+        : fisi ? "Sie hat keine eigene Datei, ihre Werte sind NV." : "Ihre Werte wurden nur für FISI erhoben und liegen nicht bei: Für diesen Beruf sind sie NV.")
+      + " Nenne keine Werte einer anderen Kammer.";
   const head = `===== Beigelegt für diesen Auftrag (Modus ${mode}) =====\n`
-    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\`${vorlagen} und die Referenzen ${list(given)}${kammer}.\n`
-    + `Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen, ${chamber ? "die übrigen " : ""}Kammerprofile (\`references/kammer-…\`) und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
-  return [m.core, [head, m.modes[mode], ...refs.map(n => m.references[n]), ...(chamber ? [chamber.text] : []), ...templates.map(n => m.templates[n])].join("\n\n")];
+    + `Beigelegt: \`SKILL.md\`, das Profil, \`modes/${mode}.md\`${vorlagen} und die Referenzen ${list(given)}.\n${kammer}\n`
+    + `Nicht beigelegt: die übrigen Modi, die übrigen Vorlagen und die Referenzen ${list(m.references_all.filter(n => !given.includes(n)))}.`;
+  const profil = `===== profiles/profile.json =====\n${JSON.stringify({ ...m.profil, kammern: chamber ? { [profile.kammer]: fisi ? chamber.profil : { name: chamber.profil.name } } : {} }, null, 1)}`;
+  return [m.core, [head, profil, m.modes[mode], ...refs.map(n => m.references[n]), ...own.map(f => f.text), ...templates.map(n => m.templates[n])].join("\n\n")];
 }
+const needsChamber = (m, mode) => !(m.ohne_kammer || []).includes(mode);
 
 /**
  * Runs in the shape of the local server's /api/claude jobs: startRun, runStatus(id, since), cancelRun.
@@ -306,7 +313,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
     if (entry?.session_id && session && entry.session_id !== session) return null;
     const live = sessions.get(session);
     const chosen = live && (generation === undefined || live.generation === generation)
-      ? live : { messages: entry?.messages, receiver: entry?.receiver };
+      ? live : { messages: entry?.messages, receiver: entry?.receiver, kammer: entry?.kammer };
     return chosen.messages?.length && chosen.messages.at(-1).role === "assistant" ? chosen : null;
   }
 
@@ -337,6 +344,8 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
     if (!saved) throw new Error("Die KI ist noch nicht eingerichtet. Trag Endpunkt und API-Key unter „Deine Dateien“ ein.");
     const s = { ...saved, model: String(req.model || "").trim() || saved.model };
     const m = await material();
+    const akte = await fileText(AKTE).catch(() => null) || "";
+    const kammer = profileFor(m.profiles, readAkte(akte)).kammer;
     let messages;
     let entry = null;
     const echo = String(req.request || "").trim();
@@ -345,6 +354,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
       entry = req.history_id ? await history.get(req.history_id) : null;
       const before = context(entry, req.session_id, generation);
       if (!before) throw new Error("Das Gespräch lässt sich nicht fortsetzen: Der Verlauf ist zu groß oder gelöscht. Starte ein neues.");
+      if (needsChamber(m, String(entry?.key || req.mode || "")) && (before.kammer || "") !== kammer) throw new Error(kammer ? OTHER_CHAMBER : NO_CHAMBER);
       if (before.receiver !== saved.receiver && req.confirmReceiver !== saved.receiver) {
         const error = new Error(`Dieses Gespräch stammt von einem anderen oder nicht mehr eindeutig bekannten KI-Zugang. Soll der bisherige Gesprächskontext einschließlich der enthaltenen Projektdateien an ${where(saved)} gesendet werden?`);
         error.code = "provider-switch";
@@ -358,7 +368,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
       messages = [{ role: "user", content }];
     }
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
-    const system = systemBlocks(m, String(entry?.key || req.mode || ""), await fileText(AKTE).catch(() => null) || "");
+    const system = systemBlocks(m, String(entry?.key || req.mode || ""), akte);
 
     if (!req.followup && req.system) system.push(req.system);
     if ((entry?.key || req.mode) === "export") {
@@ -371,7 +381,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
     const id = crypto.randomUUID();
     const session = req.followup && req.session_id ? req.session_id : crypto.randomUUID();
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
-      answered: Boolean(req.followup), controller: new AbortController(), ...origin };
+      answered: Boolean(req.followup), controller: new AbortController(), kammer, ...origin };
     jobs.set(id, job);
     run(job, s, system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
     return id;
@@ -424,7 +434,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
     const answer = !failed && texts.filter(Boolean).join("\n\n");
     const convo = answer ? [...messages, { role: "assistant", content: answer }] : messages.slice(0, -1);
     if (answer) {
-      sessions.set(job.session_id, { messages: convo, receiver: s.receiver, generation: job.generation });
+      sessions.set(job.session_id, { messages: convo, receiver: s.receiver, generation: job.generation, kammer: job.kammer });
       job.answered = true;
     }
     job.exit_code = failed ? 1 : 0;
@@ -440,7 +450,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
           messages: convo, session_id: job.session_id, receiver: failed ? info.entry.receiver : s.receiver }, job.generation);
       } else {
         stored = await history.add({ art: "claude", key: info.mode, label: "", ...source, datei: info.file, exit_code: job.exit_code,
-          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, receiver: s.receiver, events }, job.generation);
+          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, receiver: s.receiver, ...(job.kammer ? { kammer: job.kammer } : {}), events }, job.generation);
         job.history_id = stored?.id || null;
       }
       const live = job.events.at(-1);

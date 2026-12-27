@@ -3,8 +3,8 @@
 import { freshRun, optionStamp, profileContext, recordCheck } from "./check-proof.js";
 import { locate, mergeFindings, reviews } from "./ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./akte.js";
-import { STUFE_LAIE, checklistGrade, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, route, termine } from "./plan.js";
-import { practiceApplies, profileFor } from "./profil.js";
+import { STUFE_LAIE, checklistFor, checklistGrade, addAnforderungen, anforderungenAus, checklistText, dayToIso, examOptions, exportCheckFor, exportGate, isGap, isoToDay, openTasks, plan, route, termine } from "./plan.js";
+import { NO_CHAMBER, NO_PROFILE, chamberLabel, chamberName, chamberNotice, choiceNotice, chosenChamber, isFisi, profileFor } from "./profil.js";
 import { fileForPhase } from "./preselect.js";
 import { compare, findingKey, fingerprint } from "./tasks.js";
 import { STUFE, field, fmtTime, h, icon, input, notice, toast } from "../ui.js";
@@ -157,17 +157,25 @@ export function createGuide(ui) {
         h("button", { type: "button", class: "link", text: "Angaben ändern", onclick: () => viewIntake() }))];
   }
 
+  /** Asks for the chamber until it is set, and says so when the project file names another one. Nothing is changed here. */
+  function chamberBlock(ctx, step) {
+    const say = chamberNotice(state.info.profiles, ctx.fakten);
+    return say ? [h("div", { class: "form" }, notice(say.text, { sub: say.sub }),
+      step?.id === "fakt:kammerprofil" ? null      // the next step right below has the same button
+        : h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: say.knopf, onclick: () => viewIntake("kammerprofil") })))] : [];
+  }
+
   function checklistBlock(phaseKey, ctx) {
-    const items = data.checklisten[phaseKey];
+    const profiles = state.info.profiles, own = profileFor(profiles, ctx.fakten);
+    const items = checklistFor(data, phaseKey, own.kammer);
     if (!items) return [];
-    const profiles = state.info.profiles;
-    const fremd = profiles && !practiceApplies(profiles, profileFor(profiles, ctx.fakten));
+    const fremd = profiles && !isFisi(profiles, own);
     const count = h("span", { class: "list-count" });
     const sync = () => { count.textContent = `${items.filter(i => progress.erledigt[i.id]).length} von ${items.length} abgehakt`; };
     sync();
     return [h("h3", { id: `checkliste-${phaseKey}` }, "Checkliste ", count),
       h("p", { class: "aside-line", text: fremd
-        ? "Die Checkliste ist eine Referenz für FISI bei der IHK zu Leipzig. Prüfe für Deinen Beruf und Deine Kammer, welche Vorgaben gelten."
+        ? "Die Checkliste ist eine Referenz für FISI. Prüfe für Deinen Beruf, welche Vorgaben gelten."
         : "Diese Punkte hakst Du selbst ab. Das Prüfprogramm kann sie nicht sehen." }),
       h("div", { class: "checklist" }, items.map(item => h("label", { class: "check" },
         h("input", { type: "checkbox", checked: Boolean(progress.erledigt[item.id]), onchange: ev => {
@@ -325,8 +333,21 @@ export function createGuide(ui) {
     const beruf = h("select", { class: "select", name: "beruf" }, h("option", { value: "", text: "Noch nicht sicher" }),
       p.berufe.map(b => h("option", { value: b.name, text: `${b.kurz} · ${b.name}` })));
     beruf.value = p.berufe.some(b => b.name === f.beruf.wert) ? f.beruf.wert : "";
-    const kammerList = h("datalist", { id: "kammer-liste" }, p.kammern.map(k => h("option", { value: k.name })));
-    const kammer = input("kammer", { value: f.kammer.wert, list: "kammer-liste", placeholder: "zum Beispiel IHK zu Leipzig" });
+    // Nothing is preselected and nothing is guessed: the learner sets the chamber, the key goes to the project file.
+    const stored = chosenChamber(p, f);
+    const kammerprofil = h("select", { class: "select", name: "kammerprofil", required: true }, h("option", { value: "", text: "Bitte wählen" }),
+      p.kammern.filter(k => k.key !== NO_PROFILE).map(k => h("option", { value: k.key, text: k.name })), h("option", { value: NO_PROFILE, text: chamberName(p, NO_PROFILE) }));
+    kammerprofil.value = stored;
+    const kammer = input("kammer", { value: f.kammer.wert, placeholder: "Name laut Einladung oder Merkblatt" });
+    const kammerField = field("Name Deiner Kammer", kammer);
+    const kammerNote = h("div", { class: "is-wide", "aria-live": "polite" });
+    const syncChamber = () => {
+      const key = kammerprofil.value, say = choiceNotice(p, f, key);
+      kammerField.hidden = key !== NO_PROFILE;
+      kammerNote.replaceChildren(...(say ? [notice(say.text, { sub: say.sub })] : []));
+    };
+    kammerprofil.addEventListener("change", syncChamber);
+    syncChamber();
     const exams = examOptions(new Date());
     const pruefung = h("select", { class: "select", name: "pruefung" }, h("option", { value: "", text: "Noch nicht sicher" }),
       [...new Set([...exams, f.pruefung.wert].filter(Boolean))].map(o => h("option", { value: o, text: o })));
@@ -335,26 +356,27 @@ export function createGuide(ui) {
     const thema = input("thema", { value: f.thema.wert, placeholder: "Arbeitstitel genügt, leer lassen, wenn noch offen" });
     const date = key => input(key, { type: "date", value: dayToIso(f[key].wert) });
     const dates = { antragsfrist: date("antragsfrist"), abgabe: date("abgabe"), fachgespraech: date("fachgespraech") };
-    const answers = () => ({ beruf: beruf.value, kammer: kammer.value, pruefung: pruefung.value, betrieb: betrieb.value, thema: thema.value,
+    const answers = () => ({ beruf: beruf.value, kammerprofil: kammerprofil.value, kammer: chamberLabel(p, f, kammerprofil.value, kammer.value), pruefung: pruefung.value, betrieb: betrieb.value, thema: thema.value,
       ...Object.fromEntries(Object.entries(dates).map(([k, el]) => [k, el.value ? isoToDay(el.value) : ""])) });
-    const shown = answers();
+    const shown = { ...answers(), kammer: f.kammer.wert };
     const msg = h("div");
     const form = h("form", { class: "form", novalidate: true },
       h("div", { class: "fields" },
         field("Ausbildungsberuf", beruf),
-        field("Kammer", kammer, { hint: "Aus der Liste wählen. Fehlt Deine Kammer dort, prüft das Programm nur nach der Verordnung. Fristen schlägt es nur für FISI bei der IHK zu Leipzig vor." }),
+        field("Kammer (Pflicht)", kammerprofil, { hint: "Bestimmt Fristen, Umfang und Regeln jeder Prüfung. Steht Deine nicht in der Liste, nimm „Andere Kammer“: Dann prüft das Programm nur nach der Verordnung." }),
+        kammerField, kammerNote,
         field("Prüfungstermin", pruefung, { hint: "Sommer- oder Winterprüfung, in der Du Dein Projekt abschließt." }),
         field("Betrieb", betrieb), field("Thema", thema, { wide: true })),
       h("h3", { text: "Termine, die Du schon kennst" }),
       h("div", { class: "fields" },
-        field("Antragsfrist", dates.antragsfrist, { hint: "Leer lassen: für FISI bei der IHK zu Leipzig schlägt das Programm sie mit Quelle vor." }),
+        field("Antragsfrist", dates.antragsfrist, { hint: "Leer lassen, wenn Du sie nicht kennst. Liegt für Deine Kammer eine Quelle vor, schlägt das Programm sie vor." }),
         field("Abgabetag", dates.abgabe, { hint: "Steht im Genehmigungsbescheid." }),
         field("Präsentation und Fachgespräch", dates.fachgespraech, { hint: "Steht in der Einladung." })),
-      h("div", { class: "actions" }, h("button", { type: "submit", class: "btn is-primary", text: "Speichern und weiter" }),
-        progress.gestartet ? null : h("button", { type: "button", class: "btn", text: "Überspringen", onclick: async () => { progress.gestartet = true; await save(); ui.go("plan"); } })),
-      msg, kammerList);
+      h("div", { class: "actions" }, h("button", { type: "submit", class: "btn is-primary", text: "Speichern und weiter" })),
+      msg);
     form.addEventListener("submit", async ev => {
       ev.preventDefault();
+      if (!kammerprofil.value) { msg.replaceChildren(notice(NO_CHAMBER, { error: true })); kammerprofil.focus(); return; }
       try {
         await writeFacts(answers(), shown);
         progress.gestartet = true;
@@ -364,7 +386,7 @@ export function createGuide(ui) {
     });
     ui.mount(null, h("div", { class: "detail-inner" },
       h("h2", { text: progress.gestartet ? "Deine Angaben" : "Wo stehst Du?" }),
-      h("p", { class: "lede", text: "Fünf kurze Fragen. Jede darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md), dort stehen alle Fakten Deines Projekts." }),
+      h("p", { class: "lede", text: "Fünf kurze Fragen. Deine Kammer legst Du selbst fest, alles andere darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md), dort stehen alle Fakten Deines Projekts." }),
       form,
       h("p", { class: "aside-line", text: backend.can.projectFolder ? "Alles bleibt in Deinem Projektordner auf diesem Gerät." : "Alles bleibt in diesem Browser auf diesem Gerät." })));
     const el = focus && form.elements[focus];
@@ -385,7 +407,7 @@ export function createGuide(ui) {
     if (current) main.push(...exportHint(current.key), ...checklistBlock(current.key, ctx));
     const cols = h("div", { class: `plan-cols${main.length ? " has-main" : ""}` }, main.length ? h("div", { class: "stack" }, main) : null,
       h("div", { class: "stack" }, datesBlock(ctx), current ? claudeBlock(current.key) : null));
-    ui.mount(null, h("div", { class: "detail-inner is-plan" }, planHead(ctx, phases, current),
+    ui.mount(null, h("div", { class: "detail-inner is-plan" }, chamberBlock(ctx, current?.next), planHead(ctx, phases, current),
       h("p", { class: "aside-line", text: `Was erledigt ist, merkt sich ${backend.can.projectFolder ? "der Projektordner" : "dieser Browser"}.` }), cols));
   }
 
@@ -504,13 +526,13 @@ export function createGuide(ui) {
     const outcome = recordCheck(progress, key, file, r, profile);
     if (!outcome) return notice("Kein gültiger Prüfnachweis. Der Fahrplan wurde nicht aktualisiert.");
     if (outcome.wrongRole) return notice("Diese Prüfung passt nicht zur festgelegten Rolle der Datei. Der Fahrplan wurde nicht aktualisiert.");
-    const { role, old, befunde } = outcome;
+    const { role, vorher, befunde } = outcome;
     await save();
     if (!role) return null;
     const tasks = openTasks(progress, role).length;
     const box = h("div", { class: "form" }, notice(`Im Fahrplan stehen daraus ${tasks} ${tasks === 1 ? "Aufgabe" : "Aufgaben"}.`, { sub: "Befunde und offene Platzhalter sind dort nach Kapitel und Art gebündelt." }));
     box.firstChild.lastChild.append(h("p", {}, h("button", { type: "button", class: "link", text: "Zu den Aufgaben", onclick: () => showPhase(role === "antrag" ? "antrag" : "pruefen") })));
-    if (old && old.datei === file) box.append(compareBlock(old.befunde, befunde, file));
+    if (vorher) box.append(compareBlock(vorher, befunde, file));
     return box;
   }
 

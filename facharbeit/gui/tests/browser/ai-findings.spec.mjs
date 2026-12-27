@@ -1,9 +1,9 @@
 import { test, expect } from "@playwright/test";
-import { openApp, seed } from "./helpers.mjs";
+import { akte, openApp, seed } from "./helpers.mjs";
 
 test("Review creates a persistent task and jumps into the editor", async ({ page }) => {
   await openApp(page);
-  await seed(page, { files: { "doku.md": "# Kosten\nSumme 12" }, progress: { gestartet: true } });
+  await seed(page, { files: { "doku.md": "# Kosten\nSumme 12", "projektakte.md": akte() }, progress: { gestartet: true } });
   await page.evaluate(() => localStorage.setItem("fisi-claude-api", JSON.stringify({
     format: "openai", endpoint: "https://mock.example/v1", key: "fake", model: "test",
   })));

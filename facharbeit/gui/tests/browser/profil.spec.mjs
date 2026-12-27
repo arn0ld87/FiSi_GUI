@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test, expect } from "@playwright/test";
 import { PATH, blank, compose } from "../../fisi_gui/static/antrag/form.js";
-import { openApp, seed } from "./helpers.mjs";
+import { akte as project, openApp, seed } from "./helpers.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 // An application of the guided form with 70 hours. Read when a test runs: the build exists only once the web server is up.
@@ -15,8 +15,7 @@ function antrag() {
   values["5"].rows.forEach((r, n) => { r.stunden = n ? "0" : "70"; });
   return compose(data, values).text;
 }
-const akte = (beruf, kammer) => "# Projektakte\n\n## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n"
-  + `| Ausbildungsberuf | ${beruf} | ${beruf ? "ANGABE" : "OFFEN"} |\n| Zuständige Stelle | ${kammer} | ${kammer ? "ANGABE" : "OFFEN"} |\n`;
+const akte = (beruf, kammer, stelle = "") => project(kammer, { beruf, stelle });
 
 const nav = (page, name) => page.getByRole("button", { name, exact: true });
 const status = page => page.locator(".detail-inner [role=status]");
@@ -49,18 +48,37 @@ async function everywhere(page, expectProfile, expectBeruf) {
 
 test("FIAE at another chamber: 70 hours are within the limit in the form, the editor and the single check", async ({ page }) => {
   await openApp(page);
-  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "IHK Dresden") } });
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "allgemein", "IHK Dresden") } });
   const { form, result } = await everywhere(page, "FIAE, ohne Kammerprofil", "fiae");
   await expect(form.locator("select[name=kammer]")).toHaveValue("allgemein");
   await expect(result).toContainText("höchstens 80");
   await expect(result).not.toContainText("höchstens 40");
 });
 
-test("without facts the standard is used and named: FISI, 70 hours exceed 40", async ({ page }) => {
+test("without a profession the standard is used and named: FISI, 70 hours exceed 40", async ({ page }) => {
   await openApp(page);
-  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("", "") } });
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("", "leipzig") } });
   const { result } = await everywhere(page, "FISI, IHK zu Leipzig", "fisi");
   await expect(result).toContainText(OVER);
+});
+
+test("without a chamber no check starts, and a name in the project file sets none", async ({ page }) => {
+  await openApp(page);
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("FISI", "", "IHK zu Leipzig") }, progress: { gestartet: true } });
+  await expect(page.locator("#chamber-name")).toHaveText("Noch nicht festgelegt");
+  await expect(page.getByText("Lege zuerst Deine Kammer fest.", { exact: false }).first()).toBeVisible();
+  await nav(page, "Antrag").click();
+  await page.locator("#file").selectOption(PATH);
+  await page.locator("#row-a-check_antrag").click();
+  await nav(page, "Antrag prüfen").click();
+  await expect(page.locator(".result")).toHaveCount(0);
+  await page.locator(".detail-inner").getByRole("button", { name: "Kammer festlegen" }).click();
+  await expect(page.getByLabel("Kammer (Pflicht)", { exact: true })).toHaveValue("");
+  await page.getByRole("button", { name: "Speichern und weiter" }).click();
+  await expect(page.getByLabel("Kammer (Pflicht)", { exact: true })).toBeVisible();      // not saved
+  await page.getByLabel("Kammer (Pflicht)", { exact: true }).selectOption({ label: "IHK zu Leipzig" });
+  await page.getByRole("button", { name: "Speichern und weiter" }).click();
+  await expect(page.locator("#chamber-name")).toHaveText("IHK zu Leipzig");
 });
 
 test("single check: a click before the project file is read still uses its profile", async ({ page }) => {
@@ -77,7 +95,7 @@ test("single check: a click before the project file is read still uses its profi
     };
   });
   await openApp(page);
-  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "IHK Dresden") } });
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("Fachinformatiker/-in Fachrichtung Anwendungsentwicklung", "allgemein", "IHK Dresden") } });
   await nav(page, "Antrag").click();
   await page.locator("#file").selectOption(PATH);
   await page.evaluate(() => { window.slowAkte = true; });
@@ -93,7 +111,7 @@ test("single check: a click before the project file is read still uses its profi
 test("a clean application check explains its limits and points to the AI review", async ({ page }) => {
   const clean = readFileSync(join(here, "../../../abschlussarbeit/tests/fixtures/antrag-gut-liste.md"), "utf8");
   await openApp(page);
-  await seed(page, { files: { [PATH]: clean } });
+  await seed(page, { files: { [PATH]: clean, "projektakte.md": akte("FISI", "leipzig") } });
   await nav(page, "Antrag").click();
   await page.locator("#file").selectOption(PATH);
   await page.locator("#row-a-check_antrag").click();
@@ -108,7 +126,7 @@ test("a clean application check explains its limits and points to the AI review"
 
 test("an explicitly ambiguous profession does not get the FISI check; selecting a known one is deliberate", async ({ page }) => {
   await openApp(page);
-  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("FISI oder FIAE", "IHK Köln oder Leipzig") } });
+  await seed(page, { files: { [PATH]: antrag(), "projektakte.md": akte("FISI oder FIAE", "allgemein", "IHK Köln oder Leipzig") } });
   await nav(page, "Antrag geführt").click();
   await expect(status(page)).toContainText("Beruf unbekannt oder mehrdeutig", { timeout: 60_000 });
   await expect(status(page)).not.toContainText("Geprüft als:");

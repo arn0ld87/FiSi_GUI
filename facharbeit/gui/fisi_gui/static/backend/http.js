@@ -109,7 +109,7 @@ export function createBackend() {
     // Unsaved text and calculators: same scripts, no history entry.
     calculate: (params, csv) => api("/api/draft", { action: "wirtschaftlichkeit", params, text: csv }),
     checkText: (action, text, profile = {}) => api("/api/draft", { action, text,
-      params: action === "check_antrag" ? { beruf: profile.beruf || "", kammer: profile.kammer || "" } : {} }),
+      params: { kammer: profile.kammer || "", ...(action === "check_antrag" ? { beruf: profile.beruf || "" } : {}) } }),
     antragFields: () => api("/api/antrag"),
   };
 }

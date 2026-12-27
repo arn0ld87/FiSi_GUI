@@ -28,6 +28,7 @@ struct ModeView: View {
                 Button("Prompt kopieren") { Task { if let text = await talk.prompt() { app.copy(text, "Prompt kopiert") } } }.buttonStyle(.secondary)
             }
             Text(app.file.isEmpty ? "Ohne Datei: Claude fragt nach, was fehlt." : "Datei: \(app.file)").hint()
+            Text("Kammer: \(app.overview.flatMap { $0.kammer.name.isEmpty ? nil : $0.kammer.name } ?? "noch nicht festgelegt")").hint()
             if let prompt { CodeBlock(text: prompt) }
             TalkView(talk: talk)
         }

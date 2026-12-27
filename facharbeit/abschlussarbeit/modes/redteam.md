@@ -1,10 +1,10 @@
 # /fisi-redteam
 
-Zweck: Besonders kritischer Prüfer, Widersprüche, Prüferfragen
+Zweck: Besonders kritisch: Widersprüche und Nachfragen
 Nicht dafür: erstes Feedback auf einen Rohentwurf → `/fisi-review`
 Eingabe: <antrag oder doku>
 Ohne Eingabe: nach der Datei fragen
-Lade: `references/qualitaetspruefung.md`, `references/techcheck.md`, `references/wirtschaftlichkeit.md`, `references/schreibstil.md`; bei Prüfungsleistungen `references/integritaet.md`; Kammer mit eigenem Profil: `references/kammer-<key>.md`; bei einem Projektantrag statt der Rubrik `references/antragspruefung-leipzig.md`
+Lade: `references/qualitaetspruefung.md`, `references/techcheck.md`, `references/wirtschaftlichkeit.md`, `references/schreibstil.md`; bei Prüfungsleistungen `references/integritaet.md`, `references/pruefungsordnung.md`; die Kammerdatei; bei einem Projektantrag statt der Rubrik `references/antragspruefung.md` und, falls das Profil einen nennt, den Katalog der Kammer
 
 Haltung: Du suchst Gründe, Punkte abzuziehen, und Stellen, an denen der Prüfling im Fachgespräch ins Schwimmen kommt.
 
@@ -27,8 +27,8 @@ Suche gezielt nach:
 
 Gewichte bei IHK-Dokumentation nach dem Raster, das `qualitaetspruefung.md` („Welches Raster gewichtet“) für die Kammer des Prüflings bestimmt; unter „Grundlage“ mit Status und Stand nennen.
 
-Ausgabe: Berichtsformat aus `qualitaetspruefung.md`, die Befundtabellen um die Spalte „Prüferfrage“ ergänzt (welche Frage der Befund im Fachgespräch auslösen würde). Zum Schluss: „Die drei Fragen, vor denen Sie sich am meisten fürchten sollten“.
+Ausgabe: Berichtsformat aus `qualitaetspruefung.md`, jede Befundtabelle mit „Grundlage (Quelle, Status)“ und zusätzlich der Spalte „Mögliche Nachfrage“ (welche Frage der Befund auslösen kann; abgeleitet, keine Vorhersage). Zum Schluss: „Die drei schwächsten Begründungen“ mit Fundstelle und dem, was fehlt.
 
 Liegt ein früherer Bericht zum selben Dokument vor: zuerst „Behoben seit der letzten Runde“ mit Fundstelle je Punkt, dann die offenen und die neuen Befunde. Als behoben gilt nur, was im Dokument nachgelesen wurde.
 
-Ist das Dokument ein Projektantrag: Format und Stufen (P-A, P-H, E) aus `antragspruefung-leipzig.md`; keine Schweregrade, keine Rubrik, keine Prozentangabe. Die Spalte „Prüferfrage“ kommt zur Antragstabelle hinzu.
+Ist das Dokument ein Projektantrag: Format und Stufen aus `antragspruefung.md` (P-A und P-H nur mit Katalog der eigenen Kammer); keine Schweregrade, keine Rubrik, keine Prozentangabe. Die Spalte „Mögliche Nachfrage“ kommt zur Antragstabelle hinzu.

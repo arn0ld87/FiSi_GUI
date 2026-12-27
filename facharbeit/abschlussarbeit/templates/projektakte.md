@@ -12,7 +12,8 @@
 | Art der Arbeit (A/B/C/D) | | |
 | Titel / Thema | | |
 | Prüfling, Ausbildungsform (Ausbildung/Umschulung), Ausbildungsjahr | | |
-| Zuständige Stelle (IHK zu Leipzig / Schule / Bildungsträger) | | |
+| Zuständige Stelle (Kammer / Schule / Bildungsträger) | | |
+| Kammerprofil (Schlüssel aus `profiles/profile.json`, selbst festlegen) | | |
 | Prüfungstermin / Abgabefrist | | |
 | Umfang (Stunden, Seiten) laut Vorgabe | | |
 | Spezielle Vorgaben (Merkblatt, Lehrkraft, Formatvorlage) | | |
@@ -72,7 +73,7 @@ Gewählte Form: [[OFFEN: Ich-Form / neutrale Form]] · Zeitform für Durchgefüh
 
 ## KI-Einsatz
 
-Wird laufend geführt. Grundlage für die Kennzeichnung im Dokument, die erst auf Wunsch des Prüflings eingefügt wird (IHK zu Leipzig: an jeder Einsatzstelle mit Bezugsquelle und Verwendungsdatum, dazu „Hilfsmittel“ im Literaturverzeichnis).
+Wird laufend geführt. Grundlage für die Kennzeichnung im Dokument, die erst auf Wunsch des Prüflings eingefügt wird (Form nach der Regel der eigenen Kammer).
 
 | Datum | Kapitel/Abschnitt | Werkzeug, Modell | Art der Unterstützung | im Dokument gekennzeichnet? |
 |---|---|---|---|---|

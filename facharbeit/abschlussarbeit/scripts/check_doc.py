@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import ipaddress
+import json
 import re
 import sys
 from collections import Counter
@@ -35,6 +36,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import Dokument, LoadError, lade, summenart, zahl, zahl_option  # noqa: E402
+
+PROFILDATEI = Path(__file__).resolve().parent.parent / "profiles" / "profile.json"
 
 # Floskeln und Muster, die Inhalt vortäuschen. (Muster, Hinweis)
 PHRASES = [
@@ -219,7 +222,7 @@ def check_kopf(dok: Dokument) -> list[Befund]:
                    zeile=1, gewicht="hinweis", daten={})]
 
 
-# Separate parts of an IHK Leipzig project documentation (references/ihk-anforderungen.md §4, L-149).
+# Separate parts many chambers ask for. Whether the own chamber does is in its profile (`doku_vorgaben`), never assumed.
 _LESER = r"(?:kunden|benutzer|anwender|nutzer)"
 _ART = r"(?:doku|handbuch|anleitung)"
 TEILE = {
@@ -239,7 +242,25 @@ def entfall_begruendet(absatz: str) -> bool:
                and GRUND_RE.search(" ".join(saetze[i:i + 2])) for i, s in enumerate(saetze))
 
 
-def check_teile(dok: Dokument) -> list[Befund]:
+OHNE_VORGABE = {"teile": "Ob Deine Kammer sie als eigenen Teil verlangt, steht in ihrem Merkblatt.",
+                "quellen": "Welche Form Deine Kammer verlangt, steht in ihrem Merkblatt."}
+
+
+def lade_kammer(key: str | None) -> dict:
+    """Eintrag der Kammer aus profiles/profile.json; ohne Angabe leer, dann bleiben die Hinweise neutral."""
+    key = (key or "").strip().lower()
+    if not key:
+        return {}
+    try:
+        kammern = json.loads(PROFILDATEI.read_text(encoding="utf-8"))["kammern"]
+    except (OSError, ValueError, KeyError) as e:
+        raise LoadError(f"Profildatei nicht lesbar ({PROFILDATEI}): {e}") from e
+    if key not in kammern:
+        raise LoadError(f"Unbekannte Kammer „{key}“. Bekannt: {', '.join(sorted(kammern))}.")
+    return {"key": key, **kammern[key]}
+
+
+def check_teile(dok: Dokument, vorgaben: dict | None = None) -> list[Befund]:
     """Hint when the customer or administrator documentation is missing or has a heading without content."""
     if not ist_projektdokumentation(dok):
         return []
@@ -267,8 +288,7 @@ def check_teile(dok: Dokument) -> list[Befund]:
     for teil in TEILE:
         vorlage = "kunden-dokumentation.md" if teil == kunde else "admin-dokumentation.md"
         entfall = " Sie entfällt nur bei einem rein technischen Projekt ohne Benutzer, mit Begründung." if teil == kunde else ""
-        massstab = "Die IHK zu Leipzig verlangt sie als eigenen Teil; bei anderer Kammer im Merkblatt nachsehen. " \
-                   f"Vorlage: templates/{vorlage}.{entfall}"
+        massstab = f"{(vorgaben or OHNE_VORGABE)['teile']} Vorlage: templates/{vorlage}.{entfall}"
         if teil in gefuellt:
             continue
         if teil in gefunden:
@@ -286,17 +306,17 @@ KAPITEL = (
      "Kein Fazit gefunden. Es sagt je Projektziel, ob es erreicht wurde, und passt zu den Testergebnissen (Empfehlung)."),
     ("kapitel.quellen_fehlen",
      re.compile(r"quellen|literatur|referenzen"),
-     "Kein Quellen- oder Literaturverzeichnis gefunden. Die IHK zu Leipzig verlangt es, auch für KI als „Hilfsmittel“; "
-     "bei anderer Kammer im Merkblatt nachsehen."),
+     "Kein Quellen- oder Literaturverzeichnis gefunden. {quellen}"),
 )
 
 
-def check_kapitel(dok: Dokument) -> list[Befund]:
+def check_kapitel(dok: Dokument, vorgaben: dict | None = None) -> list[Befund]:
     """Hint when the conclusion or the list of sources is missing from a project documentation."""
     if not ist_projektdokumentation(dok):
         return []
     titel = [m.group(2).lower() for z in dok.zeilen if not z.code and not z.kopf and (m := HEADING_RE.match(z.text))]
-    return [Befund(regel, text) for regel, muster, text in KAPITEL if not any(muster.search(t) for t in titel)]
+    return [Befund(regel, text.replace("{quellen}", (vorgaben or OHNE_VORGABE)["quellen"]))
+            for regel, muster, text in KAPITEL if not any(muster.search(t) for t in titel)]
 
 
 GRUPPEN = {
@@ -412,12 +432,12 @@ def regel_kopf(dok: Dokument, prose: list[tuple[int, str]]):
     yield from check_kopf(dok)
 
 
-def regel_teile(dok: Dokument, prose: list[tuple[int, str]]):
-    yield from check_teile(dok)
+def regel_teile(dok: Dokument, prose: list[tuple[int, str]], vorgaben: dict | None = None):
+    yield from check_teile(dok, vorgaben)
 
 
-def regel_kapitel(dok: Dokument, prose: list[tuple[int, str]]):
-    yield from check_kapitel(dok)
+def regel_kapitel(dok: Dokument, prose: list[tuple[int, str]], vorgaben: dict | None = None):
+    yield from check_kapitel(dok, vorgaben)
 
 
 def regel_gliederung(dok: Dokument, prose: list[tuple[int, str]]):
@@ -534,6 +554,7 @@ def regel_floskeln(dok: Dokument, prose: list[tuple[int, str]]):
 
 REGELN = [regel_platzhalter, regel_geheimnisse, regel_belege, regel_absaetze, regel_tabellen, regel_kopf,
           regel_teile, regel_kapitel, regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
+KAMMERREGELN = (regel_teile, regel_kapitel)  # sie nennen, was die eigene Kammer verlangt
 
 
 def textteil(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
@@ -580,10 +601,12 @@ def pdf_ohne_ueberschriften(dok: Dokument) -> bool:
     return dok.fmt == "PDF" and not any(HEADING_RE.match(z.text) for z in dok.zeilen if not z.code)
 
 
-def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None) -> tuple[list[Befund], dict]:
+def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | None = None,
+           kammer: dict | None = None) -> tuple[list[Befund], dict]:
     """Alle Befunde und die Kennzahlen (Wörter, geschätzte Seiten, Perspektive) eines Dokuments."""
     prose = [(z.nr, z.text) for z in dok.zeilen if not z.code and not z.kopf]
-    befunde = [b for regel in REGELN for b in regel(dok, prose)]
+    vorgaben = (kammer or {}).get("doku_vorgaben")
+    befunde = [b for regel in REGELN for b in (regel(dok, prose, vorgaben) if regel in KAMMERREGELN else regel(dok, prose))]
     body_text = "\n".join(l for _, l in prose)
     words = zaehle_woerter(prose)
     pages = round(words / WORDS_PER_PAGE, 1)
@@ -604,6 +627,7 @@ def main() -> int:
     ap.add_argument("file")
     ap.add_argument("--max-pages", help="Seitenlimit des Textteils (nur wenn verifiziert/vorgegeben)")
     ap.add_argument("--min-pages", help="Mindestumfang des Textteils (nur wenn verifiziert/vorgegeben)")
+    ap.add_argument("--kammer", help="Schlüssel der Kammer aus profiles/profile.json; ohne Angabe nennt das Skript keine Kammervorgabe")
     ap.add_argument("--json", action="store_true", help="Ausgabe als JSON")
     ap.add_argument("--strict", action="store_true", help="Exit 1 bei offenen Platzhaltern oder Geheimnissen")
     args = ap.parse_args()
@@ -612,14 +636,18 @@ def main() -> int:
     try:
         min_pages = zahl_option(args.min_pages, "--min-pages")
         max_pages = zahl_option(args.max_pages, "--max-pages")
+        kammer = lade_kammer(args.kammer)
         dok = lade(path)
     except LoadError as e:
         return nichts_geprueft(str(e), args.json)
     if pdf_ohne_ueberschriften(dok):
         dok.warnungen.append(PDF_OHNE_UEBERSCHRIFTEN)
-    befunde, kz = pruefe(dok, min_pages, max_pages)
+    befunde, kz = pruefe(dok, min_pages, max_pages, kammer)
+    if kammer:
+        kz |= {"kammer": kammer["key"], "kammer_name": kammer["name"]}
     p = kz["perspektive"]
     kopf = [f"# check_doc: {path.name}\n", *(f"WARNUNG: {w}" for w in dok.warnungen),
+            *([f"Kammer: {kammer['name']}"] if kammer else []),
             f"Umfang: {kz['woerter']} Wörter, ca. {kz['seiten_geschaetzt']} Seiten Fließtext "
             f"(Schätzung, {WORDS_PER_PAGE} Wörter/Seite)"
             + (f", davon Textteil ca. {kz['seiten_textteil']}" if "seiten_textteil" in kz else ""),

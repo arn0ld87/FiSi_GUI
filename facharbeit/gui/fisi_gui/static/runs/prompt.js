@@ -1,10 +1,12 @@
 // The prompt of a run, built once for both backends (ADR 0008).
 import { AKTE } from "./akte.js";
+import { NO_CHAMBER } from "../guide/profil.js";
 
 /**
  * What a run is started with.
  * @typedef {Object} RunRequest
  * @property {string} mode
+ * @property {string} [kammer]     key of the chamber the learner has set
  * @property {string} [file]
  * @property {string} [request]    what the learner wrote
  * @property {string} [folien]     slides, presentation mode only
@@ -31,19 +33,21 @@ function role(known, key, message) {
  * @param {RunRequest} req
  * @returns {string}
  */
-export function buildPrompt({ commands, rollen, ausschuss }, req) {
+export function buildPrompt({ commands, rollen, ausschuss, ohne_kammer = [] }, req) {
   if (!Object.hasOwn(commands, req.mode || "")) throw new Error(`Unbekannter Modus: ${req.mode || ""}. Die Datei commands/fisi-${req.mode || ""}.md fehlt im Skill-Ordner.`);
+  if (!req.kammer && !ohne_kammer.includes(req.mode)) throw new Error(NO_CHAMBER);
   const examiner = role(rollen, req.rolle, "Unbekannte Prüferrolle.");
   const committee = role(ausschuss, req.ausschuss, "Unbekannte Rolle des Ausschusses.");
   const slides = slidesOf(req);
   const oral = req.mode === "fachgespraech";
-  const args = [
+  const own = [
     req.file && `Datei: ${req.file}`,
     slides && `Folien: ${slides}`,
     oral && committee && `Rolle des Ausschusses: ${committee}`,
     oral && examiner && `Prüferrolle: ${examiner}`,
     String(req.request || "").trim(),
   ].filter(Boolean).join("\n") || "(kein Anliegen angegeben – frag nach, was fehlt)";
+  const args = req.kammer ? `Kammerprofil: ${req.kammer}\n${own}` : own;
   const command = commands[req.mode];
   // A function as replacement: "$&" in the text of the learner stays as it is.
   return command.includes("$ARGUMENTS") ? command.replace("$ARGUMENTS", () => args) : `${command}\n\nAnliegen/Datei: ${args}`;

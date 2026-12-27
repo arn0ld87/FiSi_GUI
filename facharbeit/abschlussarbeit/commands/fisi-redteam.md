@@ -1,5 +1,5 @@
 ---
-description: Besonders kritischer Prüfer, Widersprüche, Prüferfragen (Skill abschlussarbeit)
+description: "Besonders kritisch: Widersprüche und Nachfragen (Skill abschlussarbeit)"
 argument-hint: <antrag oder doku>
 ---
 

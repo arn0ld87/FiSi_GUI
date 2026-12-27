@@ -52,6 +52,31 @@ private func makeCore() throws -> ScriptCore {
         #expect(text.contains("| IHK zu Leipzig | BELEGT |"))
         #expect(text.contains("| Titel / Thema | Neu | ANGABE |"))
     }
+
+    private static let profiles: JSON = ["standard": ["beruf": "fisi"], "berufe": [["key": "fisi", "kurz": "FISI", "name": "Fachinformatiker/-in Fachrichtung Systemintegration"]],
+        "kammern": [["key": "leipzig", "name": "IHK zu Leipzig", "suchwoerter": ["leipzig"]], ["key": "essen", "name": "IHK zu Essen", "suchwoerter": ["essen"]], ["key": "allgemein", "name": "ohne Kammerprofil"]]]
+    private func akte(_ key: String, _ name: String) -> JSON {
+        .string("## Rahmen\n\n| Feld | Wert | Status |\n|---|---|---|\n| Zuständige Stelle | \(name) | ANGABE |\n| Kammerprofil | \(key) | ANGABE |\n")
+    }
+
+    /// A name in the project file is no choice; only the key the learner has set counts.
+    @Test func theChamberIsNeverGuessed() throws {
+        let named: JSON = try core.run("profile", ["profiles": Self.profiles, "akte": akte("", "IHK zu Leipzig")] as JSON)
+        #expect(named["kammer"] == "")
+        let chosen: JSON = try core.run("profile", ["profiles": Self.profiles, "akte": akte("essen", "IHK zu Leipzig")] as JSON)
+        #expect(chosen["kammer"] == "essen")
+        let note: ChamberNotice? = try core.run("choiceNotice", ["profiles": Self.profiles, "akte": ["kammer": "IHK zu Leipzig", "kammerprofil": "essen"], "key": "essen"] as JSON)
+        #expect(note?.text.contains("IHK zu Leipzig") == true)
+    }
+
+    @Test func aRunNeedsTheChamberAndNamesIt() throws {
+        let prompts: JSON = ["commands": ["ihk": "Prüfe: $ARGUMENTS", "style": "Sprache: $ARGUMENTS"], "rollen": [:], "ausschuss": [:], "ohne_kammer": ["style"]]
+        #expect(throws: CoreError.self) { try core.run("startRun", ["prompts": prompts, "request": ["mode": "ihk", "file": "a.md", "request": "", "kammer": ""]] as JSON, as: JSON.self) }
+        let run: JSON = try core.run("startRun", ["prompts": prompts, "request": ["mode": "ihk", "file": "a.md", "request": "", "kammer": "essen"]] as JSON)
+        #expect(run["prompt"].string?.contains("Kammerprofil: essen") == true)
+        let style: JSON = try core.run("startRun", ["prompts": prompts, "request": ["mode": "style", "file": "a.md", "request": "", "kammer": ""]] as JSON)
+        #expect(style["prompt"].string?.isEmpty == false)
+    }
 }
 
 @MainActor @Suite struct AddressTests {
@@ -125,7 +150,16 @@ private func makeCore() throws -> ScriptCore {
             try await api.save("projektantrag.md", text, version: error.version)
         }
 
-        let result: JSON = try await api.post("/api/script", ["action": "check_antrag", "params": ["file": "projektantrag.md"]] as JSON)
+        await #expect(throws: APIError.self) { let _: JSON = try await api.post("/api/script", ["action": "check_antrag", "params": ["file": "projektantrag.md"]] as JSON) }
+        let result: JSON = try await api.post("/api/script", ["action": "check_antrag", "params": ["file": "projektantrag.md", "kammer": "leipzig"]] as JSON)
+
+        // The catalogue of one chamber is shown to its own learners only.
+        let data: JSON = try await api.get("/api/antrag")
+        func form(_ kammer: String) throws -> AntragForm {
+            try core.run("antragFields", ["data": data, "profiles": try JSON(info.profiles), "profil": ["beruf": "fisi", "kammer": .string(kammer)]] as JSON)
+        }
+        #expect(try form("leipzig").felder.contains { !$0.beanstandungen.isEmpty })
+        for k in info.profiles.kammern where k.key != "leipzig" { #expect(try form(k.key).felder.allSatisfy { $0.beanstandungen.isEmpty }) }
         let context: JSON = try core.run("checkContext", ["profiles": try JSON(info.profiles), "akte": ""] as JSON)
         let current: JSON = try await api.get("/api/source", ["path": "projektantrag.md"])
         let after: AfterRun = try core.run("afterRun", ["progress": try await api.progress(), "action": "check_antrag", "file": "projektantrag.md",

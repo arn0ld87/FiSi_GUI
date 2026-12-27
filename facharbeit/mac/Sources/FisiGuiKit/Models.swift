@@ -26,7 +26,9 @@ public nonisolated struct Info: Codable, Sendable {
         public var beruf, kammer: String
         public init(beruf: String, kammer: String) { (self.beruf, self.kammer) = (beruf, kammer) }
     }
-    public struct Profiles: Codable, Sendable { public let berufe: [Beruf]; public let kammern: [Kammer]; public let standard: Profil }
+    /// There is a standard profession, but no standard chamber: the learner sets it.
+    public struct Standard: Codable, Sendable { public let beruf: String }
+    public struct Profiles: Codable, Sendable { public let berufe: [Beruf]; public let kammern: [Kammer]; public let standard: Standard }
 
     public let skill_dir, project_dir: String
     public let skill_version, claude: String?
@@ -99,7 +101,11 @@ public nonisolated struct Overview: Codable, Sendable {
     }
     public struct Anforderung: Codable, Sendable, Identifiable { public let id, text, stand: String }
 
+    /// The chamber the learner has set; `key` is empty without one. `hinweis`: what is open about it.
+    public struct Kammer: Codable, Sendable { public let key, name: String; public let hinweis: ChamberNotice? }
+
     public let gestartet: Bool
+    public let kammer: Kammer
     public let rollen: [String: String]
     public let fakten: [String: String]
     public let etappen: [Etappe]
@@ -114,6 +120,8 @@ public nonisolated struct Overview: Codable, Sendable {
     public func lauf(_ rolle: String) -> Lauf? { laeufe[rolle] ?? nil }
 }
 
+public nonisolated struct ChamberNotice: Codable, Sendable { public let text, sub: String; public let knopf: String? }
+
 public nonisolated struct CheckResult: Codable, Sendable {
     public struct Kennzahl: Codable, Sendable { public let label, wert, zusatz: String }
     public struct Befund: Codable, Sendable {
@@ -126,7 +134,7 @@ public nonisolated struct CheckResult: Codable, Sendable {
     public struct Phase: Codable, Sendable { public let zeile: Int?; public let text, stunden: String }
     public struct Paar: Codable, Sendable { public let label, wert: String }
     public struct Warnung: Codable, Sendable { public let text, sub: String }
-    public let zustand, titel, sub, text, roh, technik: String
+    public let zustand, titel, sub, grundlage, text, roh, technik: String
     public let kennzahlen: [Kennzahl]
     public let hinweise: [String]
     public let befunde: [Befund]
@@ -180,7 +188,7 @@ public nonisolated struct AntragForm: Codable, Sendable {
         public let nr, titel, beispiel: String
         public let ebene: Int
         public let gruppe, zeitplan: Bool
-        public let erwartung: [String]
+        public let erwartung, prueffragen: [String]
         public let beanstandungen: [Einwand]
         public var id: String { nr }
     }
@@ -231,7 +239,7 @@ public nonisolated struct RunEvent: Codable, Sendable {
 
 public nonisolated struct HistoryEntry: Codable, Sendable {
     public let id, zeit, art, key: String
-    public let label, datei, permission, session_id: String?
+    public let label, datei, kammer, permission, session_id: String?
     public let truncated, reportOmitted: Bool?
     public let exit_code: Int?
     public let events: [RunEvent]?

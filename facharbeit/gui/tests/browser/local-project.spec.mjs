@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readFile, realpath, writeFile, rm } from "node:fs/promi
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test, expect } from "@playwright/test";
-import { startServer } from "./helpers.mjs";
+import { setChamber, startServer } from "./helpers.mjs";
 
 const progressOf = async dir => JSON.parse(await readFile(path.join(dir, ".fisi-verlauf", "fortschritt.json"), "utf8"));
 
@@ -17,7 +17,7 @@ test("local: ticking in project A, then switching to empty folder B, leaves each
   const { proc, url } = startServer(a);
   try {
     await page.goto(await url);
-    await page.getByRole("button", { name: "Überspringen" }).click();      // intake questions are optional
+    await setChamber(page);
     await page.getByRole("button", { name: "Antrag", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Mit Claude" })).toBeVisible();
     const mindest = page.getByRole("checkbox", { name: /^Pflicht Mindestinhalt nach Prüfungsverordnung/ });
@@ -49,7 +49,7 @@ test("local: writing saves into the folder, and a file changed meanwhile is not 
   const { proc, url } = startServer(root);
   try {
     await page.goto(await url);
-    await page.getByRole("button", { name: "Überspringen" }).click();
+    await setChamber(page);
     await page.getByRole("button", { name: "Schreiben", exact: true }).click();
     const text = page.getByRole("textbox", { name: "Text von doku.md" });
     await text.click();

@@ -2,7 +2,7 @@
 
 **Recherchestand: 24.12.2026.** Gilt für Fachinformatiker/-in Systemintegration (FIAusbV 2020). Für andere Fachrichtungen können eigene Werte gelten: NV. Im Zweifel gilt: **Genehmigungsbescheid > aktuelles Merkblatt der Kammer > diese Datei.** Termine mit Jahreszahl gelten nur für die genannte Prüfung; vor jeder Abgabe die verlinkte Seite öffnen.
 
-Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis §7. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
+Alle Werte gelten nur für diese Kammer; was hier fehlt, ist NV. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
 
 ## Vorgaben
 
@@ -21,8 +21,9 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | KI-Einsatz | KI zum Strukturieren und Formulieren erlaubt. Pflicht sind eine „Erklärung zur Nutzung von KI“ und ein eigener Abschnitt bei den Quellen (Werkzeuge, Zweck, Umfang), in der Präsentation eine Folie am Ende. Nicht gekennzeichnete Inhalte gelten als Täuschung. Keine KI in der mündlichen Prüfung | V | S-2, Abschnitte Transparenzpflicht und Offenlegung; S-1, Abschnitt Dokumentation |
 | Präsentation und Fachgespräch | Maximal 15 Minuten (bis 10 % Abweichung), gesamt höchstens 30 Minuten; eigener Beamer/Laptop, Adressat wählen | V (soll) | S-1, Abschnitt Präsentation |
 | Bewertung | Bewertungsmatrizen veröffentlicht: Ausgangssituation, Planung, Durchführung, Ergebnisse, Gestaltung, Kundendokumentation; Notenbänder, keine Gewichte sichtbar | V | S-3, Matrix Dokumentation (Präsentation: S-4) |
+| Prüfungsordnung | Beschluss vom 18.03.2026; Notenschlüssel, Bewertungsverfahren, Täuschung und Wiederholung wie in `pruefungsordnung.md` | V | PO-1, §§ 6, 19, 22, 24, 25, 29 |
 
-**NV (in den Quellen nicht genannt):** Antragsfrist, Antrag: Umfang. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+**NV (in den Quellen nicht genannt):** Antragsfrist, Antrag: Umfang. Nicht aus Werten anderer Kammern ableiten, sondern bei der Kammer erfragen.
 
 ## Bewertungsraster Dokumentation
 
@@ -48,3 +49,4 @@ Status V, Quelle S-3. Die Kammer nennt die Bereiche, aber keine Gewichte.
 - **S-2** – [Umgang mit KI in Aus- und Fortbildungsprüfungen](https://www.ihk.de/stuttgart/fuer-azubis/pruefungen/umgang-mit-ki-aus-und-fortbildung-7116336), Stand 06.08.2026, abgerufen 24.12.2026
 - **S-3** – [Bewertungsmatrix Projektdokumentation IT-Berufe 2020](https://www.ihk.de/blueprint/servlet/resource/blob/5728888/35aca8eb4dc64d54b92c835b77628b2e/bewertungsmatrix-doku-it-berufe-2020-barrierefrei-data.pdf), ohne Datum, abgerufen 24.12.2026
 - **S-4** – [Bewertungsmatrix Präsentation/Fachgespräch IT-Berufe 2020](https://www.ihk.de/blueprint/servlet/resource/blob/5728900/2a3004dd119201d6880ecaa63efb0818/bewertungsmatrix-fachgespraech-it-berufe-2020-barrierefrei-data.pdf), ohne Datum, abgerufen 24.12.2026
+- **PO-1** – [Prüfungsordnung für die Durchführung von Abschluss- und Umschulungsprüfungen](https://www.ihk.de/stuttgart/fuer-azubis/pruefungen/pruefungsordnung-abschluss-und-umschulungspruefungen-7057690), Beschluss vom 18.03.2026, abgerufen 26.12.2026

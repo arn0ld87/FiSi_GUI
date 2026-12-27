@@ -18,7 +18,7 @@ const tmp = mkdtempSync(join(tmpdir(), "antrag-"));
 function checkAntrag(text) {
   const file = join(tmp, "antrag.md");
   writeFileSync(file, text);
-  const r = spawnSync("python3", [SCRIPT, file, "--json"], { encoding: "utf-8" });
+  const r = spawnSync("python3", [SCRIPT, file, "--kammer", "leipzig", "--json"], { encoding: "utf-8" });
   return JSON.parse(r.stdout);
 }
 
@@ -31,7 +31,11 @@ test("every section of the template becomes a field; help sits on the top-level 
     if (f.nr.includes(".")) assert.equal(f.beispiel, "", `${f.nr}: kein eigenes Beispiel`);
     if (!f.gruppe) assert.ok(f.erwartung.length, `${f.nr}: Erwartung aus der Vorlage`);
   }
-  assert.ok(data.felder.find(f => f.nr === "3").beanstandungen.length > 3);
+  const f3 = data.felder.find(f => f.nr === "3");
+  assert.deepEqual(Object.keys(f3.beanstandungen), ["leipzig"], "objections belong to the chamber they were collected at");
+  assert.ok(f3.beanstandungen.leipzig.length > 3);
+  assert.ok(f3.prueffragen.length, "questions hold for every chamber");
+  assert.doesNotMatch(JSON.stringify(data.felder.map(f => f.prueffragen)), /Leipzig/);
   assert.ok(data.felder.find(f => f.nr === "1").beispiel.length > 20);
 });
 
@@ -112,7 +116,7 @@ test("the sample application is not rebuilt without loss, so the form must not r
   parsed.values["1"] = `${parsed.values["1"]} (geändert)`;
   const rebuilt = compose(data, parsed.values).text;
   assert.match(rebuilt, /\[\[OFFEN\]\]/);
-  assert.ok(SAMPLE.includes("Probelauf – frei erfundenes Projekt") && !rebuilt.includes("Probelauf – frei erfundenes Projekt"), "the note is lost");
+  assert.ok(rebuilt.includes("Probelauf – frei erfundenes Projekt"), "the own head is kept");
   assert.equal(form.isLossless?.(data, SAMPLE), false);
 });
 
@@ -124,8 +128,24 @@ test("an application written by the form itself passes the lossless check", () =
   const { text } = compose(data, v);
   assert.equal(form.isLossless?.(data, text), true);
   assert.equal(form.isLossless?.(data, text.replace(/\n/g, "\r\n")), true);
-  assert.equal(form.isLossless?.(data, text.replace("\n", "\n\nEin fremder Hinweis vor dem ersten Abschnitt.\n")), false);
+  assert.equal(form.isLossless?.(data, text.replace("\n", "\n\nEin fremder Hinweis vor dem ersten Abschnitt.\n")), true);
   assert.equal(form.isLossless?.(data, "# Mein Antrag\n\nFreier Text.\n"), false);
+});
+
+test("an own head and hours written with the unit stay editable and are kept", () => {
+  const v = blank(data);
+  v["1"] = "Einführung einer zentralen Überwachung";
+  v["5"].rows.forEach(r => { r.stunden = "4"; });
+  const own = "# Projektantrag\n\n> Erika Beispiel · Sommer 2027";
+  const text = compose(data, { ...v, kopf: own }).text.replace(/\| (\**)(\d+)(\**) \|$/gm, "| $1$2 h$3 |");
+  assert.match(text, /\| 4 h \|/);
+  assert.equal(form.isLossless(data, text), true);
+  const { values } = parse(data, text);
+  assert.ok(compose(data, values).text.startsWith(own));
+  assert.equal(sumPlan(values["5"].rows).missing.length, 0);
+  // A total that does not match the rows is still not rewritten silently.
+  assert.equal(form.isLossless(data, text.replace(/\*\*\d+ h\*\*/, "**99 h**")), false);
+  assert.equal("kopf" in parse(data, compose(data, v).text).values, false);
 });
 
 test("an hour total is shown only when it agrees with the check", () => {

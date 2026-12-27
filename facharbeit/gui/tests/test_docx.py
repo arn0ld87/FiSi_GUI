@@ -72,7 +72,7 @@ class Convert(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "antrag.md"
             path.write_text(text, encoding="utf-8")
-            out = subprocess.run([sys.executable, str(SCRIPTS / "check_antrag.py"), str(path), "--json"], capture_output=True, text=True).stdout
+            out = subprocess.run([sys.executable, str(SCRIPTS / "check_antrag.py"), str(path), "--kammer", "koeln", "--json"], capture_output=True, text=True).stdout
         return [line for line in text.splitlines() if line.startswith("|")], json.loads(out)
 
     def test_cells_merged_across_columns_keep_the_columns(self):

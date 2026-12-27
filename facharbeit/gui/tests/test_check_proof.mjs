@@ -5,7 +5,7 @@ import { exportGate } from "../fisi_gui/static/guide/plan.js";
 import { cleanProgress, emptyProgress, packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 
 const hash = "a".repeat(64), rules = "b".repeat(64);
-const context = { stamp: '["FISI","Leipzig"]', profile: { beruf: "fisi", kammer: "leipzig" } };
+const context = { stamp: '["FISI","leipzig"]', profile: { beruf: "fisi", kammer: "leipzig" } };
 const current = { ...context, hash, rules };
 const result = (action = "check_doc") => ({ proof: { hash, rules, action, flags: ["--strict"], profile: { beruf: "fisi", kammer: "leipzig", rahmen_stunden: 40 } },
   checked_text: "# Original\n\nText", report: { befunde: [] } });
@@ -18,8 +18,17 @@ test("records the checked snapshot; a new version and missing state must be stal
   assert.equal(exportGate(p, "doku.md", { ...current, hash: "c".repeat(64) }).art, "geaendert");
   assert.equal(exportGate(p, "doku.md", null).art, "geaendert");
   assert.equal(exportGate(p, "doku.md", { ...current, rules: "d".repeat(64) }).art, "geaendert");
-  assert.equal(exportGate(p, "doku.md", { ...current, stamp: '["FIAE","Leipzig"]' }).art, "geaendert");
+  assert.equal(exportGate(p, "doku.md", { ...current, stamp: '["FIAE","leipzig"]' }).art, "geaendert");
   assert.equal(freshRun(p.laeufe.doku, { ...current, flags: [] }, "check_doc"), false);
+});
+
+test("compares only with a check for the same chamber and profession", () => {
+  const p = emptyProgress(), at = stamp => ({ ...context, stamp });
+  assert.equal(recordCheck(p, "check_doc", "doku.md", result(), at('["FISI","koeln"]')).vorher, null, "first check");
+  assert.deepEqual(recordCheck(p, "check_doc", "doku.md", result(), at('["FISI","koeln"]')).vorher, []);
+  assert.equal(recordCheck(p, "check_doc", "doku.md", result(), at('["FISI","stuttgart"]')).vorher, null, "other chamber");
+  assert.equal(p.laeufe.doku.vorher, null);
+  assert.equal(recordCheck(p, "check_doc", "doku.md", result(), at('["FIAE","stuttgart"]')).vorher, null, "other profession");
 });
 
 test("wrong check cannot count for a role or be accepted on export", () => {

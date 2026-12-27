@@ -1,7 +1,7 @@
 // A result is evidence about its immutable input and rule set, not about the next file version.
 import { readAkte } from "./akte.js";
 import { findingKey, findingsOf } from "./tasks.js";
-import { profileFor } from "./profil.js";
+import { chamberOf, profileFor } from "./profil.js";
 
 const actions = { antrag: "check_antrag", doku: "check_doc" };
 const isAction = a => Object.values(actions).includes(a);
@@ -10,7 +10,7 @@ export function optionStamp(action, params = {}) {
   const keys = action === "check_antrag" ? ["beruf", "kammer", "max_stunden"] : ["min_pages", "max_pages"];
   return JSON.stringify([Boolean(params.strict), ...keys.map(k => String(params[k] ?? "").trim())]);
 }
-export const profileStamp = facts => JSON.stringify([facts.beruf.wert, facts.kammer.wert]);
+export const profileStamp = facts => JSON.stringify([facts.beruf.wert, chamberOf(facts)]);
 export const profileContext = (text, profiles) => {
   const facts = readAkte(text);
   return { stamp: profileStamp(facts), profile: profileFor(profiles, facts) };
@@ -60,7 +60,8 @@ export function recordCheck(progress, action, file, result, context, zeit = new 
   }
   progress.rollen[role] = file;
   const old = progress.laeufe[role];
-  progress.laeufe[role] = { datei: file, hash: p.hash, proof: p, zeit, befunde,
-    vorher: old && old.datei === file ? old.befunde : null };
-  return { role, old, befunde };
+  // Another chamber or profession checks by other rules: its findings are no earlier state of this one.
+  const vorher = old && old.datei === file && old.proof?.context === p.context ? old.befunde : null;
+  progress.laeufe[role] = { datei: file, hash: p.hash, proof: p, zeit, befunde, vorher };
+  return { role, vorher, befunde };
 }

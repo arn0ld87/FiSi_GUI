@@ -115,25 +115,45 @@ private struct Sidebar: View {
             Section("Material") { ForEach(Page.material, id: \.self, content: row) }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { Task { await app.go(.setup) } } label: {
-                HStack(spacing: Space.sm) {
-                    Image(systemName: "folder").foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(URL(fileURLWithPath: app.info.project_dir).lastPathComponent).lineLimit(1).truncationMode(.middle)
-                        Text("Einrichtung").font(.caption).foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                // What every check and run is based on stands where it is always seen.
+                Button { app.intake = "kammerprofil"; Task { await app.go(.plan) } } label: {
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: "building.columns").foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(chamber).lineLimit(1).truncationMode(.tail)
+                            Text("Kammer").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer(minLength: 0)
+                    .padding(Space.sm)
+                    .contentShape(.rect)
                 }
-                .padding(Space.sm)
-                .background(app.page == .setup ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
-                .contentShape(.rect)
+                .buttonStyle(.plain)
+                .help("Kammer: \(chamber). Ändern unter Deinen Angaben.")
+                .accessibilityLabel("Kammer: \(chamber). Ändern")
+                Button { Task { await app.go(.setup) } } label: {
+                    HStack(spacing: Space.sm) {
+                        Image(systemName: "folder").foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(URL(fileURLWithPath: app.info.project_dir).lastPathComponent).lineLimit(1).truncationMode(.middle)
+                            Text("Einrichtung").font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(Space.sm)
+                    .background(app.page == .setup ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .rect(cornerRadius: 8))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .help(app.info.project_dir)
+                .accessibilityLabel("Einrichtung, Projektordner \(app.info.project_dir)")
             }
-            .buttonStyle(.plain)
             .padding(Space.sm)
-            .help(app.info.project_dir)
-            .accessibilityLabel("Einrichtung, Projektordner \(app.info.project_dir)")
         }
     }
+
+    private var chamber: String { app.overview.flatMap { $0.kammer.name.isEmpty ? nil : $0.kammer.name } ?? "Noch nicht festgelegt" }
 
     private func row(_ page: Page) -> some View {
         Label(page.title, systemImage: page.symbol).badge(page == .history ? app.historyCount : 0)

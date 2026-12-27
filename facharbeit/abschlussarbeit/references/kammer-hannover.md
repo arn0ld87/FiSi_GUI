@@ -2,7 +2,7 @@
 
 **Recherchestand: 24.12.2026.** Gilt für Fachinformatiker/-in Systemintegration (FIAusbV 2020). Für andere Fachrichtungen können eigene Werte gelten: NV. Im Zweifel gilt: **Genehmigungsbescheid > aktuelles Merkblatt der Kammer > diese Datei.** Termine mit Jahreszahl gelten nur für die genannte Prüfung; vor jeder Abgabe die verlinkte Seite öffnen.
 
-Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis §7. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
+Alle Werte gelten nur für diese Kammer; was hier fehlt, ist NV. Was die Verordnung regelt (Status V, Quelle VO), gilt überall. Status-Legende: `ihk-anforderungen.md`; V heißt hier: Vorgabe dieser Kammer.
 
 ## Vorgaben
 
@@ -21,8 +21,9 @@ Die Werte hier ersetzen die Leipziger Werte aus `ihk-anforderungen.md` §3 bis �
 | KI-Einsatz | Nutzung von KI-Tools in der Erklärung offenlegen; weitere Regeln nicht gefunden | V | N-2, Bestätigungsformular |
 | Präsentation und Fachgespräch | 15 Minuten sollen nicht überschritten werden; laut Antragsformular Präsentationsmittel funktionsfähig mitbringen, Vorbereitungszeit max. 10 Minuten | V (soll) | N-2, Präsentation |
 | Bewertung | Doku: siehe „Bewertungsraster Dokumentation“; Präsentation 10/20/20/50; laut Dokument nicht bindend | V (soll) | N-2, Bewertungstabellen |
+| Prüfungsordnung | Fassung vom 12.11.2020, zuletzt geändert am 24.08.2026; Notenschlüssel, Bewertungsverfahren, Täuschung und Wiederholung wie in `pruefungsordnung.md` | V | PO-1, §§ 6, 19, 22, 24, 25, 29 |
 
-**NV (in den Quellen nicht genannt):** Antrag: Umfang, Antrag: Anlagen. Nicht aus Leipziger Werten ableiten, sondern bei der Kammer erfragen.
+**NV (in den Quellen nicht genannt):** Antrag: Umfang, Antrag: Anlagen. Nicht aus Werten anderer Kammern ableiten, sondern bei der Kammer erfragen.
 
 ## Bewertungsraster Dokumentation
 
@@ -45,3 +46,4 @@ Status V (soll), Quelle N-2, Bewertungstabellen: laut Dokument Anhaltspunkte, ni
 - **N-1** – [IT-Berufe: Anträge für die betriebliche Projektarbeit](https://www.ihk.de/hannover/hauptnavigation/ausbildung-und-weiterbildung/pruefungen-und-unterrichtungen/ausbildungspruefungen2/antraege-reporte/it-berufe-antraege-fuer-die-betriebliche-projektarbeit-5189958), Stand 11.12.2026, abgerufen 24.12.2026
 - **N-2** – [Hinweise Fachinformatiker (Verordnung vom 28. Februar 2020)](https://www.ihk.de/blueprint/servlet/resource/blob/7003874/c9b21d2e12486b5c6f140aa2dd96af72/it-fachinformatiker-merkblatt-data-data.pdf), ohne Datum, abgerufen 24.12.2026
 - **N-3** – [Antrag Fachinformatiker Systemintegration](https://www.ihk.de/blueprint/servlet/resource/blob/5190028/9e32c968062d42250f77cfa04231cfcc/fachinformatiker-systemintegration-antrag-data.pdf), ohne Datum, abgerufen 24.12.2026
+- **PO-1** – [Prüfungsordnung für die Durchführung von Abschluss- und Umschulungsprüfungen](https://www.ihk.de/blueprint/servlet/resource/blob/6394906/a77f9e7c1e604b76994f7a854ed85a29/pruefungsordnung-2024--data.pdf), Fassung vom 12.11.2020, zuletzt geändert am 24.08.2026, abgerufen 26.12.2026
