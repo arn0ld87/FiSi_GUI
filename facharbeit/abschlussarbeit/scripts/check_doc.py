@@ -611,7 +611,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
     words = zaehle_woerter(prose)
     pages = round(words / WORDS_PER_PAGE, 1)
     umfang = {"woerter": words, "seiten_geschaetzt": pages}
-    # The chambers limit the main text, not appendices, directories and separate parts (ihk-anforderungen.md §4).
+    # The chambers limit the main text, not appendices, directories and separate parts (references/kammer-<key>.md).
     if haupt := textteil(prose):
         umfang["seiten_textteil"] = round(zaehle_woerter(haupt) / WORDS_PER_PAGE, 1)
         befunde += regel_umfang(umfang["seiten_textteil"], "Textteil (nummerierte Hauptkapitel)", min_pages, max_pages)

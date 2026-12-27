@@ -2051,6 +2051,28 @@ class Referenzen(unittest.TestCase):
                         funde.append(f"{d.name}:{nr} {name}: {z[:80]}")
         self.assertEqual(funde, [], "IHK-Zahlen gehören nur nach ihk-anforderungen.md")
 
+    def test_abschnittsverweise_haben_ein_ziel(self):
+        """„datei.md §4“ must name a numbered section of that file, and a named section has to exist there."""
+        import re
+        quellen = [ROOT / "SKILL.md"] + [d for ordner, muster in (("references", "*.md"), ("modes", "*.md"), ("templates", "*.md"), ("scripts", "*.py"))
+                                        for d in sorted((ROOT / ordner).glob(muster))]
+        funde, gesehen = [], 0
+        for d in quellen:
+            for nr, z in enumerate(d.read_text(encoding="utf-8").splitlines(), 1):
+                for name, abschnitt in re.findall(r"([\w-]+\.md)`?,? §\s?(\d+)", z):
+                    gesehen += 1
+                    ziel = self.REF / name
+                    if not ziel.is_file() or not re.search(rf"^## {abschnitt}\. ", ziel.read_text(encoding="utf-8"), re.M):
+                        funde.append(f"{d.name}:{nr} {name} §{abschnitt}")
+        self.assertGreater(gesehen, 0, "der Test findet keine Verweise mehr")
+        self.assertEqual(funde, [], "Verweis auf einen Abschnitt, den es nicht gibt")
+
+    def test_grenzwerte_verweisen_auf_die_kammerdatei(self):
+        """ihk-anforderungen.md holds the regulation only; page limits, form and order are chamber values."""
+        for rel in ("scripts/check_pdf.py", "scripts/check_doc.py"):
+            self.assertFalse("ihk-anforderungen.md" in self.lies(rel), f"{rel} nennt ihk-anforderungen.md")
+        self.assertIn("kammer-<key>.md", self.lies("scripts/check_pdf.py").split("SCHLUSS = ", 1)[1].split("\n\n", 1)[0])
+
     def test_deckblatt_nennt_praktikumsbetrieb(self):
         z = self.zeile("references/kammer-leipzig.md", "| Deckblatt |")
         for angabe in ("Projektthema", "Name und Vorname", "Prüflingsnummer", "Ausbildungsberuf",
