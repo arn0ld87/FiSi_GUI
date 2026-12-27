@@ -137,7 +137,7 @@ templates/               18 ausfüllbare Vorlagen (Übersicht: templates/README.
 examples/                vier fiktive Lernbeispiele (Backup, Netzsegmentierung, Ansible, Projektantrag); antrag-lehren.md: verallgemeinerte Lehren aus zwei echten Anträgen
 scripts/                 check_doc.py, check_antrag.py, check_pdf.py (gemeinsam: Dokument _markdown.py, Befund und Ausgabe _bericht.py), wirtschaftlichkeit.py, export.sh (prüft vorab mit check_ressourcen.py, ob alle Bilder da sind), gen_commands.py
 commands/                Slash-Commands für die 13 Modi, erzeugt von `scripts/gen_commands.py`, nicht von Hand ändern
-research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026)
+research/                Rohrecherche IHK/VO mit URLs und Zitaten (23.10.2026); Prüferaussagen zum Fachgespräch (26.12.2026)
 evals/evals.json         Testszenarien mit Prüfkriterien (27), evals/run_evals.py führt sie mit Kostenlimit aus, evals/trigger.json Trigger-Set
 tests/                   Testdokumente, Skript-Regressionstests, Testbericht
 ```
