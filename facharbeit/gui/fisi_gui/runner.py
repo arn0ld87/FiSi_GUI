@@ -27,7 +27,8 @@ from . import checks, history, modes
 
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
-                     build_script_env, diagram_reason, history_entry, profiles, resolve_in, script_summary, skill_version)
+                     build_script_env, diagram_reason, export_handoff, history_entry, profiles, resolve_in,
+                     script_summary, skill_version)
 
 MMDC_TIMEOUT = 60      # seconds; mermaid-cli starts a browser for the smallest diagram
 SCRIPT_TIMEOUT = 300  # seconds; pandoc/typst can be slow
@@ -507,6 +508,7 @@ def script_hint(skill_dir: Path) -> str:
         "Nennt der Skill `python3 scripts/<name>.py` oder `scripts/export.sh`, nimm stattdessen den passenden Aufruf:",
         *(f"- `{command} …`" for command in script_commands(skill_dir)),
         "Für „…“ kommen Datei und Optionen; Dateipfade gelten ab dem Projektordner, dem aktuellen Ordner. "
+        "Optionen des Exports stehen als `NAME=wert` hinter dem Format (`… dokument.md pdf TOC=0`), nie vor dem Aufruf. "
         "Je Bash-Aufruf nur ein Skript, ohne `cd`, `cat`, Pipe, Umleitung oder weitere Befehle davor oder dahinter. "
         "Dateien liest Du mit Read."])
 
@@ -550,8 +552,8 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
     return cmd
 
 
-def parse_stream_line(line: str) -> list[dict]:
-    """Map one stream-json line to zero or more GUI events."""
+def parse_stream_line(line: str, cwd: Path | None = None) -> list[dict]:
+    """Map one stream-json line to zero or more GUI events. `cwd` is the project folder of the run."""
     line = line.strip()
     if not line:
         return []
@@ -560,12 +562,12 @@ def parse_stream_line(line: str) -> list[dict]:
     except json.JSONDecodeError:
         return [{"kind": "log", "text": line}]
     try:
-        return _stream_events(msg)
+        return _stream_events(msg, cwd)
     except (AttributeError, TypeError):  # valid JSON in an unexpected shape must not end the run
         return [{"kind": "log", "text": line[:2000]}]
 
 
-def _stream_events(msg: dict) -> list[dict]:
+def _stream_events(msg: dict, cwd: Path | None = None) -> list[dict]:
     t = msg.get("type")
     if t == "system" and msg.get("subtype") == "init":
         return [{"kind": "session", "session_id": msg.get("session_id"), "model": msg.get("model")}]
@@ -588,10 +590,16 @@ def _stream_events(msg: dict) -> list[dict]:
                 events.append({"kind": "tool", "text": _tool_summary(block)})
         return events
     if t == "result":
-        return [{"kind": "result", "is_error": bool(msg.get("is_error")),
+        denied = msg.get("permission_denials") or []
+        event = {"kind": "result", "is_error": bool(msg.get("is_error")),
                  "text": msg.get("result") or "", "session_id": msg.get("session_id"),
                  "cost_usd": msg.get("total_cost_usd"), "duration_ms": msg.get("duration_ms"),
-                 "denials": [d.get("tool_name") for d in msg.get("permission_denials") or []]}]
+                 "denials": [d.get("tool_name") for d in denied]}
+        commands = [str((d.get("tool_input") or {}).get("command") or "") for d in denied if d.get("tool_name") == "Bash"]
+        exports = [e for e in (export_handoff(c, cwd) for c in commands) if e is not None]
+        if exports:   # the last attempt is closest to what the run wanted
+            event["denied_export"] = exports[-1]
+        return [event]
     return []
 
 
@@ -654,7 +662,7 @@ class Job:
             reader = threading.Thread(target=err.read, args=(self._proc.stderr,), daemon=True)
             reader.start()
             for line in self._proc.stdout:
-                for ev in parse_stream_line(line):
+                for ev in parse_stream_line(line, self.cwd):
                     self.add(ev)
             code = self._proc.wait()
             reader.join(timeout=2)

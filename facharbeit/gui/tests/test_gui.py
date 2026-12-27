@@ -153,6 +153,37 @@ class ClaudeCmd(unittest.TestCase):
             cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
             self.assertEqual(cmd[cmd.index("--setting-sources") + 1], "")
 
+    def test_a_denied_export_is_handed_over_with_file_and_settings(self):
+        def event(*commands, cwd=None):
+            line = json.dumps({"type": "result", "result": "fertig", "permission_denials": [
+                {"tool_name": "Bash", "tool_input": {"command": c}} for c in commands]})
+            return runner.parse_stream_line(line, cwd)[0]
+        # The form from the report (#233): options in front of the command, which no permission rule covers.
+        self.assertEqual(event("TOC=0 FORCE=1 bash '/s k/scripts/export.sh' antrag.md pdf").get("denied_export"),
+                         {"file": "antrag.md", "params": {"toc": "0", "format": "pdf"}})
+        self.assertEqual(event("cd x && bash /s/export.sh ./doku.md pdf abgabe.pdf LOF=1 LOT=0 ANTRAG_PDF=/p/a.pdf KURZTITEL='Mein Titel' 2>&1 | tail -3",
+                               cwd=Path("/p")).get("denied_export"),
+                         {"file": "doku.md", "params": {"lof": True, "antrag_pdf": "a.pdf", "kurztitel": "Mein Titel", "format": "pdf"}})
+        self.assertEqual(event("bash export.sh /p/doku.md docx", cwd=Path("/p"))["denied_export"]["file"], "doku.md")
+        self.assertEqual(event("bash export.sh 'offen").get("denied_export"), {"file": "", "params": {}})
+        for other in ("ls -la", "python3 /s/scripts/check_pdf.py a.pdf", ""):
+            with self.subTest(other=other):
+                self.assertNotIn("denied_export", event(other))
+        # Another shape of the list must not cost the result.
+        self.assertEqual(runner.parse_stream_line('{"type":"result","permission_denials":[{"tool_name":"Bash"}]}')[0]["kind"], "result")
+
+    def test_the_run_is_told_a_form_for_export_options_that_is_allowed(self):
+        """Every export call in the instructions, put into the allowed spelling, has to be covered by a rule."""
+        cmd = runner.build_claude_cmd("claude", "hi", SKILL, "read", None, None)
+        rule = next(a[len("Bash("):-len("*)")] for a in cmd if a.startswith("Bash(") and "export.sh" in a)
+        for name in ("modes/export.md", "references/export.md"):
+            text = (SKILL / name).read_text(encoding="utf-8").replace("\\\n", " ")
+            calls = re.findall(r"^.*scripts/export\.sh .*$", text, re.M) if name.startswith("ref") else re.findall(r"`([^`]*scripts/export\.sh [^`]*)`", text)
+            self.assertTrue(calls)
+            for call in calls:
+                with self.subTest(call=call):
+                    self.assertTrue(call.strip().replace("scripts/export.sh", rule.strip(), 1).startswith(rule), call)
+
     def test_run_is_told_exactly_the_allowed_script_commands(self):
         # The skill writes `python3 scripts/check_doc.py`; only the absolute form is allowed.
         for skill in (SKILL, Path("/Users/x/Meine Ablage (neu)/abschlussarbeit")):

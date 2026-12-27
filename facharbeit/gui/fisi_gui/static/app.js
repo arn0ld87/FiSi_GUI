@@ -500,6 +500,26 @@ function buildActionPane(key) {
 }
 
 // ------------------------------------------------------------------ panes: Claude mode
+// A run was not allowed to start export.sh: say what that means and hand over to the local export, form filled in.
+function deniedExport({ file, params }) {
+  return h("div", { class: "form" },
+    notice("Claude durfte einen Aufruf des Export-Skripts nicht ausführen.",
+      { sub: "Dieser Aufruf hat nichts geschrieben. Eine vorhandene Ausgabedatei kann also älter sein. Der lokale Export läuft ohne KI." }),
+    h("div", { class: "actions" }, h("button", { type: "button", class: "btn", text: "Lokal exportieren", onclick: () => {
+      const form = paneFor("a:export").querySelector("form");
+      form.reset();   // nothing left over from an earlier export, above all not "replace the file"
+      for (const [name, value] of Object.entries(params)) {
+        const el = form.elements[name];
+        if (!el || name === "force") continue;
+        if (el.type === "checkbox") el.checked = value === true;
+        else el.value = value;
+        if (el.selectedIndex === -1) el.value = "";   // a file that is not in the project
+      }
+      openTool("a:export");
+      if (state.files.includes(file)) setFile(file);   // opening a phase may choose another file
+    } })));
+}
+
 const openSteps = new WeakMap();   // talk element -> the group of working steps still being filled
 
 function renderEvents(talk, events) {
@@ -541,6 +561,7 @@ function renderEvents(talk, events) {
       if (typeof ev.cost_usd === "number") bits.push(`${ev.cost_usd.toFixed(3)} USD`);
       if (ev.denials && ev.denials.length) bits.push(`nicht erlaubt: ${[...new Set(ev.denials)].join(", ")}`);
       if (bits.length) talk.append(h("p", { class: "run-meta", text: bits.join(" · ") }));
+      if (ev.denied_export && backend.can.actions.includes("export")) talk.append(deniedExport(ev.denied_export));
     } else if (ev.kind === "error") {
       steps = null;
       talk.append(notice(ev.text || "Fehler", { error: true }));

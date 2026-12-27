@@ -39,6 +39,14 @@ private func makeCore() throws -> ScriptCore {
         #expect(throws: CoreError.self) { try core.run("calcRequest", ["art": "strom", "felder": ["watt": "viel"]] as JSON, as: CalcRequest.self) }
     }
 
+    @Test func aDeniedExportArrivesWithItsSettings() throws {
+        let json = #"{"kind":"result","text":"","denials":["Bash"],"denied_export":{"file":"doku.md","params":{"toc":"0","lof":true}}}"#
+        let event = try JSONDecoder().decode(RunEvent.self, from: Data(json.utf8))
+        #expect(event.denied_export?.file == "doku.md")
+        #expect(event.denied_export?.params == ["toc": "0", "lof": true])
+        #expect(try JSONDecoder().decode(RunEvent.self, from: Data(#"{"kind":"result"}"#.utf8)).denied_export == nil)
+    }
+
     @Test func calculatorReadsGermanNumbers() throws {
         let r: CalcRequest = try core.run("calcRequest", ["art": "amort", "felder": ["investition": "3.710", "einsparung": "385,50", "periode": "Monat"]] as JSON)
         #expect(r.params["investition"] == "3710")

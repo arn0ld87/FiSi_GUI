@@ -10,15 +10,15 @@ scripts/export.sh dokument.md docx   # Word, Inhaltsverzeichnis, ohne die Gestal
 scripts/export.sh dokument.md html   # eigenständige HTML-Datei
 ```
 
-Überschriften nummeriert das Markdown selbst (`# 1 Einleitung`), wie in den Vorlagen; nur bei unnummerierten Überschriften `NUMBER_SECTIONS=1` setzen. Eine vorhandene Ausgabedatei wird nicht ersetzt (Exit 2), außer mit `FORCE=1`. Während des Laufs liegt neben der Quelle kurz eine Datei `.fisi-export-….typ`; sie wird wieder entfernt.
+Überschriften nummeriert das Markdown selbst (`# 1 Einleitung`), wie in den Vorlagen; nur bei unnummerierten Überschriften `NUMBER_SECTIONS=1` setzen. Eine vorhandene Ausgabedatei wird nicht ersetzt (Exit 2), außer mit `FORCE=1` als Umgebungsvariable. Während des Laufs liegt neben der Quelle kurz eine Datei `.fisi-export-….typ`; sie wird wieder entfernt.
 
 Wie das PDF aussieht und woran man jede Regel prüft, steht in `gestaltung.md`; was die eigene Kammer an Form verlangt, in ihrer Kammerdatei.
 
 ## Abgabe-PDF in einem Lauf
 
 ```bash
-ANTRAG_PDF=antrag-webversion.pdf NACHWEIS_PDF=nachweisblatt.pdf \
-  scripts/export.sh dokumentation.md pdf abgabe.pdf
+scripts/export.sh dokumentation.md pdf abgabe.pdf \
+  ANTRAG_PDF=antrag-webversion.pdf NACHWEIS_PDF=nachweisblatt.pdf
 python3 scripts/check_pdf.py abgabe.pdf --quelle dokumentation.md --max-mb <Grenze der Kammer>
 ```
 
@@ -50,7 +50,9 @@ lang: de-DE
 ---
 ```
 
-## Einstellungen (Umgebungsvariablen, nur PDF)
+## Einstellungen (nur PDF)
+
+Als `NAME=wert` hinter dem Format oder als Umgebungsvariable vor dem Aufruf. Ein KI-Lauf nimmt die erste Form, denn seine Freigabe gilt nur für Aufrufe, die mit dem Skript beginnen. `TYPST`, `MMDC` und `FORCE` gehen nur als Umgebungsvariable.
 
 `FONT`, `FONTSIZE`, `MARGIN`, `ZEILENVORSCHUB`, `TABELLENZEILE`, `MAXIMGHEIGHT`, `FONTPATH`, `KURZTITEL`, `FUSSTEXT`, `LOF`, `LOT`, `TOC`, `DECKBLATT`, `MMDC`. Standard: Carlito in 11 Punkt, 25 mm Rand, Zeilenvorschub 20,14 Punkt. Wer davon abweicht, verlässt die geprüfte Gestaltung: danach Seitenzahl und Zeilenabstand neu prüfen. Für Word: `REFERENCE_DOCX=vorlage.docx` setzt eine Formatvorlage der Schule oder des Betriebs.
 

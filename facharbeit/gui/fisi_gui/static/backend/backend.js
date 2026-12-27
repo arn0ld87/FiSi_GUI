@@ -53,7 +53,8 @@
  * Session ids travel on the snapshot. Text events with the same block replace earlier snapshots.
  * @typedef {{kind:"user"|"tool"|"log"|"error", text:string} |
  *   {kind:"text", text:string, block?:string, partial?:boolean, model?:string, host?:string, akteSaved?:boolean} |
- *   {kind:"result", text:string, is_error:boolean, duration_ms?:number|null, cost_usd?:number|null, denials?:string[]}} RunEvent
+ *   {kind:"result", text:string, is_error:boolean, duration_ms?:number|null, cost_usd?:number|null, denials?:string[],
+ *     denied_export?:{file:string, params:Object}}} RunEvent
  * @typedef {{events:RunEvent[], next:number, done:boolean, session_id?:string|null, history_id?:string|null,
  *   exit_code?:number|null}} RunSnapshot
  */

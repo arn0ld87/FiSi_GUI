@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unveröffentlicht
+- **`export.sh` – Optionen hinter dem Format:** `export.sh antrag.md pdf TOC=0` geht jetzt zusätzlich zur Umgebungsvariable. Vor dem Aufruf passte der Befehl nicht zur Freigabe eines KI-Laufs. `TYPST`, `MMDC` und `FORCE` bleiben reine Umgebungsvariablen. `/fisi-export` unterscheidet „nicht erlaubt“, Exit 2 und Satzfehler und nennt eine vorhandene Datei nie als neues Ergebnis.
 - **Verweise zeigen wieder auf die richtige Stelle:** Seit die Kammerwerte in eigenen Dateien stehen, führten Verweise auf `ihk-anforderungen.md` §4 und §7 zur KI-Regel oder ins Leere, auch im Schlusshinweis von `check_pdf.py`. Sie nennen jetzt die Kammerdatei oder `pruefungsordnung.md`. Ein Test prüft, dass jeder Verweis der Form „datei.md §N“ ein Ziel hat.
 - **Prüfungsordnungen aller 17 Kammern:** Leipzig und die 16 weiteren Kammern sind mit Fassung und Link hinterlegt, gelesen im Original am 26.12.2026. Neu ist `references/pruefungsordnung.md`: was alle 17 fest regeln (Notenschlüssel, zwei Prüfende, Täuschung, Wiederholung, Verschwiegenheit), was der Ausschuss entscheidet, und dass KI in keiner vorkommt. Vergleich in `research/pruefungsordnungen-vergleich.md`.
 - **Keine Prognose mehr:** Statt „Genehmigung wahrscheinlich“ oder „Ablehnungsrisiko“ meldet die Antragsprüfung „kein Ablehnungsgrund gefunden“, „Hinweise gefunden“ oder „Ablehnungsgrund der Checkliste erfüllt“. `/fisi-review` und `/fisi-redteam` geben keine Gesamtpunktzahl und keinen Prozentwert mehr an. Die 12 Kriterien sind als eigene Rubrik gekennzeichnet.

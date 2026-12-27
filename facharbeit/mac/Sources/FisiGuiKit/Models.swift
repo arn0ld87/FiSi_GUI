@@ -225,15 +225,20 @@ public nonisolated struct HistorySummary: Codable, Sendable, Identifiable, Hasha
     public let label, datei, kurz: String?
 }
 
+/// What a denied call of export.sh was meant to do; fills the form of the local export.
+public nonisolated struct DeniedExport: Codable, Sendable { public let file: String; public let params: [String: JSON] }
+
 public nonisolated struct RunEvent: Codable, Sendable {
     public let kind: String
     public let text, block, model, host: String?
     public let partial, is_error: Bool?
     public let duration_ms, cost_usd: Double?
     public let denials: [String]?
+    public let denied_export: DeniedExport?
     public init(kind: String, text: String) {
         (self.kind, self.text) = (kind, text)
         (block, model, host, partial, is_error, duration_ms, cost_usd, denials) = (nil, nil, nil, nil, nil, nil, nil, nil)
+        denied_export = nil
     }
 }
 

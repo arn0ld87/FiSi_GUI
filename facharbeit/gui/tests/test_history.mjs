@@ -28,7 +28,7 @@ test("a single oversized event retains its Unicode suffix", () => {
 });
 test("local events survive web import", () => {
   const history = [{ ...base, truncated: true, permission: "read", events: [
-    { kind: "tool", text: "Lesen" }, last, { kind: "result", text: "Ende", is_error: false, cost_usd: 0.1, duration_ms: 12, denials: [], session_id: null },
+    { kind: "tool", text: "Lesen" }, last, { kind: "result", text: "Ende", is_error: false, cost_usd: 0.1, duration_ms: 12, denials: ["Bash"], denied_export: { file: "doku.md", params: { toc: "0", lof: true, format: "pdf" } }, session_id: null },
   ] }];
   const raw = packProject({ files: [], progress: {}, history });
   assert.deepEqual(unpackProject(raw, p => p).history.map(capped), history);

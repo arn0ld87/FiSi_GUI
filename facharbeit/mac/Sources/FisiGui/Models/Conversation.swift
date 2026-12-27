@@ -5,7 +5,7 @@ import Observation
 /// One conversation with Claude. Only one run is active in the whole app.
 @Observable final class Conversation {
     struct Turn: Identifiable {
-        enum Kind { case user(String), answer(speaker: String, text: String), steps([String]), error(String), note(String), notice(String) }
+        enum Kind { case user(String), answer(speaker: String, text: String), steps([String]), error(String), note(String), notice(String), deniedExport(DeniedExport) }
         let id = UUID()
         var kind: Kind
         var block: String?
@@ -193,6 +193,7 @@ import Observation
                 if let cost = event.cost_usd { bits.append(String(format: "%.3f USD", locale: Locale(identifier: "de_DE"), cost)) }
                 if let denied = event.denials, !denied.isEmpty { bits.append("nicht erlaubt: \(Set(denied).sorted().joined(separator: ", "))") }
                 if !bits.isEmpty { turns.append(Turn(kind: .note(bits.joined(separator: " · ")))) }
+                if let export = event.denied_export { turns.append(Turn(kind: .deniedExport(export))) }
             case "error": turns.append(Turn(kind: .error(text.isEmpty ? "Fehler" : text)))
             case "log": if !text.isEmpty { turns.append(Turn(kind: .note(text))) }
             default: break

@@ -64,6 +64,7 @@ const eventFields = {
   block: isText, model: isText, host: isText,
   session_id: v => v === null || isText(v),
   denials: v => Array.isArray(v) && v.every(isText),
+  denied_export: v => isObject(v) && isText(v.file) && isObject(v.params) && Object.values(v.params).every(p => isText(p) || typeof p === "boolean"),
   is_error: v => typeof v === "boolean",
   cost_usd: v => v === null || Number.isFinite(v),
   duration_ms: v => v === null || Number.isFinite(v),

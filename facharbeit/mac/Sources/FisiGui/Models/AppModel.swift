@@ -321,6 +321,15 @@ enum Launch {
         await go(.phase(phase.key), tool: tool)
     }
 
+    /// From a run whose export was denied to the local export, with the same file and settings.
+    func exportLocally(_ export: DeniedExport) async {
+        let form = forms["export"] ?? CheckForm("export", app: self)
+        forms["export"] = form
+        form.fill(export.params)
+        await open(.action("export"))
+        if files.contains(export.file) { pick(export.file) }      // after opening: a phase may choose another file
+    }
+
     private func preselect(_ phase: String) {
         let choice: String? = try? core.run("fileForPhase", ["phase": .string(phase), "rollen": progress["rollen"], "files": (try? JSON(files)) ?? [],
                                                              "manual": false, "auto": .bool(!file.isEmpty && file == preselected)] as JSON)

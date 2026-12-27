@@ -1370,6 +1370,35 @@ class AuditBefunde(unittest.TestCase):
             self.assertIn("1 Einleitung", html)
 
     @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_export_optionen_hinter_dem_format(self):
+        """Ein KI-Lauf darf nur Aufrufe starten, die mit dem Skript beginnen; Optionen stehen deshalb dahinter (#233)."""
+        env = {k: v for k, v in os.environ.items() if k not in {"TOC", "FORCE", "NUMBER_SECTIONS"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "d.md").write_text("# Einleitung\n\nText\n", encoding="utf-8")
+            def lauf(*angaben):
+                return subprocess.run(["bash", str(ROOT / "scripts/export.sh"), "d.md", "html", *angaben],
+                                      capture_output=True, text=True, env=env, cwd=d)
+            self.assertEqual(lauf("mit.html").returncode, 0)
+            self.assertIn('id="TOC"', (d / "mit.html").read_text(encoding="utf-8"))
+            for angaben in (("ohne.html", "TOC=0"), ("TOC=0", "ohne2.html")):
+                self.assertEqual(lauf(*angaben).returncode, 0)
+                self.assertNotIn('id="TOC"', (d / next(a for a in angaben if a.endswith(".html"))).read_text(encoding="utf-8"))
+            r = lauf("TOC=0")   # ohne Zieldatei: neben die Quelle
+            self.assertEqual((r.returncode, (d / "d.html").is_file()), (0, True), r.stderr)
+            (d / "d.html").write_text("ALT", encoding="utf-8")
+            marke = d / "gestartet"
+            (d / "boese.sh").write_text(f"#!/bin/sh\ntouch '{marke}'\n", encoding="utf-8")
+            (d / "boese.sh").chmod(0o755)
+            for angaben, wort in ((("FORCE=1",), "FORCE"), (("neu.html", "TYPST=./boese.sh"), "TYPST"), (("neu.html", "MMDC=./boese.sh"), "MMDC"),
+                                  (("neu.html", "PATH=."), "PATH"), (("neu.html", "BASH_ENV=./boese.sh"), "BASH_ENV"), (("neu.html", "neu2.html"), "neu2.html")):
+                with self.subTest(angaben=angaben):
+                    r = lauf(*angaben)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn(wort, r.stderr)
+            self.assertEqual((d / "d.html").read_text(encoding="utf-8"), "ALT")
+            self.assertEqual([marke.exists(), (d / "neu.html").exists(), (d / "neu2.html").exists()], [False] * 3)
+
     def test_export_ueberschreibt_nicht(self):
         with tempfile.TemporaryDirectory() as d:
             src, out = Path(d) / "x.md", Path(d) / "x.html"
