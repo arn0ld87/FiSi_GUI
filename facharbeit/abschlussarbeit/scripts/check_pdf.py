@@ -4,7 +4,7 @@ eingebettete Schriften und – mit --quelle – ob jedes Wort der Markdown-Quell
 
 Aufruf: check_pdf.py <datei.pdf> [--quelle datei.md] [--max-mb N] [--min-pages N] [--max-pages N]
                                  [--strict] [--json]
-Die Grenzwerte stehen in references/ihk-anforderungen.md §4 und werden hier nicht fest eingebaut:
+Die Grenzwerte stehen in der Kammerdatei (references/kammer-<key>.md) und werden hier nicht fest eingebaut:
 ohne --max-mb, --min-pages, --max-pages meldet das Skript nur die Messwerte.
 
 Exit-Code (Vertrag in scripts/_bericht.py): 0 = keine Befunde der geprüften Art (nie „abgabefertig“),
@@ -36,7 +36,7 @@ PLACEHOLDER_START = re.compile(rf"\[\[(?:{'|'.join(KEYWORD_RE[w] for w in KEYWOR
 GRUENDE = {"immer": "offene Platzhalter im PDF",
            "strict": "--strict: mindestens ein Befund", "ok": "kein Befund der geprüften Art; kein Urteil über die Abgabe"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“; Grenzwerte und Reihenfolge der "
-           "Teile stehen in references/ihk-anforderungen.md §4.")
+           "Teile stehen in der Datei der eigenen Kammer (references/kammer-<key>.md).")
 
 A4 = (595.276, 841.89)
 FUSS = re.compile(r"Seite\s+(\d+)\s+von\s+(\d+)")

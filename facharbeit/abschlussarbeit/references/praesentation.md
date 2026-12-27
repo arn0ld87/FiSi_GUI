@@ -1,6 +1,6 @@
 # Präsentation
 
-Für die Projektpräsentation vor dem Prüfungsausschuss. Dauer, Bewertungsraster und Rahmen (Zielgruppe benennen, keine Verlaufsbeschreibung, kein Internet, nur Laptop) stehen in `ihk-anforderungen.md`; Folienstruktur mit Zeitplan in `templates/praesentation.md`.
+Für die Projektpräsentation vor dem Prüfungsausschuss. Die Höchstdauer nach der Verordnung steht in `ihk-anforderungen.md`; engere Zeiten, Bewertungsraster und Rahmen (Zielgruppe, Geräte, Internet) stehen in der Kammerdatei, soweit die Kammer sie nennt; Folienstruktur mit Zeitplan in `templates/praesentation.md`.
 
 ## Aufbau
 

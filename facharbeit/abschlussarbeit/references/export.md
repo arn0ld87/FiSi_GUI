@@ -32,7 +32,7 @@ Den Antrag und das Nachweisblatt liefert der Prüfling; der Skill erzeugt sie ni
 ## Vorher
 
 1. `python3 scripts/check_doc.py dokument.md` – offene Platzhalter, fehlende Beschriftungen, Nummerierung. Offene Platzhalter erscheinen sonst wörtlich im PDF, auch auf dem Deckblatt.
-2. Formatvorgaben aus `ihk-anforderungen.md` bzw. von der Schule anwenden – nur verifizierte. Gibt es keine (z. B. Schularbeit ohne Vorgabe), als Empfehlung kennzeichnen: 11–12 pt, anderthalbzeilig, 2,5 cm Ränder.
+2. Formatvorgaben aus der Kammerdatei bzw. von der Schule anwenden – nur verifizierte. Gibt es keine (z. B. Schularbeit ohne Vorgabe), als Empfehlung kennzeichnen: 11–12 pt, anderthalbzeilig, 2,5 cm Ränder.
 3. Front-Matter im Markdown (für die IHK-Dokumentation; ohne `pruefnummer:` entsteht ein Titelblock statt eines Deckblatts; die Vorlage `templates/ihk-projektdokumentation.md` enthält den Kopf schon):
 
 ```yaml

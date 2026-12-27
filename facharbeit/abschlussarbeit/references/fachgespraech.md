@@ -61,7 +61,7 @@ Prüfende setzen verschiedene Schwerpunkte. Vor dem Start schlägt der Skill pas
 | Grundlagen und Erklären | Fachbegriffe, Zusammenhänge, Erklärung für Fachfremde; hier gilt die Grenze von zwei Grundlagenfragen nicht |
 | kritisch nachhakend | Widersprüche zur Doku, Begründungen, „Warum nicht …?“, Grenzen der Lösung |
 
-Die Rollen sind Übungsvarianten des Skills, keine Aussage darüber, wie ein bestimmter Prüfer fragt. Einem Ausschuss gehören Beauftragte der Arbeitgeber und der Arbeitnehmer sowie eine Lehrkraft an (BBiG § 40 Abs. 2); nach dem Lauf einen zweiten mit anderer Rolle empfehlen. Die Rolle ändert Auswahl und Ton der Fragen, nicht die Bewertung. Sie ist nicht die Rolle des Ausschusses in der Präsentation (`ihk-anforderungen.md` §7, „Präsentation: Zielgruppe“).
+Die Rollen sind Übungsvarianten des Skills, keine Aussage darüber, wie ein bestimmter Prüfer fragt. Einem Ausschuss gehören Beauftragte der Arbeitgeber und der Arbeitnehmer sowie eine Lehrkraft an (BBiG § 40 Abs. 2); nach dem Lauf einen zweiten mit anderer Rolle empfehlen. Die Rolle ändert Auswahl und Ton der Fragen, nicht die Bewertung. Sie ist nicht die Rolle des Ausschusses in der Präsentation (Kammerdatei, Abschnitt zu Präsentation und Fachgespräch).
 
 ## Bewertungsskala je Frage
 
@@ -89,7 +89,7 @@ Eine knappe Antwort auf eine enge Frage ist kein Mangel: Bewertet wird, was gefr
 
 ## Punkte je Antwort (nur für die Übungseinschätzung)
 
-Die Stufe wird für die Einschätzung in Punkte übersetzt, innerhalb der Spanne nach Gesamteindruck: 3 → 92–100, 2 → 67–91, 1 → 30–66, 0 → 0–29. Der Mittelwert über alle Antworten ergibt die Note nach dem 100-Punkte-Schlüssel (`ihk-anforderungen.md` §7). Immer als **unverbindliche Übungseinschätzung** ausweisen.
+Die Stufe wird für die Einschätzung in Punkte übersetzt, innerhalb der Spanne nach Gesamteindruck: 3 → 92–100, 2 → 67–91, 1 → 30–66, 0 → 0–29. Der Mittelwert über alle Antworten ergibt die Note nach dem 100-Punkte-Schlüssel (`pruefungsordnung.md`, PO § 24). Immer als **unverbindliche Übungseinschätzung** ausweisen.
 
 ## Auswertung (Format)
 

@@ -91,4 +91,4 @@ Die Muster „Ungefragter Einwand“ und „Doppelung“ folgen dem Katalog „K
 
 ## Umfang
 
-Dicht schreiben und den vorgegebenen Umfang einhalten; Mindest- und Höchstwert stehen in `ihk-anforderungen.md`. Wiederholungen zwischen Einleitung, Kapiteln und Fazit kürzen. Grundlagen nur so weit, wie eine Entscheidung sie braucht.
+Dicht schreiben und den vorgegebenen Umfang einhalten; Mindest- und Höchstwert stehen in der Kammerdatei. Wiederholungen zwischen Einleitung, Kapiteln und Fazit kürzen. Grundlagen nur so weit, wie eine Entscheidung sie braucht.
