@@ -29,6 +29,8 @@ const RULES = {
     "Ergänze „Abbildung X: …“ und nenne die Abbildung im Text davor."],
   "tabelle": [c => `${n(c, "Tabelle", "Tabellen")} in Ordnung bringen`, "Jede Tabelle braucht eine Beschriftung, und Verweise müssen auf eine vorhandene Tabelle zeigen.",
     "Ergänze „Tabelle X: …“ oder korrigiere die Nummer im Text."],
+  "quelle": [c => `${n(c, "Quelle", "Quellen")} in Ordnung bringen`, "Wer nachliest, muss jeden Verweis im Verzeichnis finden und sehen, wann Du eine Internetseite gelesen hast.",
+    "Nenne die Quelle im Text oder nimm sie heraus, korrigiere falsche Nummern und ergänze das Abrufdatum, wenn Du es kennst. War es nicht notiert, ruf die Seite neu auf."],
   "beleg": [c => `${n(c, "Stelle", "Stellen")} auf Belege prüfen`, "Zahlen, Zitate und fremde Aussagen brauchen eine Quelle oder einen eigenen Nachweis.",
     "Nenne direkt an der Stelle die Quelle oder verweise auf Deine Messung in den Anlagen."],
   "floskel": [c => `${n(c, "Formulierung", "Formulierungen")} überdenken`, "Vage Wörter und Füllsätze sagen wenig und lassen Zweifel offen.",
