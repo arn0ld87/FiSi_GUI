@@ -130,7 +130,7 @@ Ergänzt `checklisten.md`. Bei gleichem Wortlaut gilt die Stufe hier. P-A und P-
 - [ ] [V] Inhaltsverzeichnis auf gesondertem Blatt
 - [ ] [V] Literaturverzeichnis/Quellenangabe und Glossar; Abkürzungsverzeichnis, falls sinnvoll
 - [ ] [V] Anlagen: Anlagenverzeichnis, fortlaufend nummeriert, im Textteil auf jede Anlage verwiesen; Verweise auch im Ausdruck nachvollziehbar (nicht nur als Link)
-- [ ] [V] Fortlaufende Seitenzahlen, Deckblatt ist Seite 1; Reihenfolge der Teile wie oben
+- [ ] [V] Fortlaufende Seitenzahlen, Deckblatt ist Seite 1 (ob die Zahl dort sichtbar sein muss: NV); Reihenfolge der Teile wie oben
 
 ### Projektdokumentation: Inhalt
 

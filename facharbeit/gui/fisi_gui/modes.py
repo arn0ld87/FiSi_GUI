@@ -122,7 +122,8 @@ def command_template(skill_dir: Path, key: str) -> str:
 # Examiner roles of /fisi-fachgespraech (references/fachgespraech.md, "Prüferrollen").
 # "vorschlagen" leaves the choice to the mode, which then proposes roles that fit the documentation.
 PRUEFERROLLEN = {"vorschlagen": "", "fachlich": "fachlich-technisch", "wirtschaftlich": "wirtschaftlich",
-                 "grundlagen": "Grundlagen und Erklären", "kritisch": "kritisch nachhakend", "gemischt": "gemischt"}
+                 "grundlagen": "Grundlagen und Erklären", "kritisch": "kritisch nachhakend", "gemischt": "gemischt",
+                 "kurz_wirtschaft": "Kurzrunde Wirtschaftlichkeit"}
 # Role the committee plays in the presentation (modes/fachgespraech.md, step 3). A named role means the mode does not ask.
 AUSSCHUSSROLLEN = {"keine": "keine besondere Rolle", "kunde": "Kunde", "geschaeftsleitung": "Geschäftsleitung",
                    "projektteam": "Projektteam / IT-Betrieb"}

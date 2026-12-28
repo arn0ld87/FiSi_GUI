@@ -45,6 +45,7 @@ test("roles belong to the oral exam only", () => {
 
 test("unknown modes and roles are errors", () => {
   for (const mode of ["hack", "toString", "", undefined]) assert.throws(() => build({ mode }), /Unbekannter Modus/);
+  assert.match(build({ mode: "fachgespraech", rolle: "kurz_wirtschaft" }), /Prüferrolle: Kurzrunde Wirtschaftlichkeit/);
   assert.throws(() => build({ mode: "fachgespraech", rolle: "quatsch" }), /Unbekannte Prüferrolle/);
   assert.throws(() => build({ mode: "fachgespraech", ausschuss: "toString" }), /Unbekannte Rolle des Ausschusses/);
 });

@@ -2377,6 +2377,50 @@ class TypstExport(unittest.TestCase):
             self.assertIn("Seite 1 von", seitentext(self.pdf, teil["ab"]))
         self.assertNotIn("zaehlung", kategorien(r), r["befunde"])
 
+    @unittest.skipUnless(PDF_WERKZEUGE and shutil.which("pdfinfo"), PDF_SKIP)
+    def test_zaehlung_der_gesamten_abgabe(self):
+        """Cover, contents, copy of the proposal, main text and both manuals in one PDF: what counts, what is printed (#245)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "bild.svg").write_text('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40"><rect width="80" height="40"/></svg>', encoding="utf-8")
+            (d / "antrag.md").write_text("# Projektantrag\n\nAntragskopie.\n\n![Abb. 1: Skizze im Antrag](bild.svg)\n", encoding="utf-8")
+            self.assertEqual(export(d / "antrag.md", "pdf", d / "antrag.pdf").returncode, 0)
+            antragseiten = seiten(d / "antrag.pdf")
+            (d / "doku.md").write_text(
+                '---\ntitle: "Testthema"\nsubtitle: "Dokumentation"\nauthor: "Muster, Mia"\npruefnummer: "000"\n---\n\n'
+                "# 1 Einleitung\n\nAbb. 1 zeigt den alten Plan.\n\n![Abb. 1: Alter Plan](bild.svg)\n\n"
+                "# 2 Umsetzung\n\nAbb. 2 zeigt den neuen Plan.\n\n![Abb. 2: Neuer Plan](bild.svg)\n\n"
+                "# Kundendokumentation\n\nHilfe für Benutzer.\n\n# Administratordokumentation\n\nHilfe für den Betrieb.\n", encoding="utf-8")
+            pdf = d / "abgabe.pdf"
+            r = export(d / "doku.md", "pdf", pdf, TOC=None, ANTRAG_PDF=str(d / "antrag.pdf"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            texte = [seitentext(pdf, n) for n in range(1, seiten(pdf) + 1)]
+            code, bericht, _ = check_pdf(pdf, "--quelle", str(d / "doku.md"))
+
+        def seite_mit(text):
+            return next(n for n, t in enumerate(texte, 1) if text in t)
+
+        # Order: cover, contents, proposal, main text, manuals.
+        folge = [seite_mit(w) for w in ("Prüflingsnummer", "Inhaltsverzeichnis", "Antragskopie.", "Abb. 1 zeigt", "Hilfe für Benutzer", "Hilfe für den Betrieb")]
+        self.assertEqual(folge[:3], [1, 2, 3])
+        self.assertEqual(folge[3], 3 + antragseiten)
+        self.assertEqual(folge, sorted(set(folge)))
+        # The cover counts as page 1 without a printed number; the count goes on through the copy of the proposal.
+        kunde, admin = folge[4:]
+        haupt = kunde - 1
+        self.assertNotRegex(texte[0], r"Seite \d+ von")
+        for n in range(2, haupt + 1):
+            self.assertIn(f"Seite {n} von {haupt}", texte[n - 1])
+        # Both manuals start again at 1.
+        self.assertIn(f"Seite 1 von {admin - kunde}", texte[kunde - 1])
+        self.assertIn(f"Seite 1 von {len(texte) - admin + 1}", texte[admin - 1])
+        # The missing number on the cover is no finding, and the figures keep the numbers of their own part.
+        self.assertNotIn("zaehlung", kategorien(bericht), bericht["befunde"])
+        self.assertIn("Abb. 1: Skizze im Antrag", texte[2])
+        haupttext = "".join(texte[folge[3] - 1:haupt])
+        self.assertIn("Abb. 1: Alter Plan", haupttext)
+        self.assertIn("Abb. 2: Neuer Plan", haupttext)
+
     @unittest.skipUnless(PDF_WERKZEUGE, PDF_SKIP)
     def test_wortbestand(self):
         code, r, p = check_pdf(self.pdf, "--quelle", str(self.md))

@@ -21,6 +21,13 @@ Gilt für alles, was `scripts/export.sh` als PDF setzt (`assets/fisi.typ`). Vorb
 | Diagramme druckfest | Mermaid wird vorab als Bild gerendert (Thema `neutral`, weißer Grund); Regeln für Graustufen in `diagramme.md` | Diagramm ist Bild, nicht Code |
 | Kein Text geht verloren | – | `check_pdf.py --quelle dokument.md`: 0 fehlende Wörter |
 
+## Zählen und Drucken sind zweierlei
+
+- **Zählbeginn:** Welche Seite als Seite 1 zählt, gibt die Kammer vor, falls sie es regelt (Kammerdatei). Der Export zählt ab dem Deckblatt.
+- **Sichtbare Zahl:** Der Export druckt sie ab Seite 2 (E). Eine fehlende Zahl auf dem Deckblatt ist nur dann ein Pflichtfehler, wenn die Kammerdatei sie dort ausdrücklich verlangt (V).
+- **Eigene Bereiche:** Die eingebundene Antragskopie und das Nachweisblatt laufen in der Seitenzählung des Hauptteils mit, behalten aber ihre eigenen Abbildungs- und Tabellennummern. „Abb. 1“ darf deshalb im Antrag und im Textteil stehen. Doppelt ist eine Nummer nur innerhalb desselben Teils.
+- **Verzeichnisse:** Abbildungs- und Tabellenverzeichnis erfassen nur die Markdown-Quelle, nicht die eingebundenen PDF-Seiten.
+
 ## Was der Nutzer selbst entscheidet
 
 - **Kurztitel und Fußtext** (`KURZTITEL`, `FUSSTEXT`): Ohne Angabe steht im Kopf der Untertitel aus dem Front-Matter. Ob die Prüflingsnummer in den Fuß gehört, ist nicht vorgegeben (NV).

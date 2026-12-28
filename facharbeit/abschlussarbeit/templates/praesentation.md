@@ -10,8 +10,8 @@ Zeitrahmen: höchstens 15 min als Soll (VO § 20 Abs. 3); nennt die Kammer eine 
 | 4 | Ziel und Abgrenzung | messbare Ziele | 1:00 |
 | 5 | Projektplanung | Phasen/Stunden (Grafik) | 1:00 |
 | 6 | Analyse | Ist-Zustand, Anforderungen (Auswahl) | 1:30 |
-| 7 | Entscheidung | Alternativen, Nutzwertanalyse (Ergebnis, nicht ganze Tabelle) | 2:00 |
-| 8 | Wirtschaftlichkeit | Kosten, Amortisation (Diagramm) | 1:00 |
+| 7 | Entscheidung | Alternativen, Nutzwertanalyse (Ergebnis und die wichtigsten Kriterien mit Gewicht, nicht ganze Tabelle) | 2:00 |
+| 8 | Wirtschaftlichkeit | Kosten, Amortisation (Diagramm); Weg vom Zeitwert zum Nettonutzen | 1:00 |
 | 9 | Umsetzung | Architektur/Netzplan + 1–2 technische Highlights | 2:30 |
 | 10 | Test und Abnahme | Testergebnis, Abnahme | 1:00 |
 | 11 | Soll-Ist-Vergleich | Zeit, Ziele | 1:00 |

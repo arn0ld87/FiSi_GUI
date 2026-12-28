@@ -26,6 +26,14 @@ Kennt der Betrieb einen internen Satz, gilt dieser, mit einem Satz zu seiner Zus
 - Alle Preise einheitlich netto oder einheitlich brutto, und es steht dabei, welches von beiden gilt.
 - Einsparung: vorher/nachher je Periode (Zeitersparnis × Stundensatz × Häufigkeit; vermiedene Ausfallkosten nur mit begründeter Schätzung und als solche gekennzeichnet).
 
+**Verlagerter Aufwand (E):** Eine richtige Summe belegt keine vollständige Kostenbasis. Wiederkehrende Aufgaben im ganzen Dokument suchen, auch in Kunden- und Admindoku, Übergabe und Betriebskonzept: `Aufgabe | Rolle | Häufigkeit × Dauer | in den laufenden Kosten? | Fundstellen`.
+- Steckt die Aufgabe schon in einem Posten, zählt sie nicht noch einmal. Ist das unklar, nachfragen.
+- Fehlt Dauer, Häufigkeit oder Stundensatz, nachfragen, nichts schätzen.
+- Mit vollständigen Angaben neu rechnen und die Folge nennen. Beispiel: 3 min × 220 Tage × 40 €/h = 440 € im Jahr. Bei 1.320 € Investition, 2.640 € Einsparung und 504 € Betrieb steigen die laufenden Kosten auf 944 €, der Nettonutzen sinkt auf 1.696 €, die Amortisation dauert 9,34 statt 7,42 Monate.
+- Sagen, welche Stellen danach nicht mehr stimmen: schlechterer Verlauf, Fazit, Folien.
+
+**Zeitwert ist kein Geldzufluss (E):** Eingesparte Arbeitszeit × Stundensatz ist ein Zeitwert. Geld fließt nur, wenn eine Ausgabe wegfällt, etwa eine Lizenz oder ein Dienstleister. Stehen zwei Nutzenbeträge im Text, gehört der Weg dazwischen dazu: 2.640 € Zeitwert − 504 € Betrieb − 440 € Leseprobe = 1.696 € netto.
+
 ## Amortisation (statisch)
 
 `Amortisationsdauer = Investition / (Einsparung pro Periode − zusätzliche laufende Kosten pro Periode)`
