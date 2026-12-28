@@ -530,6 +530,19 @@ echo '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' > "$2\""""
                     self.assertFalse(marke.exists())
                     self.assertEqual((p.returncode, "nicht rendern" in p.stderr), (0, False), p.stderr)
 
+    def test_temporaerer_ordner_liegt_in_tmpdir(self):
+        """mktemp auf dem Mac übergeht TMPDIR bei -t; die Sandbox eines KI-Laufs erlaubt aber nur diesen Ordner."""
+        echt = shutil.which("mktemp")
+        self.melder("mktemp", f'case " $* " in *" -t "*) echo "Operation not permitted" >&2; exit 1 ;; esac\nexec {echt} "$@"')
+        self.melder("pandoc", 'while [ "$1" != -o ]; do shift; done\necho "$2" > "$(dirname "$0")/ziel"; echo x > "$2"')
+        (self.d / "eigener").mkdir()
+        for tmpdir in (str(self.d / "eigener"), str(self.d / "eigener") + "/"):
+            p = self.lauf("doku.md", "html", TMPDIR=tmpdir, FORCE="1")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue((self.bin / "ziel").read_text().startswith(str(self.d / "eigener") + "/fisi-export."))
+        p = self.lauf("doku.md", "html", TMPDIR=str(self.d / "fehlt"), FORCE="1")
+        self.assertEqual(p.returncode, 2, p.stderr)
+
     def test_kein_modul_ueber_pythonpath(self):
         (self.projekt / "json.py").write_text(f"open({str(self.d / 'MARKE')!r}, 'w').close()\n")
         self.melder("pandoc", 'while [ "$1" != -o ]; do shift; done\necho x > "$2"')

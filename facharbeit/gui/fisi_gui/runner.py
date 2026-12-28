@@ -495,7 +495,7 @@ def _stored_login_present() -> bool:
     if sys.platform == "darwin" and os.path.exists(security):
         try:
             return subprocess.run([security, "find-generic-password", "-s", "Claude Code-credentials"],
-                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=10).returncode == 0
+                                  capture_output=True, stdin=subprocess.DEVNULL, timeout=10, cwd=programs.neutral()).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             return False
     return False

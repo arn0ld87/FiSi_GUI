@@ -123,7 +123,9 @@ in="$(voll "$in")" out="$(voll "$out")"
 for name in FONTPATH ANTRAG_PDF NACHWEIS_PDF REFERENCE_DOCX; do
   if [[ -n "${!name:-}" ]]; then export "$name=$(voll "${!name}")"; fi
 done
-tmp="$(mktemp -d -t fisi-export.XXXXXX)"
+# Nicht „mktemp -t“: Das übergeht auf dem Mac TMPDIR, und nur dort darf ein KI-Lauf in der Sandbox schreiben.
+tmpbasis="${TMPDIR:-/tmp}"
+tmp="$(mktemp -d "${tmpbasis%/}/fisi-export.XXXXXX")" || ende "Kein temporärer Ordner in $tmpbasis – nichts geschrieben."
 tmp="$(voll "$tmp")"
 trap 'rm -rf "$tmp"' EXIT
 cd /
