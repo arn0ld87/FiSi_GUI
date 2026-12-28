@@ -94,7 +94,7 @@ def _shell(project: Path | None) -> str:
     """sh for the diagram filter. Git for Windows has it next to bash, which may be the only one of both on the PATH."""
     if hit := programs.find("sh", project):
         return hit
-    bash = programs.find("bash", project)
+    bash = programs.bash(project)
     return (bash and programs.find(str(Path(bash).with_name("sh")), project)) or ""
 
 
@@ -133,7 +133,8 @@ def run_group(cmd: list[str], timeout: float, text: str | None = None, **options
     subprocess.run() kills only the command itself: export.sh would leave pandoc, typst or mermaid-cli behind.
     """
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL if text is None else subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=subprocess.PIPE, text=True, errors="replace", start_new_session=True, **options)
+                            stderr=subprocess.PIPE, text=True, start_new_session=True,
+                            **{"encoding": "utf-8", "errors": "replace", **options})
     with _running_lock:
         _running.add(proc)
     try:
@@ -273,9 +274,10 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
     extra = build_script_env(project_dir, action, params)
     start = cmd
     if action == "export":   # `cmd` is what the page shows; started is the bash found outside the project
-        bash = programs.find(cmd[0], project_dir)
+        bash = programs.bash(project_dir)
         if not bash:
-            raise UserError(f"{programs.why_missing('bash', project_dir)} Der Export braucht es.")
+            hint = " Installiere Git für Windows (git-scm.com), es bringt bash mit." if sys.platform == "win32" else ""
+            raise UserError(f"{programs.why_missing('bash', project_dir)} Der Export braucht es.{hint}")
         start = [bash, *cmd[1:]]
     if action in JSON_ACTIONS:
         cmd.append("--json")
@@ -469,7 +471,17 @@ def claude_unsafe() -> bool:
 
 
 def claude_bin(project: Path | None = None) -> str | None:
-    return programs.find(os.environ.get("FISI_CLAUDE_BIN") or "claude", project)
+    found = programs.find(os.environ.get("FISI_CLAUDE_BIN") or "claude", project)
+    return programs.direct(found) if found else None
+
+
+def claude_missing(project: Path | None = None) -> str:
+    """Why claude_bin() finds nothing, for the page."""
+    if claude_bin():
+        return programs.why_missing("claude", project)
+    if programs.find(os.environ.get("FISI_CLAUDE_BIN") or "claude", project):
+        return "Dieses Claude Code startet über eine Stapeldatei, die lange Texte abschneidet. Installiere es neu wie auf claude.com/claude-code beschrieben."
+    return "Claude Code ist nicht installiert."
 
 
 def _stored_login_present() -> bool:
@@ -495,7 +507,7 @@ def claude_status(project: Path | None = None) -> dict:
     """
     binary = claude_bin(project)
     if not binary:
-        return {"connected": False, "reason": programs.why_missing("claude", project) if claude_bin() else "Claude Code ist nicht installiert."}
+        return {"connected": False, "reason": claude_missing(project)}
     try:
         proc = run_group([binary, "auth", "status", "--json"], 15, env=programs.environment(project))
         data = json.loads(proc.stdout or "{}")
@@ -527,7 +539,7 @@ def script_commands(skill_dir: Path) -> list[str]:
     Relative paths stay denied on purpose: they would start a script of that name in the project folder.
     """
     scripts = skill_dir / "scripts"
-    python, bash = (shlex.quote(Path(p).as_posix()) for p in (sys.executable, programs.find("bash") or "/bin/bash"))
+    python, bash = (shlex.quote(Path(p).as_posix()) for p in (sys.executable, programs.bash() or "bash"))
     return [*(f"{python} {shlex.quote((scripts / name).as_posix())}" for name in CLAUDE_SCRIPTS),
             f"{bash} {shlex.quote((scripts / 'export.sh').as_posix())}"]
 

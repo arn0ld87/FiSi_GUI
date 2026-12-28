@@ -352,10 +352,8 @@ def make_handler(state: AppState):
 
         def _claude(self, body: dict):
             binary = runner.claude_bin(state.project_dir)
-            if not binary and runner.claude_bin():
-                raise runner.UserError(programs.why_missing("claude", state.project_dir))
             if not binary:
-                raise runner.UserError("Claude Code (claude) nicht gefunden. Prompt kopieren und selbst ausführen.")
+                raise runner.UserError(f"{runner.claude_missing(state.project_dir)} Prompt kopieren und selbst ausführen.")
             session_id = str(body.get("session_id") or "") or None
             history_id = str(body.get("history_id") or "") or None
             mode = modes.MODE_BY_KEY.get(str(body.get("mode")))

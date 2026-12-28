@@ -8,6 +8,7 @@ path, and what it starts itself gets a PATH without such entries.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -39,6 +40,45 @@ def find(name: str, project: Path | None = None) -> str | None:
     return next((hit for f in folders(project) if (hit := shutil.which(os.path.join(f, name)))), None)
 
 
+def bash(project: Path | None = None) -> str | None:
+    """The bash that can run export.sh. On Windows that is the one of Git: the bash.exe of the system starts WSL, which
+    has other paths and programs or is not set up at all, and Git usually puts only git itself on the PATH."""
+    if sys.platform != "win32":
+        return find("bash", project)
+    system = [Path(os.environ[k]) for k in ("SystemRoot", "windir") if os.environ.get(k)]
+
+    def wsl(path: str) -> bool:
+        return any(Path(os.path.normcase(s)) in Path(os.path.normcase(path)).parents for s in system) or "windowsapps" in path.lower()
+
+    hits = (shutil.which(os.path.join(f, "bash")) for f in folders(project))
+    if hit := next((h for h in hits if h and not wsl(h)), None):
+        return hit
+    git = find("git", project)
+    roots = [*(Path(git).parents[1:3] if git else ()),
+             *(Path(os.environ[k]) / rest for k, rest in (("ProgramW6432", "Git"), ("ProgramFiles", "Git"), ("LOCALAPPDATA", "Programs/Git"))
+               if os.environ.get(k))]
+    return next((hit for r in roots if (hit := find(str(r / "bin" / "bash"), project))), None)
+
+
+def direct(path: str) -> str | None:
+    """The program behind a batch file as npm creates them (claude.cmd); any other path as it is, None if unknown.
+
+    cmd.exe would run the batch file. It cuts arguments at a line break, reads & and % in them as commands and takes
+    8191 characters at most: no way to hand over a prompt.
+    """
+    if sys.platform != "win32" or not path.lower().endswith((".cmd", ".bat")):
+        return path
+    try:
+        text = Path(path).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    for rest in re.findall(r'"%(?:~dp0|dp0%)[\\/]?([^"%]+\.exe)"', text, re.I):
+        program = Path(path).parent / rest.replace("\\", "/")
+        if program.name.lower() != "node.exe" and program.is_file():
+            return os.path.normpath(program)
+    return None
+
+
 def need(name: str, project: Path | None = None) -> str:
     """Like find(), for a program that has to be there."""
     if hit := find(name, project):
@@ -55,7 +95,8 @@ def why_missing(name: str, project: Path | None = None) -> str:
 
 def environment(project: Path | None = None) -> dict[str, str]:
     """Environment for a program: what it starts by name is not looked up in the project either."""
-    env = {**os.environ, "PATH": os.pathsep.join(folders(project)), PYTHON: sys.executable}
+    env = {**os.environ, "PATH": os.pathsep.join(folders(project)), PYTHON: sys.executable,
+           "PYTHONIOENCODING": "utf-8"}   # run_group() reads UTF-8, Windows would write its own code page
     env.pop(SHELL, None)
     if sys.platform == "win32":
         env["NoDefaultCurrentDirectoryInExePath"] = "1"   # cmd.exe, e.g. claude.cmd looking for node

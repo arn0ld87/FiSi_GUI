@@ -9,6 +9,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 - **Sicherheit:** Läufe mit Claude bleiben im Projektordner, auch mit „Dateien ändern“. Unter macOS und Linux setzt das zusätzlich das Betriebssystem durch; wo das nicht geht, sagt es die App unter „Mit Claude“. Aktualisiere dafür auch Claude Code (ab 2.1.314).
 - **Sicherheit:** Der Export schreibt nicht mehr durch Verknüpfungen und ersetzt die Zieldatei in einem Schritt.
 - **Sicherheit:** Programme wie Python, Pandoc oder Claude Code startet die App nie aus dem Projektordner.
+- Windows: Export und Claude-Läufe funktionieren auch, wenn Git nicht ganz im `PATH` steht oder Claude Code über npm installiert ist. Umlaute aus den Prüfungen stimmen.
 - Export: Fehlende Bilder in der Schreibweise `![Text][name]` werden jetzt vorher gemeldet.
 - PDF-Prüfung: Ein Scan ohne Text gilt als „nichts geprüft“. Der Textteil endet am Anhang, auch wenn dort die Nummern neu beginnen.
 - Release-Workflow: Nur der Schritt, der die Dateien hochlädt, darf in das Repository schreiben.

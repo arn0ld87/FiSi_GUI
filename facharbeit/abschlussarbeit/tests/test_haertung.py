@@ -22,6 +22,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = Path(os.environ.get("HAERTUNG_SCRIPTS") or ROOT / "scripts").resolve()
 LIMIT = 5  # Sekunden je Lauf; die geprüften Fälle brauchten ohne Fix 9 s bis ewig, mit Fix unter 1 s
+BASH = shutil.which("bash") or "bash"  # unter Windows fände ein bloßer Name zuerst das bash von WSL
 H = "# 1 Test\n\n"
 G = "\nGesamt: 40 Stunden\n"
 
@@ -265,7 +266,7 @@ class Projektgrenze(unittest.TestCase):
         self.env = {**{k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_BILDER_FREI")}, "FISI_PROJEKT": str(self.projekt)}
 
     def export(self, *args, **env):
-        return subprocess.run(["bash", str(SCRIPTS / "export.sh"), *map(str, args)], cwd=self.projekt, env={**self.env, **env},
+        return subprocess.run([BASH, str(SCRIPTS / "export.sh"), *map(str, args)], cwd=self.projekt, env={**self.env, **env},
                               capture_output=True, text=True, timeout=120)
 
     def unveraendert(self):
@@ -307,7 +308,7 @@ class Projektgrenze(unittest.TestCase):
                 link = self.projekt / f"doku.{fmt}"
                 link.symlink_to(self.aussen / ziel)
                 with self.subTest(ziel=ziel, fmt=fmt):
-                    p = subprocess.run(["bash", str(SCRIPTS / "export.sh"), "doku.md", fmt], cwd=self.projekt, env={**ohne, "FORCE": "1"},
+                    p = subprocess.run([BASH, str(SCRIPTS / "export.sh"), "doku.md", fmt], cwd=self.projekt, env={**ohne, "FORCE": "1"},
                                        capture_output=True, text=True, timeout=120)
                     self.assertEqual(p.returncode, 2, p.stderr)
                     self.assertIn("Verknüpfung", p.stderr)
@@ -402,7 +403,7 @@ class FremdeProgramme(unittest.TestCase):
     def pfade(self):
         """PATH-Formen, über die der Arbeitsordner in die Suche gerät; die letzte nur mit bekanntem Projektordner."""
         for davor in (".", "", "../projekt", str(self.projekt)):
-            yield {**self.env, "PATH": davor + os.pathsep + self.env["PATH"], **({"FISI_PROJEKT": str(self.projekt)} if davor.startswith("/") else {})}
+            yield {**self.env, "PATH": davor + os.pathsep + self.env["PATH"], **({"FISI_PROJEKT": str(self.projekt)} if os.path.isabs(davor) else {})}
 
     def test_pruefskripte(self):
         for env in self.pfade():
@@ -437,7 +438,7 @@ class FremdeProgramme(unittest.TestCase):
         self.stub(self.projekt / "mein-typst", f'echo "$0" > "{self.d}/typst"\nexit 1')
         (self.d / "bin").mkdir()
         self.stub(self.d / "bin" / "pandoc", 'while [ "$1" != -o ]; do shift; done\necho x > "$2"')
-        subprocess.run(["bash", str(SCRIPTS / "export.sh"), "doku.md", "pdf"], cwd=self.projekt, capture_output=True, timeout=60,
+        subprocess.run([BASH, str(SCRIPTS / "export.sh"), "doku.md", "pdf"], cwd=self.projekt, capture_output=True, timeout=60,
                        env={**self.env, "TYPST": "./mein-typst", "PATH": f"{self.d / 'bin'}{os.pathsep}{self.env['PATH']}"})
         self.assertTrue((self.d / "typst").exists())
 

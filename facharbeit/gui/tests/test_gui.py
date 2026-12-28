@@ -371,6 +371,49 @@ class Programs(unittest.TestCase):
                 self.assertEqual(programs.find("python3", self.project), right)
             self.assertEqual(programs.environment(self.project)["NoDefaultCurrentDirectoryInExePath"], "1")
 
+    def test_bash_on_windows_is_the_one_of_git(self):
+        """System32/bash.exe starts WSL; Git puts only its folder cmd on the PATH."""
+        system, git = self.base / "Windows" / "System32", self.base / "Git"
+        for folder in (system, git / "cmd", git / "bin"):
+            folder.mkdir(parents=True)
+        self.program(system, "bash.EXE")
+        self.program(git / "cmd", "git.EXE")
+        env = {"PATHEXT": ".EXE", "SystemRoot": str(self.base / "Windows"), "windir": "", "ProgramFiles": "", "ProgramW6432": "", "LOCALAPPDATA": ""}
+        with self.path(system, git / "cmd"), unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(sys, "platform", "win32"):
+            self.assertIsNone(programs.bash(self.project))
+            with self.assertRaisesRegex(runner.UserError, "Git für Windows"):
+                (self.project / "doku.md").write_text("# 1 T\n", encoding="utf-8")
+                runner.run_script(SKILL, self.project, "export", {"file": "doku.md", "format": "html"})
+            right = self.program(git / "bin", "bash.EXE")
+            self.assertEqual(programs.bash(self.project), right)
+            with self.path(system), unittest.mock.patch.dict(os.environ, {"ProgramFiles": str(self.base)}):
+                self.assertEqual(programs.bash(self.project), right)
+            other = self.program(self.bin, "bash.EXE")
+            with self.path(system, self.bin):
+                self.assertEqual(programs.bash(self.project), other)
+
+    def test_claude_is_never_started_through_a_batch_file(self):
+        """cmd.exe cuts the prompt at the first line break and runs what follows an &."""
+        shim = self.bin / "claude.CMD"
+        shim.write_text('@ECHO off\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n')
+        shim.chmod(0o755)
+        with self.path(self.bin), unittest.mock.patch.dict(os.environ, {"PATHEXT": ".CMD", "FISI_CLAUDE_BIN": ""}), \
+                unittest.mock.patch.object(sys, "platform", "win32"), unittest.mock.patch.object(shutil, "_win_path_needs_curdir", return_value=False, create=True):
+            self.assertIsNone(runner.claude_bin(self.project))
+            self.assertIn("Stapeldatei", runner.claude_status(self.project)["reason"])
+            real = self.bin / "node_modules" / "@anthropic-ai" / "claude-code" / "bin"
+            real.mkdir(parents=True)
+            self.assertEqual(runner.claude_bin(self.project), None)
+            self.program(real, "claude.exe")
+            self.assertEqual(runner.claude_bin(self.project), str(real / "claude.exe"))
+            shim.write_text('"%~dp0\\node.exe"  "%~dp0\\cli.js" %*')   # older versions: a script for Node
+            self.assertIsNone(runner.claude_bin(self.project))
+
+    def test_output_is_read_as_utf8_whatever_the_code_page(self):
+        with unittest.mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
+            result = runner.run_script(SKILL, EXAMPLES, "wirtschaftlichkeit", {"sub": "strom", "watt": "100", "preis": "0.325"})
+        self.assertIn("€/kWh", result.stdout)
+
     def test_script_and_run_get_the_safe_path(self):
         for name in ("bash", "python3", "pandoc", "sh"):
             self.program(self.project, name)
@@ -487,7 +530,7 @@ class ClaudeStatus(unittest.TestCase):
 
     def test_runs_may_not_change_the_skill(self):
         # deny beats allow: an injected prompt must not rewrite the scripts that run on every check
-        rule = "/" + str(SKILL.resolve()) + "/**"
+        rule = runner.rule_path(SKILL.resolve()) + "/**"
         for perm in ("read", "edit"):
             cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
             denied = cmd[cmd.index("--disallowedTools") + 1:cmd.index("--disallowedTools") + 3]
@@ -1376,11 +1419,11 @@ class SystemPerMode(unittest.TestCase):
         for key in [*self.m["kammern"], ""]:
             with self.subTest(kammer=key):
                 cmd = runner.build_claude_cmd("claude", "hi", SKILL, "read", None, None, chamber=key)
-                denied = {f for f in everything if f"Read(/{(SKILL / f).resolve()})" in cmd}
+                denied = {f for f in everything if f"Read({runner.rule_path((SKILL / f).resolve())})" in cmd}
                 self.assertEqual(everything - denied, set(modes.chamber_files(SKILL).get(key, [])))
                 for f in [*modes.COMPARISONS, "profiles/profile.json"]:
                     self.assertTrue((SKILL / f).is_file(), f)
-                    self.assertIn(f"Read(/{(SKILL / f).resolve()})", cmd)
+                    self.assertIn(f"Read({runner.rule_path((SKILL / f).resolve())})", cmd)
                 system = cmd[cmd.index("--append-system-prompt") + 1]
                 named = [k for k, c in self.m["kammern"].items() if k != "allgemein" and c["profil"]["name"] in system]
                 self.assertEqual(named, [key] if key not in ("", "allgemein") else [])
