@@ -23,8 +23,8 @@ Gilt für alles, was `scripts/export.sh` als PDF setzt (`assets/fisi.typ`). Vorb
 
 ## Zählen und Drucken sind zweierlei
 
-- **Zählbeginn:** Welche Seite als Seite 1 zählt, gibt die Kammer vor, falls sie es regelt (Kammerdatei). Leipzig zählt ab dem Deckblatt (V, MB 04-149).
-- **Sichtbare Zahl:** Ob die Zahl auch auf dem Deckblatt stehen muss, ist für Leipzig nicht belegt (NV). Der Export druckt sie ab Seite 2 (E). Eine fehlende Zahl auf dem Deckblatt ist kein Pflichtfehler.
+- **Zählbeginn:** Welche Seite als Seite 1 zählt, gibt die Kammer vor, falls sie es regelt (Kammerdatei). Der Export zählt ab dem Deckblatt.
+- **Sichtbare Zahl:** Der Export druckt sie ab Seite 2 (E). Eine fehlende Zahl auf dem Deckblatt ist nur dann ein Pflichtfehler, wenn die Kammerdatei sie dort ausdrücklich verlangt (V).
 - **Eigene Bereiche:** Die eingebundene Antragskopie und das Nachweisblatt laufen in der Seitenzählung des Hauptteils mit, behalten aber ihre eigenen Abbildungs- und Tabellennummern. „Abb. 1“ darf deshalb im Antrag und im Textteil stehen. Doppelt ist eine Nummer nur innerhalb desselben Teils.
 - **Verzeichnisse:** Abbildungs- und Tabellenverzeichnis erfassen nur die Markdown-Quelle, nicht die eingebundenen PDF-Seiten.
 
