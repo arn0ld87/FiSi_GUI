@@ -205,6 +205,11 @@ function result({ ergebnis: r, datei, zeit, stand }) {
     out.sub = r.meaning;
     out.roh = ((r.stderr || "").trim() || (r.stdout || "").trim()).slice(0, 2000);
   }
+  // State of the built file (fisi_gui/exports.py), as in outputState() of app.js.
+  const a = r.ausgabe;
+  if (a && (r.exit_code === 0 || a.alt || r.action === "check_pdf")) {
+    out.ausgabe = ausgabe(a);
+  }
   const cap = s => (s.length > 20000 ? `${s.slice(0, 20000)}\n… (gekürzt)` : s);
   out.vermerk = [["Datei", datei || "–"], ["Profil", report?.profil || report?.kammer_name || "–"], ["Prüfskript", r.action === "export" ? "export.sh" : `${r.action}.py`],
     ["Regelstand", `abschlussarbeit ${stand || ""}`.trim()], ["Zeitpunkt", fmtTime(zeit)], ["Befunde", checked ? String(report.befunde.length) : "–"],
@@ -214,6 +219,14 @@ function result({ ergebnis: r, datei, zeit, stand }) {
   out.marken = checked ? Object.fromEntries(interpret(report, r.exit_code).markers) : {};
   return out;
 }
+
+function ausgabe(a) {
+  return { datei: a.datei, stand: a.stand, titel: `${a.titel}: ${a.datei}`, sub: a.sub + (a.zeit ? ` Gebaut am ${fmtTime(a.zeit)} aus ${a.quelle}.` : ""), hinweis: a.hinweis || "",
+    bereiche: (a.bereiche || []).map(b => ({ label: b.teil, wert: b.ab === b.bis ? `Seite ${b.ab}` : `Seite ${b.ab} bis ${b.bis}` })) };
+}
+
+/** Parts and target of an export before it is built. */
+const exportPlan = p => ({ ziel: p.ziel, teile: p.teile, stand: p.stand.stand === "fehlt" ? null : ausgabe(p.stand) });
 
 /** Live check of unsaved text: status line and one mark per finding. */
 function draft({ ergebnis: r, text }) {
@@ -328,7 +341,7 @@ const API = {
   choiceNotice: ({ profiles, akte, key }) => choiceNotice(profiles, asFacts(akte), key),
   chamberLabel: ({ profiles, akte, key, eigen }) => chamberLabel(profiles, asFacts(akte), key, eigen),
   pageRule: ({ profiles, profile }) => pageRule(profiles, profile),
-  fileForPhase: args => fileForPhase(args), afterRun, exportQuestion, result, draft,
+  fileForPhase: args => fileForPhase(args), afterRun, exportQuestion, exportPlan, result, draft,
   checkFor: ({ path, rollen }) => checkFor(path, rollen), kindLabel: ({ path, rollen }) => kindLabel(path, rollen),
   antragPath: () => PATH, antragBlank: data => blank(data), antragFields, antragRead, antragOwn, antragCopy, antragCheck, antragSum,
   antragText: ({ data, werte }) => compose(data, werte).text, freeName: ({ name, files }) => freeName(name, files),

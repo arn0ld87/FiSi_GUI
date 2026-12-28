@@ -76,6 +76,8 @@
  * @property {(kind: string, name: string) => Promise<{text: string}>} libraryDoc
  * @property {(name: string, target: string) => Promise<string>} copyTemplate  path of the copy; never overwrites
  * @property {(action: string, params: Object, onstatus?: (text: string) => void) => Promise<ScriptResult>} runScript
+ * @property {(params: Object, kammer: string) => Promise<Object>} [exportPlan]  parts, target and state of an export; only with the action export
+ * @property {(path: string) => Promise<Object>} [openPdf]  shows a PDF of the project in the viewer of the computer
  * @property {(params: Object, csv?: string) => Promise<ScriptResult>} [calculate]  wirtschaftlichkeit without a history entry
  * @property {(action: string, text: string, profile?: {beruf?: string, kammer?: string}) => Promise<ScriptResult>} [checkText]  check_antrag/check_doc on unsaved text, no history entry; profile: keys from guide/profil.js
  * @property {(path: string, text: string, replace?: boolean, version?: string|null) => Promise<string>} [saveFile]  creates or replaces a text file; returns its path. replace=false: FileExistsError if the name is taken.

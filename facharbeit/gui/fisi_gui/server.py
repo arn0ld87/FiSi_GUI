@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import checks, modes, runner, textfiles
+from . import checks, exports, modes, runner, textfiles
 from .antrag_data import antrag_data
 from .guide_data import guide_data
 
@@ -227,6 +227,11 @@ def make_handler(state: AppState):
                     return self._set_project(body)
                 if path == "/api/script":
                     return self._script(body)
+                if path == "/api/export/plan":
+                    return self._export_plan(body)
+                if path == "/api/export/open":
+                    exports.open_pdf(state.project_dir, str(body.get("path") or ""))
+                    return self._json(200, {"ok": True})
                 if path == "/api/template/copy":
                     rel = runner.copy_template(state.skill_dir, state.project_dir,
                                                str(body.get("name", "")), str(body.get("target", "")))
@@ -317,13 +322,27 @@ def make_handler(state: AppState):
             with state.lock:
                 project = state.project_dir
                 history = state._histories.setdefault(project, runner.History(project))
-            res = runner.run_script(state.skill_dir, project, action, params)
+            if action == "export":
+                res, output = exports.run(state.skill_dir, project, params)
+            else:
+                res, output = runner.run_script(state.skill_dir, project, action, params), None
+                if action == "check_pdf":
+                    output = exports.status(project, runner.resolve_in(project, params.get("file", "")))
             data = res.as_dict()
+            if output:
+                data["ausgabe"] = output
             if res.proof:
                 data["checked_text"] = res.checked_text
             entry = history.add(runner.history_entry(res, params))
             data["history_id"] = entry["id"]
             return self._json(200, data)
+
+        def _export_plan(self, body: dict):
+            params, chamber = body.get("params"), body.get("kammer")
+            if not isinstance(params, dict):
+                raise runner.UserError("Parameter fehlen.")
+            entry = modes.chamber_entry(state.skill_dir, chamber) if isinstance(chamber, str) else None
+            return self._json(200, exports.plan(state.skill_dir, state.project_dir, params, entry))
 
         def _draft(self, body: dict):
             params, text = body.get("params") or {}, body.get("text")

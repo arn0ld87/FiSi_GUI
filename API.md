@@ -37,13 +37,15 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | Pfad | Body | Antwort |
 |---|---|---|
 | `/api/project` | `{"path": "<Ordner>"}` | neuer Zustand; Ordner im Skill-Ordner wird abgelehnt |
-| `/api/script` | `{"action", "params"}` | Skriptergebnis inkl. `history_id`; Antrag/Doku zusätzlich `proof` (Hash der tatsächlich geprüften Kopie, Regelstand, Prüfart, geprüfte Optionen und Profil), `checked_text` nur in der Antwort, nicht im Verlauf |
+| `/api/script` | `{"action", "params"}` | Skriptergebnis inkl. `history_id`; Antrag/Doku zusätzlich `proof` (Hash der tatsächlich geprüften Kopie, Regelstand, Prüfart, geprüfte Optionen und Profil), `checked_text` nur in der Antwort, nicht im Verlauf; `export` und `check_pdf` zusätzlich `ausgabe` mit dem Stand der Datei (`stand`: `aktuell`, `veraltet`, `unbekannt`, `fehlt`) und den Seiten je Teil |
 | `/api/template/copy` | `{"name", "target"}` | `{"file": "<Pfad>"}`; vorhandene Dateien werden nie überschrieben |
 | `/api/progress` | `{"progress": {…}}` | `{"ok": true}`; speichert den Fahrplan-Fortschritt im Projektordner |
 | `/api/text` | `{"path", "text", "version": "<Version>"\|null, "project"}` | `{"file", "version"}`; `version: null` legt eine neue Datei an. Hat die Datei inzwischen eine andere Version: `409` mit `{"error", "code": "exists"\|"changed", "version"}`, nichts wird geschrieben. Ein anderes Projekt → `400` |
 | `/api/draft` | `{"action", "params", "text"?}` | Ergebnis von `check_antrag`, `check_doc` oder `wirtschaftlichkeit` für ungespeicherten Text, ohne Verlaufseintrag |
 | `/api/history/clear` | `{}` | `{"ok": true}` |
 | `/api/claude` | `{"mode", "prompt", "file"?, "request"?, "permission": "read"\|"edit", "model"?, "session_id"?, "history_id"?, "followup"?, "folien"?, "system"?}` | `{"job": "<id>"}` |
+| `/api/export/plan` | `{"params", "kammer"}`, `params` wie bei `/api/script` mit `export` | `{"ziel", "teile", "stand"}`: Teile der Datei in ihrer Reihenfolge (`zustand`: `dabei`, `offen` = von der Kammer verlangt und nicht enthalten, `ohne`), Zieldatei und deren Stand; baut nichts |
+| `/api/export/open` | `{"path"}` | `{"ok": true}`; öffnet eine PDF des Projekts im PDF-Programm des Rechners, andere Dateien nicht |
 | `/api/job/<id>/cancel` | `{}` | `{"ok": true}`; beendet Claude Code samt gestarteter Werkzeuge. Nach 60 Minuten endet ein Lauf von selbst. |
 
 ### Aktionen von `/api/script`

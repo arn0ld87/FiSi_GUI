@@ -90,6 +90,8 @@ jobs:
         run: python3 facharbeit/gui/tests/test_gui.py
       - name: Server and runner hardening
         run: python3 facharbeit/gui/tests/test_haertung.py
+      - name: Export state tests
+        run: python3 facharbeit/gui/tests/test_exports.py
       - name: DOCX converter of the web version
         run: python3 facharbeit/gui/tests/test_docx.py
 

@@ -60,6 +60,8 @@ export function createBackend() {
     libraryDoc: (kind, name) => api(`/api/library/doc?kind=${q(kind)}&name=${q(name)}`),
     copyTemplate: async (name, target) => (await api("/api/template/copy", { name, target })).file,
     runScript: (action, params) => api("/api/script", { action, params }),
+    exportPlan: (params, kammer) => api("/api/export/plan", { params, kammer }),
+    openPdf: path => api("/api/export/open", { path }),
     history: async () => (await api("/api/history")).entries,
     historyEntry: id => api(`/api/history/${q(id)}`),
     clearHistory: async () => { await api("/api/history/clear", {}); },

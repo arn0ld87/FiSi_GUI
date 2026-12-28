@@ -188,6 +188,11 @@ def _profile(skill_dir: Path) -> dict:
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
+def chamber_entry(skill_dir: Path, chamber: str) -> dict | None:
+    """The profile entry of one chamber; None for an unknown or missing one."""
+    return _profile(skill_dir).get("kammern", {}).get(chamber)
+
+
 def chamber_files(skill_dir: Path) -> dict[str, list[str]]:
     """The files that belong to one chamber only, by key: requirements, catalogue of objections, original documents.
 

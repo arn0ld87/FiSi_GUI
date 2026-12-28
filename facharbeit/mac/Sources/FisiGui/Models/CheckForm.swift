@@ -14,6 +14,10 @@ import Observation
     private(set) var error: String?
     private(set) var after: AfterRun?
     private(set) var question: ExportQuestion?
+    /// What the export would build with the values chosen now.
+    private(set) var plan: ExportPlan?
+    private(set) var planError = ""
+    private var planTurn = 0
     private var preset: Task<Void, Never>?
     private var profile: Info.Profil?
     /// What the chamber of the project says about the length of the documentation; empty when unknown.
@@ -60,6 +64,32 @@ import Observation
             values["kammer"] = own.kammer
             profile = own
         }
+    }
+
+    /// Asks the server for the parts and the state of the target. Only the answer to the latest question counts.
+    func loadPlan() async {
+        guard key == "export" else { return }
+        planTurn += 1
+        let turn = planTurn, epoch = app.epoch, file = app.file
+        guard file.lowercased().hasSuffix(".md") else { (plan, planError) = (nil, ""); return }
+        var params: [String: JSON] = flags.mapValues(JSON.bool)
+        for (name, value) in values { params[name] = .string(value) }
+        params["file"] = .string(file)
+        do {
+            let raw: JSON = try await app.api.post("/api/export/plan", ["params": .object(params), "kammer": .string(await app.profile().kammer)] as JSON)
+            let new: ExportPlan = try app.core.run("exportPlan", raw)
+            guard turn == planTurn, epoch == app.epoch else { return }
+            (plan, planError) = (new, "")
+        } catch {
+            guard turn == planTurn, epoch == app.epoch else { return }
+            (plan, planError) = (nil, error.localizedDescription)
+        }
+    }
+
+    /// Changes whenever the plan has to be asked for again.
+    var planStamp: String {
+        let chosen = values.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" } + flags.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+        return ([app.file, "\(app.epoch)", "\(app.revision)"] + chosen).joined(separator: "|")
     }
 
     /// Takes over what a denied run wanted to export. Everything else goes back to the start, above all "replace the file".
