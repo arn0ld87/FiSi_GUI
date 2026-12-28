@@ -4,6 +4,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+- **Gespräche kennen ihre Fassung:** Hat sich die Dokumentation oder die Foliendatei seit dem Start eines Gesprächs geändert, sagt das der Verlauf und bietet ein neues Gespräch mit der aktuellen Fassung an. Das alte Gespräch bleibt unverändert. Bei älteren Einträgen steht, dass die Fassung nicht festgehalten ist.
+
 ## [0.5.1] – 2026-12-28
 
 - **Sicherheit:** Läufe mit Claude bleiben im Projektordner, auch mit „Dateien ändern“. Unter macOS und Linux setzt das zusätzlich das Betriebssystem durch; wo das nicht geht, sagt es die App unter „Mit Claude“. Aktualisiere dafür auch Claude Code (ab 2.1.314).

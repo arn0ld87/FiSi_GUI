@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { capped, summary } from "../fisi_gui/static/history.js";
+import { capped, documentState, fingerprint, summary } from "../fisi_gui/static/history.js";
 import { packProject, unpackProject } from "../fisi_gui/static/guide/progress.js";
 
 const size = value => Buffer.byteLength(JSON.stringify(value));
@@ -43,4 +44,20 @@ test("successful CLI metadata cannot crowd out the visible answer", () => {
 test("dropping stored context alone does not claim visible messages are missing", () => {
   const entry = { ...base, events: [last] };
   assert.deepEqual(capped({ ...entry, messages: [{ role: "user", content: "x".repeat(400000) }] }), entry);
+});
+for (const { name, entry, current, stand, sub, neu } of JSON.parse(readFileSync(new URL("document-state.json", import.meta.url)))) {
+  test("state of the document: " + name, () => {
+    const found = documentState(entry, current);
+    if (stand === null) assert.equal(found, null);
+    else assert.deepEqual([found.stand, found.sub, found.neu], [stand, sub, neu]);
+  });
+}
+test("the state of the document survives a backup, a damaged one drops the entry", () => {
+  const entry = { ...base, datei: "doku.md", events: [last], fassung: { "doku.md": "ab" } };
+  assert.deepEqual(unpackProject(packProject({ files: [], progress: {}, history: [entry] }), p => p).history, [entry]);
+  const damaged = { ...entry, fassung: { "doku.md": 1 } };
+  assert.equal(unpackProject(packProject({ files: [], progress: {}, history: [damaged] }), p => p).history.length, 0);
+});
+test("fingerprint is SHA-256 of the UTF-8 text", async () => {
+  assert.equal(await fingerprint("ä"), createHash("sha256").update("ä").digest("hex"));
 });

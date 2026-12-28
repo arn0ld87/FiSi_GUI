@@ -265,6 +265,13 @@ public nonisolated struct HistoryEntry: Codable, Sendable {
     public let exit_code: Int?
     public let events: [RunEvent]?
     public let result: JSON?
+    public let dokument: DocumentState?
+}
+
+/// Whether the files a conversation started with are still the same.
+public nonisolated struct DocumentState: Codable, Sendable {
+    public let stand, titel, sub: String
+    public let neu: Bool
 }
 
 public nonisolated struct RunSnapshot: Codable, Sendable {

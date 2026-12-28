@@ -846,6 +846,16 @@ class HistoryStore(unittest.TestCase):
             self.assertEqual(summary(saved), base)
             self.assertEqual(capped(saved), saved)
 
+    def test_document_state(self):
+        from fisi_gui.history import document_state
+        for case in json.loads(Path(__file__).with_name("document-state.json").read_text(encoding="utf-8")):
+            with self.subTest(case["name"]):
+                found = document_state(case["entry"], case["current"])
+                if case["stand"] is None:
+                    self.assertIsNone(found)
+                else:
+                    self.assertEqual((found["stand"], found["sub"], found["neu"]), (case["stand"], case["sub"], case["neu"]))
+
     def test_cli_result_keeps_visible_answer(self):
         from fisi_gui.history import capped, encode, size
         self.assertEqual(encode([1.0, 0.000001, 1e-7, -0.0]), "[1,0.000001,1e-7,0]")
@@ -1360,6 +1370,28 @@ class Http(unittest.TestCase):
         code, r = self.req("/api/claude", {"mode": "fachgespraech", "request": "Weiter", "session_id": "sess-1",
                                            "history_id": first_entry, "followup": True, "kammer": "berlin"})
         self.assertEqual((code, r["error"]), (400, modes.OTHER_CHAMBER), "a conversation never changes its chamber")
+
+    def test_conversation_knows_the_version_of_its_document(self):
+        doc = self.project / "doku.md"
+        before = doc.read_bytes()
+        self.addCleanup(doc.write_bytes, before)
+        run = {"mode": "fachgespraech", "file": "doku.md", "request": "Los", "kammer": "koeln", "prompt": "Los"}
+        entry = self._wait(self.req("/api/claude", run)[1]["job"])["history_id"]
+        state = lambda: self.req(f"/api/history/{entry}")[1]["dokument"]
+        self.assertEqual(state()["stand"], "aktuell")
+        doc.write_text("# Neue Fassung\n", encoding="utf-8")
+        self.assertEqual((state()["stand"], state()["neu"]), ("geaendert", True))
+        # A follow-up goes on with the old conversation; it does not become one about the new text.
+        self._wait(self.req("/api/claude", {"mode": "fachgespraech", "request": "Weiter", "session_id": "sess-1",
+                                            "history_id": entry, "followup": True, "kammer": "koeln"})[1]["job"])
+        self.assertEqual(state()["stand"], "geaendert")
+        doc.write_bytes(before)
+        self.assertEqual(state()["stand"], "aktuell")
+
+    def test_history_never_reads_outside_the_project(self):
+        from fisi_gui import exports
+        self.assertEqual(exports.fingerprints(self.project, ["../x.md", "/etc/passwd", "gibt-es-nicht.md", "."]),
+                         {"../x.md": None, "/etc/passwd": None, "gibt-es-nicht.md": None, ".": None})
 
     def test_nothing_that_depends_on_the_chamber_starts_without_one(self):
         for action in ("check_antrag", "check_doc"):

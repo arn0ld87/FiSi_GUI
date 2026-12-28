@@ -3,6 +3,7 @@ import { capped } from "../fisi_gui/static/history.js";
 // Uses a fake fetch, no network and no cost. node gui/tests/test_claude_api.mjs
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -308,6 +309,22 @@ test("unreachable endpoint names CORS; without settings no run starts", async ()
 
 const chunks = text => sse(text.match(/.{1,4}/gs).map(t => ({ choices: [{ index: 0, delta: { content: t } }] })).concat([{ choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }]))
   .body;
+
+test("the entry keeps the version of document and slides, not of the project file, and a follow-up leaves it alone", async () => {
+  const hash = text => createHash("sha256").update(text).digest("hex");
+  const files = { "doku.md": "# Doku", "folien.md": "# Folien" };
+  api.saveSettings({ format: "anthropic", endpoint: "https://llm.example", key: "k", model: "m" });
+  const { runs, stored } = setup(files);
+  globalThis.fetch = async () => answer("Ok.");
+  const first = await until(runs, await runs.startRun({ mode: "praesentation", file: "doku.md", folien: "folien.md", request: "Los" }));
+  const started = { "doku.md": hash("# Doku"), "folien.md": hash("# Folien") };
+  assert.deepEqual(stored[0].fassung, started);
+  files["doku.md"] = "# Neu";
+  await until(runs, await runs.startRun({ mode: "praesentation", request: "Weiter", followup: true, session_id: first.session_id, history_id: first.history_id }));
+  assert.deepEqual(stored[0].fassung, started);
+  await until(runs, await runs.startRun({ mode: "plan", request: "Ohne Datei" }));
+  assert.equal("fassung" in stored[1], false);
+});
 
 test("OpenAI-compatible: chat completions with system message, stream, follow-up", async () => {
   api.saveSettings({ format: "openai", endpoint: "https://llm.example/v1/", key: "sk-test", model: "gpt-irgendwas" });

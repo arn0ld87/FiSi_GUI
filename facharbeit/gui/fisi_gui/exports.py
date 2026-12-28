@@ -40,6 +40,17 @@ def _sha(path: Path) -> str | None:
         return None
 
 
+def fingerprints(project: Path, paths) -> dict[str, str | None]:
+    """Hash of each file as it is now; None for one that is missing or outside the project."""
+    def now(rel: str) -> str | None:
+        try:
+            path = resolve_in(project, rel)
+            return _sha(path) if path.is_file() else None
+        except (UserError, OSError, ValueError):
+            return None
+    return {rel: now(rel) for rel in paths}
+
+
 def _read(project: Path) -> dict:
     try:
         data = json.loads(runner.own_file(project, EXPORT_FILE).read_text(encoding="utf-8"))

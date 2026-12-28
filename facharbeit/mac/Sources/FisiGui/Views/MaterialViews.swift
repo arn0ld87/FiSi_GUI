@@ -126,11 +126,20 @@ struct HistoryView: View {
                 if entry.reportOmitted == true { Notice(text: "Der Prüfbericht war zu groß für den Verlauf.", sub: "Für die vollständigen Befunde starte die Prüfung erneut.") }
                 else if let shown { ResultView(result: shown, file: entry.datei ?? "") }
                 if entry.truncated == true { Notice(text: "Gespräch gekürzt.", sub: "Teile des Gesprächs waren zu groß für den Verlauf und fehlen hier.") }
+                if let document = entry.dokument { documentLine(document, entry) }
                 if let talk { TalkView(talk: talk) }
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { if let talk { ReplyBar(talk: talk, canRestart: false) } }
         .id(entry?.id)
+    }
+
+    @ViewBuilder private func documentLine(_ document: DocumentState, _ entry: HistoryEntry) -> some View {
+        if document.stand == "aktuell" { Text(document.sub).hint() }
+        else { Notice(text: document.titel, sub: document.sub) }
+        if document.neu, let file = entry.datei {
+            Button("Neues Gespräch mit der aktuellen Fassung") { app.pick(file); Task { await app.open(.mode(entry.key)) } }.buttonStyle(.secondary)
+        }
     }
 
     private func time(_ iso: String) -> String { (try? app.core.run("fmtTime", JSON.string(iso))) ?? iso }
