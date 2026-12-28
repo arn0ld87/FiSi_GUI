@@ -35,6 +35,18 @@ def resolve_in(base: Path, rel: str) -> Path:
     return p
 
 
+def output_in(base: Path, path: Path) -> Path:
+    """A file the app is about to write or replace. Never through a link, not even a dangling one: writing follows it."""
+    if path.is_symlink():
+        raise UserError(f"{path.name} ist eine Verknüpfung. Die App schreibt nicht durch Verknüpfungen; entferne sie und starte neu.")
+    parent, base = path.parent.resolve(), base.resolve()
+    if parent != base and base not in parent.parents:
+        raise UserError(f"{path.name} liegt außerhalb des Projektordners; dort wird nicht geschrieben.")
+    if path.exists() and not path.is_file():
+        raise UserError(f"{path.name} ist keine Datei; dort wird nicht geschrieben.")
+    return path
+
+
 # --------------------------------------------------------------------------- skill facts
 
 def skill_version(skill_dir: Path) -> str:
@@ -383,6 +395,7 @@ def build_script_cmd(skill_dir: Path, project_dir: Path, action: str, params: di
         fmt = params.get("format")
         if fmt not in {"docx", "pdf", "html"}:
             raise UserError("Format muss docx, pdf oder html sein.")
+        output_in(project_dir, src.with_suffix(f".{fmt}"))
         return ["bash", str(scripts / "export.sh"), str(src), fmt]
     raise UserError(f"Unbekannte Aktion: {action}")
 

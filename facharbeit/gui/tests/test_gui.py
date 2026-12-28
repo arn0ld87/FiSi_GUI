@@ -16,7 +16,7 @@ import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 GUI = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GUI))
@@ -117,17 +117,108 @@ class Paths(unittest.TestCase):
 
 
 class ClaudeCmd(unittest.TestCase):
+    BARE = {"Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "Bash"}   # as a rule each would cover the whole disk
+
+    def settings(self, permission="read", kind="full"):
+        with unittest.mock.patch.object(runner, "sandbox_kind", return_value=kind):
+            cmd = runner.build_claude_cmd("claude", "hi", SKILL, permission, None, None)
+        return cmd, json.loads(cmd[cmd.index("--settings") + 1])
+
+    def test_file_tools_stay_in_the_project_folder(self):
+        for perm in ("read", "edit"):
+            with self.subTest(perm=perm):
+                cmd, settings = self.settings(perm)
+                allowed = cmd[cmd.index("--allowedTools") + 1:cmd.index("--disallowedTools")]
+                self.assertFalse(self.BARE & set(allowed), "a bare name also allows paths outside the project")
+                self.assertEqual([a for a in allowed if not a.startswith("Bash(")], ["Skill"])
+                self.assertIs(settings["permissions"]["blockReadsOutsideWorkingDirectories"], True)
+                self.assertIs(settings["permissions"]["blockWritesOutsideWorkingDirectories"], True)
+
+    def test_scripts_run_in_the_sandbox_of_the_system(self):
+        _, settings = self.settings()
+        box = settings["sandbox"]
+        self.assertEqual([box[k] for k in ("enabled", "failIfUnavailable", "autoAllowBashIfSandboxed", "allowUnsandboxedCommands")],
+                         [True, True, False, False])
+        self.assertEqual(box["filesystem"]["denyWrite"], [str(SKILL.resolve())])
+        self.assertNotIn("allowWrite", box["filesystem"])
+        self.assertNotIn(str(Path.home()), box["filesystem"]["allowRead"])
+        self.assertNotIn("network", box)
+        self.assertEqual(self.settings(kind="files")[1]["sandbox"]["network"], {"allowAllUnixSockets": True})
+        self.assertNotIn("sandbox", self.settings(kind="")[1])   # Windows: the scripts themselves keep the limit
+
+    def test_the_sandbox_is_tried_before_it_is_promised(self):
+        def kind(platform, codes, tools=("bwrap", "socat")):
+            answers = iter(codes)
+            runner.sandbox_kind.cache_clear()
+            with unittest.mock.patch.object(runner.sys, "platform", platform), \
+                    unittest.mock.patch.object(runner.shutil, "which", side_effect=lambda n: n if n in tools else None), \
+                    unittest.mock.patch.object(runner, "run_group", side_effect=lambda *a, **k: unittest.mock.Mock(returncode=next(answers))):
+                return runner.sandbox_kind()
+        self.addCleanup(runner.sandbox_kind.cache_clear)
+        self.assertEqual(kind("linux", [0, 0]), "full")
+        self.assertEqual(kind("linux", [0, 1]), "files")   # Ubuntu: no second namespace inside bubblewrap
+        self.assertEqual(kind("linux", [1]), "")
+        self.assertEqual(kind("linux", [], tools=("bwrap",)), "")
+        self.assertEqual(kind("win32", []), "")
+
+    def test_the_page_is_told_when_the_system_does_not_help(self):
+        def told(kind, version=(2, 1, 358), platform="linux", unsafe=False):
+            with unittest.mock.patch.object(runner, "sandbox_kind", return_value=kind), unittest.mock.patch.object(runner.sys, "platform", platform), \
+                    unittest.mock.patch.object(runner, "claude_bin", return_value="claude"), \
+                    unittest.mock.patch.object(runner, "claude_unsafe", return_value=unsafe), \
+                    unittest.mock.patch.object(runner, "claude_version", return_value=version):
+                return runner.claude_protection()
+        self.assertTrue(told("full")["system"])
+        self.assertTrue(told("files")["system"])
+        for answer, word in ((told("", platform="win32"), "keine Sandbox"), (told(""), "bubblewrap"), (told("full", (2, 1, 100)), "zu alt"),
+                             (told("full", None), "zu alt"), (told("full", unsafe=True), "abgeschaltet")):
+            with self.subTest(word=word):
+                self.assertFalse(answer["system"])
+                self.assertIn(word, answer["text"])
+
+    def test_a_run_hands_the_project_folder_to_the_scripts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp).resolve()
+            show = "import os; print([os.environ.get(k) for k in ('FISI_PROJEKT', 'FISI_BILDER_FREI', 'FORCE')])"
+            with unittest.mock.patch.dict(os.environ, {"FISI_PROJEKT": "/", "FISI_BILDER_FREI": "1", "FORCE": "1"}):
+                job = runner.JobStore().create([sys.executable, "-c", show], project)
+                for _ in range(100):
+                    if job.done:
+                        break
+                    time.sleep(0.1)
+            self.assertEqual(job.events[0]["text"], str([str(project), None, None]))
+
+    def test_allowed_scripts_refuse_paths_outside_the_project(self):
+        """The rule `Bash(<script> *)` covers any path; the environment of the run is what limits the script."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            (base / "projekt").mkdir()
+            (base / "geheim.md").write_text("# 1 LECKTEST\n", encoding="utf-8")
+            fake = base / "claude"
+            fake.write_text(FAKE_CLAUDE_CHECK.replace('" doku.md"', '" ../geheim.md"'))
+            fake.chmod(0o755)
+            job = runner.JobStore().create(runner.build_claude_cmd(str(fake), "hi", SKILL, "read", None, None), base / "projekt")
+            for _ in range(100):
+                if job.done:
+                    break
+                time.sleep(0.1)
+            self.assertEqual(job.events[-1]["denials"], [])
+            self.assertNotIn("check_doc: geheim.md", job.events[-1]["text"])
+
+    def test_rule_paths_on_windows(self):
+        self.assertEqual(runner.rule_path(PureWindowsPath(r"C:\Users\x\FISI-GUI")), "//c/Users/x/FISI-GUI")
+        self.assertEqual(runner.rule_path(PurePosixPath("/Applications/x")), "//Applications/x")
+
     def test_read_permission(self):
         cmd = runner.build_claude_cmd("claude", "hi", SKILL, "read", None, None)
         self.assertNotIn("acceptEdits", cmd)
-        self.assertNotIn("Write", cmd)
+        self.assertFalse(self.BARE & set(cmd))
         self.assertIn("--add-dir", cmd)
         self.assertEqual(cmd[cmd.index("-p") + 1], "hi")
 
     def test_edit_permission_and_resume(self):
         cmd = runner.build_claude_cmd("claude", "hi", SKILL, "edit", "abc", "opus")
         self.assertIn("acceptEdits", cmd)
-        self.assertIn("Write", cmd)
         self.assertEqual(cmd[cmd.index("--resume") + 1], "abc")
         self.assertEqual(cmd[cmd.index("--model") + 1], "opus")
 

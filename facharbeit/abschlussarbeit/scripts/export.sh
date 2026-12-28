@@ -34,14 +34,19 @@ aus() { [[ "${1:-}" =~ ^(0|false|no|nein|off)$ ]]; }
 ende() { echo "$1" >&2; exit 2; }
 
 in="${1:?Eingabedatei fehlt}"
+hier="$(cd "$(dirname "$0")" && pwd -P)"
 fmt="${2:?Format fehlt (pdf|docx|html)}"
 out=""
 shift 2
+command -v python3 >/dev/null || ende "python3 nicht gefunden – wird gebraucht, um Pfade und eingebundene Bilder zu prüfen. Nichts geschrieben."
 for arg in "$@"; do
   if [[ "$arg" =~ ^([A-Z][A-Z_]*)=(.*)$ ]]; then
     name="${BASH_REMATCH[1]}" wert="${BASH_REMATCH[2]}"
     case "$name" in
       FONT|FONTSIZE|MARGIN|ZEILENVORSCHUB|TABELLENZEILE|MAXIMGHEIGHT|FONTPATH|DECKBLATT|TOC|LOF|LOT|ANTRAG_PDF|NACHWEIS_PDF|KURZTITEL|FUSSTEXT|REFERENCE_DOCX|NUMBER_SECTIONS)
+        case "$name" in
+          FONTPATH|ANTRAG_PDF|NACHWEIS_PDF|REFERENCE_DOCX) [[ -z "$wert" ]] || python3 "$hier/_ziel.py" innerhalb "$wert" || exit 2 ;;
+        esac
         export "$name=$wert" ;;
       FORCE) ende "FORCE geht nicht als Angabe hinter dem Format – nichts geschrieben. Ob eine vorhandene Datei ersetzt wird, entscheidet der Nutzer; sonst eine andere Zieldatei nennen." ;;
       TYPST|MMDC) ende "$name geht nur als Umgebungsvariable – nichts geschrieben." ;;
@@ -52,16 +57,20 @@ for arg in "$@"; do
   fi
 done
 out="${out:-${in%.*}.$fmt}"
-skill="$(cd "$(dirname "$0")/.." && pwd -P)"
+skill="$(dirname "$hier")"
+# Ein Name mit „-“ am Anfang wäre sonst eine Option für pandoc.
+[[ "$in" == -* ]] && in="./$in"
+[[ "$out" == -* ]] && out="./$out"
 
+# Setzt die Oberfläche FISI_PROJEKT, bleiben Quelle, Ziel und die Dateien der Optionen in diesem Ordner.
+python3 "$hier/_ziel.py" innerhalb "$in" || exit 2
 [[ -f "$in" ]] || ende "Eingabedatei nicht gefunden: $in"
 [[ "$in" -ef "$out" ]] && ende "Ziel und Quelle sind dieselbe Datei ($in) – nichts geschrieben."
-[[ -e "$out" ]] && ! an "${FORCE:-}" && ende "$out existiert bereits – nichts geschrieben. Mit FORCE=1 ersetzen oder dritte Angabe als Zieldatei nutzen."
+python3 "$hier/_ziel.py" pruefe "$out" || exit 2
 case "$fmt" in pdf|docx|html) ;; *) ende "Unbekanntes Format: $fmt (pdf|docx|html)" ;; esac
 command -v pandoc >/dev/null || ende "pandoc nicht gefunden – bitte installieren (z. B. brew install pandoc)."
 # Fehlende Bilder vorab melden: sonst bricht das PDF ohne Namen ab und DOCX/HTML entstehen mit Lücken.
-command -v python3 >/dev/null || ende "python3 nicht gefunden – wird gebraucht, um die eingebundenen Bilder zu prüfen. Nichts geschrieben."
-python3 "$(dirname "$0")/check_ressourcen.py" "$in" || exit 2
+python3 "$hier/check_ressourcen.py" "$in" || exit 2
 
 tmp="$(mktemp -d -t fisi-export.XXXXXX)"
 trap 'rm -rf "$tmp"' EXIT
@@ -88,13 +97,22 @@ fi
 # Aus fremden Dateien kommen nur Bilder ins Ergebnis. Nach mermaid.lua, damit auch dessen Bilder dabei sind.
 mkdir "$tmp/satz"
 export MEDIA_DIR="$tmp/satz"
+# In einem KI-Lauf müssen auch die Bilder im Projektordner liegen. Beim Export von Hand (FISI_BILDER_FREI=1)
+# dürfen sie daneben liegen, etwa unter ../bilder.
+if [[ -n "${FISI_PROJEKT+x}" ]] && ! an "${FISI_BILDER_FREI:-}"; then
+  BILD_PRUEFER="$hier/_ziel.py" BILD_ORDNER="$(dirname "$in")"
+  export BILD_PRUEFER BILD_ORDNER
+else
+  unset BILD_PRUEFER
+fi
 common+=(--lua-filter="$skill/assets/images.lua")
 
 case "$fmt" in
   docx)
     args=("${common[@]}")
     [[ -n "${REFERENCE_DOCX:-}" ]] && args+=(--reference-doc="$REFERENCE_DOCX")
-    pandoc "$in" "${args[@]}" -o "$out"
+    pandoc "$in" "${args[@]}" -o "$tmp/out.docx"
+    python3 "$hier/_ziel.py" ablegen "$tmp/out.docx" "$out" || exit 2
     echo "DOCX erstellt: $out (Inhaltsverzeichnis in Word mit F9 aktualisieren; Gestaltung nur mit REFERENCE_DOCX)"
     ;;
   pdf)
@@ -160,12 +178,13 @@ case "$fmt" in
       exit 1
     fi
     grep -i 'warning' -A4 "$tmp/typst.log" | head -20 >&2 || true
-    mv "$tmp/out.pdf" "$out"
+    python3 "$hier/_ziel.py" ablegen "$tmp/out.pdf" "$out" || exit 2
     echo "PDF erstellt: $out (prüfen mit: python3 scripts/check_pdf.py \"$out\" --quelle \"$in\")"
     ;;
   html)
     # Ohne --embed-resources: das würde auch einbetten, worauf <iframe>, <script> oder „css:“ zeigen.
-    pandoc "$in" "${common[@]}" --standalone --metadata=title-prefix:"" -o "$out"
+    pandoc "$in" "${common[@]}" --standalone --metadata=title-prefix:"" -o "$tmp/out.html"
+    python3 "$hier/_ziel.py" ablegen "$tmp/out.html" "$out" || exit 2
     echo "HTML erstellt: $out"
     ;;
 esac

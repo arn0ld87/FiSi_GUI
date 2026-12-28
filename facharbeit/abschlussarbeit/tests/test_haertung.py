@@ -17,6 +17,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = Path(os.environ.get("HAERTUNG_SCRIPTS") or ROOT / "scripts").resolve()
@@ -240,6 +241,139 @@ class ProfilUndGroesse(unittest.TestCase):
                     p = skript(name, gross, "--json")
                     self.assertEqual(p.returncode, 2, p.stdout[:200])
                     self.assertIn("MB", json.loads(p.stdout)["fehler"])
+
+
+class Projektgrenze(unittest.TestCase):
+    """FISI_PROJEKT: In einem Lauf der Oberfläche bleiben alle Pfade im Projektordner, egal was übergeben wird."""
+
+    GEHEIM = "LECKTEST-4712"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+        self.projekt, self.aussen = self.d / "projekt", self.d / "aussen"
+        self.projekt.mkdir()
+        self.aussen.mkdir()
+        (self.projekt / "doku.md").write_text("# 1 Einleitung\n\nText.\n", encoding="utf-8")
+        (self.aussen / "geheim.md").write_text(f"# 1 {self.GEHEIM}\n\nTODO: {self.GEHEIM}\n", encoding="utf-8")
+        (self.aussen / "geheim.csv").write_text(f"Kriterium;Gewicht;{self.GEHEIM}\nPreis;100;5\n", encoding="utf-8")
+        (self.aussen / "a.pdf").write_bytes(b"%PDF-1.4")
+        (self.aussen / "plan.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.projekt / "link.md").symlink_to(self.aussen / "geheim.md")
+        (self.projekt / "raus").symlink_to(self.aussen)
+        self.env = {**{k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_BILDER_FREI")}, "FISI_PROJEKT": str(self.projekt)}
+
+    def export(self, *args, **env):
+        return subprocess.run(["bash", str(SCRIPTS / "export.sh"), *map(str, args)], cwd=self.projekt, env={**self.env, **env},
+                              capture_output=True, text=True, timeout=120)
+
+    def unveraendert(self):
+        self.assertEqual(sorted(p.name for p in self.aussen.iterdir()), ["a.pdf", "geheim.csv", "geheim.md", "plan.png"])
+        self.assertEqual([p.name for p in self.projekt.iterdir() if p.name.startswith(".")], [], "Rest einer Zwischendatei")
+
+    def test_pruefskripte_lesen_nichts_ausserhalb(self):
+        for name, *args in (("check_doc.py", "{}geheim.md"), ("check_antrag.py", "{}geheim.md", "--kammer", "leipzig"),
+                            ("check_pdf.py", "{}a.pdf"), ("wirtschaftlichkeit.py", "nwa", "{}geheim.csv")):
+            for weg in (f"{self.aussen}/", "../aussen/", "raus/"):
+                with self.subTest(name=name, weg=weg):
+                    p = skript(name, *(a.format(weg) for a in args), env=self.env, cwd=self.projekt)
+                    self.assertEqual(p.returncode, 2, p.stdout[:300])
+                    self.assertIn("außerhalb des Projektordners", p.stdout + p.stderr)
+                    self.assertNotIn(self.GEHEIM, p.stdout + p.stderr)
+        self.assertEqual(skript("check_doc.py", "link.md", env=self.env, cwd=self.projekt).returncode, 2)
+        self.assertEqual(skript("check_doc.py", "doku.md", env=self.env, cwd=self.projekt).returncode, 0)
+
+    def test_ohne_vorgabe_gilt_keine_grenze(self):
+        env = {k: v for k, v in self.env.items() if k != "FISI_PROJEKT"}
+        self.assertEqual(skript("check_doc.py", "link.md", env=env, cwd=self.projekt).returncode, 0)
+
+    def test_export_bleibt_im_projektordner(self):
+        for args in (("doku.md", "html", self.aussen / "neu.html"), ("doku.md", "html", "../aussen/neu.html"), ("doku.md", "html", "raus/neu.html"),
+                     ("link.md", "html", "neu.html"), ("raus/geheim.md", "html"), ("doku.md", "pdf", f"ANTRAG_PDF={self.aussen}/a.pdf"),
+                     ("doku.md", "pdf", "NACHWEIS_PDF=raus/a.pdf"), ("doku.md", "docx", f"REFERENCE_DOCX={self.aussen}/a.pdf"),
+                     ("doku.md", "pdf", f"FONTPATH={self.aussen}")):
+            with self.subTest(args=args):
+                p = self.export(*args)
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("außerhalb des Projektordners", p.stderr)
+                self.unveraendert()
+
+    def test_export_schreibt_nie_durch_eine_verknuepfung(self):
+        """Auch ohne Vorgabe der Oberfläche, auch wenn sie ins Leere zeigt und auch mit FORCE."""
+        ohne = {k: v for k, v in self.env.items() if k != "FISI_PROJEKT"}
+        for ziel in ("geheim.md", "neu.html"):
+            for fmt in ("html", "docx", "pdf"):
+                link = self.projekt / f"doku.{fmt}"
+                link.symlink_to(self.aussen / ziel)
+                with self.subTest(ziel=ziel, fmt=fmt):
+                    p = subprocess.run(["bash", str(SCRIPTS / "export.sh"), "doku.md", fmt], cwd=self.projekt, env={**ohne, "FORCE": "1"},
+                                       capture_output=True, text=True, timeout=120)
+                    self.assertEqual(p.returncode, 2, p.stderr)
+                    self.assertIn("Verknüpfung", p.stderr)
+                    self.assertTrue(link.is_symlink())
+                    self.unveraendert()
+                link.unlink()
+
+    def test_ziel_wird_vor_dem_schreiben_noch_einmal_geprueft(self):
+        """Die Verknüpfung entsteht erst, während Pandoc läuft."""
+        (self.d / "bin").mkdir()
+        pandoc = self.d / "bin" / "pandoc"
+        pandoc.write_text(f'#!/bin/sh\nln -s "{self.aussen}/neu.html" "{self.projekt}/doku.html"\n'
+                          'while [ "$1" != -o ]; do shift; done\necho fertig > "$2"\n')
+        pandoc.chmod(0o755)
+        p = self.export("doku.md", "html", PATH=f"{self.d / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertIn("Verknüpfung", p.stderr)
+        self.unveraendert()
+
+    def test_ablegen_ersetzt_in_einem_schritt_und_behaelt_rechte(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import _ziel
+        neu, ziel = self.d / "neu.html", self.projekt / "doku.html"
+        neu.write_text("neu")
+        with mock.patch.dict(os.environ, {"FORCE": "", "FISI_PROJEKT": str(self.projekt)}):
+            _ziel.ablegen(neu, ziel)
+            self.assertEqual(ziel.stat().st_mode & 0o777, (self.projekt / "doku.md").stat().st_mode & 0o777)
+            with self.assertRaisesRegex(_ziel.LoadError, "existiert bereits"):
+                _ziel.ablegen(neu, ziel)
+            os.environ["FORCE"] = "1"
+            ziel.chmod(0o600)
+            ziel.write_text("alt")
+            with mock.patch.object(_ziel.os, "replace", side_effect=OSError(28, "voll")), self.assertRaises(OSError):
+                _ziel.ablegen(neu, ziel)
+            self.assertEqual(ziel.read_text(), "alt")
+            _ziel.ablegen(neu, ziel)
+        self.assertEqual((ziel.read_text(), ziel.stat().st_mode & 0o777), ("neu", 0o600))
+        self.unveraendert()
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_bilder_im_ki_lauf_nur_aus_dem_projekt(self):
+        shutil.copy(self.aussen / "plan.png", self.projekt / "innen.png")
+        (self.projekt / "bild.png").symlink_to(self.aussen / "plan.png")
+        for text in ("![x](../aussen/plan.png)", "![x][p]\n\n[p]: ../aussen/plan.png", "![x](%2e%2e/aussen/plan.png)", "![x](bild.png)",
+                     '<img src="../aussen/plan.png">'):
+            with self.subTest(text=text):
+                (self.projekt / "b.md").write_text(f"# 1 T\n\n{text}\n", encoding="utf-8")
+                p = self.export("b.md", "html")
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("nicht im Projektordner", p.stderr)
+                self.assertFalse((self.projekt / "b.html").exists())
+                self.assertEqual(self.export("b.md", "html", FISI_BILDER_FREI="1").returncode, 0, "Export von Hand")
+                (self.projekt / "b.html").unlink()
+        (self.projekt / "b.md").write_text("# 1 T\n\n![x](innen.png)\n", encoding="utf-8")
+        p = self.export("b.md", "html")
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_quelle_mit_strich_am_anfang_ist_keine_option(self):
+        (self.d / "bin").mkdir()
+        pandoc = self.d / "bin" / "pandoc"
+        pandoc.write_text(f'#!/bin/sh\necho "$1" > "{self.d}/erstes"\nwhile [ "$1" != -o ]; do shift; done\necho fertig > "$2"\n')
+        pandoc.chmod(0o755)
+        (self.projekt / "--lua-filter=x.md").write_text("# 1 T\n", encoding="utf-8")
+        p = self.export("--lua-filter=x.md", "html", PATH=f"{self.d / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual((self.d / "erstes").read_text().strip(), "./--lua-filter=x.md")
 
 
 class Werkzeuge(unittest.TestCase):

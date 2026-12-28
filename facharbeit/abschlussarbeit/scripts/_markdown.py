@@ -26,6 +26,7 @@ from __future__ import annotations
 import bisect
 import math
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -314,7 +315,27 @@ def aus_text(text: str, fmt: str = "md") -> Dokument:
     return Dokument(text, fmt)
 
 
+GRENZE = "FISI_PROJEKT"  # Projektordner; die Oberfläche setzt ihn für ihre Läufe
+
+
+def pruefe_grenze(path: Path) -> None:
+    """LoadError, wenn die Oberfläche einen Projektordner vorgibt und der Pfad (Verknüpfungen aufgelöst) nicht darin liegt.
+
+    In einem KI-Lauf wählt das Modell die Pfade. Diese Grenze gilt unabhängig davon, was es übergibt.
+    """
+    projekt = os.environ.get(GRENZE)
+    if projekt is None:
+        return
+    try:
+        innen = Path(path).resolve().is_relative_to(Path(projekt).resolve())
+    except (OSError, RuntimeError, ValueError):  # z. B. Verknüpfungen im Kreis
+        innen = False
+    if not innen:
+        raise LoadError(f"{path} liegt außerhalb des Projektordners – nicht gelesen, nichts geschrieben.")
+
+
 def lade(path: Path) -> Dokument:
+    pruefe_grenze(path)
     if not path.is_file():
         raise LoadError(f"Datei nicht gefunden: {path}")
     suffix = path.suffix.lower()

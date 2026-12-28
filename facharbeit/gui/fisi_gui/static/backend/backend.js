@@ -104,7 +104,7 @@
  * @property {(request: Object) => Promise<string>} [startRun]                 only with can.ai; id of the run. A new run brings its finished `prompt` and maybe `system` (extra system text), a follow-up only `request`
  * @property {(id: string, since: number) => Promise<RunSnapshot>} [runStatus]      only with can.ai
  * @property {(id: string) => Promise<void>} [cancelRun]                       only with can.ai
- * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string}>} [claudeStatus]
+ * @property {() => Promise<{connected: boolean, via?: string, reason?: string, expires?: string, protection?: {system: boolean, text: string}}>} [claudeStatus]
  *           local version only; login check without a paid request
  * @property {() => Promise<{ok: boolean|null, reason: string}>} [checkMmdc]
  *           local version only; draws a test diagram (takes seconds), ok null if nothing could be tried

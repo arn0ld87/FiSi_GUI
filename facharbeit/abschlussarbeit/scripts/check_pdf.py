@@ -22,7 +22,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import (LoadError, PDF_TEXT_SCOPE, ersetze_kommentare, lauf_extern, pdf_seiten,
-                       pdf_textwarnungen, pruefe_groesse, zahl_option)  # noqa: E402
+                       pdf_textwarnungen, pruefe_grenze, pruefe_groesse, zahl_option)  # noqa: E402
 from check_doc import beendet_textteil  # noqa: E402
 
 # Leave TODO: visible as a standalone marker if the opening bracket never closes.
@@ -388,6 +388,11 @@ def nichts(grund):
 
 def messe(pdf, quelle):
     """Messwerte aus der PDF (und der Quelle) lesen, ohne zu urteilen. Bricht mit Exit 2 ab, wenn nichts zu prüfen ist."""
+    try:
+        for pfad in filter(None, (pdf, quelle)):
+            pruefe_grenze(Path(pfad))
+    except LoadError as e:
+        nichts(str(e))
     if not pdf.is_file():
         nichts(f"Datei nicht gefunden: {pdf}")
     for werkzeug in ("pdfinfo", "pdftotext", "pdffonts"):

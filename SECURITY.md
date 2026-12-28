@@ -16,8 +16,27 @@
 - Skripte laufen ohne Shell mit Argumentliste und Zeitlimit (300 s).
 - Die Oberfläche startet Claude Code standardmäßig im Lese-Modus. Bearbeitung wird erst mit „Dateien ändern“ freigegeben. Ein Claude-Lauf ist nicht automatisch offline: Für die Modellverarbeitung gilt der in Claude Code genutzte Anbieter.
 - Claude Code darf in einem Lauf nur die vier Prüf- und Rechenskripte und `export.sh` starten. Unterlagen aus fremder Hand können trotzdem Anweisungen enthalten: solche Dateien nur mit „Nur lesen“ prüfen.
+- Der Export schreibt nie durch eine Verknüpfung. Er baut die Datei in einem temporären Ordner, prüft das Ziel noch einmal und ersetzt es in einem Schritt.
 - `FISI_CLAUDE_UNSAFE=1` hebt die Rechteprüfung auf – nur für eigene Rechner, nie im Paket für Endnutzer.
 - Verlauf (`.fisi-verlauf/`) enthält Auszüge der Unterlagen und gehört nicht in öffentliche Repositories.
+
+### Grenze eines Claude-Laufs
+
+Ein Lauf arbeitet nur im Projektordner, den Skill-Ordner darf er lesen. Das hängt nicht davon ab, was das Modell versucht:
+
+- **Dateiwerkzeuge:** Claude Code lehnt Lesen und Schreiben außerhalb ab (`permissions.blockReadsOutsideWorkingDirectories`, `blockWritesOutsideWorkingDirectories`, ab Claude Code 2.1.314). Freigaben ohne Pfad gibt es nicht; ältere Versionen fragen deshalb nach, und das gilt in einem Lauf als Nein.
+- **Skripte:** Die App setzt `FISI_PROJEKT`. Die Skripte lösen Verknüpfungen auf und lehnen Quellen, Ziele, eingebundene PDFs, Vorlagen, Schriftordner und Bilder außerhalb ab.
+- **Betriebssystem:** Wo es geht, laufen die Skripte zusätzlich in der Sandbox von Claude Code, ohne Ausweg und ohne Netz.
+
+| System | Sandbox |
+|---|---|
+| macOS | ja, ohne Installation |
+| Linux, WSL2 | ja, mit `bubblewrap` und `socat`. Die App probiert es aus. Verbietet das System verschachtelte Namensräume (Ubuntu), entfällt nur die Sperre für Unix-Sockets |
+| Windows | nein. Es gelten nur die Regeln von Claude Code und die Prüfung in den Skripten |
+
+Läuft keine Sandbox oder ist Claude Code zu alt, steht das in der App unter dem Verbindungsstatus. In der Sandbox zeichnet mermaid-cli unter Umständen keine Diagramme, weil es einen Browser braucht; der Export über „Exportieren“ läuft ohne sie. Claude Code legt in der Sandbox einen leeren Ordner `.claude/` im Projekt an.
+
+Die Grenze ersetzt keine virtuelle Maschine. Was Claude liest, geht an den Anbieter.
 
 ## Web-Version: lokal prüfen, KI über eigenen Endpunkt (BYOK, optional)
 

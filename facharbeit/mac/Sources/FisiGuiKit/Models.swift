@@ -280,5 +280,8 @@ public nonisolated struct Review: Codable, Sendable { public let progress: JSON;
 public nonisolated struct ClaudeStatus: Codable, Sendable {
     public let connected: Bool
     public let via, reason: String?
-    public init(connected: Bool, via: String? = nil, reason: String? = nil) { (self.connected, self.via, self.reason) = (connected, via, reason) }
+    /// What keeps a run inside the project folder on this Mac; `system`: also the sandbox of macOS.
+    public struct Protection: Codable, Sendable { public let system: Bool; public let text: String }
+    public let protection: Protection?
+    public init(connected: Bool, via: String? = nil, reason: String? = nil) { (self.connected, self.via, self.reason, self.protection) = (connected, via, reason, nil) }
 }

@@ -194,7 +194,7 @@ def make_handler(state: AppState):
                 if url.path == "/api/prompts":
                     return self._json(200, modes.prompt_material(state.skill_dir))
                 if url.path == "/api/claude/status":
-                    return self._json(200, runner.claude_status())
+                    return self._json(200, {**runner.claude_status(), "protection": runner.claude_protection()})
                 if url.path == "/api/tools/mmdc":
                     return self._json(200, runner.check_mmdc(state.skill_dir))
                 if url.path == "/api/history":
