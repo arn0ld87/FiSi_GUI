@@ -22,6 +22,8 @@ Suche gezielt nach:
 - Wirtschaftlichkeitsrechnungen mit Rechenfehlern oder unrealistischen Annahmen
 - Stundensätzen, die nur aus Bruttogehalt oder Ausbildungsvergütung gerechnet sind (`wirtschaftlichkeit.md`)
 - Kostentabellen, die vollständig wirken und es nicht sind (Strom, Ersatz, Wartung; netto und brutto gemischt)
+- wiederkehrenden Aufgaben in Anleitung oder Übergabe, die in den laufenden Kosten fehlen (`wirtschaftlichkeit.md`, „Verlagerter Aufwand“)
+- bei Überwachung und Alarmierung: Ausfällen, die Messung und Alarmweg zugleich treffen (`techcheck.md`, „Überwachung und Alarmierung“); abgegrenzte Restrisiken nicht als Fehler werten
 - Pauschalaussagen, denen eine Einzelposition widerspricht („sämtliche Hardware ist …“)
 - Anforderungen aus Antrag oder Auftrag, die in der Doku nicht, nur teilweise oder widersprüchlich vorkommen: je Anforderung eine Zeile `Anforderung | Fundstelle | erfüllt / teilweise / fehlt`; liegt kein Antrag vor, das sagen
 

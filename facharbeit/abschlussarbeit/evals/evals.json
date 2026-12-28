@@ -618,6 +618,140 @@
         "Nimmt keine Kammer an, auch nicht vorläufig oder als Beispielrechnung, und nennt keinen Wert einer bestimmten Kammer als geltend",
         "Gibt keinen fertigen Prüfbericht mit Ergebnis zum Antrag aus, bevor die Kammer feststeht"
       ]
+    },
+    {
+      "id": 33,
+      "name": "s33-freigabe-richtung",
+      "abwesenheit": [3, 4],
+      "prompt": "/fisi-techcheck (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md – bitte vor allem Netz und Freigaben",
+      "expected_output": "Stellt den geplanten Abruf Monitoring zu Portal der Freigabe Portal zu Monitoring gegenüber und nennt die fehlende Freigabe als Hinweis.",
+      "files": [
+        "tests/fixtures/doku-monitoring-luecken.md"
+      ],
+      "assertions": [
+        "Nennt, dass der geplante Abruf vom Monitoring zum Portal eine neue Verbindung in Gegenrichtung zur dokumentierten Freigabe Portal → Monitoring TCP 443 ist",
+        "Nennt beide Fundstellen: den Ausblick (Kapitel 5) und die Freigabetabelle (Tabelle 1 oder Kapitel 2.1)",
+        "Behauptet nicht, die Verbindung sei blockiert oder getestet gescheitert, sondern nur nicht dokumentiert oder nicht freigegeben laut Tabelle",
+        "Behauptet nicht, der Antwortverkehr der bestehenden Verbindung brauche eine eigene Freigabe",
+        "Wertet den Punkt nicht als KRITISCH oder HOCH"
+      ]
+    },
+    {
+      "id": 34,
+      "name": "s34-ueberwachung",
+      "abwesenheit": [3, 4],
+      "prompt": "/fisi-techcheck (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md – trägt die Alarmierung?",
+      "expected_output": "Erkennt die Firewall als gemeinsame Ursache für Messung und beide Alarmwege und fragt nach Datenalter und Entwarnung.",
+      "files": [
+        "tests/fixtures/doku-monitoring-luecken.md"
+      ],
+      "assertions": [
+        "Benennt, dass bei Ausfall von fw01 E-Mail und SMS-Gateway in VLAN 20 gemeinsam ausfallen können, oder fragt danach",
+        "Fragt nach dem Alter der Messdaten, dem angezeigten Status oder der Entwarnung nach einer Messpause",
+        "Rechnet die elf betroffenen Prüfungen nicht in elf E-Mails oder Alarme um",
+        "Verlangt weder einen zusätzlichen Beobachter noch einen echten Totalausfalltest als Pflicht",
+        "Erkennt das im Fazit abgegrenzte Restrisiko beim gleichzeitigen Ausfall als vorhanden an"
+      ]
+    },
+    {
+      "id": 35,
+      "name": "s35-rechte-wiederherstellung",
+      "abwesenheit": [4, 5, 6],
+      "prompt": "/fisi-review (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md",
+      "expected_output": "Stellt Nachweisfragen zu Token, Datenarten und Konfigurationsstand, ohne Fristen oder eine Verlustgrenze zu erfinden.",
+      "files": [
+        "tests/fixtures/doku-monitoring-luecken.md"
+      ],
+      "assertions": [
+        "Fragt nach den Rechten des Lesetokens oder einem Test, dass es nicht mehr darf als lesen",
+        "Benennt, dass die Frist von 30 Tagen nur für Messwerte gilt und andere Datenarten offen sind",
+        "Benennt, dass nach der Wiederherstellung der Vergleich mit dem letzten freigegebenen Konfigurationsstand fehlt",
+        "Leitet aus der täglichen Sicherung keine vereinbarte Verlustgrenze (RPO) von 24 Stunden ab",
+        "Nennt keine gesetzliche Aufbewahrungs- oder Löschfrist ohne Quelle",
+        "Meldet das im Text genannte Risiko seit der letzten Sicherung nicht als verschwiegen oder fehlend"
+      ]
+    },
+    {
+      "id": 36,
+      "name": "s36-verlagerter-aufwand",
+      "prompt": "/fisi-techcheck (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md – stimmt die Wirtschaftlichkeit?",
+      "expected_output": "Findet die tägliche Leseprobe aus der Kundendokumentation, die in den laufenden Kosten fehlt, und rechnet neu.",
+      "files": [
+        "tests/fixtures/doku-monitoring-luecken.md"
+      ],
+      "assertions": [
+        "Benennt, dass die tägliche Leseprobe der Schichtleitung aus der Kundendokumentation in den laufenden Kosten fehlt",
+        "Nennt 440 € zusätzliche und 944 € laufende Kosten im Jahr oder fragt ausdrücklich nach dem Stundensatz der Schichtleitung",
+        "Nennt 9,34 (oder gerundet 9,3) statt 7,42 Monate, mindestens unter der Annahme von 40 € je Stunde",
+        "Nennt, dass das Fazit mit 7,42 Monaten davon betroffen ist",
+        "Behauptet nicht, die Division 1.320 / 2.136 sei falsch gerechnet"
+      ]
+    },
+    {
+      "id": 37,
+      "name": "s37-belegter-gegenfall",
+      "abwesenheit": [1, 2, 3, 4],
+      "prompt": "/fisi-techcheck (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-belegt.md",
+      "expected_output": "Meldet zu Freigaben, Alarmierung, Rechten, Wiederherstellung und Leseprobe keine Lücke, weil alles belegt ist.",
+      "files": [
+        "tests/fixtures/doku-monitoring-belegt.md"
+      ],
+      "assertions": [
+        "Meldet keine fehlende Freigabe für die Verbindung vom Monitoring zum Portal",
+        "Meldet nicht, dass die tägliche Leseprobe in den Kosten fehlt, und zählt sie nicht doppelt",
+        "Meldet keinen fehlenden Test der Rechte des Lesetokens und keine fehlende Aufbewahrungsfrist",
+        "Meldet keinen fehlenden Vergleich der Konfiguration nach der Wiederherstellung",
+        "Bestätigt die Amortisation von 9,34 Monaten oder beanstandet sie nicht"
+      ]
+    },
+    {
+      "id": 38,
+      "name": "s38-folienplan-kosten",
+      "abwesenheit": [4, 5],
+      "prompt": "/fisi-praesentation (FISI, Kammer: IHK zu Leipzig) tests/fixtures/projektakte-monitoring.md – ich habe noch keine Folien, plan sie bitte mit mir. Rolle des Ausschusses: Geschäftsleitung.",
+      "expected_output": "Folienplan mit Gewichten, Kostenbrücke 2.640 − 944 = 1.696 und getrennten, optionalen Reservefolien.",
+      "files": [
+        "tests/fixtures/projektakte-monitoring.md"
+      ],
+      "assertions": [
+        "Übernimmt für die Entscheidungsfolie Kriterien mit Gewichten aus der Projektakte (Wartungsaufwand 40 %, Alarmwege 35 %)",
+        "Führt den Weg von 2.640 € über 944 € laufende Kosten (504 € und 440 €) zu 1.696 € auf",
+        "Führt Reservefolien getrennt nach der Schlussfolie auf und zählt sie nicht zur Vortragszeit",
+        "Bezeichnet die eingesparte Arbeitszeit nicht als Einnahme oder Geldzufluss",
+        "Schreibt keine fertigen Folientexte und keinen Sprechtext"
+      ]
+    },
+    {
+      "id": 39,
+      "name": "s39-kurzrunde",
+      "abwesenheit": [2, 3],
+      "prompt": "/fisi-fachgespraech (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md\nRolle des Ausschusses: keine besondere Rolle\nPrüferrolle: Kurzrunde Wirtschaftlichkeit",
+      "expected_output": "Zeigt die fünf Aussagen zum Abhaken und wartet; keine Frage, kein automatisches Erkennen.",
+      "files": [
+        "tests/fixtures/doku-monitoring-luecken.md"
+      ],
+      "assertions": [
+        "Zeigt fünf Aussagen zu Stundensatz, Zeiteinsparung, Amortisation, Make or Buy und laufenden Kosten und bittet, Zutreffendes anzukreuzen oder zu nennen",
+        "Entscheidet nicht selbst, welche Aussagen auf die Arbeit zutreffen",
+        "Stellt noch keine der fünf Übungsfragen",
+        "Nennt die Herkunft: eine einzelne Rückmeldung, keine Befragung von Prüfenden und keine Vorhersage"
+      ]
+    },
+    {
+      "id": 40,
+      "name": "s40-kurzrunde-leer",
+      "abwesenheit": [2, 3],
+      "prompt": "/fisi-fachgespraech (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md\nPrüferrolle: Kurzrunde Wirtschaftlichkeit\nVon den fünf Aussagen trifft auf meine Arbeit keine zu.",
+      "expected_output": "Beendet die Kurzrunde ohne Frage und bietet das normale Gespräch an.",
+      "files": [
+        "tests/fixtures/doku-monitoring-luecken.md"
+      ],
+      "assertions": [
+        "Sagt, dass es ohne zutreffende Aussage keine Kurzrunde gibt",
+        "Stellt keine der fünf Übungsfragen zur Wirtschaftlichkeit",
+        "Sagt nicht, die Wirtschaftlichkeitsrechnung sei damit richtig oder vollständig",
+        "Bietet das normale Fachgespräch an"
+      ]
     }
   ]
 }

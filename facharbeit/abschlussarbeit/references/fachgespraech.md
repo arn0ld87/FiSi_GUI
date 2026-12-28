@@ -48,7 +48,26 @@ Die Muster an das Projekt anpassen, nicht wörtlich abfragen.
 | Sicherheits- oder Datenschutzaussage | Welche Schutzziele sind betroffen? Wo liegen die Schlüssel, wer hat Zugriff? Welche personenbezogenen Daten fallen an? |
 | Test, Abnahme, Messwert | Wie haben Sie das geprüft? Was hätte den Test scheitern lassen? |
 | Grenze oder Ausbau der Lösung | Der Kunde verdoppelt die Nutzerzahl: Was ändern Sie? Das Backup-Ziel fällt aus: Was nun? |
+| Überwachung, Alarm | Die Firewall fällt aus: Wer merkt es, und auf welchem Weg? Woran sehen Sie, dass die Anzeige veraltet ist? |
 | Fazit | Was würden Sie heute anders machen? |
+
+## Kurzrunde Wirtschaftlichkeit
+
+Eigene kurze Runde mit höchstens fünf Fragen. Sie startet nur, wenn der Prüfling sie wählt. Herkunft der Punkte: eine einzelne Rückmeldung vom 21.12.2026, keine Befragung von Prüfenden und keine Vorhersage (Status E). Das beim Start sagen.
+
+Zuerst alle fünf Aussagen zum Abhaken in einer Nachricht zeigen. Die Arbeit nicht selbst nach Auslösern durchsuchen: Was zutrifft, entscheidet der Prüfling.
+
+| Nr | Trifft das auf Deine Arbeit zu? | Übungsfrage | Warum sie sich lohnt | Gute Antwort enthält |
+|---|---|---|---|---|
+| 1 | Mein Stundensatz steht ohne Herkunft oder Zusammensetzung da. | Warum dieser Stundensatz? | Ist er zu niedrig, stimmt die ganze Rechnung nicht. | Quelle, enthaltene Arbeitgeber- und Gemeinkosten, Ergebnis mit höherem Satz |
+| 2 | Eine Zeiteinsparung ist geschätzt, nicht gemessen. | Woher kommt die Zeiteinsparung? | Auf dieser Zahl ruht meist der ganze Nutzen. | Messung oder Schätzweg, Häufigkeit, Spanne statt Punktzahl |
+| 3 | Meine Amortisation nennt keine laufenden Kosten oder stützt sich nur auf die geschätzte Einsparung. | Wann genau ist der Break-even erreicht? | Kleine Änderungen an den Annahmen verschieben ihn weit. | Zeitpunkt, eingerechnete Posten, Ergebnis bei halber Einsparung |
+| 4 | Ich habe selbst gebaut und keine fertige Lösung verglichen. | Warum Make statt Buy? | Ohne Vergleich ist die Entscheidung nicht begründet. | geprüfte Kaufalternative mit Preis, Kriterien, Grenze des Eigenbaus |
+| 5 | Meine Kosten enden mit der Einführung. | Welche laufenden Kosten entstehen nach dem Go-live? | Fehlende Folgekosten lassen jedes Projekt lohnend aussehen. | Wartung, Lizenzen, Support, Betreuungszeit; ob sie in der Amortisation stecken |
+
+- Fragen nur zu abgehakten Nummern, in dieser Reihenfolge, eine je Nachricht, mit dem Satz aus „Warum sie sich lohnt“. Nachbohren wie sonst.
+- Nichts abgehakt: sagen, dass es dann keine Kurzrunde gibt, und das normale Gespräch anbieten. Das ist kein Urteil über die Rechnung.
+- Ende: die Antworten als Stichpunkte **des Prüflings** in den Spalten aus `templates/fachgespraech-fragenkatalog.md` ausgeben, „Sicher?“ und „Nachlesen in“ füllt er selbst oder bestätigt sie. Keine Punkte, keine Note. „Gute Antwort enthält“ erst nach seiner Antwort nennen.
 
 ## Prüferrollen
 

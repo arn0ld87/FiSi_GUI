@@ -712,7 +712,8 @@ function buildModePane(key) {
       ? [segmented("ausschuss", [["keine", "Keine besondere Rolle"], ["kunde", "Kunde"], ["geschaeftsleitung", "Geschäftsleitung"],
           ["projektteam", "Projektteam / IT-Betrieb"]], "keine", "Rolle des Ausschusses in Deiner Präsentation"),
          segmented("rolle", [["gemischt", "Gemischt"], ["fachlich", "Fachlich-technisch"], ["wirtschaftlich", "Wirtschaftlich"],
-          ["grundlagen", "Grundlagen"], ["kritisch", "Kritisch nachhakend"], ["vorschlagen", "Vorschlagen lassen"]], "gemischt", "Prüferrolle"),
+          ["grundlagen", "Grundlagen"], ["kritisch", "Kritisch nachhakend"], ["vorschlagen", "Vorschlagen lassen"], ["kurz_wirtschaft", "Kurzrunde Wirtschaftlichkeit"]], "gemischt", "Prüferrolle"),
+         h("p", { class: "field-hint", text: "Kurzrunde: Du hakst ab, was auf Deine Rechnung zutrifft, und übst höchstens fünf Fragen dazu, ohne Punkte." }),
          h("p", { class: "field-hint", text: "Nur Texteingabe. Am Ende gibt es Punkte und eine Note als unverbindliche Übungseinschätzung: keine Prognose, kein Bestehen." })]
       : []),
     more(field("Modell", model, { hint: "Leer lassen, wenn Du nichts Bestimmtes brauchst." })));

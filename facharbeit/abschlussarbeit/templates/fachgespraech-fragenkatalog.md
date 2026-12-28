@@ -12,6 +12,10 @@ Zum Selbsttraining: zu jedem Kapitel der eigenen Doku die Entscheidungen, Zahlen
 | 6 | Test | Wie haben Sie Anforderung A01 nachgewiesen? | | | |
 | 7 | Was wäre wenn | Was tun bei Ausfall von Komponente X? | | | |
 | 8 | Reflexion | Was würden Sie heute anders machen? | | | |
+| 9 | Wirtschaftlichkeit | Woher kommt die Zeiteinsparung? | | | |
+| 10 | Wirtschaftlichkeit | Wann genau ist der Break-even erreicht? | | | |
+| 11 | Wirtschaftlichkeit | Warum Make statt Buy? | | | |
+| 12 | Wirtschaftlichkeit | Welche laufenden Kosten entstehen nach dem Go-live? | | | |
 
 Fachthemen zum Wiederholen (aus eigenen Technologien ableiten):
 

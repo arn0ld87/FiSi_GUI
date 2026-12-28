@@ -11,6 +11,12 @@ Für die Projektpräsentation vor dem Prüfungsausschuss. Die Höchstdauer nach 
 - **Reservefolien** hinter dem Schluss für erwartbare Fragen: Netzplan im Detail, vollständige Nutzwertanalyse, Kostenrechnung.
 - **Foliennummern,** damit der Ausschuss gezielt zurückfragen kann.
 
+## Entscheidung und Kosten
+
+- **Kriterien mit Gewicht:** Ein Nutzwert ohne Gewichte erklärt die Entscheidung nicht. Die zwei oder drei Kriterien mit dem höchsten Gewicht und ihre Prozentwerte aus der Arbeit zeigen; die ganze Matrix kommt auf eine Reservefolie. Nennt die Arbeit keine Gewichte, nachfragen, keine einsetzen.
+- **Kostenbrücke:** Stehen zwei Nutzenbeträge auf den Folien, gehören die Bestandteile dazwischen dazu, etwa 2.640 € Zeitwert − 944 € laufende Kosten (504 € Betrieb, 440 € Leseprobe) = 1.696 € netto im Jahr. Eingesparte Arbeitszeit heißt „Zeitwert“, nicht Gewinn oder Einnahme.
+- **Reservefolien sind optional.** Sie stehen hinter der Schlussfolie, zählen nicht zur Vortragszeit und werden nur auf Nachfrage gezeigt. Keine Folie als Pflicht bezeichnen, wenn die Kammerdatei sie nicht verlangt.
+
 ## Folien
 
 - Höchstens sechs Zeilen, Stichworte statt Sätze; was vorgelesen würde, gehört in den Vortrag.
