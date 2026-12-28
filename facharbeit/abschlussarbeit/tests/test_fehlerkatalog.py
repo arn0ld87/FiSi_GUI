@@ -75,6 +75,11 @@ def zeitplan(neu):
     return ersetze(LISTE, neu + "\n\n")
 
 
+def quellen(liste, satz="Das Werkzeug beschreibt der Hersteller [1]."):
+    """The documentation with this list of sources and this sentence in the text."""
+    return nacheinander(einfuegen(satz), ersetze("Microsoft: Robocopy, abgerufen am 12.04.2027.", liste))
+
+
 # (rule, change, further rules that rightly report the same fault)
 DOKU_FEHLER = [
     ("platzhalter.offen", einfuegen("[[OFFEN: Screenshot einfügen]]")),
@@ -85,6 +90,9 @@ DOKU_FEHLER = [
     ("geheimnis.tabellenspalte", ersetze("| Posten | Betrag |\n|---|---|\n",
                                          "| Benutzer | Passwort |\n|---|---|\n| admin | Winter2027 |\n\n"
                                          "Tabelle 3: Posten\n\n| Posten | Betrag |\n|---|---|\n")),
+    ("quelle.ungenutzt", quellen("[1] Microsoft: Robocopy, 2026.\n\n[2] Debian: Handbuch, 2026.")),
+    ("quelle.verweis_ohne_ziel", quellen("[1] Microsoft: Robocopy, 2026.", "Das steht in den Anleitungen [1, 2].")),
+    ("quelle.ohne_abrufdatum", quellen("[1] Microsoft: Robocopy. https://learn.example/robocopy, Stand 01.02.2027.")),
     ("beleg.kennzahl", einfuegen("Die Ladezeit wurde um 80 % reduziert.")),
     ("beleg.zitat", einfuegen("„Die neue Lösung spart uns jeden Tag Zeit“, sagte der Abteilungsleiter.")),
     ("beleg.quellenbehauptung", einfuegen("Studien zeigen, dass alte Server oft ausfallen.")),
@@ -182,6 +190,47 @@ def kennungen_antrag():
             raise AssertionError(f"no names found for {m.group(0)}; extend kennungen_antrag()")
         ids |= {f"{m.group(1)}.{name}" for name in namen}
     return ids
+
+
+class Quellen(unittest.TestCase):
+    """What the source rule must leave alone, and how it reads ranges and lists (#241)."""
+
+    def befunde(self, liste, satz):
+        return [(b.regel, b.zeile) for b in check_doc.pruefe(aus_text(f"# 1 Text\n\n{satz}\n\n# Quellenverzeichnis\n\n{liste}\n"))[0]
+                if b.regel.startswith("quelle.")]
+
+    def test_case_from_the_issue(self):
+        liste = ("[1] A. https://a.example/2026-01-01 (Abruf: 02.03.2027)\n[4] B. https://b.example\n[6] C: Buch, 2025")
+        self.assertEqual(self.befunde(liste, "Erst [1], dann [2]."), [
+            ("quelle.ungenutzt", 8), ("quelle.ungenutzt", 9), ("quelle.verweis_ohne_ziel", 3), ("quelle.ohne_abrufdatum", 8)])
+
+    def test_good_lists_stay_without_a_finding(self):
+        drei = "1. A, 2025\n2. B, 2025\n3. C, 2025"
+        for name, liste, satz in (
+            ("range", drei, "Siehe [1–3]."), ("list", drei, "Siehe [1, 2; 3]."), ("words", drei, "Siehe [1 bis 3]."),
+            ("neighbours", drei, "Siehe [1][2][3]."), ("page", drei, "Siehe [1, S. 12] und [2][3]."), ("no space", drei, "Installiert[1], [2], [3]."),
+            ("Pandoc counts 1. 1. 1.", "1. A, 2025\n1. B, 2025", "Siehe [1] und [2]."),
+            ("Word", "\\[1\\] A, 2025", "Siehe \\[1\\]."),
+            ("author and year", "Müller (2024): Netze. Verlag.", "Siehe (Müller 2024)."),
+            ("numbered list, other style", drei, "Siehe (Müller 2024)."),
+            ("links, code, tasks, footnote", "[1] A, 2025", "[1] und [7](https://x.example), `a[8]`, a[9], [^4], [[NACHWEIS: 5]].\n\n- [x] fertig\n\n```\nb[6]\n```"),
+            ("interval", "[1] A, 2025", "Werte in [0, 5], siehe [1]."),
+            ("one date for all", "Alle Internetquellen wurden am 22.12.2026 abgerufen.\n\n1. A. https://a.example\n2. B. https://b.example", "[1], [2]"),
+            ("ISO date", "- A. https://a.example, abgerufen 2027-03-02", "Text."), ("month", "- A. www.a.example, Zugriff am 2. März 2027", "Text."),
+            ("next line", "- A. https://a.example\n  Abruf: 02.03.2027", "Text."),
+            ("tools are no sources", "[1] A, 2025\n\n## Hilfsmittel\n\n- Claude, https://claude.example", "Siehe [1]."),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.befunde(liste, satz), [])
+
+    def test_a_status_of_the_page_or_the_list_is_no_access_date(self):
+        for liste in ("- A. https://a.example, Stand 01.02.2027", "- A. https://a.example/2027-01-02/x", "Stand des Verzeichnisses: 01.02.2027\n\n- A. https://a.example"):
+            with self.subTest(liste):
+                self.assertEqual([r for r, _ in self.befunde(liste, "Text.")], ["quelle.ohne_abrufdatum"])
+
+    def test_only_a_chapter_of_sources_counts(self):
+        text = "# 1 Datenquellen\n\nDie Seite https://a.example liefert Daten.\n"
+        self.assertEqual([b.regel for b in check_doc.pruefe(aus_text(text))[0] if b.regel.startswith("quelle.")], [])
 
 
 class Fehlerkatalog(unittest.TestCase):

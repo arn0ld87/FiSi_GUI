@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Mechanische Prüfung einer Facharbeit/Projektdokumentation (Markdown).
 
-Prüft: offene Platzhalter, Floskeln, Absätze ohne prüfbaren Beleg, Überschriftennummerierung,
+Prüft: offene Platzhalter, Floskeln, Quellenverweise und Abrufdaten, Absätze ohne prüfbaren Beleg, Überschriftennummerierung,
 Abbildungs-/Tabellenbeschriftungen und Verweise, Summenzeilen in Tabellen,
 Kunden- und Administratordokumentation als eigene Teile (nur bei einer Projektdokumentation),
 mögliche Geheimnisse, Umfang (Wörter, geschätzte Seiten).
@@ -324,6 +324,7 @@ GRUPPEN = {
     "kapitel": "Fehlende Kapitel",
     "teil": "Eigene Teile der Projektdokumentation (Kunden- und Administratordokumentation)",
     "geheimnis": "Mögliche Geheimnisse / sensible Daten",
+    "quelle": "Quellenverzeichnis und Verweise darauf",
     "beleg": "Behauptungen und Absätze ohne prüfbaren Beleg (Heuristik: Was ist die Aussage, was der Beleg?)",
     "rechnen": "Rechenfehler in Summenzeilen",
     "kopf": "Kopf der Dokumentation (Front-Matter)",
@@ -404,6 +405,108 @@ def regel_belege(dok: Dokument, prose: list[tuple[int, str]]):
             yield _befund("beleg.zitat", n, "Wörtliche Aussage einer Person ohne Beleg (Protokoll, E-Mail)")
         if QUELLENBEHAUPTUNG_RE.search(l) and not QUELLENANGABE_RE.search(l):
             yield _befund("beleg.quellenbehauptung", n, "Quellenbehauptung ohne Quellenangabe")
+
+
+QUELLENTITEL_RE = re.compile(
+    r"(?:\d+(?:\.\d+)*\.?\s+)?(?:verzeichnis der\s+)?(?:internet|online)?(?:quellen|literatur|referenzen)"
+    r"(?:verzeichnis|angaben?|nachweise?|liste)?(?:\s*$|\s*[-–,/(:]|\s+(?:und|sowie)\b)", re.IGNORECASE)
+_DATUM = (r"(?:\d{1,2}\.\s?\d{1,2}\.\s?(?:\d{4}|\d{2})\b|\b\d{4}-\d{2}-\d{2}\b|(?:\d{1,2}\.\s?)?"
+          r"(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)\s\d{4})")
+DATUM_RE = re.compile(_DATUM, re.IGNORECASE)
+# „Stand 01.02.2027“ is the version of the page, not the day it was read.
+STAND_RE = re.compile(r"\b(?:stand|vom|fassung|version|veröffentlicht|erschienen|aktualisiert)\s*(?::|am|vom)?\s*" + _DATUM, re.IGNORECASE)
+ABRUF_RE = re.compile(r"abruf|abgerufen|zugriff|zugegriffen|aufgerufen|eingesehen", re.IGNORECASE)
+ALLE_RE = re.compile(r"\b(?:alle|sämtliche|jeweils)\b", re.IGNORECASE)
+URL_RE = re.compile(r"(?:https?://|\bwww\.)[^\s<>|]+", re.IGNORECASE)
+EINTRAG_RE = re.compile(r" {0,3}(?:[-*+]\s+|\|\s*)?(?:\[(\d{1,3})\](?![:(])|(\d{1,3})[.)]\s)")
+VERWEIS_RE = re.compile(r"(?<![\[!])\[(\d{1,3}(?:\s?(?:[,;–-]|bis)\s?\d{1,3}){0,20})(?:,\s?(?:S\.|Seite|Kap|Abschn|§)[^\]]{0,60})?\](?![(\]])")
+LINKZIEL_RE = re.compile(r" {0,3}\[(\d{1,3})\]:\s")
+
+
+def quellenverzeichnis(zeilen: list[tuple[int, str]]) -> tuple[list[tuple[int, str]], set[int]]:
+    """Lines of the list of sources without its headings and without „Hilfsmittel“, and all line numbers of that chapter."""
+    drin, nummern, ebene, aus = [], set(), 0, 0
+    for n, l in zeilen:
+        if m := HEADING_RE.match(l):
+            tiefe = len(m.group(1))
+            if ebene and tiefe <= ebene:
+                ebene = 0
+            if not ebene and QUELLENTITEL_RE.match(m.group(2).strip()):
+                ebene = tiefe
+                aus = 0
+            elif ebene and (not aus or tiefe <= aus):
+                aus = tiefe if "hilfsmittel" in m.group(2).lower() else 0
+        if ebene:
+            nummern.add(n)
+            if not aus:
+                drin.append((n, "" if HEADING_RE.match(l) else l))
+    return drin, nummern
+
+
+def quelleneintraege(zeilen: list[tuple[int, str]]) -> list[tuple[int, int | None, str]]:
+    """Entries as (line, number, text). An ordered list counts on from its first number, as Pandoc prints it."""
+    out: list[tuple[int, int | None, str]] = []
+    neu, vorige = True, None
+    for n, l in zeilen:
+        if not l.strip():
+            neu = True
+            continue
+        m = EINTRAG_RE.match(l)
+        if m:
+            vorige = int(m.group(1)) if m.group(1) else int(m.group(2)) if vorige is None else vorige + 1
+            out.append((n, vorige, l))
+        elif neu and not l.startswith("  ") or re.match(r" {0,3}(?:[-*+]\s|\||\[\^)", l) or not out:
+            out.append((n, None, l))
+        else:
+            out[-1] = (*out[-1][:2], f"{out[-1][2]} {l.strip()}")
+        neu = False
+    return out
+
+
+def regel_quellen(dok: Dokument, prose: list[tuple[int, str]]):
+    """Numbered references against the list of sources, and web sources without the day they were read.
+
+    Only the style „[1]“ is compared, and only if both sides use it; any other style stays without a finding.
+    """
+    # Word files arrive through Pandoc as „\\[1\\]“. Comments and inline code name no source.
+    text = [(z.nr, re.sub(r"`[^`]*`", "", z.text).replace("\\[", "[").replace("\\]", "]"))
+            for z in dok.ohne_kommentare().zeilen if not z.code and not z.kopf]
+    liste, kapitel = quellenverzeichnis(text)
+    eintraege = quelleneintraege(liste)
+    linkziele = {int(m.group(1)) for _, l in text if (m := LINKZIEL_RE.match(l))}
+    genannt: dict[int, int | None] = {}   # number -> line of the first clear reference
+    for n, l in text:
+        if n in kapitel:
+            continue
+        for m in VERWEIS_RE.finditer(l):
+            zahlen = {int(x) for x in re.findall(r"\d+", m.group(1))}
+            for a, b in re.findall(r"(\d+)\s?(?:bis|[-–])\s?(\d+)", m.group(1)):
+                if 0 < int(b) - int(a) <= 50:
+                    zahlen.update(range(int(a), int(b)))
+            if 0 in zahlen or zahlen & linkziele:
+                continue                   # an interval such as [0, 5], or a Markdown link
+            # „liste[3]“ may be code outside of backticks: enough to count as used, too little to report a missing entry.
+            klar = m.start() == 0 or not l[m.start() - 1].isalnum()
+            for x in zahlen:
+                if genannt.get(x) is None:
+                    genannt[x] = n if klar else None
+    nummern = {nr: n for n, nr, _ in reversed(eintraege) if nr is not None}
+    if nummern and genannt:
+        for nr in sorted(set(nummern) - set(genannt)):
+            yield _befund("quelle.ungenutzt", nummern[nr], f"Quelle [{nr}] steht im Verzeichnis, wird im Text aber nicht genannt")
+        for nr in sorted(set(genannt) - set(nummern)):
+            if genannt[nr] is not None:
+                yield _befund("quelle.verweis_ohne_ziel", genannt[nr], f"Verweis auf Quelle [{nr}], aber kein Eintrag mit dieser Nummer")
+
+    def abgerufen(eintrag: str) -> bool:
+        return bool(DATUM_RE.search(STAND_RE.sub("", URL_RE.sub("", eintrag))))
+
+    if any(ALLE_RE.search(t) and ABRUF_RE.search(t) and abgerufen(t) for _, nr, t in eintraege if nr is None):
+        return                             # one date given for all sources
+    for n, _, t in eintraege:
+        if URL_RE.search(t) and "[[" not in t and not abgerufen(t):
+            yield _befund("quelle.ohne_abrufdatum", n, "Internetquelle ohne Abrufdatum. Empfehlung: den Tag ergänzen, an dem Du die Seite gelesen hast; "
+                          "was Deine Kammer verlangt, steht in ihrem Merkblatt")
 
 
 def regel_absaetze(dok: Dokument, prose: list[tuple[int, str]]):
@@ -552,7 +655,7 @@ def regel_floskeln(dok: Dokument, prose: list[tuple[int, str]]):
                 yield _befund("floskel.treffer", n, f"„{m.group(0)}“ – {hint}", treffer=m.group(0))
 
 
-REGELN = [regel_platzhalter, regel_geheimnisse, regel_belege, regel_absaetze, regel_tabellen, regel_kopf,
+REGELN = [regel_platzhalter, regel_geheimnisse, regel_quellen, regel_belege, regel_absaetze, regel_tabellen, regel_kopf,
           regel_teile, regel_kapitel, regel_gliederung, regel_abbildungen_tabellen, regel_floskeln]
 KAMMERREGELN = (regel_teile, regel_kapitel)  # sie nennen, was die eigene Kammer verlangt
 
