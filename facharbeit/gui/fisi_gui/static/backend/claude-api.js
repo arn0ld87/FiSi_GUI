@@ -1,5 +1,6 @@
 // Claude (or another model) for the web version, where there is no Claude Code.
 // Two wire formats: OpenAI-compatible Chat Completions and the Anthropic Messages API.
+import { fingerprint } from "../history.js";
 import { readAkte } from "../guide/akte.js";
 import { NO_CHAMBER, OTHER_CHAMBER, isFisi, profileFor } from "../guide/profil.js";
 import { slidesOf } from "../runs/prompt.js";
@@ -348,6 +349,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
     const kammer = profileFor(m.profiles, readAkte(akte)).kammer;
     let messages;
     let entry = null;
+    let fassung = {};   // the files this conversation is about, as they were sent
     const echo = String(req.request || "").trim();
     if (req.followup) {
       if (!echo) throw new Error("Die Rückfrage ist leer.");
@@ -364,7 +366,10 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
       messages = [...before.messages, { role: "user", content: echo }];
     } else {
       if (!req.prompt) throw new Error("Der Prompt fehlt.");
-      const content = req.prompt + (await attachments(req)).map(attached).join("");
+      const files = await attachments(req);
+      const content = req.prompt + files.map(attached).join("");
+      const own = files.filter(a => a.name === req.file || a.name === slidesOf(req));
+      fassung = Object.fromEntries(await Promise.all(own.map(async a => [a.name, await fingerprint(a.text)])));
       messages = [{ role: "user", content }];
     }
     // A follow-up keeps the mode of its conversation, so it sends the same system text as the first round.
@@ -383,7 +388,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
     const job = { events: [], done: false, session_id: session, history_id: req.history_id || null,
       answered: Boolean(req.followup), controller: new AbortController(), kammer, ...origin };
     jobs.set(id, job);
-    run(job, s, system, messages, { mode: req.mode, file: req.file || "", echo, entry }).catch(e => console.error("claude", e));
+    run(job, s, system, messages, { mode: req.mode, file: req.file || "", echo, entry, fassung }).catch(e => console.error("claude", e));
     return id;
   };
 
@@ -450,7 +455,7 @@ export function createApiRuns({ material, fileText, history, historyVersion = as
           messages: convo, session_id: job.session_id, receiver: failed ? info.entry.receiver : s.receiver }, job.generation);
       } else {
         stored = await history.add({ art: "claude", key: info.mode, label: "", ...source, datei: info.file, exit_code: job.exit_code,
-          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, receiver: s.receiver, ...(job.kammer ? { kammer: job.kammer } : {}), events }, job.generation);
+          kurz, session_id: answer ? job.session_id : null, messages: answer ? convo : undefined, receiver: s.receiver, ...(job.kammer ? { kammer: job.kammer } : {}), ...(Object.keys(info.fassung).length ? { fassung: info.fassung } : {}), events }, job.generation);
         job.history_id = stored?.id || null;
       }
       const live = job.events.at(-1);

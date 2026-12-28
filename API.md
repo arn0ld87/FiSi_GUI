@@ -27,7 +27,7 @@ Zwei Teile: die HTTP-API des heutigen lokalen Servers (Stand des Codes in `facha
 | `/api/progress` | – | `{"progress": <Fortschritt>\|null}` aus `.fisi-verlauf/fortschritt.json` |
 | `/api/tools/mmdc` | – | `{"ok": bool\|null, "reason": "<Grund und Abhilfe>"}`; zeichnet ein Probe-Diagramm mit mermaid-cli (startet einen Browser, dauert Sekunden). `null`: nicht ausprobiert, weil ein Programm fehlt |
 | `/api/history` | – | `{"entries": [<Kurzfassung>, …]}` |
-| `/api/history/<id>` | – | Vollständiger Verlaufseintrag |
+| `/api/history/<id>` | – | Vollständiger Verlaufseintrag. Bei Gesprächen mit Datei zusätzlich `dokument` (`stand`: `aktuell`, `geaendert` oder `unbekannt`, `titel`, `sub`, `neu`), verglichen mit den Fingerabdrücken in `fassung` |
 | `/api/prompts` | – | `{"commands", "rollen", "ausschuss"}`: Vorlagen der Modi und Namen der Rollen, aus denen die Oberfläche den Prompt baut (`static/runs/prompt.js`, [ADR 0008](docs/adr/0008-run-before-backends.md)) |
 | `/api/claude/status` | – | `{"connected": bool, "via"?, "reason"?, "expires"?, "protection": {"system": bool, "text"}}` aus `claude auth status`, ohne kostenpflichtige Anfrage. Zählt nur der gespeicherte claude.ai-Login oder `ANTHROPIC_API_KEY`, weil Läufe keine Einstellungsdateien lesen (weder global noch im Projektordner). `protection`: was einen Lauf im Projektordner hält; `system` ist wahr, wenn auch das Betriebssystem die Skripte begrenzt |
 | `/api/job/<id>` | `since` (Ereignisindex, Standard 0) | Stand eines Claude-Laufs: neue Ereignisse, Status, Exit-Code. Wurde ein Aufruf von `export.sh` nicht zugelassen, trägt das Ereignis `result` das Feld `denied_export` (`{"file", "params"}`, Namen wie bei `/api/script`, nie `force`); die Oberfläche füllt damit den lokalen Export vor |

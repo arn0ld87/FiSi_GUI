@@ -6,6 +6,37 @@ const size = value => encoder.encode(JSON.stringify(value)).length;
 const fields = ["id", "zeit", "art", "key", "label", "datei", "exit_code", "kurz", "kammer", "model", "host"];
 export const summary = entry => Object.fromEntries(fields.filter(k => entry[k] !== undefined).map(k => [k, entry[k]]));
 
+/** SHA-256 of a text, as hex. */
+export async function fingerprint(text) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Whether the files a conversation started with are still the same; null for an entry without files.
+ * @param {Object} entry
+ * @param {Record<string, string|null>} current each path in entry.fassung with its hash as of now, null for a missing file
+ * @returns {{ stand: "aktuell"|"geaendert"|"unbekannt", titel: string, sub: string, neu: boolean }|null}
+ */
+export function documentState(entry, current) {
+  const file = entry.datei || "";
+  const started = entry.fassung;
+  if (entry.art !== "claude" || !(file || started)) return null;
+  const paths = started && typeof started === "object" && !Array.isArray(started) ? Object.keys(started) : [];
+  if (!paths.length) {
+    return { stand: "unbekannt", titel: "Fassung nicht festgehalten", neu: false,
+      sub: `Ob sich ${file || "das Dokument"} seit diesem Gespräch geändert hat, lässt sich nicht sagen.` };
+  }
+  const changed = paths.filter(path => current[path] && current[path] !== started[path]);
+  const gone = paths.filter(path => !current[path]);
+  if (!changed.length && !gone.length) {
+    return { stand: "aktuell", titel: "Gleiche Fassung", neu: false, sub: `Seit dem Start dieses Gesprächs unverändert: ${paths.join(", ")}.` };
+  }
+  return { stand: "geaendert", titel: "Dieses Gespräch gehört zu einer älteren Fassung.", neu: Boolean(current[file]),
+    sub: [changed.length && `Seit dem Start dieses Gesprächs geändert: ${changed.join(", ")}.`, gone.length && `Nicht mehr im Projekt: ${gone.join(", ")}.`,
+      "Fragen, Antworten und Auswertung können überholte Stellen und Zahlen nennen."].filter(Boolean).join(" ") };
+}
+
 export function capped(entry) {
   if (size(entry) <= LIMIT) return entry;
   const slim = { ...entry };
@@ -86,7 +117,8 @@ const ENTRY_KINDS = {
     && optional(e, "permission", isText)
     && optional(e, "receiver", v => typeof v === "string" && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v))
     && optional(e, "session_id", v => v === null || isText(v))
-    && { ...copy(e, [...BASE, "permission", "session_id", "messages", "receiver"]), events: e.events.map(ev => copy(ev, ["kind", "text", ...Object.keys(eventFields)])) },
+    && optional(e, "fassung", v => isObject(v) && Object.values(v).every(isText))
+    && { ...copy(e, [...BASE, "permission", "session_id", "messages", "receiver", "fassung"]), events: e.events.map(ev => copy(ev, ["kind", "text", ...Object.keys(eventFields)])) },
 };
 
 /** @returns {Object|null} the cleaned entry, or null if its kind is unknown or it is damaged */

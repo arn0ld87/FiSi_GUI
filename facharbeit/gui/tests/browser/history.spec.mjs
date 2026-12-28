@@ -31,6 +31,32 @@ with TemporaryDirectory() as folder:
   await expect(page.locator(".composer")).toBeHidden();
 });
 
+test("an old conversation says that the document has changed and leads to a new one (#237)", async ({ page }) => {
+  await openApp(page);
+  await page.evaluate(async () => {
+    const { fingerprint } = await import("/history.js");
+    const { replaceAll } = await import("/backend/store.js");
+    const talk = (id, fassung) => ({ id, zeit: "2026-12-27T10:00:00", art: "claude", key: "fachgespraech", label: `Gespräch ${id}`, datei: "doku.md",
+      exit_code: 0, kurz: "Antwort liegt vor", session_id: null, events: [{ kind: "text", text: "Nach 7,42 Monaten." }], ...(fassung ? { fassung } : {}) });
+    await replaceAll({ files: [{ path: "doku.md", text: "# Doku\n\nNach 9,34 Monaten.\n" }], progress: { gestartet: true }, history: [
+      talk("alt"), talk("gleich", { "doku.md": await fingerprint("# Doku\n\nNach 9,34 Monaten.\n") }),
+      talk("anders", { "doku.md": await fingerprint("# Doku\n\nNach 7,42 Monaten.\n") })] });
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /^Verlauf/ }).click();
+  await page.getByRole("tab", { name: /Gespräch alt/ }).click();
+  await expect(page.getByText("Fassung nicht festgehalten")).toBeVisible();
+  await page.getByRole("tab", { name: /Gespräch gleich/ }).click();
+  await expect(page.getByText("Seit dem Start dieses Gesprächs unverändert: doku.md.")).toBeVisible();
+  await page.getByRole("tab", { name: /Gespräch anders/ }).click();
+  await expect(page.getByText("Dieses Gespräch gehört zu einer älteren Fassung.")).toBeVisible();
+  await expect(page.getByText("Nach 7,42 Monaten.")).toBeVisible();
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await page.getByRole("button", { name: "Neues Gespräch mit der aktuellen Fassung" }).click();
+  await expect(page.getByRole("heading", { name: "Fachgespräch üben" })).toBeVisible();
+  await expect(page.locator("#file")).toHaveValue("doku.md");
+});
+
 // Keep the real browser backend, but control the order of its responses.
 async function controlledBackend(page) {
   await page.route("**/backend/browser.js", route => route.fulfill({

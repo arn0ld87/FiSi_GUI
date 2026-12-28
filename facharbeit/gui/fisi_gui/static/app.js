@@ -1124,7 +1124,7 @@ function bindChrome() {
         openTool, go, claudeStatusLine, rerender: () => go(state.view) });
       await guide.load();
     }
-    historyView = createHistory({ backend, state, mount, setDetail, go, conversation, renderScriptResult });
+    historyView = createHistory({ backend, state, mount, setDetail, setFile, openTool, go, conversation, renderScriptResult });
     views = createViews({ backend, state, guide, historyView, go, mount, setDetail, setFile, setInspector,
       refreshFiles, reloadProject, renderChrome, claudeStatusLine });
   } catch (e) {

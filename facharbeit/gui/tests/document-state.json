@@ -1,0 +1,9 @@
+[
+  {"name": "check of a file is no conversation", "entry": {"art": "script", "datei": "doku.md"}, "current": {}, "stand": null},
+  {"name": "conversation without a file", "entry": {"art": "claude", "datei": ""}, "current": {}, "stand": null},
+  {"name": "older entry", "entry": {"art": "claude", "datei": "doku.md"}, "current": {}, "stand": "unbekannt", "sub": "Ob sich doku.md seit diesem Gespräch geändert hat, lässt sich nicht sagen.", "neu": false},
+  {"name": "damaged entry", "entry": {"art": "claude", "datei": "doku.md", "fassung": ["a"]}, "current": {}, "stand": "unbekannt", "sub": "Ob sich doku.md seit diesem Gespräch geändert hat, lässt sich nicht sagen.", "neu": false},
+  {"name": "same text", "entry": {"art": "claude", "datei": "doku.md", "fassung": {"doku.md": "a", "folien.md": "b"}}, "current": {"doku.md": "a", "folien.md": "b"}, "stand": "aktuell", "sub": "Seit dem Start dieses Gesprächs unverändert: doku.md, folien.md.", "neu": false},
+  {"name": "changed document", "entry": {"art": "claude", "datei": "doku.md", "fassung": {"doku.md": "a", "folien.md": "b"}}, "current": {"doku.md": "c", "folien.md": "b"}, "stand": "geaendert", "sub": "Seit dem Start dieses Gesprächs geändert: doku.md. Fragen, Antworten und Auswertung können überholte Stellen und Zahlen nennen.", "neu": true},
+  {"name": "document gone, slides changed", "entry": {"art": "claude", "datei": "doku.md", "fassung": {"doku.md": "a", "folien.md": "b"}}, "current": {"doku.md": null, "folien.md": "c"}, "stand": "geaendert", "sub": "Seit dem Start dieses Gesprächs geändert: folien.md. Nicht mehr im Projekt: doku.md. Fragen, Antworten und Auswertung können überholte Stellen und Zahlen nennen.", "neu": false}
+]

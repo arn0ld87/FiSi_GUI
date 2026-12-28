@@ -3,7 +3,7 @@ import { chamberName } from "../guide/profil.js";
 import { $, ACTION_ICON, fmtTime, h, markSelected, notice, row, sourceLabel, tabs, toast } from "../ui.js";
 
 /** @returns {import("../navigation.js").View & { refresh: () => Promise<{ entries?: Object[], error?: Error }> }} */
-export function createHistory({ backend, state, mount, setDetail, go, conversation, renderScriptResult }) {
+export function createHistory({ backend, state, mount, setDetail, setFile, openTool, go, conversation, renderScriptResult }) {
   let historyRequest = 0;
   async function refreshHistory() {
     const request = ++historyRequest;
@@ -18,6 +18,17 @@ export function createHistory({ backend, state, mount, setDetail, go, conversati
     }
   }
 
+  /** Says whether the conversation still fits the files it was about. */
+  function documentLine(entry) {
+    const d = entry.dokument;
+    if (!d) return null;
+    if (d.stand === "aktuell") return h("p", { class: "aside-line", text: d.sub });
+    const box = h("div", { class: "form" }, notice(d.titel, { sub: d.sub }));
+    if (d.neu) box.append(h("div", { class: "actions" }, h("button", { type: "button", class: "btn", text: "Neues Gespräch mit der aktuellen Fassung",
+      onclick: () => { setFile(entry.datei); openTool(`m:${entry.key}`); } })));
+    return box;
+  }
+
   function renderEntry(entry) {
     const inner = h("div", { class: "detail-inner" }, h("h2", { text: entry.label || entry.key }),
       h("p", { class: "lede history-meta", text: [entry.datei, fmtTime(entry.zeit), chamberName(state.info.profiles, entry.kammer), sourceLabel(entry)].filter(Boolean).join(" · ") }));
@@ -28,6 +39,8 @@ export function createHistory({ backend, state, mount, setDetail, go, conversati
       const chat = conversation({ modeKey: entry.key, permission: entry.permission || "read" });
       if (entry.truncated) inner.append(notice("Gespräch gekürzt. Teile des Gesprächs waren zu groß für den Verlauf und fehlen hier."));
       if (entry.session_id && entry.canResume === false) inner.append(notice("Der vollständige Gesprächskontext fehlt. Starte ein neues Gespräch."));
+      const line = documentLine(entry);
+      if (line) inner.append(line);
       chat.load(entry);
       inner.append(chat.talk, chat.cancel, chat.composer);
       if (entry.session_id && !state.info.claude) inner.append(h("p", { class: "aside-line", text: backend.texts.noClaudeResume || "Zum Fortsetzen fehlt Claude Code." }));

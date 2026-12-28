@@ -18,6 +18,7 @@ from urllib.parse import parse_qs, urlparse
 from . import checks, exports, modes, programs, runner, textfiles
 from .antrag_data import antrag_data
 from .guide_data import guide_data
+from .history import document_state
 
 STATIC = Path(__file__).resolve().parent / "static"
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -203,7 +204,10 @@ def make_handler(state: AppState):
                     entry = state.history.get(url.path.rsplit("/", 1)[-1])
                     if not entry:
                         return self._json(404, {"error": "Eintrag nicht gefunden"})
-                    return self._json(200, entry)
+                    started = entry.get("fassung")
+                    current = exports.fingerprints(state.project_dir, started) if isinstance(started, dict) else {}
+                    document = document_state(entry, current)
+                    return self._json(200, {**entry, "dokument": document} if document else entry)
                 if url.path.startswith("/api/job/"):
                     job = state.jobs.get(url.path.rsplit("/", 1)[-1])
                     if not job:
@@ -374,6 +378,9 @@ def make_handler(state: AppState):
                                           str(body.get("permission", "read")), session_id,
                                           str(body.get("model") or "") or None, system, chamber)
             history = state.history  # bound to the project folder the run started in
+            # What the conversation is about, taken before Claude may change it.
+            files = [] if body.get("followup") and session_id else [f for f in (file, self._file_arg(body, "folien")) if f]
+            started = {path: sha for path, sha in exports.fingerprints(state.project_dir, files).items() if sha}
             user_event = {"kind": "user", "text": request}
 
             def store(job: runner.Job) -> None:
@@ -385,7 +392,7 @@ def make_handler(state: AppState):
                     return
                 entry = history.add({"art": "claude", "key": mode.key if mode else "", "datei": file or "",
                                      "label": mode.label if mode else "Claude", "exit_code": job.exit_code,
-                                     "kurz": kurz, "session_id": job.session_id, **({"kammer": chamber} if chamber else {}),
+                                     "kurz": kurz, "session_id": job.session_id, **({"kammer": chamber} if chamber else {}), **({"fassung": started} if started else {}),
                                      "permission": str(body.get("permission", "read")), "events": events})
                 job.meta["history_id"] = entry["id"]
 

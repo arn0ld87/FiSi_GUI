@@ -29,6 +29,29 @@ def summary(entry):
     return {key: entry[key] for key in FIELDS if key in entry}
 
 
+def document_state(entry, current):
+    """Whether the files a conversation started with are still the same; None for an entry without files.
+
+    `current` maps each path in entry["fassung"] to its hash as of now, None for a missing file.
+    """
+    file = entry.get("datei") or ""
+    started = entry.get("fassung")
+    if entry.get("art") != "claude" or not (file or started):
+        return None
+    if not isinstance(started, dict) or not started:
+        return {"stand": "unbekannt", "titel": "Fassung nicht festgehalten", "neu": False,
+                "sub": f"Ob sich {file or 'das Dokument'} seit diesem Gespräch geändert hat, lässt sich nicht sagen."}
+    changed = [path for path, sha in started.items() if current.get(path) and current[path] != sha]
+    gone = [path for path in started if not current.get(path)]
+    if not changed and not gone:
+        return {"stand": "aktuell", "titel": "Gleiche Fassung", "neu": False,
+                "sub": f"Seit dem Start dieses Gesprächs unverändert: {', '.join(started)}."}
+    what = [f"Seit dem Start dieses Gesprächs geändert: {', '.join(changed)}."] if changed else []
+    what += [f"Nicht mehr im Projekt: {', '.join(gone)}."] if gone else []
+    return {"stand": "geaendert", "titel": "Dieses Gespräch gehört zu einer älteren Fassung.", "neu": bool(current.get(file)),
+            "sub": " ".join([*what, "Fragen, Antworten und Auswertung können überholte Stellen und Zahlen nennen."])}
+
+
 def capped(entry):
     if size(entry) <= LIMIT:
         return entry

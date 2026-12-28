@@ -1,5 +1,6 @@
 // Backend of the web version: files and history in IndexedDB, checks in Pyodide.
 // Nothing the user enters is ever part of a request, except a Claude run to the endpoint the user set up.
+import { documentState, fingerprint } from "../history.js";
 import { FileExistsError, ProjectChangedError, SkippedEntriesError } from "./backend.js";
 import * as claude from "./claude-api.js";
 import { cleanProgress, packProject, unpackProject } from "../guide/progress.js";
@@ -249,10 +250,10 @@ export function createBackend() {
       const expected = await generationOf();
       const snap = await store.fileSnapshot(path);
       if (snap.generation !== expected || !snap.file) throw new ProjectChangedError();
-      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(snap.file.text));
+      const hash = await fingerprint(snap.file.text);
       const rules = (await appState()).rules;
       if (expected !== await store.projectVersion()) throw new ProjectChangedError();
-      return { hash: Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join(""), rules };
+      return { hash, rules };
     },
     openText: async path => {
       const expected = await shownProject();
@@ -362,9 +363,14 @@ export function createBackend() {
     historyEntry: async id => {
       const generation = await historyVersion();
       const entry = await store.getHistory(id);
+      const now = await Promise.all(Object.keys(entry?.fassung || {}).map(async path => {
+        const { file } = await store.fileSnapshot(path);
+        return [path, file ? await fingerprint(file.text) : null];
+      }));
       if (!entry || generation !== await historyVersion()) throw new Error("Eintrag nicht gefunden oder der Verlauf wurde geändert.");
       runs.bindHistory(entry, generation);
-      return { ...entry, canResume: runs.canResume(entry) };
+      const dokument = documentState(entry, Object.fromEntries(now));
+      return { ...entry, canResume: runs.canResume(entry), ...(dokument ? { dokument } : {}) };
     },
     clearHistory: async () => { await store.clearHistory(await shownProject()); runs.clearSessions(); },
     guide: async () => (await getStatic("guide.json")).json(),
