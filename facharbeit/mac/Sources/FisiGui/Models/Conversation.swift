@@ -14,7 +14,10 @@ import Observation
     let mode: String
     private unowned let app: AppModel
     var request = ""
-    var reply = ""
+    /// The answer being written and what became of the last one.
+    var draft = ReplyDraft()
+    var reply: String { get { draft.text } set { draft.text = newValue } }
+    private var asked = ""
     var model = ""
     var permission = "read"
     var folien = ""
@@ -71,17 +74,21 @@ import Observation
             body["prompt"] = .string(plan.prompt)
             if let system = plan.system { body["system"] = .string(system) }
             let id = try await send(body)
+            asked = request
             (turns, session, historyId, request) = ([], nil, nil, "")
+            draft.begin()
             if mode == "fachgespraech" { setClock("reset") }
             add([RunEvent(kind: "user", text: echo.isEmpty ? "(ohne Anliegen gestartet)" : echo)])
             follow(id, review: plan.befunde ? file : nil)
         } catch { fail(error) }
     }
 
-    func answer() async {
-        let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let session, !text.isEmpty else { return }
+    /// `instead`: sends these words; a draft stays in the field.
+    func answer(instead: String? = nil) async {
+        guard let session, instead != nil || draft.canSend else { return }
         guard app.activeTalk == nil else { app.say("Es läuft schon eine Anfrage an Claude."); return }
+        // Taken before the first pause, so a second click finds nothing to send.
+        guard let text = draft.take(closes: mode == "fachgespraech" && ReplyDraft.endsRound(instead ?? reply), instead: instead) else { return }
         app.activeTalk = self
         do {
             guard await app.flush() else { throw CoreError("Ein Text ist noch nicht gespeichert.") }
@@ -91,10 +98,30 @@ import Observation
             body["history_id"] = historyId.map(JSON.string) ?? .null
             body["followup"] = true
             let id = try await send(body)
-            reply = ""
+            asked = ""
             add([RunEvent(kind: "user", text: text)])
             follow(id, review: nil)
         } catch { fail(error) }
+    }
+
+    /// Ends the questions of an oral exam and asks for the evaluation. A draft stays in the field.
+    func evaluate() async { await answer(instead: "Auswertung") }
+
+    /// Back to the start: the old round stays in the history.
+    func restart() {
+        guard !running else { return }
+        (turns, session, historyId, draft) = ([], nil, nil, ReplyDraft())
+        if mode == "fachgespraech" { setClock("reset") }
+    }
+
+    /// The state of the round in words, for the eye and for VoiceOver alike.
+    var status: String {
+        switch draft.phase {
+        case .running: "Claude arbeitet … Du kannst schon weiterschreiben, senden geht danach."
+        case .failed: reply.isEmpty ? "Der letzte Lauf ist gescheitert oder wurde abgebrochen." : "Der letzte Lauf ist gescheitert oder wurde abgebrochen. Dein Text steht noch im Feld."
+        case .closed: "Diese Runde ist abgeschlossen. Du kannst nachfragen oder eine neue Runde beginnen."
+        case .open: reply.isEmpty ? "Claude wartet auf Deine Antwort." : "Entwurf, noch nicht gesendet."
+        }
     }
 
     func cancel() async {
@@ -111,6 +138,7 @@ import Observation
 
     private func fail(_ error: Error) {
         app.activeTalk = nil
+        draft.finish(failed: true)
         turns.append(Turn(kind: .error(error.localizedDescription)))
     }
 
@@ -134,7 +162,7 @@ import Observation
                     add(events)
                     if snap.done {
                         let code = snap.exit_code ?? 0
-                        if code != 0 { turns.append(Turn(kind: .note("Claude Code beendet mit Exit-Code \(code)."))) }
+                        if code != 0 { failed = true; turns.append(Turn(kind: .note("Claude Code beendet mit Exit-Code \(code)."))) }
                         if let file, code == 0, !failed, !cancelled, epoch == app.epoch {
                             let review: Review = try app.core.run("recordReview", ["progress": app.progress, "antwort": .string(answer), "file": .string(file), "mode": .string(mode)] as JSON)
                             if review.geaendert { await app.keep(review.progress) }
@@ -144,8 +172,13 @@ import Observation
                     }
                     try await Task.sleep(for: .milliseconds(700))
                 }
-            } catch { turns.append(Turn(kind: .error(error.localizedDescription))) }
+            } catch { failed = true; turns.append(Turn(kind: .error(error.localizedDescription))) }
+            draft.finish(failed: failed || cancelled)
+            if failed || cancelled, request.isEmpty { request = asked }
+            asked = ""
             (job, running) = (nil, false)
+            app.announce(failed || cancelled ? status : "Claude hat geantwortet.")
+            if let last = turns.last(where: { if case .answer = $0.kind { true } else { false } }) { app.scrollTarget = "turn-\(last.id)" }
             app.activeTalk = nil
             if mode == "fachgespraech" { setClock("question") }
             guard epoch == app.epoch, app.boot == .ready else { return }

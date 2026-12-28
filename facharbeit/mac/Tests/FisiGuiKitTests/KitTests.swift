@@ -57,6 +57,42 @@ private func makeCore() throws -> ScriptCore {
         #expect(empty.stand == nil)
     }
 
+    @Test func aFailedAnswerComesBackAndNothingIsSentTwice() {
+        var draft = ReplyDraft()
+        #expect(draft.take() == nil)
+        draft.text = " Weil PBS inkrementell sichert. "
+        #expect(draft.take() == "Weil PBS inkrementell sichert.")
+        #expect(draft.text.isEmpty && draft.phase == .running)
+        draft.text = "Noch etwas"
+        #expect(draft.take() == nil)                        // a second click while the run is on
+        #expect(draft.take(instead: "Auswertung") == nil)
+        draft.finish(failed: true)
+        #expect(draft.text == "Noch etwas" && draft.phase == .failed)      // typed meanwhile: not overwritten
+        #expect(draft.take() == "Noch etwas")
+        draft.finish(failed: true)
+        #expect(draft.text == "Noch etwas")
+    }
+
+    @Test func anEvaluationClosesTheRoundAndLeavesTheDraft() {
+        var draft = ReplyDraft()
+        draft.text = "halber Satz"
+        #expect(draft.take(closes: true, instead: "Auswertung") == "Auswertung")
+        draft.finish(failed: false)
+        #expect(draft.phase == .closed && draft.text == "halber Satz")
+        draft.begin()
+        draft.finish(failed: false)
+        #expect(draft.phase == .open)
+        for text in ["Auswertung", " auswertung. ", "Zeit um", "Bitte auswerten!"] { #expect(ReplyDraft.endsRound(text), "\(text)") }
+        #expect(!ReplyDraft.endsRound("Die Auswertung der Logs macht Checkmk."))
+    }
+
+    @Test func aComparisonShowsOnlyWhatDiffers() {
+        let lines = DiffLine.compare(theirs: "a\nb\nc\nd\ne", mine: "a\nb\nc\nneu\ne")
+        #expect(lines == [DiffLine(.gap, "2 gleiche Zeilen"), DiffLine(.same, "c"), DiffLine(.theirs, "d"), DiffLine(.mine, "neu"), DiffLine(.same, "e")])
+        #expect(DiffLine.compare(theirs: "", mine: "x") == [DiffLine(.mine, "x")])
+        #expect(DiffLine.compare(theirs: "x", mine: "x") == [DiffLine(.gap, "1 gleiche Zeile")])
+    }
+
     @Test func calculatorReadsGermanNumbers() throws {
         let r: CalcRequest = try core.run("calcRequest", ["art": "amort", "felder": ["investition": "3.710", "einsparung": "385,50", "periode": "Monat"]] as JSON)
         #expect(r.params["investition"] == "3710")
@@ -145,6 +181,57 @@ private func makeCore() throws -> ScriptCore {
 
 /// The real server on an empty folder: start, save, conflict, plan, check, stop.
 @MainActor @Suite(.serialized) struct ServerTests {
+    /// Two versions of one file: both can be kept, and nothing is replaced that the learner has not seen (#232).
+    @Test func aConflictShowsBothVersionsAndKeepsThem() async throws {
+        let project = FileManager.default.temporaryDirectory.appending(path: "fisi-kit-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: project) }
+        let server = LocalServer()
+        let api = API(try await server.start(root: facharbeit, project: project) {})
+        defer { server.stopNow() }
+        _ = try await api.state()
+        let url = project.appending(path: "doku.md")
+        func disk(_ name: String = "doku.md") -> String { (try? String(contentsOf: project.appending(path: name), encoding: .utf8)) ?? "" }
+        func other(_ text: String) throws { try Data(text.utf8).write(to: url) }
+
+        let made = try await api.create("doku.md", "eins\n")
+        var text = "eins\nmeins\n"
+        let saver = DocumentSaver(path: "doku.md", version: made.version, api: api, delay: .seconds(60)) { text } onSave: {}
+
+        try other("fremd\n")
+        #expect(await saver.flush())                        // nothing typed: no conflict, nothing written
+        #expect(saver.conflict == nil && disk() == "fremd\n")
+
+        saver.touch()
+        #expect(await !saver.flush())
+        #expect(saver.conflict?.theirs?.text == "fremd\n" && saver.conflict?.mine == text)
+        #expect(saver.conflict?.lines.contains(DiffLine(.theirs, "fremd")) == true)
+        #expect(disk() == "fremd\n")
+        #expect(try await saver.keepCopy(.theirs) == "doku-dateistand.md")
+        #expect(try await saver.keepCopy(.mine) == "doku-mein-text.md")
+        #expect(try await saver.keepCopy(.mine) == "doku-mein-text-2.md")       // never replaces a copy
+        #expect(disk("doku-dateistand.md") == "fremd\n" && disk("doku-mein-text.md") == text)
+
+        try other("noch einmal fremd\n")                   // changed while the learner was choosing
+        await saver.keepMine()
+        #expect(disk() == "noch einmal fremd\n" && saver.conflict?.theirs?.text == "noch einmal fremd\n")
+        await saver.keepMine()
+        #expect(disk() == text && saver.conflict == nil && saver.isClean)
+
+        text = "gleich\n"
+        try other("gleich\n")
+        saver.touch()
+        #expect(await saver.flush())                        // the same text on both sides is no conflict
+        #expect(saver.conflict == nil && saver.isClean)
+
+        text = "weiter\n"
+        try FileManager.default.removeItem(at: url)
+        saver.touch()
+        #expect(await !saver.flush())
+        #expect(saver.conflict != nil && saver.conflict?.theirs == nil)
+        await saver.keepMine()
+        #expect(disk() == "weiter\n" && saver.isClean)
+    }
+
     @Test func wholeWay() async throws {
         let project = FileManager.default.temporaryDirectory.appending(path: "fisi-kit-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: project) }

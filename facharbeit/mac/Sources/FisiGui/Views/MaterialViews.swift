@@ -129,6 +129,7 @@ struct HistoryView: View {
                 if let talk { TalkView(talk: talk) }
             }
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if let talk { ReplyBar(talk: talk, canRestart: false) } }
         .id(entry?.id)
     }
 
