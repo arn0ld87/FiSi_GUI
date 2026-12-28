@@ -97,8 +97,11 @@ def pruefe_groesse(path: Path) -> None:
 def lauf_extern(cmd: list[str], was: str) -> subprocess.CompletedProcess:
     """Externes Programm mit Zeitgrenze; UTF-8 mit Ersatzzeichen. LoadError bei Zeitüberschreitung
     oder wenn es sich nicht starten lässt (Exit-Code 2)."""
+    programm = finde_programm(cmd[0])
+    if not programm:
+        raise LoadError(f"{was} nicht gefunden; nichts geprüft.")
     try:
-        return subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+        return subprocess.run([programm, *cmd[1:]], capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired as e:
         raise LoadError(f"{was} brauchte länger als {TIMEOUT_S} s und wurde abgebrochen; nichts geprüft.") from e
@@ -334,6 +337,27 @@ def pruefe_grenze(path: Path) -> None:
         raise LoadError(f"{path} liegt außerhalb des Projektordners – nicht gelesen, nichts geschrieben.")
 
 
+def finde_programm(name: str) -> str | None:
+    """Absoluter Pfad eines Programms, None wenn es fehlt.
+
+    Gesucht wird nur in absoluten Ordnern des PATH, die nicht im Projektordner liegen: Der Arbeitsordner enthält oft
+    fremde Unterlagen, und Windows sieht bei einem bloßen Namen zuerst dort nach.
+    """
+    for eintrag in os.environ.get("PATH", os.defpath).split(os.pathsep):
+        ordner = eintrag.strip('"')
+        if not os.path.isabs(ordner):
+            continue
+        if os.environ.get(GRENZE) is not None:
+            try:
+                pruefe_grenze(Path(ordner))
+                continue                      # liegt im Projektordner
+            except LoadError:
+                pass
+        if treffer := shutil.which(os.path.join(ordner, name)):  # mit Ordner davor sucht which() nur dort
+            return treffer
+    return None
+
+
 def lade(path: Path) -> Dokument:
     pruefe_grenze(path)
     if not path.is_file():
@@ -366,7 +390,7 @@ def lade(path: Path) -> Dokument:
                 "Als UTF-8 speichern oder als DOCX/PDF übergeben."
             ) from e
     if suffix in PANDOC_SUFFIXES:
-        if not shutil.which("pandoc"):
+        if not finde_programm("pandoc"):
             raise LoadError(f"pandoc fehlt – {suffix} kann nicht gelesen werden (brew install pandoc).")
         # Absoluter Pfad: Ein Name mit „-“ am Anfang wäre sonst eine Option für pandoc.
         proc = lauf_extern(["pandoc", str(path.resolve()), "-t", "gfm", "--wrap=none"], "pandoc")
@@ -380,7 +404,7 @@ def lade(path: Path) -> Dokument:
         text = re.sub(r"\\([\[\]])", r"\1", proc.stdout)
         return Dokument(text, fmt, True, [CONVERT_WARNING.format(fmt=fmt)])
     if suffix in PDF_SUFFIXES:
-        if not shutil.which("pdftotext"):
+        if not finde_programm("pdftotext"):
             raise LoadError("pdftotext fehlt – PDF kann nicht gelesen werden (brew install poppler).")
         proc = lauf_extern(["pdftotext", "-layout", str(path.resolve()), "-"], "pdftotext")
         if proc.returncode != 0:

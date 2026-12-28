@@ -56,7 +56,8 @@ mod local {
         } else {
             &[""]
         };
-        for dir in path.split(sep).filter(|d| !d.is_empty()) {
+        // Relative entries would search the working directory.
+        for dir in path.split(sep).filter(|d| Path::new(d).is_absolute()) {
             for ext in exts {
                 let cand = Path::new(dir).join(format!("{name}{ext}"));
                 if cand.is_file() {
@@ -175,7 +176,7 @@ mod local {
             // SIGTERM first: the server then stops its running Claude jobs before it exits.
             #[cfg(unix)]
             {
-                let _ = Command::new("kill")
+                let _ = Command::new("/bin/kill")
                     .arg("-TERM")
                     .arg(child.id().to_string())
                     .status();

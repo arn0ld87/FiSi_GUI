@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePath
 from typing import Callable
 
-from . import checks, history, modes
+from . import checks, history, modes, programs
 
 # Re-exported: server and tests reach the shared rules through this module.
 from .checks import (JSON_ACTIONS, ScriptResult, UserError, _float_arg, build_script_cmd,  # noqa: F401
@@ -77,29 +77,41 @@ def read_project_file(base: Path, rel: str) -> dict:
 
 # --------------------------------------------------------------------------- skill facts
 
-def tools() -> dict[str, bool]:
+def _mmdc(project: Path | None) -> str | None:
+    return programs.find(os.environ.get("MMDC") or "mmdc", project)
+
+
+def tools(project: Path | None = None) -> dict[str, bool]:
     """External programs the skill can use; none of them is required for the local checks of Markdown."""
-    return {"pandoc": bool(shutil.which("pandoc")),
-            "typst": bool(os.environ.get("TYPST") or shutil.which("typst")),
-            "pdftotext": bool(shutil.which("pdftotext")),
-            "pdfinfo": bool(shutil.which("pdfinfo")),
-            "mmdc": bool(os.environ.get("MMDC") or shutil.which("mmdc"))}
+    return {"pandoc": bool(programs.find("pandoc", project)),
+            "typst": bool(programs.find(os.environ.get("TYPST") or "typst", project)),
+            "pdftotext": bool(programs.find("pdftotext", project)),
+            "pdfinfo": bool(programs.find("pdfinfo", project)),
+            "mmdc": bool(_mmdc(project))}
 
 
-def check_mmdc(skill_dir: Path) -> dict:
+def _shell(project: Path | None) -> str:
+    """sh for the diagram filter. Git for Windows has it next to bash, which may be the only one of both on the PATH."""
+    if hit := programs.find("sh", project):
+        return hit
+    bash = programs.find("bash", project)
+    return (bash and programs.find(str(Path(bash).with_name("sh")), project)) or ""
+
+
+def check_mmdc(skill_dir: Path, project: Path | None = None) -> dict:
     """Draw one small diagram the way export.sh does: mermaid-cli on the PATH may lack its browser.
 
     Starts a browser, so only on demand and never as part of tools(). ok is None if nothing could be tried.
     """
-    found = tools()
+    found = tools(project)
     missing = [name for key, name in (("mmdc", "mermaid-cli"), ("pandoc", "pandoc")) if not found[key]]
     if missing:
         return {"ok": None, "reason": f"Nicht ausprobiert, es fehlt: {', '.join(missing)}."}
     with tempfile.TemporaryDirectory(prefix="fisi-mmdc-") as tmp:
-        env = {**os.environ, "MMDC": os.environ.get("MMDC") or shutil.which("mmdc") or "", "MERMAID_DIR": tmp,
+        env = {**programs.environment(project), "MMDC": _mmdc(project) or "", programs.SHELL: _shell(project), "MERMAID_DIR": tmp,
                "MERMAID_FORMAT": "svg"}
         try:
-            proc = run_group(["pandoc", "--from=markdown", "--to=native",
+            proc = run_group([programs.need("pandoc", project), "--from=markdown", "--to=native",
                               f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"], MMDC_TIMEOUT,
                              text="```mermaid\nflowchart LR\n  A --> B\n```\n", cwd=tmp, env=env, encoding="utf-8")
         except subprocess.TimeoutExpired:
@@ -250,7 +262,7 @@ def copy_template(skill_dir: Path, project_dir: Path, name: str, target: str) ->
 
 def _script_env(project_dir: Path, action: str, extra: dict[str, str]) -> dict[str, str]:
     """Environment of a script the learner has started. The other actions get paths the app has already checked."""
-    env = {k: v for k, v in os.environ.items() if k not in (BOUNDARY, FREE_IMAGES)}
+    env = {k: v for k, v in programs.environment(project_dir).items() if k not in (BOUNDARY, FREE_IMAGES)}
     if action == "export":   # checked again right before writing; images may lie next to the project folder (../bilder)
         env |= {BOUNDARY: str(project_dir), FREE_IMAGES: "1"}
     return {**env, **extra}
@@ -259,6 +271,12 @@ def _script_env(project_dir: Path, action: str, extra: dict[str, str]) -> dict[s
 def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) -> ScriptResult:
     cmd = build_script_cmd(skill_dir, project_dir, action, params)
     extra = build_script_env(project_dir, action, params)
+    start = cmd
+    if action == "export":   # `cmd` is what the page shows; started is the bash found outside the project
+        bash = programs.find(cmd[0], project_dir)
+        if not bash:
+            raise UserError(f"{programs.why_missing('bash', project_dir)} Der Export braucht es.")
+        start = [bash, *cmd[1:]]
     if action in JSON_ACTIONS:
         cmd.append("--json")
     try:
@@ -289,7 +307,7 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
                             result.proof = checks.check_proof(action, cmd, raw, report, rules)
                             result.checked_text = checks.source_text(source, raw)
                 return result
-        proc = run_group(cmd, SCRIPT_TIMEOUT, cwd=project_dir, env=_script_env(project_dir, action, extra))
+        proc = run_group(start, SCRIPT_TIMEOUT, cwd=project_dir, env=_script_env(project_dir, action, extra))
     except subprocess.TimeoutExpired:
         return ScriptResult(action, cmd, 124, "", f"Abbruch nach {SCRIPT_TIMEOUT} s.", extra)
     return ScriptResult(action, cmd, proc.returncode, proc.stdout, proc.stderr, extra)
@@ -450,8 +468,8 @@ def claude_unsafe() -> bool:
     return os.environ.get("FISI_CLAUDE_UNSAFE") == "1"
 
 
-def claude_bin() -> str | None:
-    return os.environ.get("FISI_CLAUDE_BIN") or shutil.which("claude")
+def claude_bin(project: Path | None = None) -> str | None:
+    return programs.find(os.environ.get("FISI_CLAUDE_BIN") or "claude", project)
 
 
 def _stored_login_present() -> bool:
@@ -469,17 +487,17 @@ def _stored_login_present() -> bool:
     return False
 
 
-def claude_status() -> dict:
+def claude_status(project: Path | None = None) -> dict:
     """Whether Claude Code can answer, without a paid request: `claude auth status`.
 
     Runs read no settings files (see build_claude_cmd), so an apiKeyHelper there does not count;
     what counts is the stored claude.ai login or an API key in the environment.
     """
-    binary = claude_bin()
+    binary = claude_bin(project)
     if not binary:
-        return {"connected": False, "reason": "Claude Code ist nicht installiert."}
+        return {"connected": False, "reason": programs.why_missing("claude", project) if claude_bin() else "Claude Code ist nicht installiert."}
     try:
-        proc = run_group([binary, "auth", "status", "--json"], 15)
+        proc = run_group([binary, "auth", "status", "--json"], 15, env=programs.environment(project))
         data = json.loads(proc.stdout or "{}")
     except subprocess.TimeoutExpired:
         return {"connected": False, "reason": "Claude Code antwortet nicht (Zeitüberschreitung)."}
@@ -502,15 +520,16 @@ def claude_status() -> dict:
 
 
 def script_commands(skill_dir: Path) -> list[str]:
-    """How a run starts the skill's scripts: absolute path, quoted for the shell if it needs quotes.
+    """How a run starts the skill's scripts: absolute paths, also of the interpreter, quoted for the shell if needed.
 
     The permission rules and the text for Claude both come from here. Claude Code compares a rule with the
     command as written, so any other spelling, such as the skill's own `python3 scripts/…`, is denied.
     Relative paths stay denied on purpose: they would start a script of that name in the project folder.
     """
     scripts = skill_dir / "scripts"
-    return [*(f"python3 {shlex.quote(str(scripts / name))}" for name in CLAUDE_SCRIPTS),
-            f"bash {shlex.quote(str(scripts / 'export.sh'))}"]
+    python, bash = (shlex.quote(Path(p).as_posix()) for p in (sys.executable, programs.find("bash") or "/bin/bash"))
+    return [*(f"{python} {shlex.quote((scripts / name).as_posix())}" for name in CLAUDE_SCRIPTS),
+            f"{bash} {shlex.quote((scripts / 'export.sh').as_posix())}"]
 
 
 def script_hint(skill_dir: Path) -> str:
@@ -531,7 +550,7 @@ CLAUDE_MIN = (2, 1, 314)   # first version that knows every setting of claude_se
 @functools.lru_cache(maxsize=8)
 def _claude_version(binary: str, _mtime: float) -> tuple[int, ...] | None:
     try:
-        found = re.search(r"(\d+)\.(\d+)\.(\d+)", run_group([binary, "--version"], 15).stdout)
+        found = re.search(r"(\d+)\.(\d+)\.(\d+)", run_group([binary, "--version"], 15, env=programs.environment()).stdout)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return tuple(map(int, found.groups())) if found else None
@@ -554,9 +573,9 @@ def sandbox_kind() -> str:
     """
     if sys.platform == "darwin":
         return "full" if os.path.exists("/usr/bin/sandbox-exec") else ""
-    if not sys.platform.startswith("linux") or not shutil.which("socat") or not shutil.which("bwrap"):
+    if not sys.platform.startswith("linux") or not programs.find("socat") or not (bwrap := programs.find("bwrap")):
         return ""
-    base = ["bwrap", "--new-session", "--die-with-parent", "--unshare-net", "--unshare-pid", "--ro-bind", "/", "/",
+    base = [bwrap, "--new-session", "--die-with-parent", "--unshare-net", "--unshare-pid", "--ro-bind", "/", "/",
             "--dev", "/dev", "--proc", "/proc"]
 
     def works(*command: str) -> bool:
@@ -570,12 +589,12 @@ def sandbox_kind() -> str:
     return "full" if works("unshare", "--user", "--map-root-user", "true") else "files"
 
 
-def claude_protection() -> dict:
+def claude_protection(project: Path | None = None) -> dict:
     """What keeps a run inside the project folder on this computer, in words for the page: {"system", "text"}."""
     if claude_unsafe():
         return {"system": False, "text": "Die Rechteprüfung ist abgeschaltet (FISI_CLAUDE_UNSAFE=1). Nichts hält Claude im Projektordner."}
     base = "Claude liest und schreibt nur im Projektordner; den Skill-Ordner kann es nur lesen. "
-    binary = claude_bin()
+    binary = claude_bin(project)
     version = claude_version(binary) if binary else None
     if binary and (version is None or version < CLAUDE_MIN):
         return {"system": False, "text": base + "Dein Claude Code ist dafür zu alt oder nennt keine Version: Die Grenze setzen nur seine "
@@ -600,8 +619,8 @@ def _tool_paths() -> list[str]:
         if path != Path.home() and path not in Path.home().parents and any(h in path.parents for h in hidden):
             out.add(str(path))
 
-    for name in ("python3", "bash", "pandoc", "pdftotext", "pdfinfo", "pdffonts", os.environ.get("TYPST") or "typst"):
-        found = shutil.which(name)
+    for name in (sys.executable, "python3", "bash", "pandoc", "pdftotext", "pdfinfo", "pdffonts", os.environ.get("TYPST") or "typst"):
+        found = programs.find(name)
         if not found:
             continue
         path = Path(found).absolute()
@@ -611,10 +630,9 @@ def _tool_paths() -> list[str]:
             add(path.parent.parent)
         if "linuxbrew" in path.parts:            # /home/linuxbrew/.linuxbrew
             add(Path(*path.parts[:path.parts.index("linuxbrew") + 2]))
-    python = shutil.which("python3")
-    if python:
-        try:
-            proc = run_group([python, "-c", "import sys; print(sys.prefix); print(sys.base_prefix)"], 10)
+    for python in {sys.executable, programs.find("python3") or sys.executable}:
+        try:   # -I: without the working directory on the module path
+            proc = run_group([python, "-I", "-c", "import sys; print(sys.prefix); print(sys.base_prefix)"], 10)
             for line in proc.stdout.splitlines():
                 add(Path(line))
                 add(Path(line).resolve())
@@ -639,7 +657,7 @@ def claude_settings(skill_dir: Path) -> dict:
 
 def claude_env(project_dir: Path) -> dict[str, str]:
     """Environment of a run. BOUNDARY reaches the scripts Claude starts; they check every path against it."""
-    env = {k: v for k, v in os.environ.items() if k not in (FREE_IMAGES, "FORCE")}
+    env = {k: v for k, v in programs.environment(project_dir).items() if k not in (FREE_IMAGES, "FORCE")}
     return {**env, BOUNDARY: str(project_dir.resolve())}
 
 

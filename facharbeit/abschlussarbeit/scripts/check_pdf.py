@@ -15,13 +15,12 @@ import argparse
 import collections
 import itertools
 import re
-import shutil
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
-from _markdown import (LoadError, PDF_TEXT_SCOPE, ersetze_kommentare, lauf_extern, pdf_seiten,
+from _markdown import (LoadError, PDF_TEXT_SCOPE, ersetze_kommentare, finde_programm, lauf_extern, pdf_seiten,
                        pdf_textwarnungen, pruefe_grenze, pruefe_groesse, zahl_option)  # noqa: E402
 from check_doc import beendet_textteil  # noqa: E402
 
@@ -396,7 +395,7 @@ def messe(pdf, quelle):
     if not pdf.is_file():
         nichts(f"Datei nicht gefunden: {pdf}")
     for werkzeug in ("pdfinfo", "pdftotext", "pdffonts"):
-        if not shutil.which(werkzeug):
+        if not finde_programm(werkzeug):
             nichts(f"{werkzeug} (poppler) fehlt")
     # Absoluter Pfad an poppler: Ein Name mit „-“ am Anfang wäre sonst eine Option.
     pdfarg = str(pdf.resolve())

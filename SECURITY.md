@@ -16,6 +16,7 @@
 - Skripte laufen ohne Shell mit Argumentliste und Zeitlimit (300 s).
 - Die Oberfläche startet Claude Code standardmäßig im Lese-Modus. Bearbeitung wird erst mit „Dateien ändern“ freigegeben. Ein Claude-Lauf ist nicht automatisch offline: Für die Modellverarbeitung gilt der in Claude Code genutzte Anbieter.
 - Claude Code darf in einem Lauf nur die vier Prüf- und Rechenskripte und `export.sh` starten. Unterlagen aus fremder Hand können trotzdem Anweisungen enthalten: solche Dateien nur mit „Nur lesen“ prüfen.
+- Programme startet die App nur mit vollständigem Pfad und nie aus dem Projektordner. Leere und relative Einträge im `PATH` zählen nicht.
 - Der Export schreibt nie durch eine Verknüpfung. Er baut die Datei in einem temporären Ordner, prüft das Ziel noch einmal und ersetzt es in einem Schritt.
 - `FISI_CLAUDE_UNSAFE=1` hebt die Rechteprüfung auf – nur für eigene Rechner, nie im Paket für Endnutzer.
 - Verlauf (`.fisi-verlauf/`) enthält Auszüge der Unterlagen und gehört nicht in öffentliche Repositories.

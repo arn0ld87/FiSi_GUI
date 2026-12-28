@@ -376,6 +376,90 @@ class Projektgrenze(unittest.TestCase):
         self.assertEqual((self.d / "erstes").read_text().strip(), "./--lua-filter=x.md")
 
 
+class FremdeProgramme(unittest.TestCase):
+    """Im Projektordner (Arbeitsordner) liegen Programme mit bekannten Namen; keines davon darf je laufen."""
+
+    NAMEN = ("python3", "python", "bash", "sh", "pandoc", "typst", "pdftotext", "pdfinfo", "pdffonts", "mmdc", "node", "dirname", "grep",
+             "awk", "mktemp", "mkdir", "rm", "cp", "head")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+        self.projekt, self.marke = self.d / "projekt", self.d / "gestartet"
+        self.projekt.mkdir()
+        for name in self.NAMEN:
+            self.stub(self.projekt / name, f'echo "$0" >> "{self.marke}"\nexit 1')
+        (self.projekt / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        (self.projekt / "a.pdf").write_bytes(b"%PDF-1.4")
+        (self.projekt / "a.docx").write_bytes(b"PK")
+        self.env = {k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_BILDER_FREI", "FISI_PROJEKT", "FISI_PYTHON", "TYPST", "MMDC")}
+
+    def stub(self, path, body):
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+
+    def pfade(self):
+        """PATH-Formen, über die der Arbeitsordner in die Suche gerät; die letzte nur mit bekanntem Projektordner."""
+        for davor in (".", "", "../projekt", str(self.projekt)):
+            yield {**self.env, "PATH": davor + os.pathsep + self.env["PATH"], **({"FISI_PROJEKT": str(self.projekt)} if davor.startswith("/") else {})}
+
+    def test_pruefskripte(self):
+        for env in self.pfade():
+            for name, datei in (("check_pdf.py", "a.pdf"), ("check_doc.py", "a.pdf"), ("check_doc.py", "a.docx")):
+                with self.subTest(name=name, datei=datei, path=env["PATH"][:12]):
+                    skript(name, datei, env=env, cwd=self.projekt)
+                    self.assertFalse(self.marke.exists())
+
+    def test_export(self):
+        (self.projekt / "m.md").write_text("# 1 T\n\n```mermaid\nflowchart LR\n  A --> B\n```\n", encoding="utf-8")
+        bash = shutil.which("bash")
+        for env in self.pfade():
+            for args in (("doku.md", "html"), ("doku.md", "pdf"), ("m.md", "html"), ("doku.md", "pdf", "ANTRAG_PDF=a.pdf")):
+                with self.subTest(args=args, path=env["PATH"][:12]):
+                    subprocess.run([bash, str(SCRIPTS / "export.sh"), *args], cwd=self.projekt, env=env, capture_output=True, timeout=60)
+                    self.assertFalse(self.marke.exists(), self.marke.read_text() if self.marke.exists() else "")
+
+    def test_genannte_programme_nicht_aus_dem_projekt(self):
+        env = {**self.env, "FISI_PROJEKT": str(self.projekt)}
+        for name in ("FISI_PYTHON", "TYPST", "MMDC"):
+            for wert in ("./python3", str(self.projekt / "typst")):
+                with self.subTest(name=name, wert=wert):
+                    (self.projekt / "m.md").write_text("# 1 T\n\n```mermaid\nA\n```\n", encoding="utf-8")
+                    p = subprocess.run([shutil.which("bash"), str(SCRIPTS / "export.sh"), "m.md", "pdf"], cwd=self.projekt, env={**env, name: wert},
+                                       capture_output=True, text=True, timeout=60)
+                    self.assertFalse(self.marke.exists())
+                    if name == "FISI_PYTHON":
+                        self.assertEqual(p.returncode, 2)
+                        self.assertIn("python3 nicht gefunden", p.stderr)
+
+    def test_von_hand_darf_typst_relativ_genannt_werden(self):
+        self.stub(self.projekt / "mein-typst", f'echo "$0" > "{self.d}/typst"\nexit 1')
+        (self.d / "bin").mkdir()
+        self.stub(self.d / "bin" / "pandoc", 'while [ "$1" != -o ]; do shift; done\necho x > "$2"')
+        subprocess.run(["bash", str(SCRIPTS / "export.sh"), "doku.md", "pdf"], cwd=self.projekt, capture_output=True, timeout=60,
+                       env={**self.env, "TYPST": "./mein-typst", "PATH": f"{self.d / 'bin'}{os.pathsep}{self.env['PATH']}"})
+        self.assertTrue((self.d / "typst").exists())
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_filter_starten_nur_vollstaendige_pfade(self):
+        """pandoc.pipe sucht einen bloßen Namen unter Windows zuerst im Arbeitsordner."""
+        assets = SCRIPTS.parent / "assets"
+        for datei in ("images.lua", "mermaid.lua"):
+            text = (assets / datei).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"""pandoc\.pipe\s*[,(]\s*["']""")
+        for filt, md, env in (("images.lua", "![x](a.png)", {"BILD_PRUEFER": "x", "BILD_PYTHON": "python3"}),
+                              ("images.lua", "![x](a.png)", {"BILD_PRUEFER": "x"}),
+                              ("mermaid.lua", "```mermaid\nA\n```", {"MERMAID_DIR": str(self.d), "MMDC": "/x/mmdc", "FISI_SH": "sh"}),
+                              ("mermaid.lua", "```mermaid\nA\n```", {"MERMAID_DIR": str(self.d), "MMDC": "mmdc", "FISI_SH": "/bin/sh"})):
+            with self.subTest(filt=filt, env=env):
+                p = subprocess.run([shutil.which("pandoc"), "-t", "html", f"--lua-filter={assets / filt}"], input=md, text=True, capture_output=True,
+                                   cwd=self.projekt, env={**self.env, **env, "PATH": f".{os.pathsep}{self.env['PATH']}"}, timeout=60)
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("vollständiger Pfad", p.stderr)
+                self.assertFalse(self.marke.exists())
+
+
 class Werkzeuge(unittest.TestCase):
     """Attrappen für pandoc und poppler im PATH: Ausfall, Hänger, Pfade, Zeichensatz."""
 

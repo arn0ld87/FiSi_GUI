@@ -21,7 +21,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 GUI = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GUI))
 
-from fisi_gui import checks, modes, runner, server, textfiles  # noqa: E402
+from fisi_gui import checks, exports, modes, programs, runner, server, textfiles  # noqa: E402
 from fisi_gui.antrag_data import antrag_data  # noqa: E402
 
 SKILL = GUI.parent / "abschlussarbeit"
@@ -50,7 +50,7 @@ FAKE_CLAUDE_CHECK = r'''#!/usr/bin/env python3
 import json, re, subprocess, sys
 args = sys.argv[1:]
 system = args[args.index("--append-system-prompt") + 1] if "--append-system-prompt" in args else ""
-told = re.search(r"`(python3 [^`]*check_doc\.py'?) ", system)
+told = re.search(r"`([^` ]*python[^` ]* [^`]*check_doc\.py'?) ", system)
 command = (told.group(1) if told else "python3 scripts/check_doc.py") + " doku.md"
 rules = [a[5:-1] for a in args if a.startswith("Bash(") and a.endswith(" *)")]
 allowed = any(command.startswith(r[:-1]) for r in rules)
@@ -151,7 +151,7 @@ class ClaudeCmd(unittest.TestCase):
             answers = iter(codes)
             runner.sandbox_kind.cache_clear()
             with unittest.mock.patch.object(runner.sys, "platform", platform), \
-                    unittest.mock.patch.object(runner.shutil, "which", side_effect=lambda n: n if n in tools else None), \
+                    unittest.mock.patch.object(runner.programs, "find", side_effect=lambda n: f"/usr/bin/{n}" if n in tools else None), \
                     unittest.mock.patch.object(runner, "run_group", side_effect=lambda *a, **k: unittest.mock.Mock(returncode=next(answers))):
                 return runner.sandbox_kind()
         self.addCleanup(runner.sandbox_kind.cache_clear)
@@ -287,7 +287,7 @@ class ClaudeCmd(unittest.TestCase):
                     self.assertEqual(re.findall(r"^- `(.+) …`$", system, re.M), rules)
                     for rule in rules:
                         program, script = shlex.split(rule)
-                        self.assertIn(program, ("python3", "bash"))
+                        self.assertTrue(os.path.isabs(program), program)
                         self.assertEqual(Path(script).parent, skill / "scripts")
 
     def test_read_run_can_use_the_check_script(self):
@@ -315,6 +315,92 @@ class ClaudeCmd(unittest.TestCase):
                     self.assertEqual(result["denials"], [])
                     self.assertIn("# check_doc: doku.md", result["text"])
                     self.assertNotIn("FREMDES SKRIPT", result["text"])
+
+
+class Programs(unittest.TestCase):
+    """The project folder is the working directory of most programs; one lying in it must never be started."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.project, self.bin, self.mark = self.base / "projekt", self.base / "bin", self.base / "gestartet"
+        self.project.mkdir()
+        self.bin.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.project)
+
+    def program(self, folder, name):
+        path = folder / name
+        path.write_text(f'#!/bin/sh\necho "$0" >> "{self.mark}"\n')
+        path.chmod(0o755)
+        return str(path)
+
+    def path(self, *entries):
+        return unittest.mock.patch.dict(os.environ, {"PATH": os.pathsep.join(map(str, entries))})
+
+    def test_only_absolute_folders_outside_the_project_count(self):
+        self.program(self.project, "claude")
+        right = self.program(self.bin, "claude")
+        link = self.base / "link"
+        link.symlink_to(self.project)
+        with self.path("", ".", "../projekt", self.project, link, self.bin):
+            self.assertEqual(programs.find("claude", self.project), right)
+            self.assertEqual(programs.environment(self.project)["PATH"], str(self.bin))
+            self.assertEqual(runner.claude_bin(self.project), right)
+        with self.path("", ".", self.project):
+            self.assertIsNone(programs.find("claude", self.project))
+            self.assertIn("liegt im Projektordner", programs.why_missing("claude", self.project))
+            with self.assertRaisesRegex(FileNotFoundError, "Projektordner"):
+                programs.need("claude", self.project)
+        for given in ("./claude", str(self.project / "claude")):
+            with unittest.mock.patch.dict(os.environ, {"FISI_CLAUDE_BIN": given}):
+                self.assertIsNone(runner.claude_bin(self.project))
+
+    def test_search_on_windows(self):
+        """shutil.which() as it behaves there: the working directory comes first, with the endings of PATHEXT."""
+        self.program(self.project, "python3.EXE")
+        right = self.program(self.bin, "python3.EXE")
+        with self.path(self.bin), unittest.mock.patch.dict(os.environ, {"PATHEXT": ".EXE"}), \
+                unittest.mock.patch.object(shutil.sys, "platform", "win32"):
+            if hasattr(shutil, "_win_path_needs_curdir"):   # Python 3.12 and later ask Windows
+                with unittest.mock.patch.object(shutil, "_win_path_needs_curdir", return_value=True):
+                    self.assertEqual(shutil.which("python3"), os.path.join(".", "python3.EXE"), "the danger this test is about")
+                    self.assertEqual(programs.find("python3", self.project), right)
+            else:
+                self.assertEqual(programs.find("python3", self.project), right)
+            self.assertEqual(programs.environment(self.project)["NoDefaultCurrentDirectoryInExePath"], "1")
+
+    def test_script_and_run_get_the_safe_path(self):
+        for name in ("bash", "python3", "pandoc", "sh"):
+            self.program(self.project, name)
+        (self.project / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        with self.path("", ".", self.project, *os.environ["PATH"].split(os.pathsep)):
+            result = runner.run_script(SKILL, self.project, "export", {"file": "doku.md", "format": "html"})
+            runner.run_script(SKILL, self.project, "check_doc", {"file": "doku.md", "kammer": "leipzig"})
+            runner.check_mmdc(SKILL, self.project)
+            env = runner.claude_env(self.project)
+        self.assertFalse(self.mark.exists())
+        self.assertEqual(result.cmd[0], "bash")
+        self.assertEqual(env["FISI_PYTHON"], sys.executable)
+        self.assertTrue(all(os.path.isabs(p) and Path(p) != self.project for p in env["PATH"].split(os.pathsep)))
+
+    def test_no_module_from_the_working_directory(self):
+        """python -c puts the working directory in front of the standard library."""
+        (self.project / "json.py").write_text(f"open({str(self.mark)!r}, 'w').close()\nraise SystemExit\n")
+        (self.project / "doku.md").write_text("# 1 T\n\n![x](a.png)\n", encoding="utf-8")
+        (self.project / "a.png").write_bytes(b"x")
+        found = exports.inputs(SKILL, self.project, {"file": "doku.md", "format": "html"})
+        runner._tool_paths()
+        self.assertFalse(self.mark.exists())
+        self.assertIn("a.png", found)
+
+    def test_every_start_goes_through_the_search(self):
+        for file in sorted((GUI / "fisi_gui").glob("*.py")):
+            text = file.read_text(encoding="utf-8")
+            if file.name != "programs.py":
+                self.assertNotIn("shutil.which", text, file.name)
+            self.assertNotRegex(text, r"""(?:run_group|subprocess\.\w+)\(\s*\[\s*["'][^/"']""", file.name)
 
 
 class ClaudeStatus(unittest.TestCase):
@@ -590,7 +676,9 @@ class Diagrams(unittest.TestCase):
         (self.base / "doku.md").write_text("# 1 Netz\n\n" + block * 2, encoding="utf-8")
 
     def mmdc(self, script):
-        fake = self.base / "mmdc"
+        other = tempfile.TemporaryDirectory()   # not in the project folder: programs lying there are never started
+        self.addCleanup(other.cleanup)
+        fake = Path(other.name) / "mmdc"
         fake.write_text(script, encoding="utf-8")
         fake.chmod(0o755)
         patch = unittest.mock.patch.dict(os.environ, {"MMDC": str(fake)})
