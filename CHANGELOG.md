@@ -4,6 +4,14 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 
 ## [Unveröffentlicht]
 
+## [0.5.1] – 2026-12-28
+
+- **Sicherheit:** Läufe mit Claude bleiben im Projektordner, auch mit „Dateien ändern“. Unter macOS und Linux setzt das zusätzlich das Betriebssystem durch; wo das nicht geht, sagt es die App unter „Mit Claude“. Aktualisiere dafür auch Claude Code (ab 2.1.314).
+- **Sicherheit:** Der Export schreibt nicht mehr durch Verknüpfungen und ersetzt die Zieldatei in einem Schritt.
+- Export: Fehlende Bilder in der Schreibweise `![Text][name]` werden jetzt vorher gemeldet.
+- PDF-Prüfung: Ein Scan ohne Text gilt als „nichts geprüft“. Der Textteil endet am Anhang, auch wenn dort die Nummern neu beginnen.
+- Release-Workflow: Nur der Schritt, der die Dateien hochlädt, darf in das Repository schreiben.
+
 - **Quellen prüfen:** Die Dokumentprüfung meldet Quellen, die im Text nie vorkommen, Verweise wie [7] ohne Eintrag und Internetquellen ohne Abrufdatum. Andere Zitierstile beanstandet sie nicht.
 - **Kurzrunde Wirtschaftlichkeit:** Im Fachgespräch gibt es eine Kurzrunde mit höchstens fünf Fragen. Du hakst vorher ab, was auf Deine Rechnung zutrifft.
 - **Technikprüfung und Review genauer:** Sie halten geplante Verbindungen gegen die Freigaben je Richtung, fragen bei Überwachung nach gemeinsamen Ausfallursachen, prüfen Rechte, Datenarten und Wiederherstellung und suchen Aufgaben, die in den laufenden Kosten fehlen. Der Folienplan zeigt Gewichte und den Weg vom Zeitwert zum Nettonutzen.
