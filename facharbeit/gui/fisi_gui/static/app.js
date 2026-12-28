@@ -261,6 +261,7 @@ function updateFileNotes() {
     note.textContent = fileNoteText(note.dataset.fileNote, sub ? sub.value : "");
     if (note.dataset.fileNote.startsWith("m:") && backend.outgoingNote) paintOutgoing(note);
     pane.querySelectorAll("select[data-suffixes]").forEach(sel => fillFileSelect(sel));
+    $(".export-plan", pane)?.refreshPlan();
   }
 }
 
@@ -402,6 +403,10 @@ function renderScriptResult(r, ctx) {
     out.append(resultHead("none", r.action === "export" ? "Nichts exportiert" : "Nichts berechnet", r.meaning),
       h("pre", { class: "code", text: (r.stderr.trim() || r.stdout.trim()).slice(0, 2000) }));
   }
+  if (r.ausgabe && (r.exit_code === 0 || r.ausgabe.alt || r.action === "check_pdf")) {
+    // Right after a build the line stands in the plan above the button already.
+    out.append(outputState(r.ausgabe, { line: r.action !== "export" || r.ausgabe.stand !== "aktuell" }));
+  }
   out.append(vermerk(r, ctx), techDetails(r));
   return out;
 }
@@ -411,6 +416,39 @@ function rememberMarkers(r, file) {
   if (!file || !report || !Array.isArray(report.befunde)) return;
   state.markers.set(file, interpret(report).markers);
   if (state.preview.loaded === file) paintMarkers();
+}
+
+// State of a built file (fisi_gui/exports.py): what it was built from may have changed since.
+const pagesText = b => (b.ab === b.bis ? `Seite ${b.ab}` : `Seite ${b.ab} bis ${b.bis}`);
+function outputState(a, { pages: withPages = true, line = true } = {}) {
+  const built = a.zeit ? ` Gebaut am ${fmtTime(a.zeit)} aus ${a.quelle}.` : "";
+  return h("div", { class: "form output-state", dataset: { stand: a.stand } },
+    a.hinweis ? notice(a.hinweis, { error: true }) : null,
+    line ? notice(`${a.titel}: ${a.datei}`, { error: a.stand === "veraltet", sub: a.sub + built }) : null,
+    withPages && a.bereiche?.length ? h("table", { class: "sheet-table" }, h("thead", {}, h("tr", {}, h("th", { text: "Teil" }), h("th", { text: "Seiten in der Datei" }))),
+      h("tbody", {}, a.bereiche.map(b => h("tr", {}, h("td", { text: b.teil }), h("td", { text: pagesText(b) }))))) : null,
+    a.stand !== "fehlt" && a.datei.endsWith(".pdf") && backend.openPdf
+      ? h("div", { class: "actions" }, h("button", { type: "button", class: "btn", text: "PDF öffnen", onclick: () => backend.openPdf(a.datei).catch(e => toast(e.message)) })) : null);
+}
+
+// Before the build: the parts in their order, what is missing, and the target. Follows the form and the chosen file.
+function exportPlanBox(form) {
+  const box = h("section", { class: "export-plan", "aria-label": "Was gebaut wird" });
+  let turn = 0;
+  box.refreshPlan = async () => {
+    const mine = ++turn;
+    if (!state.file.toLowerCase().endsWith(".md")) { box.replaceChildren(); return; }
+    let nodes;
+    try {
+      const plan = await backend.exportPlan({ ...collect(form), file: state.file }, await ownChamber());
+      nodes = [h("h3", { text: "Was gebaut wird" }), h("p", { class: "aside-line", text: `Ziel: ${plan.ziel}` }),
+        h("table", { class: "sheet-table" }, h("thead", {}, h("tr", {}, h("th", { text: "Teil" }), h("th", { text: "Woher" }))),
+          h("tbody", {}, plan.teile.map(t => h("tr", { dataset: { zustand: t.zustand } }, h("td", { text: t.teil }), h("td", { text: t.text }))))),
+        plan.stand.stand === "fehlt" ? null : outputState(plan.stand, { pages: false })];
+    } catch (e) { nodes = [notice(e.message, { error: true })]; }
+    if (mine === turn) box.replaceChildren(...nodes.filter(Boolean));
+  };
+  return box;
 }
 
 // ------------------------------------------------------------------ panes: local action
@@ -436,6 +474,8 @@ function buildActionPane(key) {
   const labels = { check_antrag: "Antrag prüfen", check_doc: "Dokument prüfen", check_pdf: "PDF messen", wirtschaftlichkeit: "Rechnen", export: "Exportieren" };
   const submit = h("button", { type: "submit", class: "btn is-primary", text: labels[key] || "Ausführen" });
   const form = h("form", { class: "form", novalidate: true }, actionFields(key), h("div", { class: "actions" }, submit, fileNote));
+  const plan = key === "export" && backend.exportPlan ? exportPlanBox(form) : null;
+  if (plan) { form.querySelector(".actions").before(plan); form.addEventListener("reset", () => setTimeout(plan.refreshPlan)); }
   form.addEventListener("change", () => { updateFileNotes(); guide?.noteOptions(key, state.file, collect(form)); });
   let confirmed = false;   // export only: the learner has read what the last check says and exports anyway
   form.addEventListener("submit", async ev => {
@@ -482,6 +522,7 @@ function buildActionPane(key) {
         if (extra) result.firstChild.after(extra);
       }
       if (key === "export" && r.exit_code === 0) { await refreshFiles(); toast("Export geschrieben"); }
+      if (plan) plan.refreshPlan();
       result.firstChild.scrollIntoView({ block: "nearest" });
     } catch (e) {
       result.replaceChildren(notice(e.message, { error: true }));
@@ -807,6 +848,7 @@ function paneFor(toolId) {
   const pane = state.panes.get(toolId);
   // A cached action pane can outlive an edit to the Projektakte.
   for (const el of pane.querySelectorAll("input, select")) el.refreshProfile?.();
+  $(".export-plan", pane)?.refreshPlan();
   return pane;
 }
 

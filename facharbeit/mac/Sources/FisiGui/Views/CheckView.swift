@@ -11,6 +11,7 @@ struct CheckView: View {
         Detail {
             PageHead(title: action?.label ?? form.key, lede: "\(action?.purpose ?? ""). Läuft auf Deinem Rechner, ohne KI und ohne Netz.")
             fields
+            if form.key == "export" { exportPlan }
             HStack(spacing: Space.md) {
                 Button(form.busy ? "Läuft …" : form.button) { Task { await form.run() } }.buttonStyle(.primary).disabled(form.busy).keyboardShortcut(.return)
                 Text(form.fileNote).hint()
@@ -23,6 +24,10 @@ struct CheckView: View {
             .id("ergebnis")
         }
         .onAppear { form.readProfile() }
+        .task(id: form.planStamp) {
+            try? await Task.sleep(for: .milliseconds(200))      // not for every letter of a header text
+            if !Task.isCancelled { await form.loadPlan() }
+        }
         .onChange(of: form.busy) { _, busy in if !busy { app.scrollTarget = "ergebnis" } }
     }
 
@@ -117,6 +122,24 @@ struct CheckView: View {
         Text("Zahlen in deutscher Schreibweise: 1.890 und 1.890,50 sind Tausender, 14,02 ist eine Dezimalzahl.").hint()
     }
 
+    @ViewBuilder private var exportPlan: some View {
+        if let plan = form.plan {
+            VStack(alignment: .leading, spacing: Space.md) {
+                SectionTitle("Was gebaut wird")
+                Text("Ziel: \(plan.ziel)").hint().textSelection(.enabled)
+                Rows(data: plan.teile, id: \.teil) { t in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                        Text(t.teil).frame(width: 176, alignment: .leading)
+                        Text(t.text).foregroundStyle(t.zustand == "dabei" ? Ink.text : Ink.muted).textSelection(.enabled)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+                if let state = plan.stand { ExportStateView(state: state, pages: false) }
+            }
+        } else if !form.planError.isEmpty { Notice(text: form.planError, isError: true) }
+    }
+
     private func exportQuestion(_ q: ExportQuestion) -> some View {
         VStack(alignment: .leading, spacing: Space.md) {
             Notice(text: q.titel, sub: q.sub)
@@ -126,6 +149,25 @@ struct CheckView: View {
                 Button("Trotzdem exportieren") { Task { await form.run(confirmed: true) } }
             }
             .buttonStyle(.secondary)
+        }
+    }
+}
+
+/// Whether the built file still fits its inputs, the pages of its parts, and a way to open it.
+struct ExportStateView: View {
+    @Environment(AppModel.self) private var app
+    let state: ExportState
+    var pages = true
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.md) {
+            if !state.hinweis.isEmpty { Notice(text: state.hinweis, isError: true) }
+            Notice(text: state.titel, sub: state.sub, isError: state.stand == "veraltet")
+            if pages, !state.bereiche.isEmpty {
+                Rows(data: state.bereiche, id: \.label) { b in HStack { Text(b.label); Spacer(); Text(b.wert).hint() } }
+            }
+            if state.stand != "fehlt", state.datei.hasSuffix(".pdf") {
+                Button("PDF öffnen") { NSWorkspace.shared.open(URL(fileURLWithPath: app.info.project_dir).appending(path: state.datei)) }.buttonStyle(.secondary)
+            }
         }
     }
 }
@@ -156,6 +198,7 @@ struct ResultView: View {
             }
             if !result.grundlage.isEmpty { Text("Grundlage: \(result.grundlage)").hint().fixedSize(horizontal: false, vertical: true) }
             if let w = result.warnung { Notice(text: w.text, sub: w.sub) }
+            if let state = result.ausgabe { ExportStateView(state: state) }
             ForEach(result.hinweise, id: \.self) { Notice(text: $0) }
             if !result.kennzahlen.isEmpty { numbers }
             if !result.befunde.isEmpty { findings }

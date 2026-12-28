@@ -122,6 +122,21 @@ public nonisolated struct Overview: Codable, Sendable {
 
 public nonisolated struct ChamberNotice: Codable, Sendable { public let text, sub: String; public let knopf: String? }
 
+/// Whether a built file still fits the files it was made from.
+public nonisolated struct ExportState: Codable, Sendable {
+    public struct Bereich: Codable, Sendable { public let label, wert: String }
+    public let datei, stand, titel, sub, hinweis: String
+    public let bereiche: [Bereich]
+}
+
+/// Parts and target of an export before it is built.
+public nonisolated struct ExportPlan: Codable, Sendable {
+    public struct Teil: Codable, Sendable { public let teil, zustand, text: String }
+    public let ziel: String
+    public let teile: [Teil]
+    public let stand: ExportState?
+}
+
 public nonisolated struct CheckResult: Codable, Sendable {
     public struct Kennzahl: Codable, Sendable { public let label, wert, zusatz: String }
     public struct Befund: Codable, Sendable {
@@ -135,6 +150,7 @@ public nonisolated struct CheckResult: Codable, Sendable {
     public struct Paar: Codable, Sendable { public let label, wert: String }
     public struct Warnung: Codable, Sendable { public let text, sub: String }
     public let zustand, titel, sub, grundlage, text, roh, technik: String
+    public let ausgabe: ExportState?
     public let kennzahlen: [Kennzahl]
     public let hinweise: [String]
     public let befunde: [Befund]

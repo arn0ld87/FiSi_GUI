@@ -47,6 +47,16 @@ private func makeCore() throws -> ScriptCore {
         #expect(try JSONDecoder().decode(RunEvent.self, from: Data(#"{"kind":"result"}"#.utf8)).denied_export == nil)
     }
 
+    @Test func theStateOfAnExportArrives() throws {
+        let state: JSON = ["datei": "doku.pdf", "stand": "veraltet", "titel": "Veraltet", "sub": "Seit dem Export geändert: plan.png.", "zeit": "2026-12-28T10:00:00+01:00",
+                           "quelle": "doku.md", "bereiche": [["teil": "Hauptteil", "ab": 1, "bis": 12], ["teil": "Kundendokumentation", "ab": 13, "bis": 13]]]
+        let plan: ExportPlan = try core.run("exportPlan", ["ziel": "doku.pdf", "teile": [["teil": "Deckblatt", "zustand": "dabei", "text": "Quelle"]], "stand": state] as JSON)
+        #expect(plan.stand?.titel == "Veraltet: doku.pdf")
+        #expect(plan.stand?.bereiche.map(\.wert) == ["Seite 1 bis 12", "Seite 13"])
+        let empty: ExportPlan = try core.run("exportPlan", ["ziel": "doku.pdf", "teile": [], "stand": ["datei": "doku.pdf", "stand": "fehlt", "titel": "", "sub": ""]] as JSON)
+        #expect(empty.stand == nil)
+    }
+
     @Test func calculatorReadsGermanNumbers() throws {
         let r: CalcRequest = try core.run("calcRequest", ["art": "amort", "felder": ["investition": "3.710", "einsparung": "385,50", "periode": "Monat"]] as JSON)
         #expect(r.params["investition"] == "3710")

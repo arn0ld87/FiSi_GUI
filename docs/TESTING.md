@@ -21,12 +21,14 @@ Nur Python, keine Pakete.
 ```bash
 python3 facharbeit/gui/tests/test_gui.py
 python3 facharbeit/gui/tests/test_haertung.py
+python3 facharbeit/gui/tests/test_exports.py
 python3 facharbeit/gui/tests/test_docx.py
 ```
 
 | Datei | Prüft |
 |---|---|
 | `test_gui.py` | Server, API und Läufe mit nachgebautem `claude` |
+| `test_exports.py` | Teile der Abgabe und ob eine gebaute Datei noch zu ihren Eingaben passt |
 | `test_haertung.py` | Verhalten von Server und Läufen bei Störungen und fehlerhaften Eingaben |
 | `test_docx.py` | Umwandlung von Word in Markdown; ohne Pandoc wird der Vergleich übersprungen |
 

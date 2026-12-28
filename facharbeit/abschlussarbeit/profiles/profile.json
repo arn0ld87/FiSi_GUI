@@ -100,6 +100,7 @@
       "pruefungsordnung": "Prüfungsordnung IHK zu Leipzig, in Kraft seit 01.08.2026 (V)",
       "praesentationsmittel": {"berufe": ["fisi"], "fundstelle": "L-149"},
       "hinweis": "Prüferpraxis (P-A/P-H) wurde für FISI erhoben. Für andere Fachrichtungen gilt sie nur als Empfehlung (E), bis ein Beleg vorliegt.",
+      "abgabe_teile": {"teile": ["antrag", "nachweis", "kundendoku", "admindoku"], "fundstelle": "MB 04-149"},
       "doku_vorgaben": {
         "teile": "Die IHK zu Leipzig verlangt sie als eigenen Teil.",
         "quellen": "Die IHK zu Leipzig verlangt es, auch für KI als „Hilfsmittel“."
