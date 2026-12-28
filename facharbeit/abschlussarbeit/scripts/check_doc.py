@@ -660,6 +660,12 @@ REGELN = [regel_platzhalter, regel_geheimnisse, regel_quellen, regel_belege, reg
 KAMMERREGELN = (regel_teile, regel_kapitel)  # sie nennen, was die eigene Kammer verlangt
 
 
+def beendet_textteil(titel: str) -> bool:
+    """Directories, appendices and separate parts end the main text for good; check_pdf.py uses the same rule."""
+    klein = titel.lower().strip(" :")
+    return klein in UNNUMBERED_OK or any(muster.search(klein) for muster in TEILE.values())
+
+
 def textteil(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
     """Lines of the numbered level-1 chapters, or [] without such a chapter.
 
@@ -675,8 +681,7 @@ def textteil(prose: list[tuple[int, str]]) -> list[tuple[int, str]]:
             start, ende = i if start is None else start, None
         elif start is not None:
             ende = i if ende is None else ende
-            klein = titel.lower().strip(" :")
-            if klein in UNNUMBERED_OK or any(muster.search(klein) for muster in TEILE.values()):
+            if beendet_textteil(titel):
                 break
     return [] if start is None else prose[start:ende]
 

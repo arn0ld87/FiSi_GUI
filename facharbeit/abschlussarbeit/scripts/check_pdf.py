@@ -8,7 +8,7 @@ Die Grenzwerte stehen in der Kammerdatei (references/kammer-<key>.md) und werden
 ohne --max-mb, --min-pages, --max-pages meldet das Skript nur die Messwerte.
 
 Exit-Code (Vertrag in scripts/_bericht.py): 0 = keine Befunde der geprüften Art (nie „abgabefertig“),
-1 = Platzhalter oder Befund mit --strict, 2 = nichts geprüft (Datei fehlt, keine PDF, pdfinfo/pdftotext fehlt).
+1 = Platzhalter oder Befund mit --strict, 2 = nichts geprüft (Datei fehlt, keine PDF, keine Textebene, pdfinfo/pdftotext fehlt).
 Braucht poppler (pdfinfo, pdftotext, pdffonts).
 """
 import argparse
@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _bericht import Befund, melde, nichts_geprueft  # noqa: E402
 from _markdown import (LoadError, PDF_TEXT_SCOPE, ersetze_kommentare, lauf_extern, pdf_seiten,
                        pdf_textwarnungen, pruefe_groesse, zahl_option)  # noqa: E402
+from check_doc import beendet_textteil  # noqa: E402
 
 # Leave TODO: visible as a standalone marker if the opening bracket never closes.
 # Same markers as _markdown.PLACEHOLDER_RE and EINFACH_RE; runs of X are redactions, not open questions.
@@ -361,6 +362,26 @@ def ueberschrift_seiten(md, seiten):
     return fund
 
 
+def textteil_kapitel(kapitel):
+    """(nummerierte Kapitel des Textteils, unnummerierte dahinter), beide nur mit gefundener Seite.
+
+    Gleiche Grenze wie check_doc.textteil: Nach Anhang, Verzeichnis oder eigenem Teil zählt nichts mehr mit,
+    auch wenn dort die Nummern neu beginnen.
+    """
+    nummeriert, danach = [], []
+    for k in kapitel:
+        if re.match(r"\d", k["titel"]):
+            if k["seite"]:
+                nummeriert.append(k)
+                danach = []
+        elif nummeriert:
+            if k["seite"]:
+                danach.append(k)
+            if beendet_textteil(k["titel"]):
+                break
+    return nummeriert, danach
+
+
 def nichts(grund):
     sys.exit(nichts_geprueft(grund, ALS_JSON))
 
@@ -407,6 +428,8 @@ def messe(pdf, quelle):
     if gelesen.returncode != 0:
         nichts(f"pdftotext konnte {pdf.name} nicht lesen: {gelesen.stderr.strip()[:300] or 'unbekannter Fehler'}")
     text = gelesen.stdout
+    if not text.strip():
+        nichts(f"{pdf.name} hat keine Textebene (vermutlich ein Scan)")
     seiten = pdf_seiten(text)[:seitenzahl]
     platzhalter = page_placeholders(seiten)
     teile = teile_aus_fusszeilen(seiten)
@@ -429,9 +452,7 @@ def messe(pdf, quelle):
         messung["fehlt"] = fehlende_woerter(soll, [text, roh.stdout])
         kapitel = ueberschrift_seiten(md, seiten)
         messung["kapitel"] = kapitel
-        nummeriert = [k for k in kapitel if re.match(r"\d", k["titel"]) and k["seite"]]
-        danach = [k for k in kapitel if nummeriert and k["seite"] and not re.match(r"\d", k["titel"])
-                  and kapitel.index(k) > kapitel.index(nummeriert[-1])]
+        nummeriert, danach = textteil_kapitel(kapitel)
         if nummeriert:
             # Include a shared transition page; omit a clearly separate page when its first
             # text line is the next section's heading and it is not also a main-text page.

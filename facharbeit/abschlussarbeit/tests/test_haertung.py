@@ -320,6 +320,28 @@ esac''')
         p = self.check_pdf(self.pdf, "--quelle", quelle, "--max-pages", "1", env={"FAKE_PAGES": "2"})
         self.assertEqual(json.loads(p.stdout)["textteil"]["seiten"], 2)
 
+    def test_pdf_ohne_textebene_ist_exit_2(self):
+        self.tool("pdftotext", 'printf "\\f\\f\\f"')
+        for extra in ((), ("--strict",)):
+            p = self.check_pdf(self.pdf, *extra)
+            self.assertEqual(p.returncode, 2, p.stdout[:300])
+            self.assertIn("keine Textebene", json.loads(p.stdout)["fehler"])
+
+    def test_pdf_textteil_endet_am_anhang_mit_eigenen_nummern(self):
+        quelle = self.d / "doku.md"
+        for grenze in ("Anhang", "Kundendokumentation"):
+            with self.subTest(grenze=grenze):
+                quelle.write_text(f"# 1 Einleitung\nA.\n\n# 2 Umsetzung\nB.\n\n# {grenze}\nC.\n\n# 1 Zweck\nD.\n\n# 2 Bedienung\nE.\n")
+                self.tool("pdftotext", f'printf "1 Einleitung\\nA.\\f2 Umsetzung\\nB.\\f{grenze}\\nC.\\f1 Zweck\\nD.\\f2 Bedienung\\nE.\\f"')
+                p = self.check_pdf(self.pdf, "--quelle", quelle, "--max-pages", "2", env={"FAKE_PAGES": "5"})
+                self.assertEqual(json.loads(p.stdout)["textteil"], {"ab": 1, "bis": 2, "seiten": 2})
+                self.assertNotIn("umfang.ueber", regeln(p))
+        # Another unnumbered chapter in between does not end the main text.
+        quelle.write_text("# 1 Einleitung\nA.\n\n# Zwischenstand\nB.\n\n# 2 Umsetzung\nC.\n")
+        self.tool("pdftotext", 'printf "1 Einleitung\\nA.\\fZwischenstand\\nB.\\f2 Umsetzung\\nC.\\f"')
+        p = self.check_pdf(self.pdf, "--quelle", quelle)
+        self.assertEqual(json.loads(p.stdout)["textteil"]["seiten"], 3)
+
     def test_pfad_mit_fuehrendem_strich_wird_nie_zur_option(self):
         (self.d / "-x.pdf").write_bytes(b"%PDF-1.4 attrappe")
         (self.d / "-q.md").write_text("alpha beta\n", encoding="utf-8")
