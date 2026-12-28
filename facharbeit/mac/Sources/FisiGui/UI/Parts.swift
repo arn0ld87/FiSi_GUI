@@ -309,22 +309,70 @@ struct CodeBlock: View {
     }
 }
 
-/// Which text wins after someone else changed the file.
+/// Which text wins after someone else changed the file: both are named, compared, and can be kept as a copy first.
 struct ConflictNotice: View {
+    @Environment(AppModel.self) private var app
     let saver: DocumentSaver
     let reload: () -> Void
+    @State private var kept: [String] = []
     var body: some View {
         if let conflict = saver.conflict {
             VStack(alignment: .leading, spacing: Space.md) {
-                Notice(text: conflict.localizedDescription, sub: "Dein Text ist noch nicht gespeichert. Welche Fassung soll gelten?", isError: true)
+                Notice(text: conflict.message, sub: conflict.theirs == nil
+                    ? "Die Datei \(saver.path) gibt es nicht mehr. Dein Text steht nur noch hier und ist nicht gespeichert."
+                    : "Es gibt zwei Fassungen: den Dateistand von \(saver.path) und Deinen Text hier, der noch nicht gespeichert ist. Was Du nicht wählst, ist danach weg, außer Du sicherst es vorher als Kopie.",
+                    isError: true)
+                if conflict.theirs != nil { differences(conflict.lines) }
                 Flow {
-                    Button("Meinen Text speichern") { Task { await saver.keepMine() } }
-                    if conflict.version != nil { Button("Meinen Text verwerfen, Datei neu laden", action: reload) }
+                    if conflict.theirs != nil { Button("Dateistand als Kopie sichern") { keep(.theirs) } }
+                    Button("Meinen Text als Kopie sichern") { keep(.mine) }
+                }
+                .buttonStyle(.secondary)
+                ForEach(kept, id: \.self) { Text("Gesichert als \($0)").hint().textSelection(.enabled) }
+                Flow {
+                    Button("Mit meinem Text weiter") { Task { await saver.keepMine() } }
+                    if conflict.theirs != nil { Button("Mit dem Dateistand weiter", action: reload) }
                 }
                 .buttonStyle(.secondary)
             }
         } else if let failure = saver.failure {
             Notice(text: "Nicht gespeichert: \(failure)", sub: "Dein Text bleibt hier stehen.", isError: true)
         }
+    }
+
+    private func keep(_ side: DocumentSaver.Side) {
+        Task {
+            do {
+                let name = try await saver.keepCopy(side)
+                kept.append(name)
+                app.say("Gesichert als \(name)")
+                await app.reloadFilesOrSay()
+            } catch { app.say(error.localizedDescription) }
+        }
+    }
+
+    private func differences(_ lines: [DiffLine]) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                    HStack(alignment: .firstTextBaseline, spacing: Space.md) {
+                        Text(label(line.kind)).hint().frame(width: 104, alignment: .leading)
+                        Text(line.text.isEmpty ? "(leere Zeile)" : line.text).font(line.kind == .gap ? Fonts.small : Fonts.mono)
+                            .foregroundStyle(line.kind == .mine || line.kind == .theirs ? Ink.text : Ink.muted).textSelection(.enabled)
+                        Spacer(minLength: 0)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+            .padding(Space.md)
+        }
+        .frame(maxHeight: 220)
+        .background(Ink.panel)
+        .overlay { Rectangle().strokeBorder(Ink.line) }
+        .accessibilityLabel("Unterschiede zwischen Dateistand und Deinem Text")
+    }
+
+    private func label(_ kind: DiffLine.Kind) -> String {
+        switch kind { case .theirs: "Nur Dateistand"; case .mine: "Nur mein Text"; case .same, .gap: "Gleich" }
     }
 }

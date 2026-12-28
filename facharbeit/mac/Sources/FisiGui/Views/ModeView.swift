@@ -32,6 +32,7 @@ struct ModeView: View {
             if let prompt { CodeBlock(text: prompt) }
             TalkView(talk: talk)
         }
+        .safeAreaInset(edge: .bottom, spacing: 0) { ReplyBar(talk: talk) }
     }
 
     private var notFor: some View {
@@ -69,9 +70,10 @@ struct ModeView: View {
                     Choice(label: "Rolle des Ausschusses", value: $talk.ausschuss, options: [("keine", "Keine besondere Rolle"), ("kunde", "Kunde"), ("geschaeftsleitung", "Geschäftsleitung"), ("projektteam", "Projektteam / IT-Betrieb")])
                 }
                 Field(label: "Prüferrolle") {
-                    Choice(label: "Prüferrolle", value: $talk.rolle, options: [("gemischt", "Gemischt"), ("fachlich", "Fachlich-technisch"), ("wirtschaftlich", "Wirtschaftlich"), ("kritisch", "Kritisch nachhakend"), ("vorschlagen", "Vorschlagen lassen")])
+                    Choice(label: "Prüferrolle", value: $talk.rolle, options: [("gemischt", "Gemischt"), ("fachlich", "Fachlich-technisch"), ("wirtschaftlich", "Wirtschaftlich"), ("grundlagen", "Grundlagen"), ("kritisch", "Kritisch nachhakend"), ("vorschlagen", "Vorschlagen lassen"), ("kurz_wirtschaft", "Kurzrunde Wirtschaftlichkeit")])
                 }
             }
+            Text("Kurzrunde: Du hakst ab, was auf Deine Rechnung zutrifft, und übst höchstens fünf Fragen dazu, ohne Punkte.").hint()
             Text("Nur Texteingabe. Am Ende gibt es Punkte und eine Note als unverbindliche Übungseinschätzung: keine Prognose, kein Bestehen.").hint()
         }
         DisclosureGroup("Weitere Einstellungen") {
@@ -86,26 +88,7 @@ struct TalkView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.lg) {
-            ForEach(talk.turns) { turn in view(turn) }
-            if talk.running {
-                HStack(spacing: Space.sm) {
-                    ProgressView().controlSize(.small)
-                    Text("Claude arbeitet …").hint()
-                    Button("Abbrechen", systemImage: "stop.fill") { Task { await talk.cancel() } }.buttonStyle(.secondary)
-                }
-            }
-            if let clock = talk.clock { Text(clock).hint() }
-            if !talk.running, talk.session != nil {
-                if app.info.claude == nil { Text("Zum Fortsetzen fehlt Claude Code.").hint() }
-                else {
-                    Field(label: "Weiter im Gespräch") { TextBox(text: $talk.reply, placeholder: "Antwort oder Rückfrage", height: 72) }
-                    HStack(spacing: Space.sm) {
-                        Button("Senden") { Task { await talk.answer() } }.buttonStyle(.secondary).keyboardShortcut(.return)
-                            .disabled(talk.reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || app.activeTalk != nil).help("Senden (⌘↩)")
-                        if talk.mode == "fachgespraech" { Button(talk.clock == nil ? "Uhr einblenden" : "Uhr ausblenden") { talk.toggleClock() }.buttonStyle(.secondary) }
-                    }
-                }
-            }
+            ForEach(talk.turns) { turn in view(turn).id("turn-\(turn.id)") }
         }
         .id("gespraech")
     }
@@ -132,6 +115,49 @@ struct TalkView: View {
                        sub: "Dieser Aufruf hat nichts geschrieben. Eine vorhandene Ausgabedatei kann also älter sein. Der lokale Export läuft ohne KI.")
                 Button("Lokal exportieren") { Task { await app.exportLocally(export) } }.buttonStyle(.secondary)
             }
+        }
+    }
+}
+
+/// Answer field and state of the round. Stays at the lower edge, so a long answer never pushes it out of sight.
+struct ReplyBar: View {
+    @Environment(AppModel.self) private var app
+    @Bindable var talk: Conversation
+    /// An entry of the history is only continued, never emptied.
+    var canRestart = true
+
+    var body: some View {
+        if talk.running || talk.session != nil {
+            VStack(alignment: .leading, spacing: Space.sm) {
+                HStack(spacing: Space.sm) {
+                    if talk.running { ProgressView().controlSize(.small).accessibilityHidden(true) }
+                    Text(talk.status).hint()
+                    Spacer(minLength: 0)
+                    if let clock = talk.clock { Text(clock).hint() }
+                }
+                if app.info.claude == nil { Text("Zum Fortsetzen fehlt Claude Code.").hint() }
+                else {
+                    TextBox(text: $talk.draft.text, placeholder: "Antwort oder Rückfrage", height: 56).frame(maxHeight: 96).accessibilityLabel("Deine Antwort")
+                    Flow {
+                        Button("Senden") { Task { await talk.answer() } }.buttonStyle(.primary).keyboardShortcut(.return)
+                            .disabled(talk.session == nil || !talk.draft.canSend || app.activeTalk != nil).help("Senden (⌘↩)")
+                        if talk.running { Button("Abbrechen", systemImage: "stop.fill") { Task { await talk.cancel() } }.buttonStyle(.secondary) }
+                        else {
+                            if talk.mode == "fachgespraech", talk.draft.phase != .closed {
+                                Button("Runde auswerten") { Task { await talk.evaluate() } }.buttonStyle(.secondary).disabled(app.activeTalk != nil)
+                            }
+                            if canRestart { Button("Neue Runde") { talk.restart() }.buttonStyle(.secondary).help("Leert das Gespräch hier. Es bleibt im Verlauf.") }
+                        }
+                        if talk.mode == "fachgespraech" { Button(talk.clock == nil ? "Uhr einblenden" : "Uhr ausblenden") { talk.toggleClock() }.buttonStyle(.secondary) }
+                    }
+                }
+            }
+            .padding(.horizontal, Space.xxl).padding(.vertical, Space.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ink.panel)
+            .overlay(alignment: .top) { Rectangle().fill(Ink.line).frame(height: 1) }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Antworten")
         }
     }
 }

@@ -343,9 +343,11 @@ enum Launch {
 
     // MARK: Small things
 
+    func announce(_ text: String) { AccessibilityNotification.Announcement(text).post() }
+
     func say(_ text: String) {
         toast = text
-        AccessibilityNotification.Announcement(text).post()
+        announce(text)
         toastTask?.cancel()
         toastTask = Task { try? await Task.sleep(for: .seconds(4)); if !Task.isCancelled { toast = nil } }
     }
