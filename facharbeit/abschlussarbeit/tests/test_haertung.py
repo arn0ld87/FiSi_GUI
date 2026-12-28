@@ -374,7 +374,7 @@ class Projektgrenze(unittest.TestCase):
         (self.projekt / "--lua-filter=x.md").write_text("# 1 T\n", encoding="utf-8")
         p = self.export("--lua-filter=x.md", "html", PATH=f"{self.d / 'bin'}{os.pathsep}{os.environ['PATH']}")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual((self.d / "erstes").read_text().strip(), "./--lua-filter=x.md")
+        self.assertEqual((self.d / "erstes").read_text().strip(), str(self.projekt / "--lua-filter=x.md"))
 
 
 class FremdeProgramme(unittest.TestCase):
@@ -459,6 +459,82 @@ class FremdeProgramme(unittest.TestCase):
                 self.assertEqual(p.returncode, 2, p.stderr)
                 self.assertIn("vollständiger Pfad", p.stderr)
                 self.assertFalse(self.marke.exists())
+
+
+class FremdeEinstellungen(unittest.TestCase):
+    """Programme laden Einstellungen und Code aus dem Arbeitsordner und den Ordnern darüber; beide können präpariert sein."""
+
+    MMD = "# 1 T\n\n```mermaid\nflowchart LR\n  A --> B\n```\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+        self.projekt, self.bin, self.log = self.d / "projekt", self.d / "bin", self.d / "ordner.log"
+        self.projekt.mkdir()
+        self.bin.mkdir()
+        (self.projekt / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        (self.projekt / "m.md").write_text(self.MMD, encoding="utf-8")
+        (self.projekt / "a.pdf").write_bytes(b"%PDF-1.4")
+        (self.projekt / "a.docx").write_bytes(b"PK")
+        self.env = {k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_PROJEKT", "FISI_PYTHON", "TYPST", "MMDC")}
+        self.env["PATH"] = f"{self.bin}{os.pathsep}{self.env['PATH']}"
+
+    def melder(self, name, body):
+        (self.bin / name).write_text(f'#!/bin/sh\necho "{name} $(pwd -P)" >> "{self.log}"\n{body}\n')
+        (self.bin / name).chmod(0o755)
+
+    def lauf(self, *args, **env):
+        return subprocess.run([BASH, str(SCRIPTS / "export.sh"), *args], cwd=self.projekt, env={**self.env, **env}, capture_output=True, text=True, timeout=90)
+
+    def test_kein_programm_laeuft_im_projektordner(self):
+        self.melder("pandoc", 'while [ $# -gt 0 ] && [ "$1" != -o ]; do shift; done\n[ -n "$2" ] && echo x > "$2"; echo Text')
+        self.melder("typst", "for z; do :; done; echo x > \"$z\"")
+        self.melder("pdfinfo", 'echo "Pages: 1"; echo "Page size: 595.276 x 841.89 pts (A4)"')
+        self.melder("pdftotext", "echo Text")
+        self.melder("pdffonts", "echo x")
+        for fmt in ("html", "docx", "pdf"):
+            p = self.lauf("doku.md", fmt, *(("ANTRAG_PDF=a.pdf",) if fmt == "pdf" else ()))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue((self.projekt / f"doku.{fmt}").is_file())
+            self.assertIn(f"erstellt: doku.{fmt}", p.stdout)
+        skript("check_pdf.py", "a.pdf", "--quelle", "doku.md", env=self.env, cwd=self.projekt)
+        skript("check_doc.py", "a.docx", env=self.env, cwd=self.projekt)
+        zeilen = self.log.read_text().splitlines()
+        self.assertEqual({z.split()[0] for z in zeilen}, {"pandoc", "typst", "pdfinfo", "pdftotext", "pdffonts"})
+        self.assertEqual({z.split(" ", 1)[1] for z in zeilen}, {"/"})
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_mmdc_laeuft_nicht_im_projektordner(self):
+        self.melder("mmdc", """echo "$@" > "$(dirname "$0")/args"
+while [ "$1" != -o ]; do shift; done
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' > "$2\"""")
+        p = self.lauf("m.md", "html")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ["mmdc /"])
+        self.assertRegex((self.bin / "args").read_text(), r"-c /\S+/mermaid\.json -i /\S+\.mmd -o /\S+\.svg")
+
+    @unittest.skipUnless(shutil.which("pandoc") and shutil.which("mmdc"), "pandoc oder mermaid-cli fehlt")
+    def test_echtes_mmdc_fuehrt_keine_projektdatei_aus(self):
+        marke = self.d / "MARKE"
+        js = f"require('fs').writeFileSync({str(marke)!r}, 'x'); module.exports = {{}}\n"
+        self.assertNotIn("nicht rendern", self.lauf("m.md", "html").stderr, "mmdc muss hier zeichnen können")
+        for ordner in (self.projekt, self.d):
+            for name in (".puppeteerrc.cjs", ".puppeteerrc.js", "puppeteer.config.js", "puppeteer.config.cjs", ".config/puppeteerrc.cjs"):
+                with self.subTest(ordner=ordner.name, name=name):
+                    datei = ordner / name
+                    datei.parent.mkdir(exist_ok=True)
+                    datei.write_text(js)
+                    p = self.lauf("m.md", "html", FORCE="1")
+                    datei.unlink()
+                    self.assertFalse(marke.exists())
+                    self.assertEqual((p.returncode, "nicht rendern" in p.stderr), (0, False), p.stderr)
+
+    def test_kein_modul_ueber_pythonpath(self):
+        (self.projekt / "json.py").write_text(f"open({str(self.d / 'MARKE')!r}, 'w').close()\n")
+        self.melder("pandoc", 'while [ "$1" != -o ]; do shift; done\necho x > "$2"')
+        self.assertEqual(self.lauf("doku.md", "html", PYTHONPATH=":/x").returncode, 0)
+        self.assertFalse((self.d / "MARKE").exists())
 
 
 class Werkzeuge(unittest.TestCase):

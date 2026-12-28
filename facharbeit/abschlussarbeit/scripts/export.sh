@@ -53,6 +53,7 @@ for o in ${ordner[@]+"${ordner[@]}"}; do
 done
 [[ -n "$sicher" ]] || ende "Der PATH enthält keinen brauchbaren Ordner – nichts geschrieben."
 export PATH="$sicher"
+unset PYTHONPATH BASH_ENV ENV   # nennen Code, der sonst mitliefe, auch relativ zum Arbeitsordner
 
 # Absoluter Pfad eines Programms (Name oder Pfad aus einer Umgebungsvariable); leer, wenn es fehlt oder im Projekt liegt.
 programm() {
@@ -112,8 +113,20 @@ pandoc="$(programm pandoc)"
 # Fehlende Bilder vorab melden: sonst bricht das PDF ohne Namen ab und DOCX/HTML entstehen mit Lücken.
 "$python" "$hier/check_ressourcen.py" "$in" || exit 2
 
+# Ab hier mit vollständigen Pfaden im Wurzelordner: Programme laden Einstellungen und Code aus dem Arbeitsordner und
+# den Ordnern darüber (mermaid-cli z. B. .puppeteerrc.cjs), und der Arbeitsordner ist oft der Projektordner.
+# Der temporäre Ordner taugt dafür nicht, in /tmp darf jeder Nutzer Dateien ablegen.
+voll() { if absolut "$1"; then printf '%s' "$1"; else printf '%s' "$PWD/${1#./}"; fi; }
+in_genannt="$in" out_genannt="$out"
+typst="$(programm "${TYPST:-typst}")" mmdc="$(programm "${MMDC:-mmdc}")"   # ein relativer Pfad gilt ab dem Aufrufordner
+in="$(voll "$in")" out="$(voll "$out")"
+for name in FONTPATH ANTRAG_PDF NACHWEIS_PDF REFERENCE_DOCX; do
+  if [[ -n "${!name:-}" ]]; then export "$name=$(voll "${!name}")"; fi
+done
 tmp="$(mktemp -d -t fisi-export.XXXXXX)"
+tmp="$(voll "$tmp")"
 trap 'rm -rf "$tmp"' EXIT
+cd /
 
 common=(--from=markdown+pipe_tables+grid_tables+yaml_metadata_block+implicit_figures
         --metadata=lang:de-DE --resource-path="$(dirname "$in")")
@@ -124,7 +137,6 @@ an "${NUMBER_SECTIONS:-}" && common+=(--number-sections)
 
 # Mermaid-Diagramme vorab rendern und als Bild einbinden (PDF und HTML: SVG, DOCX: PNG).
 if grep -q '^```mermaid' "$in"; then
-  mmdc="$(programm "${MMDC:-mmdc}")"
   if [[ -n "$mmdc" ]]; then
     FISI_SH="$(programm sh)"
     export MERMAID_DIR="$tmp" MMDC="$mmdc" FISI_SH
@@ -154,10 +166,9 @@ case "$fmt" in
     [[ -n "${REFERENCE_DOCX:-}" ]] && args+=(--reference-doc="$REFERENCE_DOCX")
     "$pandoc" "$in" "${args[@]}" -o "$tmp/out.docx"
     "$python" "$hier/_ziel.py" ablegen "$tmp/out.docx" "$out" || exit 2
-    echo "DOCX erstellt: $out (Inhaltsverzeichnis in Word mit F9 aktualisieren; Gestaltung nur mit REFERENCE_DOCX)"
+    echo "DOCX erstellt: $out_genannt (Inhaltsverzeichnis in Word mit F9 aktualisieren; Gestaltung nur mit REFERENCE_DOCX)"
     ;;
   pdf)
-    typst="$(programm "${TYPST:-typst}")"
     [[ -n "$typst" ]] || ende "typst nicht gefunden – installieren (https://typst.app, z. B. brew install typst) oder TYPST=/pfad/zu/typst setzen. Nichts geschrieben."
     args=("${common[@]}" --to=typst --template="$skill/assets/pandoc-fisi.typ" --wrap=none --lua-filter="$skill/assets/table-widths.lua"
           --lua-filter="$skill/assets/table-captions.lua")
@@ -221,12 +232,12 @@ case "$fmt" in
     fi
     grep -i 'warning' -A4 "$tmp/typst.log" | head -20 >&2 || true
     "$python" "$hier/_ziel.py" ablegen "$tmp/out.pdf" "$out" || exit 2
-    echo "PDF erstellt: $out (prüfen mit: python3 scripts/check_pdf.py \"$out\" --quelle \"$in\")"
+    echo "PDF erstellt: $out_genannt (prüfen mit: python3 scripts/check_pdf.py \"$out_genannt\" --quelle \"$in_genannt\")"
     ;;
   html)
     # Ohne --embed-resources: das würde auch einbetten, worauf <iframe>, <script> oder „css:“ zeigen.
     "$pandoc" "$in" "${common[@]}" --standalone --metadata=title-prefix:"" -o "$tmp/out.html"
     "$python" "$hier/_ziel.py" ablegen "$tmp/out.html" "$out" || exit 2
-    echo "HTML erstellt: $out"
+    echo "HTML erstellt: $out_genannt"
     ;;
 esac

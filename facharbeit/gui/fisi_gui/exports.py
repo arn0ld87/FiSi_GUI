@@ -66,7 +66,7 @@ def inputs(skill: Path, project: Path, params: dict) -> dict[str, str | None]:
     env = build_script_env(project, "export", params)
     files = [source, *(Path(env[k]) for k in ("ANTRAG_PDF", "NACHWEIS_PDF", "REFERENCE_DOCX") if k in env)]
     try:
-        proc = subprocess.run([sys.executable, "-I", "-c", _IMAGES, str(skill / "scripts"), str(source)], capture_output=True, text=True, timeout=60)
+        proc = subprocess.run([sys.executable, "-I", "-c", _IMAGES, str(skill / "scripts"), str(source)], capture_output=True, text=True, timeout=60, cwd=programs.neutral())
         images = json.loads(proc.stdout) if proc.returncode == 0 else []
     except (OSError, ValueError, subprocess.TimeoutExpired):
         images = []
@@ -161,7 +161,7 @@ def page_ranges(skill: Path, project: Path, output: Path, source: Path) -> list[
     if output.suffix != ".pdf":
         return []
     try:
-        proc = runner.run_group([sys.executable, str(skill / "scripts" / "check_pdf.py"), str(output), "--json"], runner.SCRIPT_TIMEOUT, cwd=project,
+        proc = runner.run_group([sys.executable, str(skill / "scripts" / "check_pdf.py"), str(output), "--json"], runner.SCRIPT_TIMEOUT,
                                 env=programs.environment(project))
         report = json.loads(proc.stdout)
         found = report["teile"]
@@ -204,6 +204,6 @@ def open_pdf(project: Path, rel: str) -> None:
             os.startfile(path)
         else:
             subprocess.Popen([programs.need("open" if sys.platform == "darwin" else "xdg-open", project), str(path)], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=programs.neutral())
     except OSError as exc:
         raise UserError(f"Es ließ sich kein PDF-Programm starten. Öffne die Datei im Projektordner: {rel}") from exc

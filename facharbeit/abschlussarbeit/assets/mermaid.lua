@@ -38,9 +38,13 @@ function CodeBlock(el)
   local src = string.format("%s/diagramm-%d.mmd", dir, n)
   local out = string.format("%s/diagramm-%d.%s", dir, n, fmt)
   local f = assert(io.open(src, "w")); f:write(el.text); f:close()
+  -- Eigene feste Einstellungen statt gefundener, und nicht im Arbeitsordner: Puppeteer führt dort und in den Ordnern
+  -- darüber .puppeteerrc.cjs, puppeteer.config.js u. a. aus.
+  local einstellungen = dir .. "/mermaid.json"
+  f = assert(io.open(einstellungen, "w")); f:write('{"securityLevel": "strict"}'); f:close()
   -- Über sh, damit stderr mitkommt: pandoc.pipe liefert nur stdout, der Grund steht aber auf stderr.
-  local ok, ausgabe = pcall(pandoc.pipe, shell, { "-c", 'exec "$0" "$@" 2>&1', mmdc,
-    "-i", src, "-o", out, "-b", "white", "-t", "neutral", "-q" }, "")
+  local ok, ausgabe = pcall(pandoc.pipe, shell, { "-c", 'cd / && exec "$0" "$@" 2>&1', mmdc,
+    "-c", einstellungen, "-i", src, "-o", out, "-b", "white", "-t", "neutral", "-q" }, "")
   local probe = ok and io.open(out, "r")
   if not probe then
     io.stderr:write(string.format("Mermaid-Diagramm %d ließ sich nicht rendern – Block bleibt als Code stehen.\n", n))

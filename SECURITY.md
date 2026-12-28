@@ -16,7 +16,7 @@
 - Skripte laufen ohne Shell mit Argumentliste und Zeitlimit (300 s).
 - Die Oberfläche startet Claude Code standardmäßig im Lese-Modus. Bearbeitung wird erst mit „Dateien ändern“ freigegeben. Ein Claude-Lauf ist nicht automatisch offline: Für die Modellverarbeitung gilt der in Claude Code genutzte Anbieter.
 - Claude Code darf in einem Lauf nur die vier Prüf- und Rechenskripte und `export.sh` starten. Unterlagen aus fremder Hand können trotzdem Anweisungen enthalten: solche Dateien nur mit „Nur lesen“ prüfen.
-- Programme startet die App nur mit vollständigem Pfad und nie aus dem Projektordner. Leere und relative Einträge im `PATH` zählen nicht.
+- Programme startet die App nur mit vollständigem Pfad und nie aus dem Projektordner. Leere und relative Einträge im `PATH` zählen nicht. Außer Claude Code läuft keines im Projektordner, denn viele laden Einstellungen oder Code aus dem Arbeitsordner und den Ordnern darüber.
 - Der Export schreibt nie durch eine Verknüpfung. Er baut die Datei in einem temporären Ordner, prüft das Ziel noch einmal und ersetzt es in einem Schritt.
 - `FISI_CLAUDE_UNSAFE=1` hebt die Rechteprüfung auf – nur für eigene Rechner, nie im Paket für Endnutzer.
 - Verlauf (`.fisi-verlauf/`) enthält Auszüge der Unterlagen und gehört nicht in öffentliche Repositories.
@@ -27,6 +27,7 @@ Ein Lauf arbeitet nur im Projektordner, den Skill-Ordner darf er lesen. Das hän
 
 - **Dateiwerkzeuge:** Claude Code lehnt Lesen und Schreiben außerhalb ab (`permissions.blockReadsOutsideWorkingDirectories`, `blockWritesOutsideWorkingDirectories`, ab Claude Code 2.1.314). Freigaben ohne Pfad gibt es nicht; ältere Versionen fragen deshalb nach, und das gilt in einem Lauf als Nein.
 - **Skripte:** Die App setzt `FISI_PROJEKT`. Die Skripte lösen Verknüpfungen auf und lehnen Quellen, Ziele, eingebundene PDFs, Vorlagen, Schriftordner und Bilder außerhalb ab.
+- **Git:** ist in Läufen gesperrt. `git status` würde Befehle aus der `.git/config` eines fremden Projektordners ausführen.
 - **Betriebssystem:** Wo es geht, laufen die Skripte zusätzlich in der Sandbox von Claude Code, ohne Ausweg und ohne Netz.
 
 | System | Sandbox |

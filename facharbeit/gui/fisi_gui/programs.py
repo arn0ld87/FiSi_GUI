@@ -4,6 +4,10 @@ A project folder can come from somebody else, and it is the working directory of
 name would find a program lying in it: on Windows CreateProcess and shutil.which() look into the working directory
 before the PATH, elsewhere an empty or relative PATH entry does the same. So every program is started by its absolute
 path, and what it starts itself gets a PATH without such entries.
+
+Many programs also load settings or code from the working directory and the folders above it (Puppeteer runs
+.puppeteerrc.cjs, version managers read .tool-versions). Only Claude Code works in the project; everything else is
+started in neutral(), with full paths to its files.
 """
 from __future__ import annotations
 
@@ -15,6 +19,16 @@ from pathlib import Path
 
 PYTHON = "FISI_PYTHON"   # interpreter for scripts/export.sh and its filters
 SHELL = "FISI_SH"        # shell for assets/mermaid.lua
+
+
+# Would load code named by the environment, possibly relative to the working directory: PYTHONPATH=":/x" holds an empty entry.
+DROPPED = ("PYTHONPATH", "BASH_ENV", "ENV", SHELL)
+
+
+def neutral() -> str:
+    """A folder only administrators can write to, like all folders above it. A temporary folder would not do: anybody on
+    the computer may put a file into /tmp."""
+    return (os.environ.get("SystemRoot") or "C:\\Windows") if sys.platform == "win32" else "/"
 
 
 def _inside(path: str, project: Path | None) -> bool:
@@ -97,7 +111,8 @@ def environment(project: Path | None = None) -> dict[str, str]:
     """Environment for a program: what it starts by name is not looked up in the project either."""
     env = {**os.environ, "PATH": os.pathsep.join(folders(project)), PYTHON: sys.executable,
            "PYTHONIOENCODING": "utf-8"}   # run_group() reads UTF-8, Windows would write its own code page
-    env.pop(SHELL, None)
+    for name in DROPPED:
+        env.pop(name, None)
     if sys.platform == "win32":
         env["NoDefaultCurrentDirectoryInExePath"] = "1"   # cmd.exe, e.g. claude.cmd looking for node
     return env

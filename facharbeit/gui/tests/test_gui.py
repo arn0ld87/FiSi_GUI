@@ -7,6 +7,7 @@ import re
 import shlex
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -281,7 +282,7 @@ class ClaudeCmd(unittest.TestCase):
             for session in (None, "abc"):
                 with self.subTest(skill=skill, session=session):
                     cmd = runner.build_claude_cmd("claude", "hi", skill, "read", session, None)
-                    rules = [a[len("Bash("):-len(" *)")] for a in cmd if a.startswith("Bash(")]
+                    rules = [a[len("Bash("):-len(" *)")] for a in cmd[:cmd.index("--disallowedTools")] if a.startswith("Bash(")]
                     self.assertEqual(len(rules), 5)
                     system = cmd[cmd.index("--append-system-prompt") + 1]
                     self.assertEqual(re.findall(r"^- `(.+) …`$", system, re.M), rules)
@@ -427,6 +428,43 @@ class Programs(unittest.TestCase):
         self.assertEqual(result.cmd[0], "bash")
         self.assertEqual(env["FISI_PYTHON"], sys.executable)
         self.assertTrue(all(os.path.isabs(p) and Path(p) != self.project for p in env["PATH"].split(os.pathsep)))
+
+    def test_only_claude_works_in_the_project(self):
+        """Settings lying there would be loaded, see FremdeEinstellungen in the tests of the skill."""
+        seen = []
+        original = runner.subprocess.Popen
+
+        def popen(cmd, **options):
+            seen.append(options.get("cwd"))
+            return original(cmd, **options)
+
+        (self.project / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        with unittest.mock.patch.object(runner.subprocess, "Popen", side_effect=popen), \
+                unittest.mock.patch.dict(os.environ, {"FISI_CLAUDE_BIN": self.program(self.bin, "claude"), "PYTHONPATH": ":/x", "BASH_ENV": "x"}):
+            exports.run(SKILL, self.project, {"file": "doku.md", "format": "html"})
+            runner.run_script(SKILL, self.project, "check_doc", {"file": "doku.md", "kammer": "leipzig"})
+            runner.claude_status(self.project)
+            env = runner.claude_env(self.project)
+        self.assertGreaterEqual(len(seen), 4)
+        self.assertEqual(set(seen), {programs.neutral()})
+        self.assertFalse({"PYTHONPATH", "BASH_ENV"} & set(env))
+
+    def test_a_run_cannot_reach_a_repository_in_the_project(self):
+        """git status counts as harmless in Claude Code, but it runs core.fsmonitor from .git/config."""
+        for perm in ("read", "edit"):
+            cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
+            self.assertIn("Bash(git *)", cmd[cmd.index("--disallowedTools"):])
+        git = shutil.which("git")
+        if not git:
+            self.skipTest("git fehlt")
+        subprocess.run([git, "init", "-q", str(self.project)], check=True)
+        with (self.project / ".git" / "config").open("a") as fh:
+            fh.write(f'[core]\n\tfsmonitor = "touch {self.mark.as_posix()}; false"\n')
+        subprocess.run([git, "status"], cwd=self.project, capture_output=True)
+        self.assertTrue(self.mark.exists(), "the danger this test is about")
+        self.mark.unlink()
+        subprocess.run([git, "status"], cwd=self.project, capture_output=True, env=runner.claude_env(self.project))
+        self.assertFalse(self.mark.exists())
 
     def test_no_module_from_the_working_directory(self):
         """python -c puts the working directory in front of the standard library."""

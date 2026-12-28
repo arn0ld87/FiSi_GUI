@@ -6,7 +6,7 @@
 
 - **Grenze für Pfade:** Setzt die Oberfläche `FISI_PROJEKT`, lehnen die Prüfskripte und `export.sh` Pfade außerhalb dieses Ordners ab (Exit 2). Ohne die Variable ändert sich nichts.
 - **`export.sh`:** schreibt nicht durch Verknüpfungen, prüft das Ziel vor dem Schreiben noch einmal und ersetzt es in einem Schritt (`scripts/_ziel.py`).
-- **Programme:** Die Skripte und Filter suchen Pandoc, Typst, Poppler, mermaid-cli und Python nur in absoluten Ordnern des `PATH` außerhalb des Projektordners und starten sie mit vollständigem Pfad.
+- **Programme:** Die Skripte und Filter suchen Pandoc, Typst, Poppler, mermaid-cli und Python nur in absoluten Ordnern des `PATH` außerhalb des Projektordners und starten sie mit vollständigem Pfad. Sie laufen im Wurzelordner statt im Arbeitsordner, damit Einstellungen fremder Hand nicht mitgeladen werden (z. B. `.puppeteerrc.cjs`).
 - **`check_ressourcen.py`:** erkennt Bilder mit Verweis (`![Text][name]`).
 - **`check_pdf.py`:** Exit 2 bei einer PDF ohne Textebene; der Textteil endet wie in `check_doc.py` am Anhang oder an einem eigenen Teil.
 - **`check_doc.py` – Quellen:** Neue Hinweise `quelle.ungenutzt`, `quelle.verweis_ohne_ziel` und `quelle.ohne_abrufdatum` (#241). Verglichen wird nur der Stil „[1]“, auch mit „1.“ im Verzeichnis. Ein gemeinsames Abrufdatum für alle Quellen genügt, ein „Stand“ nicht. Das Abrufdatum ist eine Empfehlung (E).

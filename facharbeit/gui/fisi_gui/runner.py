@@ -113,7 +113,7 @@ def check_mmdc(skill_dir: Path, project: Path | None = None) -> dict:
         try:
             proc = run_group([programs.need("pandoc", project), "--from=markdown", "--to=native",
                               f"--lua-filter={skill_dir / 'assets' / 'mermaid.lua'}"], MMDC_TIMEOUT,
-                             text="```mermaid\nflowchart LR\n  A --> B\n```\n", cwd=tmp, env=env, encoding="utf-8")
+                             text="```mermaid\nflowchart LR\n  A --> B\n```\n", env=env, encoding="utf-8")
         except subprocess.TimeoutExpired:
             return {"ok": False, "reason": f"mermaid-cli antwortet nicht (Abbruch nach {MMDC_TIMEOUT} s)."}
     if proc.returncode == 0 and "ließ sich nicht rendern" not in proc.stderr:
@@ -130,11 +130,13 @@ _running_lock = threading.Lock()
 def run_group(cmd: list[str], timeout: float, text: str | None = None, **options) -> subprocess.CompletedProcess:
     """subprocess.run() with captured text output, but a timeout ends everything the command has started.
 
+    Runs in a neutral folder, not in the project: paths in cmd have to be absolute.
+
     subprocess.run() kills only the command itself: export.sh would leave pandoc, typst or mermaid-cli behind.
     """
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL if text is None else subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.PIPE, text=True, start_new_session=True,
-                            **{"encoding": "utf-8", "errors": "replace", **options})
+                            **{"encoding": "utf-8", "errors": "replace", "cwd": programs.neutral(), **options})
     with _running_lock:
         _running.add(proc)
     try:
@@ -297,7 +299,7 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
                     copy = Path(tmp) / source.name
                     copy.write_bytes(raw)
                     actual = [*cmd[:2], str(copy), *cmd[3:]]
-                    proc = run_group(actual, SCRIPT_TIMEOUT, cwd=project_dir, env=_script_env(project_dir, action, extra))
+                    proc = run_group(actual, SCRIPT_TIMEOUT, env=_script_env(project_dir, action, extra))
                 result = ScriptResult(action, cmd, proc.returncode, proc.stdout, proc.stderr, extra)
                 report = result.report()
                 if report:
@@ -309,7 +311,7 @@ def run_script(skill_dir: Path, project_dir: Path, action: str, params: dict) ->
                             result.proof = checks.check_proof(action, cmd, raw, report, rules)
                             result.checked_text = checks.source_text(source, raw)
                 return result
-        proc = run_group(start, SCRIPT_TIMEOUT, cwd=project_dir, env=_script_env(project_dir, action, extra))
+        proc = run_group(start, SCRIPT_TIMEOUT, env=_script_env(project_dir, action, extra))
     except subprocess.TimeoutExpired:
         return ScriptResult(action, cmd, 124, "", f"Abbruch nach {SCRIPT_TIMEOUT} s.", extra)
     return ScriptResult(action, cmd, proc.returncode, proc.stdout, proc.stderr, extra)
@@ -670,7 +672,9 @@ def claude_settings(skill_dir: Path) -> dict:
 def claude_env(project_dir: Path) -> dict[str, str]:
     """Environment of a run. BOUNDARY reaches the scripts Claude starts; they check every path against it."""
     env = {k: v for k, v in programs.environment(project_dir).items() if k not in (FREE_IMAGES, "FORCE")}
-    return {**env, BOUNDARY: str(project_dir.resolve())}
+    # Claude Code lets `git status` pass as harmless, but git runs commands from .git/config (core.fsmonitor), and that
+    # file may come with the project. Without a repository it reads none; build_claude_cmd also denies git.
+    return {**env, BOUNDARY: str(project_dir.resolve()), "GIT_DIR": os.devnull}
 
 
 def rule_path(path: PurePath) -> str:
@@ -712,7 +716,7 @@ def build_claude_cmd(binary: str, prompt: str, skill_dir: Path, permission: str,
         skill_rule = rule_path(skill_dir.resolve()) + "/**"
         # Nor may it read the rules of another chamber: values must not mix.
         foreign = [f"Read({rule_path((skill_dir / name).resolve())})" for name in modes.foreign_files(skill_dir, chamber)]
-        cmd += ["--disallowedTools", f"Edit({skill_rule})", f"Write({skill_rule})", *foreign]
+        cmd += ["--disallowedTools", f"Edit({skill_rule})", f"Write({skill_rule})", *foreign, "Bash(git *)", "Bash(git)"]
     if session_id:
         cmd += ["--resume", session_id]
     if model:

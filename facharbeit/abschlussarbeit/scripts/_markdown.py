@@ -95,13 +95,14 @@ def pruefe_groesse(path: Path) -> None:
 
 
 def lauf_extern(cmd: list[str], was: str) -> subprocess.CompletedProcess:
-    """Externes Programm mit Zeitgrenze; UTF-8 mit Ersatzzeichen. LoadError bei Zeitüberschreitung
+    """Externes Programm mit Zeitgrenze, nicht im Arbeitsordner gestartet: Dort könnten Einstellungen fremder Hand
+    liegen, die es lädt. Pfade in cmd sind deshalb vollständig; UTF-8 mit Ersatzzeichen. LoadError bei Zeitüberschreitung
     oder wenn es sich nicht starten lässt (Exit-Code 2)."""
     programm = finde_programm(cmd[0])
     if not programm:
         raise LoadError(f"{was} nicht gefunden; nichts geprüft.")
     try:
-        return subprocess.run([programm, *cmd[1:]], capture_output=True, text=True, encoding="utf-8", errors="replace",
+        return subprocess.run([programm, *cmd[1:]], cwd=os.environ.get("SystemRoot") or "/", capture_output=True, text=True, encoding="utf-8", errors="replace",
                               timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired as e:
         raise LoadError(f"{was} brauchte länger als {TIMEOUT_S} s und wurde abgebrochen; nichts geprüft.") from e
