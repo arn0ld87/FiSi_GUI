@@ -144,10 +144,10 @@ private struct PlanTable: View {
                 GridRow { Text("Phase"); Text("Tätigkeiten"); Text("Stunden"); Text("") }.hint()
                 ForEach(rows) { row in
                     GridRow {
-                        InputBox(text: bind(row, \.phase)).frame(minWidth: 120).accessibilityLabel("Phase")
-                        InputBox(text: bind(row, \.taetigkeiten)).frame(minWidth: 200).accessibilityLabel("Tätigkeiten")
-                        InputBox(text: bind(row, \.stunden)).frame(width: 72).accessibilityLabel("Stunden")
-                        Button("Zeile entfernen", systemImage: "minus") { set(rows.filter { $0.id != row.id }) }.labelStyle(.iconOnly).buttonStyle(.secondary).help("Zeile entfernen")
+                        InputBox(text: bind(row, \.phase)).frame(minWidth: 120).accessibilityLabel("Phase, \(name(row))")
+                        InputBox(text: bind(row, \.taetigkeiten)).frame(minWidth: 200).accessibilityLabel("Tätigkeiten, \(name(row))")
+                        InputBox(text: bind(row, \.stunden)).frame(width: 72).accessibilityLabel("Stunden, \(name(row))")
+                        Button("Zeile entfernen", systemImage: "minus") { set(rows.filter { $0.id != row.id }) }.labelStyle(.iconOnly).buttonStyle(.secondary).help("Zeile entfernen").accessibilityLabel("\(name(row)) entfernen")
                     }
                 }
             }
@@ -157,6 +157,11 @@ private struct PlanTable: View {
             Text("Puffer und Dokumentation zählen mit. Die Summe rechnet das Programm, im Antrag steht sie in der letzten Zeile.").hint()
         }
         .framed(Space.md)
+    }
+    /// Tells the rows apart for VoiceOver: number, and the phase once it has a name.
+    private func name(_ row: PlanRow) -> String {
+        let phase = row.phase.trimmingCharacters(in: .whitespaces)
+        return "Zeile \((rows.firstIndex { $0.id == row.id } ?? 0) + 1)" + (phase.isEmpty ? "" : ", \(phase)")
     }
     private func set(_ new: [PlanRow]) { model.set(nr, .plan(new, text)) }
     private func bind(_ row: PlanRow, _ path: WritableKeyPath<PlanRow, String>) -> Binding<String> {
