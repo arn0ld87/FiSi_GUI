@@ -10,6 +10,7 @@ poppler und pandoc werden durch kleine Attrappen im PATH ersetzt; die Tests brau
 """
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -379,6 +380,11 @@ class Projektgrenze(unittest.TestCase):
         (self.projekt / "b.md").write_text("# 1 T\n\n![x](innen.png)\n", encoding="utf-8")
         p = self.export("b.md", "html")
         self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_variable_vor_sonderzeichen_steht_in_klammern(self):
+        """Bash 3.2 auf dem Mac liest in „$name“ das Anführungszeichen als Teil des Namens und bricht ab."""
+        for datei in sorted(SCRIPTS.glob("*.sh")):
+            self.assertEqual(re.findall(r"\$[A-Za-z_]\w*[^\x00-\x7f]", datei.read_text(encoding="utf-8"), re.A), [], datei.name)
 
     def test_quelle_mit_strich_am_anfang_ist_keine_option(self):
         (self.d / "bin").mkdir()
