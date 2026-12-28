@@ -43,7 +43,8 @@ function claudeStatusLine() {
   const line = h("div", { class: "claude-status", "aria-live": "polite" }, h("p", { class: "aside-line", text: "Claude-Verbindung wird geprüft …" }));
   const show = s => {
     if (s.connected) {
-      line.replaceChildren(h("p", { class: "aside-line is-ok" }, icon("check"), ` Mit Deinem Claude verbunden: ${s.via}.`));
+      line.replaceChildren(h("p", { class: "aside-line is-ok" }, icon("check"), ` Mit Deinem Claude verbunden: ${s.via}.`),
+        ...(s.protection && !s.protection.system ? [h("p", { class: "field-hint", text: s.protection.text })] : []));
       return;
     }
     const again = h("button", { type: "button", class: "btn", text: "Erneut prüfen", onclick: () => {
@@ -743,7 +744,7 @@ function buildModePane(key) {
       : state.info.claude_unsafe
       ? [h("p", { class: "field-hint", text: "Ohne Rechteprüfung gestartet (FISI_CLAUDE_UNSAFE=1): Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners." + (reviews.has(key) ? " KI-Befunde für den Fahrplan gibt es dabei nicht." : "") })]
       : [segmented("permission", [["read", "Nur lesen"], ["edit", "Dateien ändern"]], "read", "Was Claude darf"),
-         h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Der Skill-Ordner bleibt unberührt." }),
+         h("p", { class: "field-hint", text: "„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Andere Ordner und der Skill-Ordner bleiben gesperrt." }),
          reviews.has(key) ? h("p", { class: "field-hint", text: "Mit „Nur lesen“ und einer gewählten Datei kommen die Ergebnisse auch als KI-Befunde in den Fahrplan. Mit „Dateien ändern“ nicht, denn dann kann Claude sie schon selbst behoben haben." }) : null]),
     ...(key === "praesentation"
       ? [field("Folien", fileSelect("folien", backend.can.aiFiles === false ? [".md", ".txt"] : [".pdf", ".md", ".txt"], "Noch keine Folien"),

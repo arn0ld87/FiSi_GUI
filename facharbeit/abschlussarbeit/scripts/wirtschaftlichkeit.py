@@ -37,7 +37,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _markdown import zahl  # noqa: E402
+from _markdown import LoadError, pruefe_grenze, zahl  # noqa: E402
 
 
 def genau(x: float | Fraction) -> Fraction:
@@ -170,7 +170,10 @@ def cmd_nwa(a):
     if lo < 0 or hi <= lo:
         raise Eingabefehler("Die Skala braucht 0 ≤ Minimum < Maximum.")
     try:
+        pruefe_grenze(Path(a.datei))
         roh = open(a.datei, "rb").read()
+    except LoadError as e:
+        raise Eingabefehler(str(e)) from None
     except OSError as e:
         raise Eingabefehler(f"Datei nicht lesbar: {a.datei} ({e.strerror}).") from None
     try:

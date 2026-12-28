@@ -173,7 +173,10 @@ struct ClaudeLine: View {
     var body: some View {
         if app.info.claude != nil {
             if let s = app.claude {
-                if s.connected { Label("Mit Deinem Claude verbunden: \(s.via ?? "")", systemImage: "checkmark").font(Fonts.small).foregroundStyle(Ink.ok) }
+                if s.connected {
+                    Label("Mit Deinem Claude verbunden: \(s.via ?? "")", systemImage: "checkmark").font(Fonts.small).foregroundStyle(Ink.ok)
+                    if let p = s.protection, !p.system { Text(p.text).hint() }
+                }
                 else {
                     VStack(alignment: .leading, spacing: Space.sm) {
                         Notice(text: "Claude ist nicht verbunden. \(s.reason ?? "")", isError: true)

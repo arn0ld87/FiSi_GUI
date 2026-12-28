@@ -125,7 +125,7 @@ class Runs(unittest.TestCase):
 class Arguments(unittest.TestCase):
     def test_only_named_scripts_are_allowed(self):
         cmd = runner.build_claude_cmd("claude", "hi", SKILL, "edit", None, None)
-        bash = [a for a in cmd if a.startswith("Bash(")]
+        bash = [a for a in cmd[:cmd.index("--disallowedTools")] if a.startswith("Bash(")]
         self.assertEqual(len(bash), 5)
         self.assertFalse([a for a in bash if "/*" in a or "gen_commands" in a])
 

@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from . import checks, exports, modes, runner, textfiles
+from . import checks, exports, modes, programs, runner, textfiles
 from .antrag_data import antrag_data
 from .guide_data import guide_data
 
@@ -84,9 +84,9 @@ class AppState:
             "skill_dir": str(self.skill_dir),
             "skill_version": runner.skill_version(self.skill_dir),
             "project_dir": str(self.project_dir),
-            "claude": runner.claude_bin(),
+            "claude": runner.claude_bin(self.project_dir),
             "claude_unsafe": runner.claude_unsafe(),
-            "tools": runner.tools(),
+            "tools": runner.tools(self.project_dir),
             "profiles": runner.profiles(self.skill_dir),
             **modes.catalogue(self.skill_dir),
         }
@@ -194,9 +194,9 @@ def make_handler(state: AppState):
                 if url.path == "/api/prompts":
                     return self._json(200, modes.prompt_material(state.skill_dir))
                 if url.path == "/api/claude/status":
-                    return self._json(200, runner.claude_status())
+                    return self._json(200, {**runner.claude_status(state.project_dir), "protection": runner.claude_protection(state.project_dir)})
                 if url.path == "/api/tools/mmdc":
-                    return self._json(200, runner.check_mmdc(state.skill_dir))
+                    return self._json(200, runner.check_mmdc(state.skill_dir, state.project_dir))
                 if url.path == "/api/history":
                     return self._json(200, {"entries": state.history.summaries()})
                 if url.path.startswith("/api/history/"):
@@ -351,9 +351,9 @@ def make_handler(state: AppState):
             return self._json(200, textfiles.run_draft(state.skill_dir, str(body.get("action")), params, text))
 
         def _claude(self, body: dict):
-            binary = runner.claude_bin()
+            binary = runner.claude_bin(state.project_dir)
             if not binary:
-                raise runner.UserError("Claude Code (claude) nicht gefunden. Prompt kopieren und selbst ausführen.")
+                raise runner.UserError(f"{runner.claude_missing(state.project_dir)} Prompt kopieren und selbst ausführen.")
             session_id = str(body.get("session_id") or "") or None
             history_id = str(body.get("history_id") or "") or None
             mode = modes.MODE_BY_KEY.get(str(body.get("mode")))
@@ -431,6 +431,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Projektordner nicht gefunden: {project}", file=sys.stderr)
         return 2
 
+    programs.harden()
     state = AppState(skill, project, secrets.token_urlsafe(24))
     httpd = Server(("127.0.0.1", args.port), make_handler(state))
     url = f"http://127.0.0.1:{httpd.server_address[1]}/#t={state.token}"

@@ -98,7 +98,7 @@ public final class LocalServer {
         let extra = ["\(home)/.local/bin", "\(home)/.claude/local", "\(home)/.npm-global/bin", "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
         var seen = Set<String>()
         return ((own.split(separator: "\n").last.map { $0.split(separator: ":").map(String.init) } ?? []) + extra)
-            .filter { !$0.isEmpty && seen.insert($0).inserted }.joined(separator: ":")
+            .filter { $0.hasPrefix("/") && seen.insert($0).inserted }.joined(separator: ":")
     }
 
     static func python(in path: String) async throws -> URL {

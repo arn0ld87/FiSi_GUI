@@ -23,7 +23,7 @@ Seit `desktop-v0.4.0` ist sie der empfohlene Mac-Download im [Release](https://g
 
 ```bash
 tools/make_dmg.sh        # dist/FISI-GUI_<version>_macos26_aarch64.dmg, Version wie die Desktop-App
-tools/make_dmg.sh 0.5.0  # mit eigener Version
+tools/make_dmg.sh 0.5.1  # mit eigener Version
 ```
 
 Das Skript signiert ohne Zertifikat und entfernt Pfade dieses Rechners, damit weder Name noch E-Mail-Adresse im Download stehen. `build.sh` ist nur für den eigenen Mac. Beim Tag `desktop-v<version>` baut der Workflow `desktop-release.yml` das DMG und legt es in den Release-Entwurf.

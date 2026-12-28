@@ -42,6 +42,33 @@ class Exports(unittest.TestCase):
         self.params = {"file": "doku.md", "format": "pdf", "antrag_pdf": "antrag.pdf", "nachweis_pdf": "nachweis.pdf"}
         self.out = self.project / "doku.pdf"
 
+    def test_the_output_is_never_a_link(self):
+        """A prepared project folder must not lead the export to a file elsewhere, not even to one that does not exist yet."""
+        with tempfile.TemporaryDirectory() as other:
+            outside = Path(other) / "fremd.txt"
+            for exists in (False, True):
+                if exists:
+                    outside.write_text("fremd", encoding="utf-8")
+                self.out.symlink_to(outside)
+                for call in (lambda: exports.plan(SKILL, self.project, self.params, None), lambda: exports.run(SKILL, self.project, {**self.params, "force": True}),
+                             lambda: runner.run_script(SKILL, self.project, "export", self.params)):
+                    with self.subTest(exists=exists), mock.patch.object(runner, "run_group") as started:
+                        with self.assertRaisesRegex(runner.UserError, "Verknüpfung"):
+                            call()
+                        started.assert_not_called()
+                self.out.unlink()
+            self.assertEqual(outside.read_text(encoding="utf-8"), "fremd")
+
+    def test_the_script_checks_the_folder_again(self):
+        seen = {}
+        def group(cmd, timeout, **options):
+            seen.update(options["env"])
+            return mock.Mock(returncode=0, stdout="", stderr="")
+        with mock.patch.object(runner, "run_group", side_effect=group):
+            result = runner.run_script(SKILL, self.project, "export", self.params)
+        self.assertEqual((seen["FISI_PROJEKT"], seen["FISI_BILDER_FREI"]), (str(self.project), "1"))
+        self.assertNotIn("FISI_PROJEKT", result.env)
+
     def build(self, code=0, during=None):
         def script(_skill, _project, action, _params):
             if during:

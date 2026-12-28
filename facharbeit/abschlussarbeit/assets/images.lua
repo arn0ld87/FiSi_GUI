@@ -43,11 +43,37 @@ local function refuse(src)
   os.exit(2)
 end
 
+-- Only a program given by its absolute path: a bare name could be found in the project folder, on Windows even first.
+local function absolute(path)
+  return path ~= nil and (path:find("^/") or path:find("^%a:[\\/]")) and path or nil
+end
+
+-- Set by export.sh for a run of the AI: every image then has to lie in the project folder.
+local checker = os.getenv("BILD_PRUEFER")
+local python = absolute(os.getenv("BILD_PYTHON"))
+if checker and not python then
+  io.stderr:write("Export abgebrochen: Kein vollständiger Pfad zu Python (BILD_PYTHON), Bilder nicht prüfbar. Nichts geschrieben.\n")
+  os.exit(2)
+end
+
+-- Drawn by mermaid.lua a moment ago, in the temporary folder of this export.
+local function own_diagram(src)
+  local dir = os.getenv("MERMAID_DIR")
+  return dir ~= nil and src:sub(1, #dir + 10) == dir .. "/diagramm-" and not src:find("..", 1, true)
+end
+
 -- New address of an image, or nil if it stays as it is.
 local function resolve(src)
   local remote = src:find("^%a[%w+.-]+:") or src:find("^//")
   local file = src:find("^[Ff][Ii][Ll][Ee]:")
   if remote and not file and not (is_html and src:find("^[Hh][Tt][Tt][Pp][Ss]?:")) then return nil end
+  if checker and (not remote or file) and not own_diagram(src) then
+    local inside = pcall(pandoc.pipe, python, { checker, "bild", os.getenv("BILD_ORDNER") or ".", src }, "")
+    if not inside then
+      io.stderr:write("Export abgebrochen: Das Bild „" .. src .. "“ liegt nicht im Projektordner. Nichts geschrieben.\n")
+      os.exit(2)
+    end
+  end
   local ok, mime, data = pcall(pandoc.mediabag.fetch, src)
   if not ok or not data then return nil end -- missing files are reported by check_ressourcen.py
   if not is_image(data) then

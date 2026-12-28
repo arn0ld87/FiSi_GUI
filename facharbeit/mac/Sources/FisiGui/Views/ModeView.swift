@@ -57,7 +57,7 @@ struct ModeView: View {
             Notice(text: "Ohne Rechteprüfung gestartet: Claude darf in diesem Lauf alle Befehle ausführen und überall schreiben, auch außerhalb des Projektordners.")
         } else {
             pick("Was Claude darf", $talk.permission, [("read", "Nur lesen"), ("edit", "Dateien ändern")])
-            Text("„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben." + (reviews ? " Mit „Nur lesen“ und einer gewählten Datei kommen die Ergebnisse auch als KI-Befunde in den Fahrplan." : "")).hint()
+            Text("„Dateien ändern“ erlaubt Claude, Dateien in Deinem Projektordner zu schreiben. Andere Ordner bleiben gesperrt." + (reviews ? " Mit „Nur lesen“ und einer gewählten Datei kommen die Ergebnisse auch als KI-Befunde in den Fahrplan." : "")).hint()
         }
         if mode.key == "praesentation" {
             Field(label: "Folien", hint: "Oben in der Leiste wählst Du die Dokumentation, hier die Folien. PowerPoint vorher als PDF speichern.") {

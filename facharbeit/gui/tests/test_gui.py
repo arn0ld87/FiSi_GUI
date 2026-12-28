@@ -7,6 +7,7 @@ import re
 import shlex
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -16,12 +17,12 @@ import unittest.mock
 import urllib.error
 import urllib.parse
 import urllib.request
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 GUI = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(GUI))
 
-from fisi_gui import checks, modes, runner, server, textfiles  # noqa: E402
+from fisi_gui import checks, exports, modes, programs, runner, server, textfiles  # noqa: E402
 from fisi_gui.antrag_data import antrag_data  # noqa: E402
 
 SKILL = GUI.parent / "abschlussarbeit"
@@ -50,7 +51,7 @@ FAKE_CLAUDE_CHECK = r'''#!/usr/bin/env python3
 import json, re, subprocess, sys
 args = sys.argv[1:]
 system = args[args.index("--append-system-prompt") + 1] if "--append-system-prompt" in args else ""
-told = re.search(r"`(python3 [^`]*check_doc\.py'?) ", system)
+told = re.search(r"`([^` ]*python[^` ]* [^`]*check_doc\.py'?) ", system)
 command = (told.group(1) if told else "python3 scripts/check_doc.py") + " doku.md"
 rules = [a[5:-1] for a in args if a.startswith("Bash(") and a.endswith(" *)")]
 allowed = any(command.startswith(r[:-1]) for r in rules)
@@ -117,17 +118,108 @@ class Paths(unittest.TestCase):
 
 
 class ClaudeCmd(unittest.TestCase):
+    BARE = {"Read", "Glob", "Grep", "Edit", "Write", "NotebookEdit", "Bash"}   # as a rule each would cover the whole disk
+
+    def settings(self, permission="read", kind="full"):
+        with unittest.mock.patch.object(runner, "sandbox_kind", return_value=kind):
+            cmd = runner.build_claude_cmd("claude", "hi", SKILL, permission, None, None)
+        return cmd, json.loads(cmd[cmd.index("--settings") + 1])
+
+    def test_file_tools_stay_in_the_project_folder(self):
+        for perm in ("read", "edit"):
+            with self.subTest(perm=perm):
+                cmd, settings = self.settings(perm)
+                allowed = cmd[cmd.index("--allowedTools") + 1:cmd.index("--disallowedTools")]
+                self.assertFalse(self.BARE & set(allowed), "a bare name also allows paths outside the project")
+                self.assertEqual([a for a in allowed if not a.startswith("Bash(")], ["Skill"])
+                self.assertIs(settings["permissions"]["blockReadsOutsideWorkingDirectories"], True)
+                self.assertIs(settings["permissions"]["blockWritesOutsideWorkingDirectories"], True)
+
+    def test_scripts_run_in_the_sandbox_of_the_system(self):
+        _, settings = self.settings()
+        box = settings["sandbox"]
+        self.assertEqual([box[k] for k in ("enabled", "failIfUnavailable", "autoAllowBashIfSandboxed", "allowUnsandboxedCommands")],
+                         [True, True, False, False])
+        self.assertEqual(box["filesystem"]["denyWrite"], [str(SKILL.resolve())])
+        self.assertNotIn("allowWrite", box["filesystem"])
+        self.assertNotIn(str(Path.home()), box["filesystem"]["allowRead"])
+        self.assertNotIn("network", box)
+        self.assertEqual(self.settings(kind="files")[1]["sandbox"]["network"], {"allowAllUnixSockets": True})
+        self.assertNotIn("sandbox", self.settings(kind="")[1])   # Windows: the scripts themselves keep the limit
+
+    def test_the_sandbox_is_tried_before_it_is_promised(self):
+        def kind(platform, codes, tools=("bwrap", "socat")):
+            answers = iter(codes)
+            runner.sandbox_kind.cache_clear()
+            with unittest.mock.patch.object(runner.sys, "platform", platform), \
+                    unittest.mock.patch.object(runner.programs, "find", side_effect=lambda n: f"/usr/bin/{n}" if n in tools else None), \
+                    unittest.mock.patch.object(runner, "run_group", side_effect=lambda *a, **k: unittest.mock.Mock(returncode=next(answers))):
+                return runner.sandbox_kind()
+        self.addCleanup(runner.sandbox_kind.cache_clear)
+        self.assertEqual(kind("linux", [0, 0]), "full")
+        self.assertEqual(kind("linux", [0, 1]), "files")   # Ubuntu: no second namespace inside bubblewrap
+        self.assertEqual(kind("linux", [1]), "")
+        self.assertEqual(kind("linux", [], tools=("bwrap",)), "")
+        self.assertEqual(kind("win32", []), "")
+
+    def test_the_page_is_told_when_the_system_does_not_help(self):
+        def told(kind, version=(2, 1, 358), platform="linux", unsafe=False):
+            with unittest.mock.patch.object(runner, "sandbox_kind", return_value=kind), unittest.mock.patch.object(runner.sys, "platform", platform), \
+                    unittest.mock.patch.object(runner, "claude_bin", return_value="claude"), \
+                    unittest.mock.patch.object(runner, "claude_unsafe", return_value=unsafe), \
+                    unittest.mock.patch.object(runner, "claude_version", return_value=version):
+                return runner.claude_protection()
+        self.assertTrue(told("full")["system"])
+        self.assertTrue(told("files")["system"])
+        for answer, word in ((told("", platform="win32"), "keine Sandbox"), (told(""), "bubblewrap"), (told("full", (2, 1, 100)), "zu alt"),
+                             (told("full", None), "zu alt"), (told("full", unsafe=True), "abgeschaltet")):
+            with self.subTest(word=word):
+                self.assertFalse(answer["system"])
+                self.assertIn(word, answer["text"])
+
+    def test_a_run_hands_the_project_folder_to_the_scripts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            project = Path(tmp).resolve()
+            show = "import os; print([os.environ.get(k) for k in ('FISI_PROJEKT', 'FISI_BILDER_FREI', 'FORCE')])"
+            with unittest.mock.patch.dict(os.environ, {"FISI_PROJEKT": "/", "FISI_BILDER_FREI": "1", "FORCE": "1"}):
+                job = runner.JobStore().create([sys.executable, "-c", show], project)
+                for _ in range(100):
+                    if job.done:
+                        break
+                    time.sleep(0.1)
+            self.assertEqual(job.events[0]["text"], str([str(project), None, None]))
+
+    def test_allowed_scripts_refuse_paths_outside_the_project(self):
+        """The rule `Bash(<script> *)` covers any path; the environment of the run is what limits the script."""
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp).resolve()
+            (base / "projekt").mkdir()
+            (base / "geheim.md").write_text("# 1 LECKTEST\n", encoding="utf-8")
+            fake = base / "claude"
+            fake.write_text(FAKE_CLAUDE_CHECK.replace('" doku.md"', '" ../geheim.md"'))
+            fake.chmod(0o755)
+            job = runner.JobStore().create(runner.build_claude_cmd(str(fake), "hi", SKILL, "read", None, None), base / "projekt")
+            for _ in range(100):
+                if job.done:
+                    break
+                time.sleep(0.1)
+            self.assertEqual(job.events[-1]["denials"], [])
+            self.assertNotIn("check_doc: geheim.md", job.events[-1]["text"])
+
+    def test_rule_paths_on_windows(self):
+        self.assertEqual(runner.rule_path(PureWindowsPath(r"C:\Users\x\FISI-GUI")), "//c/Users/x/FISI-GUI")
+        self.assertEqual(runner.rule_path(PurePosixPath("/Applications/x")), "//Applications/x")
+
     def test_read_permission(self):
         cmd = runner.build_claude_cmd("claude", "hi", SKILL, "read", None, None)
         self.assertNotIn("acceptEdits", cmd)
-        self.assertNotIn("Write", cmd)
+        self.assertFalse(self.BARE & set(cmd))
         self.assertIn("--add-dir", cmd)
         self.assertEqual(cmd[cmd.index("-p") + 1], "hi")
 
     def test_edit_permission_and_resume(self):
         cmd = runner.build_claude_cmd("claude", "hi", SKILL, "edit", "abc", "opus")
         self.assertIn("acceptEdits", cmd)
-        self.assertIn("Write", cmd)
         self.assertEqual(cmd[cmd.index("--resume") + 1], "abc")
         self.assertEqual(cmd[cmd.index("--model") + 1], "opus")
 
@@ -190,13 +282,13 @@ class ClaudeCmd(unittest.TestCase):
             for session in (None, "abc"):
                 with self.subTest(skill=skill, session=session):
                     cmd = runner.build_claude_cmd("claude", "hi", skill, "read", session, None)
-                    rules = [a[len("Bash("):-len(" *)")] for a in cmd if a.startswith("Bash(")]
+                    rules = [a[len("Bash("):-len(" *)")] for a in cmd[:cmd.index("--disallowedTools")] if a.startswith("Bash(")]
                     self.assertEqual(len(rules), 5)
                     system = cmd[cmd.index("--append-system-prompt") + 1]
                     self.assertEqual(re.findall(r"^- `(.+) …`$", system, re.M), rules)
                     for rule in rules:
                         program, script = shlex.split(rule)
-                        self.assertIn(program, ("python3", "bash"))
+                        self.assertTrue(os.path.isabs(program), program)
                         self.assertEqual(Path(script).parent, skill / "scripts")
 
     def test_read_run_can_use_the_check_script(self):
@@ -224,6 +316,172 @@ class ClaudeCmd(unittest.TestCase):
                     self.assertEqual(result["denials"], [])
                     self.assertIn("# check_doc: doku.md", result["text"])
                     self.assertNotIn("FREMDES SKRIPT", result["text"])
+
+
+class Programs(unittest.TestCase):
+    """The project folder is the working directory of most programs; one lying in it must never be started."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.base = Path(tmp.name).resolve()
+        self.project, self.bin, self.mark = self.base / "projekt", self.base / "bin", self.base / "gestartet"
+        self.project.mkdir()
+        self.bin.mkdir()
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.project)
+
+    def program(self, folder, name):
+        path = folder / name
+        path.write_text(f'#!/bin/sh\necho "$0" >> "{self.mark}"\n')
+        path.chmod(0o755)
+        return str(path)
+
+    def path(self, *entries):
+        return unittest.mock.patch.dict(os.environ, {"PATH": os.pathsep.join(map(str, entries))})
+
+    def test_only_absolute_folders_outside_the_project_count(self):
+        self.program(self.project, "claude")
+        right = self.program(self.bin, "claude")
+        link = self.base / "link"
+        link.symlink_to(self.project)
+        with self.path("", ".", "../projekt", self.project, link, self.bin):
+            self.assertEqual(programs.find("claude", self.project), right)
+            self.assertEqual(programs.environment(self.project)["PATH"], str(self.bin))
+            self.assertEqual(runner.claude_bin(self.project), right)
+        with self.path("", ".", self.project):
+            self.assertIsNone(programs.find("claude", self.project))
+            self.assertIn("liegt im Projektordner", programs.why_missing("claude", self.project))
+            with self.assertRaisesRegex(FileNotFoundError, "Projektordner"):
+                programs.need("claude", self.project)
+        for given in ("./claude", str(self.project / "claude")):
+            with unittest.mock.patch.dict(os.environ, {"FISI_CLAUDE_BIN": given}):
+                self.assertIsNone(runner.claude_bin(self.project))
+
+    def test_search_on_windows(self):
+        """shutil.which() as it behaves there: the working directory comes first, with the endings of PATHEXT."""
+        self.program(self.project, "python3.EXE")
+        right = self.program(self.bin, "python3.EXE")
+        with self.path(self.bin), unittest.mock.patch.dict(os.environ, {"PATHEXT": ".EXE"}), \
+                unittest.mock.patch.object(shutil.sys, "platform", "win32"):
+            if hasattr(shutil, "_win_path_needs_curdir"):   # Python 3.12 and later ask Windows
+                with unittest.mock.patch.object(shutil, "_win_path_needs_curdir", return_value=True):
+                    self.assertEqual(shutil.which("python3"), os.path.join(".", "python3.EXE"), "the danger this test is about")
+                    self.assertEqual(programs.find("python3", self.project), right)
+            else:
+                self.assertEqual(programs.find("python3", self.project), right)
+            self.assertEqual(programs.environment(self.project)["NoDefaultCurrentDirectoryInExePath"], "1")
+
+    def test_bash_on_windows_is_the_one_of_git(self):
+        """System32/bash.exe starts WSL; Git puts only its folder cmd on the PATH."""
+        system, git = self.base / "Windows" / "System32", self.base / "Git"
+        for folder in (system, git / "cmd", git / "bin"):
+            folder.mkdir(parents=True)
+        self.program(system, "bash.EXE")
+        self.program(git / "cmd", "git.EXE")
+        env = {"PATHEXT": ".EXE", "SystemRoot": str(self.base / "Windows"), "windir": "", "ProgramFiles": "", "ProgramW6432": "", "LOCALAPPDATA": ""}
+        with self.path(system, git / "cmd"), unittest.mock.patch.dict(os.environ, env), unittest.mock.patch.object(sys, "platform", "win32"):
+            self.assertIsNone(programs.bash(self.project))
+            with self.assertRaisesRegex(runner.UserError, "Git für Windows"):
+                (self.project / "doku.md").write_text("# 1 T\n", encoding="utf-8")
+                runner.run_script(SKILL, self.project, "export", {"file": "doku.md", "format": "html"})
+            right = self.program(git / "bin", "bash.EXE")
+            self.assertEqual(programs.bash(self.project), right)
+            with self.path(system), unittest.mock.patch.dict(os.environ, {"ProgramFiles": str(self.base)}):
+                self.assertEqual(programs.bash(self.project), right)
+            other = self.program(self.bin, "bash.EXE")
+            with self.path(system, self.bin):
+                self.assertEqual(programs.bash(self.project), other)
+
+    def test_claude_is_never_started_through_a_batch_file(self):
+        """cmd.exe cuts the prompt at the first line break and runs what follows an &."""
+        shim = self.bin / "claude.CMD"
+        shim.write_text('@ECHO off\r\nCALL :find_dp0\r\n"%dp0%\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe"   %*\r\n')
+        shim.chmod(0o755)
+        with self.path(self.bin), unittest.mock.patch.dict(os.environ, {"PATHEXT": ".CMD", "FISI_CLAUDE_BIN": ""}), \
+                unittest.mock.patch.object(sys, "platform", "win32"), unittest.mock.patch.object(shutil, "_win_path_needs_curdir", return_value=False, create=True):
+            self.assertIsNone(runner.claude_bin(self.project))
+            self.assertIn("Stapeldatei", runner.claude_status(self.project)["reason"])
+            real = self.bin / "node_modules" / "@anthropic-ai" / "claude-code" / "bin"
+            real.mkdir(parents=True)
+            self.assertEqual(runner.claude_bin(self.project), None)
+            self.program(real, "claude.exe")
+            self.assertEqual(runner.claude_bin(self.project), str(real / "claude.exe"))
+            shim.write_text('"%~dp0\\node.exe"  "%~dp0\\cli.js" %*')   # older versions: a script for Node
+            self.assertIsNone(runner.claude_bin(self.project))
+
+    def test_output_is_read_as_utf8_whatever_the_code_page(self):
+        with unittest.mock.patch.dict(os.environ, {"PYTHONIOENCODING": "cp1252", "PYTHONUTF8": "0"}):
+            result = runner.run_script(SKILL, EXAMPLES, "wirtschaftlichkeit", {"sub": "strom", "watt": "100", "preis": "0.325"})
+        self.assertIn("€/kWh", result.stdout)
+
+    def test_script_and_run_get_the_safe_path(self):
+        for name in ("bash", "python3", "pandoc", "sh"):
+            self.program(self.project, name)
+        (self.project / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        with self.path("", ".", self.project, *os.environ["PATH"].split(os.pathsep)):
+            result = runner.run_script(SKILL, self.project, "export", {"file": "doku.md", "format": "html"})
+            runner.run_script(SKILL, self.project, "check_doc", {"file": "doku.md", "kammer": "leipzig"})
+            runner.check_mmdc(SKILL, self.project)
+            env = runner.claude_env(self.project)
+        self.assertFalse(self.mark.exists())
+        self.assertEqual(result.cmd[0], "bash")
+        self.assertEqual(env["FISI_PYTHON"], sys.executable)
+        self.assertTrue(all(os.path.isabs(p) and Path(p) != self.project for p in env["PATH"].split(os.pathsep)))
+
+    def test_only_claude_works_in_the_project(self):
+        """Settings lying there would be loaded, see FremdeEinstellungen in the tests of the skill."""
+        seen = []
+        original = runner.subprocess.Popen
+
+        def popen(cmd, **options):
+            seen.append(options.get("cwd"))
+            return original(cmd, **options)
+
+        (self.project / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        with unittest.mock.patch.object(runner.subprocess, "Popen", side_effect=popen), \
+                unittest.mock.patch.dict(os.environ, {"FISI_CLAUDE_BIN": self.program(self.bin, "claude"), "PYTHONPATH": ":/x", "BASH_ENV": "x"}):
+            exports.run(SKILL, self.project, {"file": "doku.md", "format": "html"})
+            runner.run_script(SKILL, self.project, "check_doc", {"file": "doku.md", "kammer": "leipzig"})
+            runner.claude_status(self.project)
+            env = runner.claude_env(self.project)
+        self.assertGreaterEqual(len(seen), 4)
+        self.assertEqual(set(seen), {programs.neutral()})
+        self.assertFalse({"PYTHONPATH", "BASH_ENV"} & set(env))
+
+    def test_a_run_cannot_reach_a_repository_in_the_project(self):
+        """git status counts as harmless in Claude Code, but it runs core.fsmonitor from .git/config."""
+        for perm in ("read", "edit"):
+            cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
+            self.assertIn("Bash(git *)", cmd[cmd.index("--disallowedTools"):])
+        git = shutil.which("git")
+        if not git:
+            self.skipTest("git fehlt")
+        subprocess.run([git, "init", "-q", str(self.project)], check=True)
+        with (self.project / ".git" / "config").open("a") as fh:
+            fh.write(f'[core]\n\tfsmonitor = "touch {self.mark.as_posix()}; false"\n')
+        subprocess.run([git, "status"], cwd=self.project, capture_output=True)
+        self.assertTrue(self.mark.exists(), "the danger this test is about")
+        self.mark.unlink()
+        subprocess.run([git, "status"], cwd=self.project, capture_output=True, env=runner.claude_env(self.project))
+        self.assertFalse(self.mark.exists())
+
+    def test_no_module_from_the_working_directory(self):
+        """python -c puts the working directory in front of the standard library."""
+        (self.project / "json.py").write_text(f"open({str(self.mark)!r}, 'w').close()\nraise SystemExit\n")
+        (self.project / "doku.md").write_text("# 1 T\n\n![x](a.png)\n", encoding="utf-8")
+        (self.project / "a.png").write_bytes(b"x")
+        found = exports.inputs(SKILL, self.project, {"file": "doku.md", "format": "html"})
+        runner._tool_paths()
+        self.assertFalse(self.mark.exists())
+        self.assertIn("a.png", found)
+
+    def test_every_start_goes_through_the_search(self):
+        for file in sorted((GUI / "fisi_gui").glob("*.py")):
+            text = file.read_text(encoding="utf-8")
+            if file.name != "programs.py":
+                self.assertNotIn("shutil.which", text, file.name)
+            self.assertNotRegex(text, r"""(?:run_group|subprocess\.\w+)\(\s*\[\s*["'][^/"']""", file.name)
 
 
 class ClaudeStatus(unittest.TestCase):
@@ -310,7 +568,7 @@ class ClaudeStatus(unittest.TestCase):
 
     def test_runs_may_not_change_the_skill(self):
         # deny beats allow: an injected prompt must not rewrite the scripts that run on every check
-        rule = "/" + str(SKILL.resolve()) + "/**"
+        rule = runner.rule_path(SKILL.resolve()) + "/**"
         for perm in ("read", "edit"):
             cmd = runner.build_claude_cmd("claude", "hi", SKILL, perm, None, None)
             denied = cmd[cmd.index("--disallowedTools") + 1:cmd.index("--disallowedTools") + 3]
@@ -499,7 +757,9 @@ class Diagrams(unittest.TestCase):
         (self.base / "doku.md").write_text("# 1 Netz\n\n" + block * 2, encoding="utf-8")
 
     def mmdc(self, script):
-        fake = self.base / "mmdc"
+        other = tempfile.TemporaryDirectory()   # not in the project folder: programs lying there are never started
+        self.addCleanup(other.cleanup)
+        fake = Path(other.name) / "mmdc"
         fake.write_text(script, encoding="utf-8")
         fake.chmod(0o755)
         patch = unittest.mock.patch.dict(os.environ, {"MMDC": str(fake)})
@@ -1197,11 +1457,11 @@ class SystemPerMode(unittest.TestCase):
         for key in [*self.m["kammern"], ""]:
             with self.subTest(kammer=key):
                 cmd = runner.build_claude_cmd("claude", "hi", SKILL, "read", None, None, chamber=key)
-                denied = {f for f in everything if f"Read(/{(SKILL / f).resolve()})" in cmd}
+                denied = {f for f in everything if f"Read({runner.rule_path((SKILL / f).resolve())})" in cmd}
                 self.assertEqual(everything - denied, set(modes.chamber_files(SKILL).get(key, [])))
                 for f in [*modes.COMPARISONS, "profiles/profile.json"]:
                     self.assertTrue((SKILL / f).is_file(), f)
-                    self.assertIn(f"Read(/{(SKILL / f).resolve()})", cmd)
+                    self.assertIn(f"Read({runner.rule_path((SKILL / f).resolve())})", cmd)
                 system = cmd[cmd.index("--append-system-prompt") + 1]
                 named = [k for k, c in self.m["kammern"].items() if k != "allgemein" and c["profil"]["name"] in system]
                 self.assertEqual(named, [key] if key not in ("", "allgemein") else [])

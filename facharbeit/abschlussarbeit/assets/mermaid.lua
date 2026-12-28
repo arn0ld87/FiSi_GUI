@@ -1,9 +1,14 @@
 -- Rendert ```mermaid-Blöcke vorab mit mmdc (mermaid-cli) und bindet sie als Bild ein.
 -- Aufruf durch scripts/export.sh; Zielordner in MERMAID_DIR, Programm in MMDC.
--- Ohne mmdc bleibt der Block als Code stehen; export.sh meldet das.
+-- FISI_SH ist die Shell mit vollständigem Pfad. Ohne mmdc bleibt der Block als Code stehen; export.sh meldet das.
 local dir = os.getenv("MERMAID_DIR")
 local mmdc = os.getenv("MMDC")
 local fmt = os.getenv("MERMAID_FORMAT") or "svg"
+-- Nur mit vollständigem Pfad: Ein bloßer Name fände auch ein Programm im Projektordner, unter Windows sogar zuerst.
+local function absolute(path)
+  return path ~= nil and (path:find("^/") or path:find("^%a:[\\/]")) and path or nil
+end
+local shell = absolute(os.getenv("FISI_SH"))
 local n = 0
 local gemeldet = nil
 
@@ -25,13 +30,21 @@ end
 
 function CodeBlock(el)
   if not el.classes:includes("mermaid") or not dir or not mmdc or mmdc == "" then return nil end
+  if not shell or not absolute(mmdc) then
+    io.stderr:write("Export abgebrochen: Kein vollständiger Pfad zu sh oder mmdc (FISI_SH, MMDC). Nichts geschrieben.\n")
+    os.exit(2)
+  end
   n = n + 1
   local src = string.format("%s/diagramm-%d.mmd", dir, n)
   local out = string.format("%s/diagramm-%d.%s", dir, n, fmt)
   local f = assert(io.open(src, "w")); f:write(el.text); f:close()
+  -- Eigene feste Einstellungen statt gefundener, und nicht im Arbeitsordner: Puppeteer führt dort und in den Ordnern
+  -- darüber .puppeteerrc.cjs, puppeteer.config.js u. a. aus.
+  local einstellungen = dir .. "/mermaid.json"
+  f = assert(io.open(einstellungen, "w")); f:write('{"securityLevel": "strict"}'); f:close()
   -- Über sh, damit stderr mitkommt: pandoc.pipe liefert nur stdout, der Grund steht aber auf stderr.
-  local ok, ausgabe = pcall(pandoc.pipe, "sh", { "-c", 'exec "$0" "$@" 2>&1', mmdc,
-    "-i", src, "-o", out, "-b", "white", "-t", "neutral", "-q" }, "")
+  local ok, ausgabe = pcall(pandoc.pipe, shell, { "-c", 'cd / && exec "$0" "$@" 2>&1', mmdc,
+    "-c", einstellungen, "-i", src, "-o", out, "-b", "white", "-t", "neutral", "-q" }, "")
   local probe = ok and io.open(out, "r")
   if not probe then
     io.stderr:write(string.format("Mermaid-Diagramm %d ließ sich nicht rendern – Block bleibt als Code stehen.\n", n))

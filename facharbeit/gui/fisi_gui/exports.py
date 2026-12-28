@@ -16,13 +16,14 @@ import sys
 import threading
 from pathlib import Path
 
-from . import runner
+from . import programs, runner
 from .checks import UserError, build_script_cmd, build_script_env, resolve_in
 
 EXPORT_FILE = "exporte.json"
 ENTRIES_MAX = 50
 _LOCK = threading.Lock()
 # Runs in its own process, like every script of the skill: images as export.sh looks for them.
+# With -I, because -c would otherwise import modules lying in the working directory.
 _IMAGES = ("import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
            "from _markdown import lade; from check_ressourcen import entschluesseln, lokale_ressourcen; "
            "d = Path(sys.argv[2]); found = [z for _, z in lokale_ressourcen(lade(d).text)]; "
@@ -65,7 +66,7 @@ def inputs(skill: Path, project: Path, params: dict) -> dict[str, str | None]:
     env = build_script_env(project, "export", params)
     files = [source, *(Path(env[k]) for k in ("ANTRAG_PDF", "NACHWEIS_PDF", "REFERENCE_DOCX") if k in env)]
     try:
-        proc = subprocess.run([sys.executable, "-c", _IMAGES, str(skill / "scripts"), str(source)], capture_output=True, text=True, timeout=60)
+        proc = subprocess.run([sys.executable, "-I", "-c", _IMAGES, str(skill / "scripts"), str(source)], capture_output=True, text=True, timeout=60, cwd=programs.neutral())
         images = json.loads(proc.stdout) if proc.returncode == 0 else []
     except (OSError, ValueError, subprocess.TimeoutExpired):
         images = []
@@ -160,7 +161,8 @@ def page_ranges(skill: Path, project: Path, output: Path, source: Path) -> list[
     if output.suffix != ".pdf":
         return []
     try:
-        proc = runner.run_group([sys.executable, str(skill / "scripts" / "check_pdf.py"), str(output), "--json"], runner.SCRIPT_TIMEOUT, cwd=project)
+        proc = runner.run_group([sys.executable, str(skill / "scripts" / "check_pdf.py"), str(output), "--json"], runner.SCRIPT_TIMEOUT,
+                                env=programs.environment(project))
         report = json.loads(proc.stdout)
         found = report["teile"]
     except (OSError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired):
@@ -201,7 +203,7 @@ def open_pdf(project: Path, rel: str) -> None:
         if sys.platform == "win32":
             os.startfile(path)
         else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(path)], stdin=subprocess.DEVNULL,
-                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+            subprocess.Popen([programs.need("open" if sys.platform == "darwin" else "xdg-open", project), str(path)], stdin=subprocess.DEVNULL,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, cwd=programs.neutral())
     except OSError as exc:
         raise UserError(f"Es ließ sich kein PDF-Programm starten. Öffne die Datei im Projektordner: {rel}") from exc

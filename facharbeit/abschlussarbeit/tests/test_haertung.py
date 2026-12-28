@@ -10,6 +10,7 @@ poppler und pandoc werden durch kleine Attrappen im PATH ersetzt; die Tests brau
 """
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -17,10 +18,12 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = Path(os.environ.get("HAERTUNG_SCRIPTS") or ROOT / "scripts").resolve()
 LIMIT = 5  # Sekunden je Lauf; die geprüften Fälle brauchten ohne Fix 9 s bis ewig, mit Fix unter 1 s
+BASH = shutil.which("bash") or "bash"  # unter Windows fände ein bloßer Name zuerst das bash von WSL
 H = "# 1 Test\n\n"
 G = "\nGesamt: 40 Stunden\n"
 
@@ -242,6 +245,331 @@ class ProfilUndGroesse(unittest.TestCase):
                     self.assertIn("MB", json.loads(p.stdout)["fehler"])
 
 
+class Projektgrenze(unittest.TestCase):
+    """FISI_PROJEKT: In einem Lauf der Oberfläche bleiben alle Pfade im Projektordner, egal was übergeben wird."""
+
+    GEHEIM = "LECKTEST-4712"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+        self.projekt, self.aussen = self.d / "projekt", self.d / "aussen"
+        self.projekt.mkdir()
+        self.aussen.mkdir()
+        (self.projekt / "doku.md").write_text("# 1 Einleitung\n\nText.\n", encoding="utf-8")
+        (self.aussen / "geheim.md").write_text(f"# 1 {self.GEHEIM}\n\nTODO: {self.GEHEIM}\n", encoding="utf-8")
+        (self.aussen / "geheim.csv").write_text(f"Kriterium;Gewicht;{self.GEHEIM}\nPreis;100;5\n", encoding="utf-8")
+        (self.aussen / "a.pdf").write_bytes(b"%PDF-1.4")
+        (self.aussen / "plan.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+        (self.projekt / "link.md").symlink_to(self.aussen / "geheim.md")
+        (self.projekt / "raus").symlink_to(self.aussen)
+        self.env = {**{k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_BILDER_FREI")}, "FISI_PROJEKT": str(self.projekt)}
+
+    def export(self, *args, **env):
+        return subprocess.run([BASH, str(SCRIPTS / "export.sh"), *map(str, args)], cwd=self.projekt, env={**self.env, **env},
+                              capture_output=True, text=True, timeout=120)
+
+    def unveraendert(self):
+        self.assertEqual(sorted(p.name for p in self.aussen.iterdir()), ["a.pdf", "geheim.csv", "geheim.md", "plan.png"])
+        self.assertEqual([p.name for p in self.projekt.iterdir() if p.name.startswith(".")], [], "Rest einer Zwischendatei")
+
+    def test_pruefskripte_lesen_nichts_ausserhalb(self):
+        for name, *args in (("check_doc.py", "{}geheim.md"), ("check_antrag.py", "{}geheim.md", "--kammer", "leipzig"),
+                            ("check_pdf.py", "{}a.pdf"), ("wirtschaftlichkeit.py", "nwa", "{}geheim.csv")):
+            for weg in (f"{self.aussen}/", "../aussen/", "raus/"):
+                with self.subTest(name=name, weg=weg):
+                    p = skript(name, *(a.format(weg) for a in args), env=self.env, cwd=self.projekt)
+                    self.assertEqual(p.returncode, 2, p.stdout[:300])
+                    self.assertIn("außerhalb des Projektordners", p.stdout + p.stderr)
+                    self.assertNotIn(self.GEHEIM, p.stdout + p.stderr)
+        self.assertEqual(skript("check_doc.py", "link.md", env=self.env, cwd=self.projekt).returncode, 2)
+        self.assertEqual(skript("check_doc.py", "doku.md", env=self.env, cwd=self.projekt).returncode, 0)
+
+    def test_ohne_vorgabe_gilt_keine_grenze(self):
+        env = {k: v for k, v in self.env.items() if k != "FISI_PROJEKT"}
+        self.assertEqual(skript("check_doc.py", "link.md", env=env, cwd=self.projekt).returncode, 0)
+
+    def test_export_bleibt_im_projektordner(self):
+        for args in (("doku.md", "html", self.aussen / "neu.html"), ("doku.md", "html", "../aussen/neu.html"), ("doku.md", "html", "raus/neu.html"),
+                     ("link.md", "html", "neu.html"), ("raus/geheim.md", "html"), ("doku.md", "pdf", f"ANTRAG_PDF={self.aussen}/a.pdf"),
+                     ("doku.md", "pdf", "NACHWEIS_PDF=raus/a.pdf"), ("doku.md", "docx", f"REFERENCE_DOCX={self.aussen}/a.pdf"),
+                     ("doku.md", "pdf", f"FONTPATH={self.aussen}")):
+            with self.subTest(args=args):
+                p = self.export(*args)
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("außerhalb des Projektordners", p.stderr)
+                self.unveraendert()
+
+    def test_export_schreibt_nie_durch_eine_verknuepfung(self):
+        """Auch ohne Vorgabe der Oberfläche, auch wenn sie ins Leere zeigt und auch mit FORCE."""
+        ohne = {k: v for k, v in self.env.items() if k != "FISI_PROJEKT"}
+        for ziel in ("geheim.md", "neu.html"):
+            for fmt in ("html", "docx", "pdf"):
+                link = self.projekt / f"doku.{fmt}"
+                link.symlink_to(self.aussen / ziel)
+                with self.subTest(ziel=ziel, fmt=fmt):
+                    p = subprocess.run([BASH, str(SCRIPTS / "export.sh"), "doku.md", fmt], cwd=self.projekt, env={**ohne, "FORCE": "1"},
+                                       capture_output=True, text=True, timeout=120)
+                    self.assertEqual(p.returncode, 2, p.stderr)
+                    self.assertIn("Verknüpfung", p.stderr)
+                    self.assertTrue(link.is_symlink())
+                    self.unveraendert()
+                link.unlink()
+
+    def test_ziel_wird_vor_dem_schreiben_noch_einmal_geprueft(self):
+        """Die Verknüpfung entsteht erst, während Pandoc läuft."""
+        (self.d / "bin").mkdir()
+        pandoc = self.d / "bin" / "pandoc"
+        pandoc.write_text(f'#!/bin/sh\nln -s "{self.aussen}/neu.html" "{self.projekt}/doku.html"\n'
+                          'while [ "$1" != -o ]; do shift; done\necho fertig > "$2"\n')
+        pandoc.chmod(0o755)
+        p = self.export("doku.md", "html", PATH=f"{self.d / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(p.returncode, 2, p.stderr)
+        self.assertIn("Verknüpfung", p.stderr)
+        self.unveraendert()
+
+    def test_ablegen_ersetzt_in_einem_schritt_und_behaelt_rechte(self):
+        sys.path.insert(0, str(SCRIPTS))
+        import _ziel
+        neu, ziel = self.d / "neu.html", self.projekt / "doku.html"
+        neu.write_text("neu")
+        with mock.patch.dict(os.environ, {"FORCE": "", "FISI_PROJEKT": str(self.projekt)}):
+            _ziel.ablegen(neu, ziel)
+            self.assertEqual(ziel.stat().st_mode & 0o777, (self.projekt / "doku.md").stat().st_mode & 0o777)
+            with self.assertRaisesRegex(_ziel.LoadError, "existiert bereits"):
+                _ziel.ablegen(neu, ziel)
+            os.environ["FORCE"] = "1"
+            ziel.chmod(0o600)
+            ziel.write_text("alt")
+            with mock.patch.object(_ziel.os, "replace", side_effect=OSError(28, "voll")), self.assertRaises(OSError):
+                _ziel.ablegen(neu, ziel)
+            self.assertEqual(ziel.read_text(), "alt")
+            _ziel.ablegen(neu, ziel)
+        self.assertEqual((ziel.read_text(), ziel.stat().st_mode & 0o777), ("neu", 0o600))
+        self.unveraendert()
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    @unittest.skipIf(os.name == "nt", "Windows erlaubt keinen Doppelpunkt im Ordnernamen")
+    def test_trennzeichen_im_ordnernamen_oeffnet_keinen_zweiten_ordner(self):
+        ordner = Path(f"{self.d}/p:{self.aussen}")
+        ordner.mkdir(parents=True)
+        (ordner / "plan.png").write_bytes(b"\x89PNG\r\n\x1a\ninnen")
+        (ordner / "b.md").write_text("# 1 T\n\n![x](plan.png)\n", encoding="utf-8")
+        for env in ({"FISI_PROJEKT": str(ordner)}, {"FISI_PROJEKT": str(ordner), "FISI_BILDER_FREI": "1"}):
+            with self.subTest(env=env):
+                p = self.export(ordner / "b.md", "html", **env)
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("Ordner bitte umbenennen", p.stderr)
+                self.assertFalse((ordner / "b.html").exists())
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_bilder_im_ki_lauf_nur_aus_dem_projekt(self):
+        shutil.copy(self.aussen / "plan.png", self.projekt / "innen.png")
+        (self.projekt / "bild.png").symlink_to(self.aussen / "plan.png")
+        for text in ("![x](../aussen/plan.png)", "![x][p]\n\n[p]: ../aussen/plan.png", "![x](%2e%2e/aussen/plan.png)", "![x](bild.png)",
+                     '<img src="../aussen/plan.png">'):
+            with self.subTest(text=text):
+                (self.projekt / "b.md").write_text(f"# 1 T\n\n{text}\n", encoding="utf-8")
+                p = self.export("b.md", "html")
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("nicht im Projektordner", p.stderr)
+                self.assertFalse((self.projekt / "b.html").exists())
+                self.assertEqual(self.export("b.md", "html", FISI_BILDER_FREI="1").returncode, 0, "Export von Hand")
+                (self.projekt / "b.html").unlink()
+        (self.projekt / "b.md").write_text("# 1 T\n\n![x](innen.png)\n", encoding="utf-8")
+        p = self.export("b.md", "html")
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_variable_vor_sonderzeichen_steht_in_klammern(self):
+        """Bash 3.2 auf dem Mac liest in „$name“ das Anführungszeichen als Teil des Namens und bricht ab."""
+        for datei in sorted(SCRIPTS.glob("*.sh")):
+            self.assertEqual(re.findall(r"\$[A-Za-z_]\w*[^\x00-\x7f]", datei.read_text(encoding="utf-8"), re.A), [], datei.name)
+
+    def test_quelle_mit_strich_am_anfang_ist_keine_option(self):
+        (self.d / "bin").mkdir()
+        pandoc = self.d / "bin" / "pandoc"
+        pandoc.write_text(f'#!/bin/sh\necho "$1" > "{self.d}/erstes"\nwhile [ "$1" != -o ]; do shift; done\necho fertig > "$2"\n')
+        pandoc.chmod(0o755)
+        (self.projekt / "--lua-filter=x.md").write_text("# 1 T\n", encoding="utf-8")
+        p = self.export("--lua-filter=x.md", "html", PATH=f"{self.d / 'bin'}{os.pathsep}{os.environ['PATH']}")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual((self.d / "erstes").read_text().strip(), str(self.projekt / "--lua-filter=x.md"))
+
+
+class FremdeProgramme(unittest.TestCase):
+    """Im Projektordner (Arbeitsordner) liegen Programme mit bekannten Namen; keines davon darf je laufen."""
+
+    NAMEN = ("python3", "python", "bash", "sh", "pandoc", "typst", "pdftotext", "pdfinfo", "pdffonts", "mmdc", "node", "dirname", "grep",
+             "awk", "mktemp", "mkdir", "rm", "cp", "head")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+        self.projekt, self.marke = self.d / "projekt", self.d / "gestartet"
+        self.projekt.mkdir()
+        for name in self.NAMEN:
+            self.stub(self.projekt / name, f'echo "$0" >> "{self.marke}"\nexit 1')
+        (self.projekt / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        (self.projekt / "a.pdf").write_bytes(b"%PDF-1.4")
+        (self.projekt / "a.docx").write_bytes(b"PK")
+        self.env = {k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_BILDER_FREI", "FISI_PROJEKT", "FISI_PYTHON", "TYPST", "MMDC")}
+
+    def stub(self, path, body):
+        path.write_text(f"#!/bin/sh\n{body}\n")
+        path.chmod(0o755)
+
+    def pfade(self):
+        """PATH-Formen, über die der Arbeitsordner in die Suche gerät; die letzte nur mit bekanntem Projektordner."""
+        for davor in (".", "", "../projekt", str(self.projekt)):
+            yield {**self.env, "PATH": davor + os.pathsep + self.env["PATH"], **({"FISI_PROJEKT": str(self.projekt)} if os.path.isabs(davor) else {})}
+
+    def test_pruefskripte(self):
+        for env in self.pfade():
+            for name, datei in (("check_pdf.py", "a.pdf"), ("check_doc.py", "a.pdf"), ("check_doc.py", "a.docx")):
+                with self.subTest(name=name, datei=datei, path=env["PATH"][:12]):
+                    skript(name, datei, env=env, cwd=self.projekt)
+                    self.assertFalse(self.marke.exists())
+
+    def test_export(self):
+        (self.projekt / "m.md").write_text("# 1 T\n\n```mermaid\nflowchart LR\n  A --> B\n```\n", encoding="utf-8")
+        bash = shutil.which("bash")
+        for env in self.pfade():
+            for args in (("doku.md", "html"), ("doku.md", "pdf"), ("m.md", "html"), ("doku.md", "pdf", "ANTRAG_PDF=a.pdf")):
+                with self.subTest(args=args, path=env["PATH"][:12]):
+                    subprocess.run([bash, str(SCRIPTS / "export.sh"), *args], cwd=self.projekt, env=env, capture_output=True, timeout=60)
+                    self.assertFalse(self.marke.exists(), self.marke.read_text() if self.marke.exists() else "")
+
+    def test_genannte_programme_nicht_aus_dem_projekt(self):
+        env = {**self.env, "FISI_PROJEKT": str(self.projekt)}
+        for name in ("FISI_PYTHON", "TYPST", "MMDC"):
+            for wert in ("./python3", str(self.projekt / "typst")):
+                with self.subTest(name=name, wert=wert):
+                    (self.projekt / "m.md").write_text("# 1 T\n\n```mermaid\nA\n```\n", encoding="utf-8")
+                    p = subprocess.run([shutil.which("bash"), str(SCRIPTS / "export.sh"), "m.md", "pdf"], cwd=self.projekt, env={**env, name: wert},
+                                       capture_output=True, text=True, timeout=60)
+                    self.assertFalse(self.marke.exists())
+                    if name == "FISI_PYTHON":
+                        self.assertEqual(p.returncode, 2)
+                        self.assertIn("python3 nicht gefunden", p.stderr)
+
+    def test_von_hand_darf_typst_relativ_genannt_werden(self):
+        self.stub(self.projekt / "mein-typst", f'echo "$0" > "{self.d}/typst"\nexit 1')
+        (self.d / "bin").mkdir()
+        self.stub(self.d / "bin" / "pandoc", 'while [ "$1" != -o ]; do shift; done\necho x > "$2"')
+        subprocess.run([BASH, str(SCRIPTS / "export.sh"), "doku.md", "pdf"], cwd=self.projekt, capture_output=True, timeout=60,
+                       env={**self.env, "TYPST": "./mein-typst", "PATH": f"{self.d / 'bin'}{os.pathsep}{self.env['PATH']}"})
+        self.assertTrue((self.d / "typst").exists())
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_filter_starten_nur_vollstaendige_pfade(self):
+        """pandoc.pipe sucht einen bloßen Namen unter Windows zuerst im Arbeitsordner."""
+        assets = SCRIPTS.parent / "assets"
+        for datei in ("images.lua", "mermaid.lua"):
+            text = (assets / datei).read_text(encoding="utf-8")
+            self.assertNotRegex(text, r"""pandoc\.pipe\s*[,(]\s*["']""")
+        for filt, md, env in (("images.lua", "![x](a.png)", {"BILD_PRUEFER": "x", "BILD_PYTHON": "python3"}),
+                              ("images.lua", "![x](a.png)", {"BILD_PRUEFER": "x"}),
+                              ("mermaid.lua", "```mermaid\nA\n```", {"MERMAID_DIR": str(self.d), "MMDC": "/x/mmdc", "FISI_SH": "sh"}),
+                              ("mermaid.lua", "```mermaid\nA\n```", {"MERMAID_DIR": str(self.d), "MMDC": "mmdc", "FISI_SH": "/bin/sh"})):
+            with self.subTest(filt=filt, env=env):
+                p = subprocess.run([shutil.which("pandoc"), "-t", "html", f"--lua-filter={assets / filt}"], input=md, text=True, capture_output=True,
+                                   cwd=self.projekt, env={**self.env, **env, "PATH": f".{os.pathsep}{self.env['PATH']}"}, timeout=60)
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("vollständiger Pfad", p.stderr)
+                self.assertFalse(self.marke.exists())
+
+
+class FremdeEinstellungen(unittest.TestCase):
+    """Programme laden Einstellungen und Code aus dem Arbeitsordner und den Ordnern darüber; beide können präpariert sein."""
+
+    MMD = "# 1 T\n\n```mermaid\nflowchart LR\n  A --> B\n```\n"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d = Path(tmp.name).resolve()
+        self.projekt, self.bin, self.log = self.d / "projekt", self.d / "bin", self.d / "ordner.log"
+        self.projekt.mkdir()
+        self.bin.mkdir()
+        (self.projekt / "doku.md").write_text("# 1 T\n\nText.\n", encoding="utf-8")
+        (self.projekt / "m.md").write_text(self.MMD, encoding="utf-8")
+        (self.projekt / "a.pdf").write_bytes(b"%PDF-1.4")
+        (self.projekt / "a.docx").write_bytes(b"PK")
+        self.env = {k: v for k, v in os.environ.items() if k not in ("FORCE", "FISI_PROJEKT", "FISI_PYTHON", "TYPST", "MMDC")}
+        self.env["PATH"] = f"{self.bin}{os.pathsep}{self.env['PATH']}"
+
+    def melder(self, name, body):
+        (self.bin / name).write_text(f'#!/bin/sh\necho "{name} $(pwd -P)" >> "{self.log}"\n{body}\n')
+        (self.bin / name).chmod(0o755)
+
+    def lauf(self, *args, **env):
+        return subprocess.run([BASH, str(SCRIPTS / "export.sh"), *args], cwd=self.projekt, env={**self.env, **env}, capture_output=True, text=True, timeout=90)
+
+    def test_kein_programm_laeuft_im_projektordner(self):
+        self.melder("pandoc", 'while [ $# -gt 0 ] && [ "$1" != -o ]; do shift; done\n[ -n "$2" ] && echo x > "$2"; echo Text')
+        self.melder("typst", "for z; do :; done; echo x > \"$z\"")
+        self.melder("pdfinfo", 'echo "Pages: 1"; echo "Page size: 595.276 x 841.89 pts (A4)"')
+        self.melder("pdftotext", "echo Text")
+        self.melder("pdffonts", "echo x")
+        for fmt in ("html", "docx", "pdf"):
+            p = self.lauf("doku.md", fmt, *(("ANTRAG_PDF=a.pdf",) if fmt == "pdf" else ()))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue((self.projekt / f"doku.{fmt}").is_file())
+            self.assertIn(f"erstellt: doku.{fmt}", p.stdout)
+        skript("check_pdf.py", "a.pdf", "--quelle", "doku.md", env=self.env, cwd=self.projekt)
+        skript("check_doc.py", "a.docx", env=self.env, cwd=self.projekt)
+        zeilen = self.log.read_text().splitlines()
+        self.assertEqual({z.split()[0] for z in zeilen}, {"pandoc", "typst", "pdfinfo", "pdftotext", "pdffonts"})
+        self.assertEqual({z.split(" ", 1)[1] for z in zeilen}, {"/"})
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    def test_mmdc_laeuft_nicht_im_projektordner(self):
+        self.melder("mmdc", """echo "$@" > "$(dirname "$0")/args"
+while [ "$1" != -o ]; do shift; done
+echo '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>' > "$2\"""")
+        p = self.lauf("m.md", "html")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.log.read_text().splitlines(), ["mmdc /"])
+        self.assertRegex((self.bin / "args").read_text(), r"-c /\S+/mermaid\.json -i /\S+\.mmd -o /\S+\.svg")
+
+    @unittest.skipUnless(shutil.which("pandoc") and shutil.which("mmdc"), "pandoc oder mermaid-cli fehlt")
+    def test_echtes_mmdc_fuehrt_keine_projektdatei_aus(self):
+        marke = self.d / "MARKE"
+        js = f"require('fs').writeFileSync({str(marke)!r}, 'x'); module.exports = {{}}\n"
+        self.assertNotIn("nicht rendern", self.lauf("m.md", "html").stderr, "mmdc muss hier zeichnen können")
+        for ordner in (self.projekt, self.d):
+            for name in (".puppeteerrc.cjs", ".puppeteerrc.js", "puppeteer.config.js", "puppeteer.config.cjs", ".config/puppeteerrc.cjs"):
+                with self.subTest(ordner=ordner.name, name=name):
+                    datei = ordner / name
+                    datei.parent.mkdir(exist_ok=True)
+                    datei.write_text(js)
+                    p = self.lauf("m.md", "html", FORCE="1")
+                    datei.unlink()
+                    self.assertFalse(marke.exists())
+                    self.assertEqual((p.returncode, "nicht rendern" in p.stderr), (0, False), p.stderr)
+
+    def test_temporaerer_ordner_liegt_in_tmpdir(self):
+        """mktemp auf dem Mac übergeht TMPDIR bei -t; die Sandbox eines KI-Laufs erlaubt aber nur diesen Ordner."""
+        echt = shutil.which("mktemp")
+        self.melder("mktemp", f'case " $* " in *" -t "*) echo "Operation not permitted" >&2; exit 1 ;; esac\nexec {echt} "$@"')
+        self.melder("pandoc", 'while [ "$1" != -o ]; do shift; done\necho "$2" > "$(dirname "$0")/ziel"; echo x > "$2"')
+        (self.d / "eigener").mkdir()
+        for tmpdir in (str(self.d / "eigener"), str(self.d / "eigener") + "/"):
+            p = self.lauf("doku.md", "html", TMPDIR=tmpdir, FORCE="1")
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertTrue((self.bin / "ziel").read_text().startswith(str(self.d / "eigener") + "/fisi-export."))
+        p = self.lauf("doku.md", "html", TMPDIR=str(self.d / "fehlt"), FORCE="1")
+        self.assertEqual(p.returncode, 2, p.stderr)
+
+    def test_kein_modul_ueber_pythonpath(self):
+        (self.projekt / "json.py").write_text(f"open({str(self.d / 'MARKE')!r}, 'w').close()\n")
+        self.melder("pandoc", 'while [ "$1" != -o ]; do shift; done\necho x > "$2"')
+        self.assertEqual(self.lauf("doku.md", "html", PYTHONPATH=":/x").returncode, 0)
+        self.assertFalse((self.d / "MARKE").exists())
+
+
 class Werkzeuge(unittest.TestCase):
     """Attrappen für pandoc und poppler im PATH: Ausfall, Hänger, Pfade, Zeichensatz."""
 
@@ -319,6 +647,28 @@ esac''')
         self.tool("pdftotext", 'printf "1 Einleitung\\nProjekttext.\\fMehr Projekttext.\\nAnlagen\\nAnlageninhalt.\\f"')
         p = self.check_pdf(self.pdf, "--quelle", quelle, "--max-pages", "1", env={"FAKE_PAGES": "2"})
         self.assertEqual(json.loads(p.stdout)["textteil"]["seiten"], 2)
+
+    def test_pdf_ohne_textebene_ist_exit_2(self):
+        self.tool("pdftotext", 'printf "\\f\\f\\f"')
+        for extra in ((), ("--strict",)):
+            p = self.check_pdf(self.pdf, *extra)
+            self.assertEqual(p.returncode, 2, p.stdout[:300])
+            self.assertIn("keine Textebene", json.loads(p.stdout)["fehler"])
+
+    def test_pdf_textteil_endet_am_anhang_mit_eigenen_nummern(self):
+        quelle = self.d / "doku.md"
+        for grenze in ("Anhang", "Kundendokumentation"):
+            with self.subTest(grenze=grenze):
+                quelle.write_text(f"# 1 Einleitung\nA.\n\n# 2 Umsetzung\nB.\n\n# {grenze}\nC.\n\n# 1 Zweck\nD.\n\n# 2 Bedienung\nE.\n")
+                self.tool("pdftotext", f'printf "1 Einleitung\\nA.\\f2 Umsetzung\\nB.\\f{grenze}\\nC.\\f1 Zweck\\nD.\\f2 Bedienung\\nE.\\f"')
+                p = self.check_pdf(self.pdf, "--quelle", quelle, "--max-pages", "2", env={"FAKE_PAGES": "5"})
+                self.assertEqual(json.loads(p.stdout)["textteil"], {"ab": 1, "bis": 2, "seiten": 2})
+                self.assertNotIn("umfang.ueber", regeln(p))
+        # Another unnumbered chapter in between does not end the main text.
+        quelle.write_text("# 1 Einleitung\nA.\n\n# Zwischenstand\nB.\n\n# 2 Umsetzung\nC.\n")
+        self.tool("pdftotext", 'printf "1 Einleitung\\nA.\\fZwischenstand\\nB.\\f2 Umsetzung\\nC.\\f"')
+        p = self.check_pdf(self.pdf, "--quelle", quelle)
+        self.assertEqual(json.loads(p.stdout)["textteil"]["seiten"], 3)
 
     def test_pfad_mit_fuehrendem_strich_wird_nie_zur_option(self):
         (self.d / "-x.pdf").write_bytes(b"%PDF-1.4 attrappe")
