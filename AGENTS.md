@@ -43,6 +43,6 @@ python3 facharbeit/gui/fisi-gui.py --project <dir>  # local server; use a copy o
 - A new view needs its own module and one entry in `static/views.js` ([ADR 0007](docs/adr/0007-fixed-list-of-views.md)).
 - Do not edit `facharbeit/abschlussarbeit/commands/` by hand. Change `modes/`, then run `python3 facharbeit/abschlussarbeit/scripts/gen_commands.py`.
 - Never write "bestanden" or a similar verdict in UI texts. No finding does not mean passed.
-- Pin GitHub Actions to a commit hash and keep workflow permissions at `contents: read`.
+- Pin GitHub Actions to a commit hash and keep workflow permissions at `contents: read`. Only the job `release` in `desktop-release.yml` may write; it builds nothing.
 - When updating Pandoc or Typst in `facharbeit/abschlussarbeit/.github/install-export-tools.sh`, change version and checksum together.
 - Do not start real AI runs without asking: they cost money. The tests never need them.

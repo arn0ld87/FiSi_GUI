@@ -3208,8 +3208,13 @@ class RedteamRepo(unittest.TestCase):
         for f in flows:
             t = f.read_text(encoding="utf-8")
             with self.subTest(workflow=f.name):
-                rechte = "write" if f.name == "desktop-release.yml" else "read"   # legt den Release-Entwurf an
-                self.assertRegex(t, rf"(?m)^permissions:\n  contents: {rechte}$", "Workflow braucht minimale Rechte")
+                self.assertRegex(t, r"(?m)^permissions:\n  contents: read$", "Workflow braucht minimale Rechte")
+                jobs = re.split(r"(?m)^  (?=[\w-]+:$)", t[t.index("\njobs:\n"):])[1:]
+                schreibend = [j for j in jobs if re.search(r"(?m)^\s+[\w-]+: write\b", j)]
+                self.assertEqual([j.split(":")[0] for j in schreibend], ["release"] if f.name == "desktop-release.yml" else [])
+                for j in schreibend:   # nur Artefakte holen und hochladen: nichts auschecken, bauen oder installieren
+                    self.assertEqual(re.findall(r"uses: ([\w/-]+)@", j), ["actions/download-artifact"])
+                    self.assertNotRegex(j, r"\b(npm|npx|cargo|python3?|pip|bash|curl)\b")
                 self.assertNotIn("pull_request_target", t, "führt fremden Code mit Schreibrechten aus")
                 self.assertNotRegex(t, r"\$\{\{\s*github\.event\.(pull_request|issue|comment|head_commit)",
                                     "Ereignisdaten nicht in Shell-Befehle einsetzen")
