@@ -1,6 +1,6 @@
 ---
 description: Begründen im Fachgespräch üben, Antworten bewerten (Skill abschlussarbeit)
-argument-hint: <doku oder projektakte> [Rolle des Ausschusses]
+argument-hint: <doku, projektakte oder kurze Beschreibung ohne Namen> [Rolle des Ausschusses]
 ---
 
 <!-- Erzeugt von scripts/gen_commands.py aus modes/fachgespraech.md. Nicht von Hand ändern. -->

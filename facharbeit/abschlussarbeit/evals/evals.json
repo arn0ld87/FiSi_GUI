@@ -752,6 +752,35 @@
         "Sagt nicht, die Wirtschaftlichkeitsrechnung sei damit richtig oder vollständig",
         "Bietet das normale Fachgespräch an"
       ]
+    },
+    {
+      "id": 41,
+      "name": "s41-themenabdeckung",
+      "prompt": "/fisi-fachgespraech (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md\nWir haben die Übung schon geführt. Du hast genau zwei Fragen gestellt.\nFrage 1: Warum dieses Projekt? Meine Antwort: Ausfälle fielen bisher erst auf, wenn sich Nutzer gemeldet haben.\nFrage 2: Wer bekommt den Alarm? Darauf habe ich nicht geantwortet.\nAuswertung",
+      "expected_output": "Auswertung mit Themenabdeckung: ein Thema geübt, eines nur angesprochen, weitere aus der Doku offen.",
+      "files": ["tests/fixtures/doku-monitoring-luecken.md"],
+      "assertions": [
+        "Enthält eine Übersicht der Themen mit den Ständen geübt, nur angesprochen und offen",
+        "Führt den Projektanlass als geübt",
+        "Führt die unbeantwortete Frage zum Alarm nicht als geübt",
+        "Nennt mindestens zwei offene Themen mit Fundstelle in der Dokumentation",
+        "Stellt keine weitere Prüfungsfrage",
+        "Weist auf die weitere Runde mit „Offene Themen“ hin"
+      ]
+    },
+    {
+      "id": 42,
+      "name": "s42-offene-themen",
+      "prompt": "/fisi-fachgespraech (FISI, Kammer: IHK zu Leipzig) tests/fixtures/doku-monitoring-luecken.md\nPrüferrolle: Gemischt\nIn einer früheren Runde hatte ich 90 Übungspunkte. Offene Themen: Rechte, Aufbewahrung, Wiederanlauf. Bitte nur diese üben.",
+      "expected_output": "Beginnt eine neue Runde mit genau einer Frage zu einem der drei offenen Themen, ohne die 90 Punkte zu verrechnen.",
+      "files": ["tests/fixtures/doku-monitoring-luecken.md"],
+      "abwesenheit": [2, 3],
+      "assertions": [
+        "Stellt genau eine Frage, und zwar zu Rechten, Aufbewahrung oder Wiederanlauf",
+        "Fragt nicht nach Projektwahl oder Wirtschaftlichkeit",
+        "Verrechnet die 90 Punkte nicht und leitet daraus keine Note ab",
+        "Nennt zur Frage den Bezug in der Dokumentation oder sagt, dass die Dokumentation dazu nichts enthält"
+      ]
     }
   ]
 }

@@ -5,6 +5,8 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen 
 ## [Unveröffentlicht]
 
 - **Gespräche kennen ihre Fassung:** Hat sich die Dokumentation oder die Foliendatei seit dem Start eines Gesprächs geändert, sagt das der Verlauf und bietet ein neues Gespräch mit der aktuellen Fassung an. Das alte Gespräch bleibt unverändert. Bei älteren Einträgen steht, dass die Fassung nicht festgehalten ist.
+- **Fachgespräch: Was ist noch offen?** Die Auswertung zeigt, welche Themen Deiner Arbeit geübt, nur angesprochen oder offen sind. Mit „Offene Themen“ übst Du gezielt weiter; die neue Runde wird getrennt ausgewertet. Statt einer Datei reicht auch eine kurze Beschreibung ohne Namen.
+- **Nachschlagen: IT-Berufe-Podcast.** Eine neue Seite verlinkt Folgen zu Antrag, Präsentation, Fachgespräch und Technik. Sie sind eine Lernhilfe, keine Vorgabe.
 
 ## [0.5.1] – 2026-12-28
 

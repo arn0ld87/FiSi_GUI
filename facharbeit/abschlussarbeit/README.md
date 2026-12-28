@@ -50,7 +50,7 @@ Der Skill springt bei Anliegen wie „Projektantrag prüfen“, „Facharbeit ü
 | `/fisi-redteam <antrag oder doku>` | Besonders kritisch: Widersprüche und Nachfragen |
 | `/fisi-check <doku.md> [doku.pdf]` | Abschlusskontrolle vor der Abgabe, „abgabebereit: ja/nein“ |
 | `/fisi-praesentation <doku oder projektakte> [Folien als .pdf oder .md] [Rolle des Ausschusses]` | Präsentation planen und Folien gegen das Raster prüfen |
-| `/fisi-fachgespraech <doku oder projektakte> [Rolle des Ausschusses]` | Begründen im Fachgespräch üben, Antworten bewerten |
+| `/fisi-fachgespraech <doku, projektakte oder kurze Beschreibung ohne Namen> [Rolle des Ausschusses]` | Begründen im Fachgespräch üben, Antworten bewerten |
 | `/fisi-sources <datei oder Quellenliste>` | Quellen, Zitate, Aktualität |
 | `/fisi-export <datei.md> [pdf\|docx\|html]` | PDF, DOCX, HTML erzeugen; Abgabe-PDF bauen und prüfen |
 <!-- /MODI -->
@@ -128,7 +128,8 @@ references/              nur bei Bedarf geladen
   qualitaetspruefung.md  12-Kriterien-Rubrik, Wahl des Bewertungsrasters, Schweregrade, Berichtsformat
   techcheck.md           Prüfregeln und typische Fachfehler
   wirtschaftlichkeit.md  Rechenwege (Kosten, Amortisation, TCO, NWA)
-  fachgespraech.md       Simulation, Fragenkatalog, Bewertungsskala
+  fachgespraech.md       Simulation, Fragenkatalog, Bewertungsskala, Themenabdeckung
+  podcast.md             Folgen des IT-Berufe-Podcasts zum Nachhören, nur Links (E)
   schreibstil.md         Zielbild, Aussage und Beleg je Absatz, Stimme des Prüflings, Muster ohne Inhalt
   integritaet.md         Eigenleistung, KI-Kennzeichnung, Erfindungsverbot
   quellen.md             Quellenrangfolge, Prüfschritte, Status je Quelle, Zitiermuster

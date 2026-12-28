@@ -49,6 +49,14 @@ Die Muster an das Projekt anpassen, nicht wörtlich abfragen.
 | Test, Abnahme, Messwert | Wie haben Sie das geprüft? Was hätte den Test scheitern lassen? |
 | Grenze oder Ausbau der Lösung | Der Kunde verdoppelt die Nutzerzahl: Was ändern Sie? Das Backup-Ziel fällt aus: Was nun? |
 | Überwachung, Alarm | Die Firewall fällt aus: Wer merkt es, und auf welchem Weg? Woran sehen Sie, dass die Anzeige veraltet ist? |
+| Erreichbarkeit geprüft (Ping, Port offen) | Der Port antwortet. Ist damit belegt, dass der Dateizugriff klappt? Was prüft Ihr Test nicht? |
+| TLS, Zertifikat | Wer prüft das Zertifikat, und wogegen? Was passiert, wenn es abläuft? |
+| Datenhaltung, Protokolle, Aufbewahrung | Wo liegen die Daten, wie lange, und wer löscht sie? |
+| Sicherung, Wiederanlauf | Wie viel Datenverlust und wie viel Ausfallzeit sind vereinbart (RPO, RTO)? Wie haben Sie die Wiederherstellung gemessen? |
+| Netzplan, Adressplan (IPv4, IPv6) | Zeigen Sie an Ihrem Plan den Weg eines Pakets. Wie viele Hosts passen in dieses Netz, und wie rechnen Sie das aus? |
+| Programmiersprache oder Framework, vor allem FIAE | Warum diese Sprache? Welche Eigenschaft gab den Ausschlag? |
+| Datenmodell, vor allem FIAE und FIDP | In welcher Normalform ist diese Tabelle? Welche Anomalie vermeiden Sie damit? |
+| Ablauf im eigenen Code, vor allem FIAE | Gehen Sie diesen Ablauf Schritt für Schritt durch. Was passiert bei einer ungültigen Eingabe? |
 | Fazit | Was würden Sie heute anders machen? |
 
 ## Kurzrunde Wirtschaftlichkeit
@@ -110,11 +118,31 @@ Eine knappe Antwort auf eine enge Frage ist kein Mangel: Bewertet wird, was gefr
 
 Die Stufe wird für die Einschätzung in Punkte übersetzt, innerhalb der Spanne nach Gesamteindruck: 3 → 92–100, 2 → 67–91, 1 → 30–66, 0 → 0–29. Der Mittelwert über alle Antworten ergibt die Note nach dem 100-Punkte-Schlüssel (`pruefungsordnung.md`, PO § 24). Immer als **unverbindliche Übungseinschätzung** ausweisen.
 
+## Themenabdeckung und weitere Runde
+
+Nach vier Fragen ist nur ein Teil der Arbeit geübt, auch bei hoher Punktzahl. Die Auswertung zeigt deshalb, welche Themen drankamen.
+
+**Woher die Themen kommen:** aus den Anlässen in der eigenen Arbeit, gesammelt vor der ersten Frage, höchstens zwölf. Es gibt keinen festen Katalog. Ein Thema aus der Berufsschule zählt nur, wenn die Arbeit es berührt: Subnetze bei einem Adressplan, Normalformen bei einem Datenmodell. Jedes Thema nennt seine Fundstelle.
+
+| Stand | Bedeutung |
+|---|---|
+| geübt | Frage gestellt und beantwortet, dazu die Stufe. „Geübt“ heißt nicht „sicher“. |
+| nur angesprochen | Kam in einer Nachfrage, einem Tipp oder einer Wissenslücke vor, der Prüfling hat dazu nichts beantwortet. Eine gestellte, aber offene Frage zählt hierher. |
+| offen | Kam nicht vor. |
+
+**Weitere Runde mit „Offene Themen“:**
+
+- Höchstens vier Fragen, zuerst zu „offen“, dann zu „nur angesprochen“. Themen mit Stufe 0 oder 1 nur, wenn der Prüfling sie wiederholen will. Der Fragenmix mit Wirtschaftlichkeit und Sicherheit gilt hier nicht, sonst läuft alles wie oben.
+- Eigene Auswertung nur über die neuen Antworten. Die Punkte der früheren Runde nicht ändern, nicht mit den neuen verrechnen und keinen Gesamtwert über mehrere Runden, die Präsentation oder die Dokumentation bilden. Die Tabelle zur Themenabdeckung führt beide Runden zusammen und nennt je Thema die Runde.
+- In einem neuen Gespräch kennt der Skill die frühere Runde nicht. Dann gelten die Themen, die der Prüfling im Anliegen nennt; frühere Stufen und Punkte nicht erfinden.
+- Hat sich die Arbeit seit der ersten Runde geändert, die Themen an der neuen Fassung prüfen und frühere Antworten als „zur früheren Fassung“ kennzeichnen.
+
 ## Auswertung (Format)
 
 ```
 # Auswertung Fachgespräch-Übung (Rolle: …)
 > Simulation zur Vorbereitung – keine offizielle IHK-Bewertung und keine verlässliche Notenprognose. Die Fragen sind aus Ihrer Arbeit abgeleitet, keine Vorhersage echter Prüfungsfragen.
+> Grundlage: [Datei oder Beschreibung], Stand [Datum oder Version laut Dokument, sonst „ohne Angabe“]. Spätere Änderungen sind nicht berücksichtigt.
 
 | # | Frage (kurz) | Anlass (Fundstelle) | Fach | Argumentation | Stufe | Punkte (0–100) | Was gut war | Was fehlte |
 |---|---|---|---|---|---|---|---|---|
@@ -128,8 +156,11 @@ Die ein bis drei Stellen, an denen die Begründung nicht trug, mit Fundstelle un
 Je Lücke: Thema – kurze korrekte Erklärung (3–6 Sätze) – Lernempfehlung (Quelle/Übung)
 
 ## Widersprüche zur eigenen Dokumentation
-## Nicht geübte Anlässe
-Gefundene Anlässe, die in diesem Lauf nicht drankamen
+## Themenabdeckung
+| Thema | Fundstelle | Stand (geübt / nur angesprochen / offen) | Stufe |
+|---|---|---|---|
+
+Geübt: [Anzahl] von [Anzahl] Themen. Mit „Offene Themen“ geht es gezielt weiter.
 
 ## Tipps für das echte Gespräch
 ```
