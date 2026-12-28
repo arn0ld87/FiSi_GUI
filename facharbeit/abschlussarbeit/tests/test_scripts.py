@@ -1571,6 +1571,21 @@ class AuditBefunde(unittest.TestCase):
             genannt = [z.split(": ", 1)[1] for z in r.stderr.splitlines() if z.startswith("Fehlende Datei")]
             self.assertEqual(genannt, ["fehlt-mit-titel.png", "fehlt-html.png"])
 
+    def test_export_bildpruefung_kennt_bilder_mit_verweis(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "da.png").write_bytes(b"x")
+            src = Path(d) / "x.md"
+            src.write_text(
+                "# 1 Titel\n\n![Netzplan][plan] ![da][Da  Ist] ![Kurz] ![Leer][]\n\n[nur ein Link][link] ![ohne Ziel][nirgends] `![code][plan]`\n\n"
+                "![im Netz][netz]\n\nEin Satz.\n[satz]: fehlt-im-satz.png ![satz]\n\n"
+                "[plan]: fehlt-verweis.png\n[da ist]: da.png \"Titel\"\n[kurz]: <fehlt kurz.png>\n[leer]:\n  fehlt-leer.png 'Titel'\n"
+                "[link]: fehlt-link.png\n[netz]: https://example.org/a.png\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(ROOT / "scripts/check_ressourcen.py"), str(src)],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1, r.stderr)
+            genannt = [z for z in r.stderr.splitlines() if z.startswith("Fehlende Datei")]
+            self.assertEqual(genannt, [f"Fehlende Datei (Zeile 3): {n}" for n in ("fehlt-verweis.png", "fehlt kurz.png", "fehlt-leer.png")])
+
     def test_export_bildpruefung_klammern_im_pfad_und_eingerueckter_code(self):
         with tempfile.TemporaryDirectory() as d:
             (Path(d) / "plan(1).png").write_bytes(b"x")

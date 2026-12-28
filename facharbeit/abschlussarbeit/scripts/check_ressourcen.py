@@ -3,7 +3,8 @@
 
 Aufruf: check_ressourcen.py <datei.md>
 Gesucht wird wie bei export.sh: relative Pfade gelten ab dem Ordner der Markdown-Datei
-(pandoc --resource-path). Markdown-Bilder ![..](pfad "Titel") und <img src="..."> zählen;
+(pandoc --resource-path). Markdown-Bilder ![..](pfad "Titel"), Bilder mit Verweis (![..][plan] und
+[plan]: pfad) und <img src="..."> zählen;
 http(s):-, data:- und andere URLs, Codeblöcke (auch eingerückte), Inline-Code und Kommentare bleiben außen vor.
 Exit 0 = alles da, 1 = Dateien fehlen (jede steht in einer eigenen Zeile auf stderr),
 2 = Eingabe nicht lesbar.
@@ -19,6 +20,11 @@ from _markdown import LoadError, aus_text, lade
 # ![alt](ziel "titel") – Alt-Text darf eine Ebene eckiger Klammern enthalten; Ziel als <…> oder bis zum
 # Leerzeichen, mit einer Ebene runder Klammern wie in plan(1).png.
 MD_BILD_RE = re.compile(r"!\[(?:[^\[\]\\]|\\.|\[[^\[\]]*\])*\]\(\s*(<[^>\n]*>|(?:[^\s()]|\([^\s()]*\))*)")
+# ![alt][name], ![name][] und ![name]; dahinter keine runde Klammer, das wäre die Form oben.
+VERWEIS_BILD_RE = re.compile(r"!\[((?:[^\[\]\\]|\\.|\[[^\[\]]*\])*)\](?!\()(?:\[([^\[\]]*)\])?")
+# [name]: ziel "titel" – das Ziel darf in der nächsten Zeile stehen und, wie bei pandoc, Leerzeichen enthalten.
+VERWEIS_ZIEL_RE = re.compile(r"""^(?:[ ]{0,3}>[ ]?)*[ \t]*\[([^\[\]\n]+)\]:[ \t]*\n?[ \t]*(<[^>\n]*>|[^\s"'({][^\n]*)""", re.M)
+VERWEIS_REST_RE = re.compile(r"""\s+(?:"[^"]*"|'[^']*'|\([^()]*\))?\s*(?:\{[^{}]*\})?\s*$""")
 EINGERUECKT_RE = re.compile(r"^(?: {4}|\t)")
 LISTENPUNKT_RE = re.compile(r"^ {0,3}(?:[-*+]|\d+[.)])\s")
 HTML_BILD_RE = re.compile(r"""<img\b[^>]*?\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
@@ -53,6 +59,23 @@ def ohne_eingerueckten_code(text: str) -> str:
     return "\n".join(out)
 
 
+def verweise(text: str) -> dict[str, str]:
+    """Ziel je Verweisname; Groß-/Kleinschreibung und Leerraum im Namen zählen nicht."""
+    out, ende = {}, 0
+    for m in VERWEIS_ZIEL_RE.finditer(text):
+        davor = text[text.rfind("\n", 0, max(m.start() - 1, 0)) + 1:m.start()].strip(" \t\n>")
+        if davor and not davor.startswith("#") and text[ende:m.start()].strip():
+            continue  # mitten im Absatz: für pandoc gewöhnlicher Text
+        ende = m.end()
+        ziel = m.group(2)
+        out[_name(m.group(1))] = ziel[1:-1] if ziel.startswith("<") else VERWEIS_REST_RE.sub("", ziel + " ")
+    return out
+
+
+def _name(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
 def lokale_ressourcen(text: str) -> list[tuple[int, str]]:
     """(Zeilennummer, Pfad) jeder lokalen Bilddatei, in Dokumentreihenfolge."""
     bereinigt = ohne_eingerueckten_code(aus_text(text).ohne_kommentare().ohne_code().text)
@@ -62,6 +85,11 @@ def lokale_ressourcen(text: str) -> list[tuple[int, str]]:
     for m in MD_BILD_RE.finditer(bereinigt):
         ziel = m.group(1)
         treffer.append((m.start(), ziel[1:-1] if ziel.startswith("<") else ziel))
+    ziele = verweise(bereinigt)
+    for m in VERWEIS_BILD_RE.finditer(bereinigt) if ziele else ():
+        ziel = ziele.get(_name(m.group(2) or m.group(1)))
+        if ziel is not None:
+            treffer.append((m.start(), ziel))
     for m in HTML_BILD_RE.finditer(bereinigt):
         treffer.append((m.start(), m.group(1) if m.group(1) is not None else m.group(2)))
     out = []
