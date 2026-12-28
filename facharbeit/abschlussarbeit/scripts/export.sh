@@ -120,6 +120,9 @@ voll() { if absolut "$1"; then printf '%s' "$1"; else printf '%s' "$PWD/${1#./}"
 in_genannt="$in" out_genannt="$out"
 typst="$(programm "${TYPST:-typst}")" mmdc="$(programm "${MMDC:-mmdc}")"   # ein relativer Pfad gilt ab dem Aufrufordner
 in="$(voll "$in")" out="$(voll "$out")"
+# Pandoc liest --resource-path als Liste. Ein Trennzeichen im Ordnernamen ergäbe mehrere Suchordner, auch fremde.
+case "$OSTYPE" in msys*|cygwin*) trenner=";" ;; *) trenner=":" ;; esac
+[[ "$(dirname "$in")" == *"$trenner"* ]] && ende "Im Namen des Ordners steht „$trenner“, damit findet Pandoc die Bilder nicht zuverlässig: $(dirname "$in") – nichts geschrieben. Ordner bitte umbenennen (der Finder auf dem Mac zeigt „:“ als „/“ an)."
 for name in FONTPATH ANTRAG_PDF NACHWEIS_PDF REFERENCE_DOCX; do
   if [[ -n "${!name:-}" ]]; then export "$name=$(voll "${!name}")"; fi
 done

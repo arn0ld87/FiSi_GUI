@@ -349,6 +349,20 @@ class Projektgrenze(unittest.TestCase):
         self.unveraendert()
 
     @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
+    @unittest.skipIf(os.name == "nt", "Windows erlaubt keinen Doppelpunkt im Ordnernamen")
+    def test_trennzeichen_im_ordnernamen_oeffnet_keinen_zweiten_ordner(self):
+        ordner = Path(f"{self.d}/p:{self.aussen}")
+        ordner.mkdir(parents=True)
+        (ordner / "plan.png").write_bytes(b"\x89PNG\r\n\x1a\ninnen")
+        (ordner / "b.md").write_text("# 1 T\n\n![x](plan.png)\n", encoding="utf-8")
+        for env in ({"FISI_PROJEKT": str(ordner)}, {"FISI_PROJEKT": str(ordner), "FISI_BILDER_FREI": "1"}):
+            with self.subTest(env=env):
+                p = self.export(ordner / "b.md", "html", **env)
+                self.assertEqual(p.returncode, 2, p.stderr)
+                self.assertIn("Ordner bitte umbenennen", p.stderr)
+                self.assertFalse((ordner / "b.html").exists())
+
+    @unittest.skipUnless(shutil.which("pandoc"), "pandoc fehlt")
     def test_bilder_im_ki_lauf_nur_aus_dem_projekt(self):
         shutil.copy(self.aussen / "plan.png", self.projekt / "innen.png")
         (self.projekt / "bild.png").symlink_to(self.aussen / "plan.png")
