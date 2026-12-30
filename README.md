@@ -64,15 +64,16 @@ Dazu kommt:
 
 - **Vier Fachrichtungen:** FiSi, FIAE, FIDP und FIDV, mit dem jeweils geltenden Stundenrahmen.
 - **Projektakte:** eine Datei, in der Entscheidungen, Zahlen und offene Punkte stehen, damit Antrag und Doku sich nicht widersprechen.
-- **Bewiesene Rechnung:** Die Amortisation ist [maschinell bewiesen](#mathematisch-bewiesen), nicht nur getestet.
+- **Gegengeprüfte Rechnung:** Ab welcher Periode sich das Projekt rechnet, vergleicht die CI mit einer [maschinell bewiesenen](#mathematisch-bewiesen) zweiten Fassung.
 
 Was in welcher Form geht, steht genau in der Tabelle [Betriebsarten](ARCHITECTURE.md#betriebsarten). FiSi GUI ist die Oberfläche für den [Skill `abschlussarbeit`](facharbeit/abschlussarbeit/README.md), der sich auch ohne Oberfläche mit Claude Code nutzen lässt.
 
 ## Grenzen
 
-- **Kammer:** Du legst sie selbst fest, das Programm rät sie nicht. Für FiSi kennt es die öffentlichen Vorgaben und Prüfungsordnungen von [17 Kammern](facharbeit/abschlussarbeit/profiles/README.md) (Stand 26.12.2026) und benutzt nur die deiner Kammer. KI-Prüfberichte zur Dokumentation gewichten Befunde nach dem Bewertungsraster deiner Kammer, soweit sie eines veröffentlicht, sonst nach dem Muster von BIBB und DIHK. Eine Note sagen sie nicht voraus. Termine im Fahrplan und ein Katalog häufiger Beanstandungen sind nur für Leipzig hinterlegt. Mit „Andere Kammer“ prüft das Programm nur nach der Ausbildungsverordnung.
+- **Kammer:** Du legst sie selbst fest, das Programm rät sie nicht. Für FiSi kennt es die öffentlichen Vorgaben und Prüfungsordnungen von [17 Kammern](facharbeit/abschlussarbeit/profiles/README.md) (Stand 26.12.2026) und benutzt nur die deiner Kammer. KI-Prüfberichte zur Dokumentation gewichten Befunde nach dem Bewertungsraster deiner Kammer, soweit sie eines veröffentlicht, sonst nach dem Muster von BIBB und DIHK. Eine Note sagen sie nicht voraus. Termine im Fahrplan und ein Katalog häufiger Beanstandungen sind nur für Leipzig hinterlegt. Mit „Andere Kammer“ ist nur die Ausbildungsverordnung verbindlich; alle übrigen Hinweise sind dann eigene Empfehlungen des Programms.
 - **Erfahrungswerte:** Was Prüfer oft bemängeln, ist bisher nur für FiSi in Leipzig belegt. Ob ein Antrag genehmigt wird, entscheidet der Ausschuss.
-- **Inhalt:** Das Programm prüft Form, Aufbau, Zahlen und Widersprüche. Ob dein Projekt fachlich trägt, beurteilt es nicht.
+- **Form:** Geprüft wird nur ein Teil der Vorgaben. Schriftgröße, Zeilenabstand, Angaben auf dem Deckblatt, Glossar, Zahl und Nummern der Anlagen und die KI-Kennzeichnung musst du selbst abhaken. Die Seitenzahl schätzt „Dokument prüfen“ aus den Wörtern, meist zu niedrig, und vergleicht sie nur mit Grenzen, die du einträgst. Es zählt die exportierte PDF.
+- **Inhalt:** Das Programm prüft Aufbau, Zahlen und Widersprüche. Ob dein Projekt fachlich trägt, beurteilt es nicht.
 - **Export:** PDF, DOCX und HTML gibt es in der Mac-App und in der App für Windows und Linux, dort nur mit Python und Claude Code. Die Web-Version exportiert nicht; einzelne Dateien lassen sich dort herunterladen.
 
 Deine Kammer macht etwas anders? [Sag es mir](https://github.com/arn0ld87/FiSi_GUI/issues/new/choose), am liebsten mit der Fundstelle. Besonders gespannt bin ich auf FIAE, FIDP und FIDV.
@@ -91,7 +92,7 @@ Eine falsche Zahl in der Wirtschaftlichkeitsbetrachtung fällt spätestens im Fa
 
 Die CI vergleicht bei jeder Änderung die Python-Rechnung mit der bewiesenen Version, an 50.000 Zufallsfällen. Dieser Vergleich hat einen Rundungsfehler gefunden: Fiel die Amortisation genau auf eine Periodengrenze, nannte das Programm oft eine Periode zu viel. Inzwischen rechnet es exakt.
 
-Bewiesen ist nur die Amortisation. Alles andere ist mit normalen Tests abgesichert; die Einzelheiten stehen in [`verified/README.md`](verified/README.md).
+Bewiesen ist nur die Regel für die Periode, und zwar in der Rattle-Fassung. Das Programm rechnet in Python und wird dagegen getestet. Die angezeigte Dauer („9,64 Monate“) gehört nicht zum Vergleich. Alles andere ist mit normalen Tests abgesichert; die Einzelheiten stehen in [`verified/README.md`](verified/README.md).
 
 ## Für Entwickler
 
