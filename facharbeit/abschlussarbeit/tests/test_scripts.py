@@ -643,6 +643,9 @@ class CheckDocFormate(unittest.TestCase):
 class Wirtschaftlichkeit(unittest.TestCase):
     def test_amort(self):
         self.assertIn("10,00 Monate", wirt("amort", "--investition", "3710", "--einsparung", "385", "--laufend", "14.02"))
+        # Exactly 78523/200 = 392,615 and 13733/200 = 68,665; as a float both fall just below the half and were rounded down.
+        self.assertIn("392,62 Monate", wirt("amort", "--investition", "45543,34", "--einsparung", "225,13", "--laufend", "109,13"))
+        self.assertIn("68,67 Monate", wirt("amort", "--investition", "14419,65", "--einsparung", "307,94", "--laufend", "97,94"))
 
     def test_amort_genau_auf_periodengrenze(self):
         # 439,10 / (188,90 - 144,99) ist genau 10; mit float wurde daraus 10.000000000000002 und Monat 11.
