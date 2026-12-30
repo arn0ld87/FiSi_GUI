@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Wenn Du FiSi GUI zitierst, nenne Version und Commit. Der Regelstand einer Prüfung steht in ihrem Ergebnis."
+type: software
+title: "FiSi GUI"
+abstract: "Prüft Projektantrag und Dokumentation des IHK-Abschlussprojekts für Fachinformatiker mit festen Regeln und rechnet die Wirtschaftlichkeit nach."
+authors:
+  - family-names: Schneider
+    given-names: Alexander
+repository-code: "https://github.com/arn0ld87/FiSi_GUI"
+url: "https://fisi.alex-schneider.dev"
+license: MIT
+version: 0.5.1
+date-released: 2026-12-28
+commit: 315be64cd4fda37e925e21dae8112a35839d7e82
