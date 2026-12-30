@@ -7,6 +7,15 @@ export const WEIGHT_ORDER = Object.keys(WEIGHT);
 export const weightKey = b => Object.hasOwn(WEIGHT, b.gewicht) ? b.gewicht : "hinweis";
 export const compareWeight = (a, b) => WEIGHT_ORDER.indexOf(weightKey(a)) - WEIGHT_ORDER.indexOf(weightKey(b));
 
+/** The rules that made this result, not the ones installed now: an old entry in the history keeps its own. */
+export function rulesOf(r) {
+  if (r.action === "export") return "–";   // an export applies no rules
+  const own = r.report?.regelstand;
+  if (own) return `${own.datum}, ${String(own.sha256).slice(0, 16)}`;
+  const line = /^Regelstand: (.+)$/m.exec(r.stderr || "");   // calculators write no report
+  return line ? line[1].replace("sha256 ", "") : "nicht festgehalten";
+}
+
 export function normalize(items, max = Infinity) {
   const str = v => typeof v === "string" ? v.slice(0, max) : "";
   return (Array.isArray(items) ? items : []).filter(b => b && typeof b === "object" && !Array.isArray(b))

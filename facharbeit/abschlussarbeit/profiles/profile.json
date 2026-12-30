@@ -1,5 +1,6 @@
 {
   "_hinweis": "Einzige Pflegestelle für Berufs- und Kammerprofile. Jede Zahl trägt Fundstelle und Status (V = Verordnung, wörtlich geprüft). Neue Einträge nur mit Beleg, siehe profiles/README.md.",
+  "stand": "2026-12-26",
   "quelle": {
     "titel": "Fachinformatikerausbildungsverordnung (FIAusbV) vom 28.02.2020",
     "url": "https://www.gesetze-im-internet.de/fiausbv/BJNR025000020.html",

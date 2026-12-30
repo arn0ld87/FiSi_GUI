@@ -2,6 +2,8 @@
 
 `profile.json` ist die einzige Pflegestelle für Berufs- und Kammerprofile. `scripts/check_antrag.py` liest daraus den Stundenrahmen (`--beruf`) und ob die Kammer einen eigenen Beanstandungskatalog hat und für welchen Beruf er belegt ist (`--kammer`, Pflichtangabe). Eine Standardkammer gibt es nicht: Die Kammer legt der Prüfling fest, gespeichert wird der Schlüssel.
 
+`stand` ist das Datum, an dem die Angaben zuletzt gegen ihre Quellen geprüft wurden. Es steht als Regelstand in jedem Prüfergebnis; bei jeder fachlichen Änderung mitziehen.
+
 ## Was gilt wofür
 
 | Ebene | Quelle | Gilt |

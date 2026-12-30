@@ -158,7 +158,7 @@ import Observation
             guard epoch == app.epoch else { return }
             let raw: JSON = try await app.api.post("/api/script", ["action": .string(key), "params": .object(params)] as JSON)
             guard epoch == app.epoch else { return }      // the project changed meanwhile
-            let shown: CheckResult = try app.core.run("result", ["ergebnis": raw, "datei": .string(file), "stand": .string(app.info.skill_version ?? "")] as JSON)
+            let shown: CheckResult = try app.core.run("result", ["ergebnis": raw, "datei": .string(file)] as JSON)
             (result, resultFile, after) = (shown, file, nil)
             app.revision += 1
             if !file.isEmpty { app.markers[file] = Dictionary(uniqueKeysWithValues: shown.marken.compactMap { k, v in Int(k).map { ($0, v) } }) }

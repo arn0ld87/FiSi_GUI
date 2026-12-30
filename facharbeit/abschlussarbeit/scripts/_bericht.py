@@ -7,7 +7,7 @@ EXIT-CODE-VERTRAG
   1  Mindestens ein Befund mit Gewicht „immer“, oder mit --strict einer mit Gewicht „strict“.
   2  Nichts geprüft (Datei fehlt, Format oder Konverter fehlt, Eingabe nicht belastbar).
 
-JSON (--json): datei, exit_code, exit_grund, profil, quelle, die Kennzahlen des Skripts und
+JSON (--json): datei, exit_code, exit_grund, profil, quelle, regelstand (datum, sha256), die Kennzahlen des Skripts und
 befunde. Jeder Befund hat regel, kategorie, stufe, gewicht, zeile, stelle, befund, hinweise;
 dazu stufe_katalog (nur nach einer Abwertung) und daten (nur wenn die Regel Werte mitgibt).
 hinweise enthält Kennungen; hinweistexte (nur wenn welche vorkommen) nennt ihren Wortlaut.
@@ -15,9 +15,11 @@ Bei Exit 2 besteht die Ausgabe aus exit_code und fehler.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 
 
 @dataclass
@@ -44,6 +46,26 @@ class Befund:
             if getattr(self, feld):
                 d[feld] = getattr(self, feld)
         return d
+
+
+def regelstand() -> dict:
+    """The rules that made this result: research date from profile.json and a digest of the files that hold them.
+
+    A version number does not tell two states between releases apart. Hashed are the running script, the shared
+    modules and the profile, so the browser gets the same digest as python3. Line ends of a Windows checkout do not count.
+    """
+    ordner = Path(__file__).resolve().parent
+    profil = ordner.parent / "profiles" / "profile.json"
+    namen = sorted({"_bericht.py", "_markdown.py", "check_doc.py", Path(sys.argv[0]).name})
+    digest = hashlib.sha256()
+    for pfad in [*(ordner / n for n in namen if (ordner / n).is_file()), profil]:
+        digest.update(pfad.name.encode() + b"\0" + pfad.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return {"datum": json.loads(profil.read_text(encoding="utf-8")).get("stand", ""), "sha256": digest.hexdigest()}
+
+
+def regelstand_zeile() -> str:
+    stand = regelstand()
+    return f"Regelstand: {stand['datum']}, sha256 {stand['sha256'][:16]}"
 
 
 def exit_stand(befunde: list[Befund], strict: bool) -> tuple[int, str]:
@@ -85,7 +107,7 @@ def melde(befunde: list[Befund], *, datei: str, als_json: bool, strict: bool, gr
     if als_json:
         genutzt = {h: texte[h] for b in befunde for h in b.hinweise if h in texte}
         print(json.dumps({"datei": datei, "exit_code": code, "exit_grund": gruende[stand], "profil": profil,
-                          "quelle": quelle, **(kennzahlen or {}),
+                          "quelle": quelle, "regelstand": regelstand(), **(kennzahlen or {}),
                           **({"hinweistexte": genutzt} if genutzt else {}), "befunde": [b.als_dict() for b in befunde]},
                          ensure_ascii=False, indent=2))
         return code
@@ -104,4 +126,5 @@ def melde(befunde: list[Befund], *, datei: str, als_json: bool, strict: bool, gr
             print("- " + _zeile(b, texte))
     print(f"\nExit-Code {code}: {gruende[stand]}.")
     print(schluss)
+    print(regelstand_zeile())
     return code
