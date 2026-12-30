@@ -1,4 +1,4 @@
-import { WEIGHT, WEIGHT_ORDER, weightKey, interpret } from "./findings.js";
+import { WEIGHT, WEIGHT_ORDER, weightKey, interpret, rulesOf } from "./findings.js";
 import { loadBackend, offered } from "./backend/backend.js";
 import { createHistory } from "./history/view.js";
 import { createGuide } from "./guide/view.js";
@@ -348,7 +348,7 @@ function vermerk(r, ctx) {
     cell("Datei", ctx.file || "–", "is-2"),
     cell("Profil", (report && (report.profil || report.kammer_name)) || "–", "is-2 is-end"),
     cell("Prüfskript", script),
-    cell("Regelstand", `abschlussarbeit ${state.info.skill_version || ""}`.trim()),
+    cell("Regelstand", rulesOf(r)),
     cell("Zeitpunkt", fmtTime(ctx.time)),
     cell("Befunde", n, "is-end"),
     cell("Ergebnis", h("strong", { text: r.meaning }), "is-4"),

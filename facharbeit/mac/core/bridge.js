@@ -5,7 +5,7 @@ import { offered } from "./backend/backend.js";
 import { chartData, freeName, headline, invalidMessage, nwaCsv, parseNumber, postenLines, tableText, de } from "./calc/view.js";
 import { clockText, createTimer } from "./clock.js";
 import { checkFor, kindLabel } from "./editor/view.js";
-import { compareWeight, findingsOf, interpret, statusText, WEIGHT, WEIGHT_ORDER, weightKey } from "./findings.js";
+import { compareWeight, findingsOf, interpret, rulesOf, statusText, WEIGHT, WEIGHT_ORDER, weightKey } from "./findings.js";
 import { PATH, blank, compose, findingsByField, fmtHours, isLossless, limitFor, parse, shownTotal, sumPlan } from "./antrag/form.js";
 import { asksForFindings, instruction, locate, mergeFindings, parseAnswer, prose, reviews } from "./guide/ai-findings.js";
 import { AKTE, readAkte, writeFeld } from "./guide/akte.js";
@@ -168,7 +168,7 @@ function factsOf(report) {
 }
 
 /** The result of a local action as the view shows it. Wording as in app.js (renderScriptResult). */
-function result({ ergebnis: r, datei, zeit, stand }) {
+function result({ ergebnis: r, datei, zeit }) {
   const report = r.report;
   const checked = report && Array.isArray(report.befunde);
   const isCheck = ["check_antrag", "check_doc", "check_pdf"].includes(r.action);
@@ -212,7 +212,7 @@ function result({ ergebnis: r, datei, zeit, stand }) {
   }
   const cap = s => (s.length > 20000 ? `${s.slice(0, 20000)}\n… (gekürzt)` : s);
   out.vermerk = [["Datei", datei || "–"], ["Profil", report?.profil || report?.kammer_name || "–"], ["Prüfskript", r.action === "export" ? "export.sh" : `${r.action}.py`],
-    ["Regelstand", `abschlussarbeit ${stand || ""}`.trim()], ["Zeitpunkt", fmtTime(zeit)], ["Befunde", checked ? String(report.befunde.length) : "–"],
+    ["Regelstand", rulesOf(r)], ["Zeitpunkt", fmtTime(zeit)], ["Befunde", checked ? String(report.befunde.length) : "–"],
     ["Ergebnis", r.meaning], ["Nicht geprüft", r.not_checked || "–"]].map(([label, wert]) => ({ label, wert }));
   out.technik = [Object.entries(r.env || {}).map(([k, v]) => `${k}=${v}`).join("\n"), r.cmd.map(a => (/\s/.test(a) ? `"${a}"` : a)).join(" "),
     `Exit-Code ${r.exit_code}`, cap((r.stdout || "").trim()), cap((r.stderr || "").trim())].filter(Boolean).join("\n\n");

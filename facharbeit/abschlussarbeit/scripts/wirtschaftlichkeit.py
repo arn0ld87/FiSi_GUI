@@ -37,6 +37,7 @@ from fractions import Fraction
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _bericht import regelstand_zeile  # noqa: E402
 from _markdown import LoadError, pruefe_grenze, zahl  # noqa: E402
 
 
@@ -290,6 +291,7 @@ def main():
     except Eingabefehler as e:
         print(f"Fehler: {e}\nEs wurde nichts berechnet (Exit-Code 2).", file=sys.stderr)
         return 2
+    print(regelstand_zeile(), file=sys.stderr)  # not in stdout: the tables there go into the documentation
     return 0
 
 

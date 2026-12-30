@@ -278,7 +278,9 @@ private func makeCore() throws -> ScriptCore {
                                                        "phases": try JSON(info.phases), "texts": ["projektantrag.md": .string(text)], "states": ["projektantrag.md": current], "context": context] as JSON)
         #expect(view.lauf("antrag")?.geaendert == false)
         #expect(view.etappen.count == 5)
-        let shown: CheckResult = try core.run("result", ["ergebnis": result, "datei": "projektantrag.md", "stand": "2"] as JSON)
+        let shown: CheckResult = try core.run("result", ["ergebnis": result, "datei": "projektantrag.md"] as JSON)
+        // The note names the rules of the run, not the version installed now.
+        #expect(shown.vermerk.contains { $0.label == "Regelstand" && $0.wert.wholeMatch(of: /\d{4}-\d\d-\d\d, [0-9a-f]{16}/) != nil })
         #expect(!shown.befunde.isEmpty || !shown.phasen.isEmpty || shown.zustand == "none")
 
         server.stopNow()

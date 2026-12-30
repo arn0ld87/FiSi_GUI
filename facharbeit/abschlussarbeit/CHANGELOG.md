@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- **Regelstand in jedem Ergebnis:** Die Prüfskripte nennen Datum und SHA-256 ihrer Regeln, im Text und als `regelstand` in `--json`. `wirtschaftlichkeit.py` schreibt die Zeile nach stderr, damit die Tabellen sauber bleiben. Das Datum steht als `stand` in `profiles/profile.json`.
 - **`/fisi-fachgespraech` – Themenabdeckung:** Die Auswertung zeigt je Thema „geübt“, „nur angesprochen“ oder „offen“ und nennt die Grundlage mit Stand. „Offene Themen“ startet eine weitere Runde mit eigener Auswertung (#243). Die Themen kommen nur aus der eigenen Arbeit, einen festen Berufsschulkatalog gibt es nicht. Neue Fragemuster zu Netzplan, Zertifikaten, Datenhaltung, Wiederanlauf, Programmiersprache und Datenmodell (#248).
 - **`/fisi-fachgespraech` – ohne Datei:** Eine kurze Beschreibung ohne Namen reicht als Grundlage (#248).
 - **`references/podcast.md`:** Folgen des IT-Berufe-Podcasts zu Antrag, Präsentation, Fachgespräch und Technik, nur Links, Status E (#249).

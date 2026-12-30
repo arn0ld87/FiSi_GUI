@@ -159,7 +159,7 @@ struct HistoryView: View {
             let new: HistoryEntry = try await app.api.get("/api/history/\(selection)")
             guard !Task.isCancelled else { return }
             if let result = new.result, new.reportOmitted != true {
-                shown = try app.core.run("result", ["ergebnis": result, "datei": .string(new.datei ?? ""), "zeit": .string(new.zeit), "stand": .string(app.info.skill_version ?? "")] as JSON)
+                shown = try app.core.run("result", ["ergebnis": result, "datei": .string(new.datei ?? ""), "zeit": .string(new.zeit)] as JSON)
             } else { shown = nil }
             // A run started from here goes on when the person looks elsewhere: show it again, not a copy without it.
             if let active = app.activeTalk, active.historyId == new.id { talk = active }

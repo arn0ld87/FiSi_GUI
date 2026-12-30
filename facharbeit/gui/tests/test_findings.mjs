@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findingsOf, interpret, normalize, statusText } from "../fisi_gui/static/findings.js";
+import { findingsOf, interpret, normalize, rulesOf, statusText } from "../fisi_gui/static/findings.js";
 
 // Saved fields from check_doc.py and check_antrag.py --strict --json on probelauf-8021x.
 for (const [action, file, count, state] of [["doc", "projektdokumentation", 135, "strict"], ["antrag", "projektantrag", 12, "ok"]]) {
@@ -24,4 +24,11 @@ test("highest weight wins on shared lines, unknown weights stay advisory", () =>
   assert.match(statusText(0), /nicht „bestanden“/);
   assert.match(statusText(1), /^1 Befund\./);
   assert.match(statusText(2), /^2 Befunde\./);
+});
+test("a result names the rules it was made with, never the installed ones", () => {
+  const regelstand = { datum: "2026-12-26", sha256: "0123456789abcdef".repeat(4) };
+  assert.equal(rulesOf({ action: "check_doc", report: { regelstand } }), "2026-12-26, 0123456789abcdef");
+  assert.equal(rulesOf({ action: "wirtschaftlichkeit", stderr: "Regelstand: 2026-12-26, sha256 0123456789abcdef\n" }), "2026-12-26, 0123456789abcdef");
+  assert.equal(rulesOf({ action: "check_doc", report: { befunde: [] } }), "nicht festgehalten");
+  assert.equal(rulesOf({ action: "export" }), "–");
 });

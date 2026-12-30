@@ -204,6 +204,16 @@ class Bericht(unittest.TestCase):
         self.assertIsNone(laeufe[1]["profil"], "check_doc.py kennt kein Profil")
         self.assertEqual({b["stufe"] for b in laeufe[1]["befunde"]}, {""}, "keine Stufe ohne Beleg")
 
+    def test_bericht_nennt_den_regelstand(self):
+        stand = json.loads((ROOT / "profiles" / "profile.json").read_text(encoding="utf-8"))["stand"]
+        for skript, datei in (("check_antrag.py", "antrag-gut-liste.md"), ("check_doc.py", "doku-ohne-befund.md")):
+            cmd = [sys.executable, str(ROOT / "scripts" / skript), str(FIX / datei), "--kammer", "leipzig"]
+            r = json.loads(subprocess.run([*cmd, "--json"], capture_output=True, text=True, encoding="utf-8").stdout)["regelstand"]
+            self.assertEqual(r["datum"], stand)
+            self.assertRegex(r["sha256"], r"^[0-9a-f]{64}$")
+            text = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8").stdout
+            self.assertIn(f"Regelstand: {stand}, sha256 {r['sha256'][:16]}", text)
+
     def test_exit_code_folgt_dem_gewicht(self):
         sys.path.insert(0, str(ROOT / "scripts"))
         from _bericht import Befund, exit_stand
