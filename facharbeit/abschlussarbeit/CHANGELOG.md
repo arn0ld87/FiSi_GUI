@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- **`check_doc.py`:** `herkunft` ist bei jedem Befund gesetzt. Fehlende Teile und das Quellenverzeichnis haben Stufe V, wenn das Profil der Kammer sie verlangt. Heuristiken bleiben ohne Stufe.
 - **`/fisi-fachgespraech` – Themenabdeckung:** Die Auswertung zeigt je Thema „geübt“, „nur angesprochen“ oder „offen“ und nennt die Grundlage mit Stand. „Offene Themen“ startet eine weitere Runde mit eigener Auswertung (#243). Die Themen kommen nur aus der eigenen Arbeit, einen festen Berufsschulkatalog gibt es nicht. Neue Fragemuster zu Netzplan, Zertifikaten, Datenhaltung, Wiederanlauf, Programmiersprache und Datenmodell (#248).
 - **`/fisi-fachgespraech` – ohne Datei:** Eine kurze Beschreibung ohne Namen reicht als Grundlage (#248).
 - **`references/podcast.md`:** Folgen des IT-Berufe-Podcasts zu Antrag, Präsentation, Fachgespräch und Technik, nur Links, Status E (#249).
