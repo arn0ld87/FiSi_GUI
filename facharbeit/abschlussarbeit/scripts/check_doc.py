@@ -31,6 +31,7 @@ import json
 import re
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -338,6 +339,27 @@ GRUENDE = {"strict": "--strict: offene Platzhalter oder mögliche Geheimnisse",
            "ok": "kein Befund, der den Exit-Code ändert; kein Urteil über die Qualität"}
 SCHLUSS = ("Hinweis: Mechanische Prüfung. Exit-Code 0 heißt nicht „abgabefertig“. Fachliche Richtigkeit, "
            "Eigenleistung und Vorgabenkonformität prüft das Review.")
+
+
+# What a finding rests on, by rule or by its category. No rule here comes from the regulation. "heuristik" has no source
+# and therefore no stufe; what the own chamber demands is added in belegt().
+HERKUNFT = {
+    "platzhalter": "markierung",   # [[OFFEN: …]] and the like, put there by the templates of this skill
+    "rechnen": "arithmetik",
+    "umfang": "eingabe",           # limits the user typed in
+    "quelle.ungenutzt": "abgleich",   # two places of the same document contradict each other
+    "quelle.verweis_ohne_ziel": "abgleich",
+    "abbildung.verweis_ohne_ziel": "abgleich",
+    "tabelle.verweis_ohne_ziel": "abgleich",
+    **dict.fromkeys(("abbildung", "tabelle", "quelle", "beleg", "floskel", "geheimnis", "gliederung", "kapitel", "kopf", "teil"), "heuristik"),
+}
+
+
+def belegt(b: Befund, vorgaben: dict | None) -> Befund:
+    """The finding with its basis. Chapters and parts are a rule of the chamber only if its profile says so."""
+    if vorgaben and (b.kategorie == "teil" or b.regel == "kapitel.quellen_fehlen"):
+        return replace(b, stufe="V", herkunft="kammervorgabe")
+    return replace(b, herkunft=HERKUNFT.get(b.regel) or HERKUNFT[b.kategorie])
 
 
 def _befund(regel: str, zeile: int | None, befund: str, gewicht: str = "hinweis", **daten) -> Befund:
@@ -725,6 +747,7 @@ def pruefe(dok: Dokument, min_pages: float | None = None, max_pages: float | Non
         befunde += regel_umfang(umfang["seiten_textteil"], "Textteil (nummerierte Hauptkapitel)", min_pages, max_pages)
     else:
         befunde += regel_umfang(pages, "Textteil nicht abgrenzbar, ganze Datei", min_pages, max_pages)
+    befunde = [belegt(b, vorgaben) for b in befunde]
     ich = len(re.findall(r"\b(ich|mir|mich|meine?[nmrs]?)\b", body_text, re.I))
     neutral = len(re.findall(r"\b(der prüfling|der auszubildende|die auszubildende|der umschüler|die umschülerin|der autor)\b", body_text, re.I))
     return befunde, {**umfang, "perspektive": {"ich_form": ich, "neutral": neutral}}

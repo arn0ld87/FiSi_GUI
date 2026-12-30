@@ -11,7 +11,7 @@ import { clockText, createTimer } from "./clock.js";
 import { createConversations } from "./conversation.js";
 import { buildPrompt } from "./runs/prompt.js";
 import { prose, reviews } from "./guide/ai-findings.js";
-import { $, h, mdEl, icon, toast, notice, fmtTime, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected, ACTION_ICON, sourceLabel } from "./ui.js";
+import { $, h, mdEl, icon, toast, notice, fmtTime, HERKUNFT, STUFE, field, input, select, check, segmented, more, row, tabs, markSelected, ACTION_ICON, sourceLabel } from "./ui.js";
 
 /** @type {import("./backend/backend.js").Backend} */
 let backend;
@@ -274,6 +274,7 @@ function findingRow(b, file, hints) {
   const meta = [];
   if (b.stelle) meta.push(h("span", { text: b.stelle }));
   meta.push(h("span", { text: WEIGHT[w].label }));
+  if (HERKUNFT[b.herkunft]) meta.push(h("span", { text: HERKUNFT[b.herkunft] }));
   meta.push(h("code", { text: b.regel || "" }));
   const body = [icon(WEIGHT[w].icon),
     h("span", { class: "finding-text" }, b.stufe ? h("span", { class: "tag", title: `Stufe der Vorgabe: ${b.stufe}`, text: STUFE[b.stufe] || b.stufe }) : null, b.befund || ""),

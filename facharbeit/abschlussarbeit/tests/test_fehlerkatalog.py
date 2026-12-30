@@ -265,6 +265,14 @@ class Fehlerkatalog(unittest.TestCase):
         self.assertEqual(kennungen_doku(), {r for r, *_ in DOKU_FEHLER} | {"umfang.ueber", "umfang.unter"})
         self.assertEqual(kennungen_antrag(), {r for r, *_ in ANTRAG_FEHLER} | {"rahmen.unterschritten"})
 
+    def test_every_documentation_rule_names_its_basis(self):
+        for regel in kennungen_doku():
+            self.assertTrue(regel in check_doc.HERKUNFT or regel.split(".")[0] in check_doc.HERKUNFT, regel)
+        ohne_teil = aus_text(ohne("# Kundendokumentation", "# Administratordokumentation")(DOKU))
+        for kammer, erwartet in (("leipzig", ("V", "kammervorgabe")), ("koeln", ("", "heuristik"))):
+            befund, = check_doc.pruefe(ohne_teil, kammer=check_doc.lade_kammer(kammer))[0]
+            self.assertEqual((befund.regel, befund.stufe, befund.herkunft), ("teil.fehlt", *erwartet))
+
     def pruefe_katalog(self, katalog, text, regeln):
         for regel, aendern, *mit in katalog:
             with self.subTest(regel=regel):

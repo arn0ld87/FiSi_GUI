@@ -67,6 +67,10 @@ export const fmtTime = iso => {
 export const STUFE = { "V": "verbindlich", "V (soll)": "Soll-Vorgabe", "E": "Empfehlung", "P": "Prüferpraxis",
   "P-A": "Prüferpraxis: Ablehnungsgrund", "P-H": "Prüferpraxis: Hinweis", "A": "andere IHK", "NV": "nicht verifiziert" };
 
+/** What a finding of a check rests on, see HERKUNFT in check_doc.py and the rules of check_antrag.py. */
+export const HERKUNFT = { verordnung: "Ausbildungsverordnung", kammervorgabe: "Vorgabe der Kammer", prueferpraxis: "Prüfer-Checkliste",
+  arithmetik: "nachgerechnet", abgleich: "Widerspruch im Dokument", eingabe: "Deine Grenze", markierung: "offene Markierung", heuristik: "eigene Heuristik, keine Vorgabe" };
+
 export const ACTION_ICON = { check_antrag: "sum", check_doc: "doc", check_pdf: "pdf", wirtschaftlichkeit: "coins", export: "export" };
 /** Who answered: model and host of an AI run, as far as they are known. */
 export const sourceLabel = e => e.model && e.host ? `${e.model} (${e.host})` : e.model || e.host;
