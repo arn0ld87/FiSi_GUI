@@ -295,6 +295,8 @@ VORBELEGT = frozenset(x.lower() for x in (
     "Textteil, Anlagen, Soll-Ist-Vergleich",
     "benannte Reserve innerhalb des Rahmens",
 ))
+AUSGANG_RE = re.compile(r"ausgangs(?:situation|lage)|\bist-(?:zustand|analyse|situation|stand)|problemstellung", re.IGNORECASE)
+ZIEL_RE = re.compile(r"\bprojektziele?\b|\bzielsetzung|\bsoll-(?:zustand|konzept)|\bziele?\b", re.IGNORECASE)
 ZIELE_RE = r"quantitative ziele"
 WIRTSCHAFT_RE = r"wirtschaftlichkeit"
 ZAHL_RE = re.compile(r"\d")
@@ -887,7 +889,7 @@ def regel_rahmen(a: Antrag, p: Profil):
 
     if a.gesamt is None:
         yield b("keine_stunden",
-                f"Keine Stundenangaben erkannt. Zeitplanung mit Stunden je Phase ist Pflichtinhalt (VO {p.paragraf}). "
+                f"Keine Stundenangaben erkannt. Pflicht ist eine Zeitplanung (FIAusbV {p.paragraf} Abs. 2); ohne Stunden ist der Rahmen nicht prüfbar. "
                 "Bei PDF/DOCX: Stunden mit Einheit (h, Std., Stunden) angeben oder Quelldatei prüfen.")
     elif a.gesamt > p.max_stunden + 1e-9:
         yield b("ueberschritten",
@@ -928,6 +930,20 @@ def regel_themen(a: Antrag, p: Profil):
         else:
             yield Befund(f"inhalt.{key}", f"Kein Hinweis gefunden: {label}.", stelle="Inhalt", stufe=stufe,
                          herkunft="prueferpraxis")
+
+
+def regel_pflichtinhalt(a: Antrag, p: Profil):
+    """Starting situation and project goal: with the schedule all that the regulation itself demands of an application.
+
+    §§ 12, 20, 28 and 36 Abs. 2 FIAusbV say so in the same words. Headings count, an empty field is reported by regel_leere_felder.
+    """
+    def fehlt(was):
+        return f"Kein Hinweis gefunden: {was}. Die Verordnung verlangt die Angabe in der Projektbeschreibung (FIAusbV {p.paragraf} Abs. 2)."
+
+    if not AUSGANG_RE.search(a.dok.text):
+        yield Befund("inhalt.ausgangssituation", fehlt("Ausgangssituation"), stelle="Inhalt", stufe="V", herkunft="verordnung")
+    if not ZIEL_RE.search(a.dok.text):
+        yield Befund("inhalt.projektziel", fehlt("Projektziel"), stelle="Inhalt", stufe="V", herkunft="verordnung")
 
 
 def regel_feldqualitaet(a: Antrag, p: Profil):
@@ -997,7 +1013,7 @@ def regel_datum(a: Antrag, p: Profil):
                          zeile=a.dok.zeile_von(m.start()), stelle="Antragstext", stufe="E", herkunft="heuristik")
 
 
-REGELN = [regel_summen, regel_rahmen, regel_leere_felder, regel_themen, regel_feldqualitaet, regel_praesentation, regel_text,
+REGELN = [regel_summen, regel_rahmen, regel_leere_felder, regel_pflichtinhalt, regel_themen, regel_feldqualitaet, regel_praesentation, regel_text,
           regel_datum]
 
 

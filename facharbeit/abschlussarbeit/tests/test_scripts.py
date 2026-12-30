@@ -394,7 +394,7 @@ class CheckAntrag(unittest.TestCase):
         self.assertEqual((code, [p["stunden"] for p in r["phasen"]]), (0, [8, 32]), befund_text(r))
 
     def test_jede_regel_nennt_ihre_herkunft(self):
-        erlaubt = {"rechnen": {"arithmetik"}, "rahmen": {"verordnung", "kammervorgabe"}, "inhalt": {"prueferpraxis", "kammervorgabe"},
+        erlaubt = {"rechnen": {"arithmetik"}, "rahmen": {"verordnung", "kammervorgabe"}, "inhalt": {"verordnung", "prueferpraxis", "kammervorgabe"},
                    "praesentation": {"prueferpraxis"}, "text": {"prueferpraxis", "heuristik"}, "leeres_feld": {"heuristik"}}
         gesehen = set()
         for f in (FIX / "antrag-listenformat-fehler.md", FIX / "schwacher-antrag.md", FIX / "antrag-fiae-70h.md"):

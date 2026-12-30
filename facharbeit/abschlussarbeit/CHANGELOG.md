@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- **`check_antrag.py`:** neue Hinweise `inhalt.ausgangssituation` und `inhalt.projektziel` (Stufe V, FIAusbV §§ 12, 20, 28, 36 Abs. 2). Es ist eine Stichwortsuche: Sie erkennt, ob die Angabe vorkommt, nicht ob sie taugt. Der Text zu fehlenden Stunden nennt als Pflicht nur noch die Zeitplanung.
 - **`/fisi-fachgespraech` – Themenabdeckung:** Die Auswertung zeigt je Thema „geübt“, „nur angesprochen“ oder „offen“ und nennt die Grundlage mit Stand. „Offene Themen“ startet eine weitere Runde mit eigener Auswertung (#243). Die Themen kommen nur aus der eigenen Arbeit, einen festen Berufsschulkatalog gibt es nicht. Neue Fragemuster zu Netzplan, Zertifikaten, Datenhaltung, Wiederanlauf, Programmiersprache und Datenmodell (#248).
 - **`/fisi-fachgespraech` – ohne Datei:** Eine kurze Beschreibung ohne Namen reicht als Grundlage (#248).
 - **`references/podcast.md`:** Folgen des IT-Berufe-Podcasts zu Antrag, Präsentation, Fachgespräch und Technik, nur Links, Status E (#249).

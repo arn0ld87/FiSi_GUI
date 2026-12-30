@@ -132,6 +132,8 @@ ANTRAG_FEHLER = [
         ersetze("Umsetzung des Skriptpakets – 10 h", "Umsetzung des Skriptpakets – 20 h"), ersetze("38 Stunden", "48 Stunden"))),
     ("leeres_feld.abschnitt", anhaengen("## Datenschutz\n\n## Bemerkung\n\nKeine.")),
     ("leeres_feld.weitere", anhaengen("## Leer\n\n" * 1002 + "Text."), "leeres_feld.abschnitt"),
+    ("inhalt.ausgangssituation", lambda text: re.sub(check_antrag.AUSGANG_RE, "Punkt", text)),
+    ("inhalt.projektziel", lambda text: re.sub(check_antrag.ZIEL_RE, "Punkt", text)),
     ("inhalt.ziele_ohne_zahl", anhaengen("## Quantitative Ziele\n\nDie Anlage soll schneller gehen.")),
     ("inhalt.wirtschaftlichkeit_ohne_betrag", anhaengen("## Wirtschaftlichkeit\n\nDas Projekt lohnt sich.")),
     ("praesentation.mobilgeraet", ersetze("Eigener Laptop, Beamer", "Eigener Laptop, Tablet, Beamer")),
