@@ -127,8 +127,10 @@ def cmd_amort(a):
     if not math.isfinite(t):   # z. B. Netto-Einsparung fast 0: sonst eine endlose Tabelle
         raise Eingabefehler("Die Amortisationsdauer ist nicht endlich (Investition im Verhältnis zur Netto-Einsparung "
                             "zu groß). Eingaben prüfen.")
-    perioden = math.ceil(genau(a.investition) / netto_genau)
-    print(f"Amortisationsdauer: {deutsch(t, 2)} {a.periode}e (Formel: {deutsch(a.investition, 2)} / "
+    # t is only the guard above: rounding the float gave 392,61 for 78523/200 = 392,615.
+    dauer = genau(a.investition) / netto_genau
+    perioden = math.ceil(dauer)
+    print(f"Amortisationsdauer: {deutsch(dauer, 2)} {a.periode}e (Formel: {deutsch(a.investition, 2)} / "
           f"({deutsch(a.einsparung, 2)} - {deutsch(a.laufend, 2)}))")
     print(f"→ ab {a.periode} {perioden} positiv")
     if perioden > MAX_PERIODEN:
