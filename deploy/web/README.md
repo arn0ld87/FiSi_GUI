@@ -2,7 +2,7 @@
 
 Ziel: Die Web-Version läuft als statische Seite unter `https://fisi.alex-schneider.dev`. Der Server liefert nur Dateien aus; KI ist optional und läuft über einen Endpunkt, den der Nutzer im Browser einträgt (Details: [Betriebsarten](../../ARCHITECTURE.md#betriebsarten)).
 
-**Stand:** Seit dem 21.12.2026 läuft die Web-Version unter `https://fisi.alex-schneider.dev`. Der erste Rollout war von Hand; die Prüfung unten ist dabei durchgelaufen. Einen automatischen Rollout bei jedem Merge gibt es noch nicht.
+**Stand:** Seit dem 21.12.2026 läuft die Web-Version unter `https://fisi.alex-schneider.dev`. Der erste Rollout war von Hand; die Prüfung unten ist dabei durchgelaufen. Seit dem 01.01.2027 übernimmt ein systemd-Timer auf dem Produktionshost den Rollout nach erfolgreicher CI auf `main`.
 
 ## Voraussetzungen
 
@@ -11,12 +11,31 @@ Ziel: Die Web-Version läuft als statische Seite unter `https://fisi.alex-schnei
 
 ## Schritte
 
-Auf dem Produktionshost liegt der Checkout in `/home/alex/fisi-web/src`, die eigene `compose.yaml` eine Ebene darüber (Build-Kontext `./src`). Dort lautet der Rollout:
+Auf dem Produktionshost liegt der Checkout in `/home/alex/fisi-web/src`, die eigene `compose.yaml` eine Ebene darüber (Build-Kontext `./src`). Der Timer prüft ungefähr alle zwei Minuten, ob ein neuer Commit auf `main` vorliegt. Er wartet auf einen erfolgreichen Push-Lauf von `ci.yml` für genau diesen Commit. Fehlgeschlagene, ausstehende oder abgebrochene Läufe lassen die laufende Version unverändert. Bei einem weiteren Merge während des Builds wartet der Dienst auf die neuere Fassung.
+
+### Automatik installieren oder aktualisieren
+
+Einmalig auf dem Host mit dem Benutzer des bestehenden Compose-Projekts ausführen. Voraussetzung sind ein sauberer Checkout, das laufende Image mit zwölfstelligem Commit-Tag, Bash, Git, curl, jq, flock, sha256sum und Docker Compose. Für den Betrieb ohne Anmeldung muss Linger für diesen Benutzer aktiv sein. Die öffentliche GitHub-API benötigt für dieses Repository keinen Schlüssel.
 
 ```bash
-cd /home/alex/fisi-web/src && git pull --ff-only
-cd .. && DEPLOY_SHA=$(git -C src rev-parse --short=12 HEAD) docker compose up -d --build
+cd ~/fisi-web/src/deploy/web
+install -Dm755 rollout.sh ~/.local/bin/fisi-rollout
+install -Dm644 fisi-rollout.service ~/.config/systemd/user/fisi-rollout.service
+install -Dm644 fisi-rollout.timer ~/.config/systemd/user/fisi-rollout.timer
+systemctl --user daemon-reload
+systemctl --user enable --now fisi-rollout.timer
+systemctl --user start fisi-rollout.service
+systemctl --user list-timers fisi-rollout.timer
+journalctl --user -u fisi-rollout.service -n 25
 ```
+
+Der Dienst aktualisiert sein eigenes Skript nicht. Änderungen an den drei Dateien nach Review separat installieren. Der Host benötigt keine eingehenden Verbindungen von GitHub Actions.
+
+### Fehler und Rückkehr zur vorherigen Version
+
+Das bisherige Image bleibt während des Builds aktiv. Nach dem Wechsel prüft der Dienst den Container und vergleicht die öffentlich gelieferten Dateien `index.html`, `style.css` und `app.js` mit dem Container. Scheitert der Start oder der Vergleich nach drei Versuchen, startet er das vorherige Image und sperrt den fehlgeschlagenen Commit in `~/fisi-web/.failed-rollout`. Ein neuer Commit wird wieder geprüft. Für einen erneuten Versuch desselben Stands nach der Fehlerbehebung die Sperrdatei umbenennen und den Dienst starten.
+
+Für einen manuellen Rücksprung zuerst `systemctl --user stop fisi-rollout.timer` ausführen und einen laufenden Dienst auslaufen lassen. Im Verzeichnis `~/fisi-web` mit `DEPLOY_SHA=<alter-Hash>` und `docker compose up -d --no-build --wait fisi-web` das vorige Image starten. Automatik nach der Reparatur mit `systemctl --user start fisi-rollout.timer` wieder einschalten.
 
 Auf einem anderen Host mit der `compose.yml` aus dem Repo:
 

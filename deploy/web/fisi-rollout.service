@@ -1,0 +1,7 @@
+[Unit]
+Description=Deploy the latest tested FiSi web version
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/fisi-rollout
+TimeoutStartSec=20min
