@@ -188,6 +188,34 @@ export function createEditor(ui) {
     // Shadow root: there CodeMirror uses constructed style sheets, which the strict CSP (style-src 'self')
     // allows; in the document it would insert <style> tags, which the CSP blocks.
     const host = h("div", { class: "editor-host" });
+    const outline = h("details", { class: "outline", open: window.matchMedia("(min-width: 640px)").matches },
+      h("summary", { text: "Im Dokument" }));
+    const sections = h("div", { class: "outline-links" });
+    outline.append(sections);
+    // Keep headings in sync with unsaved edits. Skip code examples in fenced blocks.
+    function updateOutline() {
+      const doc = own.state.doc;
+      const links = [];
+      let fence = "";
+      for (let n = 1; n <= doc.lines; n++) {
+        const line = doc.line(n).text;
+        const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1];
+        if (fence) {
+          if (delimiter?.startsWith(fence) && line.trim() === delimiter) fence = "";
+          continue;
+        }
+        if (delimiter) { fence = delimiter; continue; }
+        const heading = /^ {0,3}#{1,6}\s+(.+)/.exec(line);
+        if (!heading) continue;
+        links.push(h("button", { type: "button", class: "link", text: heading[1], onclick: () => {
+          const pos = own.state.doc.line(n).from;
+          own.dispatch({ selection: { anchor: pos }, scrollIntoView: true });
+          own.focus();
+        } }));
+      }
+      sections.replaceChildren(...links);
+      outline.hidden = !links.length;
+    }
     const root = host.attachShadow({ mode: "open" });
     view = own = new CM.EditorView({
       parent: root,
@@ -201,7 +229,7 @@ export function createEditor(ui) {
           CM.keymap.of([...CM.defaultKeymap, ...CM.historyKeymap, ...CM.searchKeymap]),
           CM.EditorView.contentAttributes.of({ "aria-label": `Text von ${path}`, spellcheck: "true", lang: "de" }),
           CM.EditorView.updateListener.of(u => {
-            if (u.docChanged) saver.touch();
+            if (u.docChanged) { saver.touch(); updateOutline(); }
           }),
         ],
       }),
@@ -212,10 +240,11 @@ export function createEditor(ui) {
       own.dispatch({ effects: recheck.of(null) });
       CM.forceLinting(own);
     });
+    updateOutline();
     open.nodes = [h("h2", { text: path }),
       h("p", { class: "lede", text: "Du schreibst, das Programm markiert. Befunde stehen am Zeilenrand; mit der Maus darüber oder Strg/⌘+Umschalt+M liest Du sie." }),
       h("div", { class: "fields" }, field("Prüfen", actionSel)),
-      conflict, host, h("div", { class: "actions" }, saved, status)];
+      conflict, h("div", { class: "writing" }, outline, host), h("div", { class: "actions" }, saved, status)];
     detail.replaceChildren(...open.nodes);
     if (state.finding?.file === path) {
       const line = view.state.doc.line(Math.min(state.finding.line, view.state.doc.lines));
@@ -252,15 +281,36 @@ export function createEditor(ui) {
         .then(ok => { if (!ok) mark(open.path); })   // the file before stays open until it is saved
         .catch(e => detail.replaceChildren(notice(`Der Editor ließ sich nicht laden: ${e.message}`, { error: true })));
     };
+    const create = h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: () => {
+      error.textContent = "";
+      dialog.showModal();
+      input.select();
+    } });
+    const input = h("input", { class: "input", value: "entwurf.md", required: true, autofocus: true });
+    const error = h("p", { role: "alert", class: "field-error" });
+    const submit = h("button", { type: "submit", class: "btn is-primary", text: "Datei anlegen" });
+    const dialog = h("dialog", { class: "new-file", "aria-label": "Neue Datei", onclose: () => create.focus() },
+      h("form", { class: "stack", onsubmit: ev => { ev.preventDefault(); newFile(); } },
+        field("Name der neuen Datei", input), error,
+        h("div", { class: "actions" }, submit, h("button", { type: "button", class: "btn", text: "Abbrechen", onclick: () => { if (!submit.disabled) dialog.close(); } }))));
+    dialog.addEventListener("cancel", ev => { if (submit.disabled) ev.preventDefault(); });
     const newFile = async () => {
-      const name = prompt("Name der neuen Datei", "entwurf.md");
-      if (!name) return;
+      if (submit.disabled) return;
+      const name = input.value.trim();
+      if (!name) { error.textContent = "Gib einen Dateinamen ein."; input.focus(); return; }
       const path = /\.(md|txt)$/i.test(name) ? name : `${name}.md`;
-      if (files.includes(path)) { toast(`„${path}“ gibt es schon.`); return; }
-      try { await backend.saveFile(path, "", false); await refreshFiles(); state.selected.write = path; await viewWrite(isOpen); } catch (e) { toast(e.message); }
+      if (files.includes(path)) { error.textContent = `„${path}“ gibt es schon.`; input.select(); return; }
+      submit.disabled = true;
+      try {
+        await backend.saveFile(path, "", false);
+        dialog.close();
+        await refreshFiles();
+        if (isOpen()) { state.selected.write = path; await viewWrite(isOpen); }
+      } catch (e) { error.textContent = e.message; }
+      finally { submit.disabled = false; }
     };
     list.append(tabs("Dateien zum Schreiben", files.map(f => row({ id: `w:${f}`, title: f, sub: kindLabel(f, rollen), iconName: "pen", selected: false, onselect: () => select(f) }))),
-      h("div", { class: "list-foot" }, h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: newFile })));
+      h("div", { class: "list-foot" }, create, dialog));
     mount(list, detail);
     if (!files.length) { detail.append(notice("Noch keine Markdown- oder Textdatei.", { sub: "Lege unter „Vorlagen“ eine Kopie an oder beginne mit „Neue Datei“." })); return; }
     select(files.includes(state.selected.write) ? state.selected.write : files[0]);

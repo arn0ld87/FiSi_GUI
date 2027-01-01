@@ -45,17 +45,19 @@ Befundgewichte (aus dem Skill, auf dunklen Grund abgestimmt; Kontrast ≥ 4,5:1 
 
 | Rolle | Schrift | Einstellungen |
 |---|---|---|
-| Titel | Archivo (variabel) | Breite 118 %, Gewicht 500–650, Laufweite −0,02 em |
+| Titel | Archivo (variabel) | Breite 118 %, Gewicht 500–700, Laufweite −0,02 em |
 | Text, UI | Archivo | 400 / 600, Ziffern `tabular-nums` |
 | Code, Pfade, Befehle, Regel-IDs | Geist Mono | 400 |
 
 Selbst gehostet als WOFF2 (`static/fonts/`, SIL OFL 1.1). Keine Schriften von Drittservern.
 
-Größen der UI: 11, 12, 13, 15, 17, 22 px (dichte Werkzeugoberfläche), dazu 28 px nur für den nächsten Schritt. Titel einer Ansicht 22, Abschnitt 15, Text 13, Hinweise 12. Keine Zeile in Versalien oder Geist Mono über einer Überschrift. Die Homepage nutzt größere Stufen; Marketing-Flächen der Homepage richten sich nach deren Skala.
+Der Grundtext nutzt 15 px, Hilfen an Eingaben 13 px. Für Metadaten und kompakte Listen stehen 11 und 12 px zur Verfügung. Einleitungen wachsen auf 17 px, Zwischenüberschriften nutzen 15 oder 22 px. Der Titel der Ansicht wächst mit dem verfügbaren Platz von 28 auf maximal 40 px.
 
 ## Abstände und Raster
 
-4, 8, 12, 16, 24, 32 px. Blöcke einer Ansicht haben 16 px Abstand, Abschnitte 32 px (`.detail-inner`, `.stack`). Layout: Seitenleiste – Liste – Detail – Inspektor (Dateivorschau). Unter 900 px fällt der Inspektor über das Detail, unter 680 px wird die Seitenleiste zum Overlay und die Dateiauswahl bekommt eine eigene Zeile. Der Inhalt richtet sich nach der Breite seines Bereichs (`@container detail`), nicht nach der des Fensters: Die Vorschau kann offen sein.
+4, 8, 12, 16, 24, 32 und 40 px. Blöcke einer Ansicht haben 16 px Abstand, Abschnitte 32 px (`.detail-inner`, `.stack`). Layout: Seitenleiste – Liste – Detail – Inspektor (Dateivorschau). Unter 900 px fällt der Inspektor über das Detail, unter 680 px wird die Seitenleiste zum Overlay und die Dateiauswahl bekommt eine eigene Zeile. Der Inhalt richtet sich nach der Breite seines Bereichs (`@container detail`), nicht nach der des Fensters: Die Vorschau kann offen sein.
+
+Die Dateivorschau startet geschlossen. Ein Zeilensprung öffnet sie am Befund. Bis 900 px liegt sie über der Arbeit und sperrt die verdeckten Eingaben bis zum Schließen. Beim Wechsel der Ansicht geht der Platz zurück an die Aufgabe. Die Gliederung gehört zum Editor und bleibt unabhängig von der Dateivorschau. Ab 800 px Detailbreite steht sie rechts neben dem Text, darunter lässt sie sich oberhalb des Textes aufklappen.
 
 ## Komponenten
 
@@ -65,7 +67,7 @@ Größen der UI: 11, 12, 13, 15, 17, 22 px (dichte Werkzeugoberfläche), dazu 28
 - **Ausgewählte Zeile:** aufgehellte Fläche (`--side-selected`), Symbol oder Nummer im Akzent.
 - **Rahmen:** Es gibt genau einen: Linie `--line`, Fläche `--panel`, ohne Radius (`.frame` und die Listen für Befunde, Programme, Checkliste, Schritte, Termine). Zeilen darin trennt eine Linie, sie bekommen keinen eigenen Rahmen.
 - **Marke (`.tag`):** Rahmen `--field-line`, Text gedämpft; in Checklisten rechts in der Zeile.
-- **Nächster Schritt:** größte Schrift, links Titel und Grund, rechts der Primärknopf; im Fahrplan und in jeder Phase gleich.
+- **Nächster Schritt:** hervorgehobene Schrift, links Titel und Grund, rechts der Primärknopf; im Fahrplan und in jeder Phase gleich.
 - **Diagramm:** Balken neutral; nur der Saldo der Amortisation ist ab null grün (`--ok`).
 - **Fahrplan-Kopf:** ein Rahmen, oben der nächste Schritt, darunter die Strecke mit einer Zelle je Etappe: ein Abschnitt je Schritt, erledigt gefüllt in `--ink`, offen nur umrandet. Die aktuelle Etappe ist aufgehellt. Unter 740 px Breite stehen die Etappen untereinander.
 - **Befund:** Symbol in Gewichtsfarbe, Regel-ID in Geist Mono, Zeilennummer springt in die Vorschau.

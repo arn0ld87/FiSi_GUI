@@ -33,8 +33,11 @@ test("local: ticking in project A, then switching to empty folder B, leaves each
     await expect(page.getByRole("heading", { name: /^Checkliste 0 von \d+ abgehakt/ })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: /^Pflicht Mindestinhalt nach Prüfungsverordnung/ })).not.toBeChecked();
 
+    // B has no progress file yet. WebKit can finish the click before the server creates it.
+    const saved = page.waitForResponse(r => r.url().endsWith("/api/progress") && r.request().method() === "POST");
     await page.getByRole("checkbox", { name: /^Pflicht Alle Felder des Portalformulars/ }).check();
-    await expect.poll(async () => Object.keys((await progressOf(b)).erledigt)).toEqual(["07b9a3070616"]);
+    expect((await saved).ok()).toBe(true);
+    expect(Object.keys((await progressOf(b)).erledigt)).toEqual(["07b9a3070616"]);
     expect(Object.keys((await progressOf(a)).erledigt)).toEqual(["a11386cb9325"]);
   } finally {
     proc.kill();

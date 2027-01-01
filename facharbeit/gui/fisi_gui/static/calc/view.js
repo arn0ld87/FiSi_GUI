@@ -208,6 +208,7 @@ export function createCalc(ui) {
 
   function resultBlock(sub, title, unit, fileName) {
     const box = h("div", { class: "calc-result", "aria-live": "polite" }, h("p", { class: "aside-line", text: "Wird gerechnet …" }));
+    const summary = h("p", { class: "calc-summary", "aria-hidden": "true" });
     let last = "";
     const copy = h("button", { type: "button", class: "btn", text: "Tabelle kopieren", disabled: true, onclick: async () => {
       try { await navigator.clipboard.writeText(tableText(last)); toast("Tabelle kopiert"); } catch { toast("Kopieren ging nicht. Tabelle markieren und kopieren."); }
@@ -236,11 +237,13 @@ export function createCalc(ui) {
       } catch (e) { toast(e.message); }
     } });
     const invalid = message => {
+      summary.textContent = "";
       last = "";
       copy.disabled = save.disabled = true;
       box.replaceChildren(notice(message, { error: true }));
     };
     const show = r => {
+      summary.textContent = "";
       if (r.error || r.exit_code !== 0) {
         last = "";
         copy.disabled = save.disabled = true;
@@ -252,10 +255,11 @@ export function createCalc(ui) {
       copy.disabled = save.disabled = false;
       const data = chartData(sub, r.stdout);
       const main = headline(sub, r.stdout);
+      if (main) summary.textContent = main.join(" · ");
       box.replaceChildren(...(main ? [h("dl", { class: "calc-head" }, h("dt", { text: main[0] }), h("dd", { text: main[1] }))] : []),
         ...(data.length ? [barChart(data, { title, unit })] : []), mdEl(r.stdout));
     };
-    return { box, actions: h("div", {}, h("div", { class: "actions" }, copy, save), ask), show, invalid };
+    return { box, summary, actions: h("div", {}, h("div", { class: "actions" }, copy, save), ask), show, invalid };
   }
 
   function amort() {
@@ -267,7 +271,7 @@ export function createCalc(ui) {
     const per = h("select", { class: "select", name: "periode" }, ["Monat", "Quartal", "Jahr"].map(v => h("option", { value: v, text: v })));
     per.addEventListener("change", () => { p.periode = per.value; go(); });
     go();
-    return [h("div", { class: "fields" },
+    return [res.summary, h("div", { class: "fields" },
       slider("Investition", p.investition, { min: 0, max: 50000, step: 10, unit: "€", hint: "Einmalige Kosten des Projekts" }, v => { p.investition = v; go(); }, gate),
       slider("Einsparung je Periode", p.einsparung, { min: 0, max: 5000, step: 5, unit: "€" }, v => { p.einsparung = v; go(); }, gate),
       slider("Laufende Zusatzkosten je Periode", p.laufend, { min: 0, max: 2000, step: 1, unit: "€", hint: "z. B. Lizenz, Strom, Wartung" }, v => { p.laufend = v; go(); }, gate),
@@ -281,7 +285,7 @@ export function createCalc(ui) {
     const gate = makeGate(res, run, () => go());
     const go = () => gate.check() && run({ sub: "strom", watt: de(p.watt), preis: de(p.preis), stunden: de(p.stunden) });
     go();
-    return [h("div", { class: "fields" },
+    return [res.summary, h("div", { class: "fields" },
       slider("Leistung", p.watt, { min: 1, max: 2000, step: 1, unit: "W" }, v => { p.watt = v; go(); }, gate),
       slider("Preis je kWh", p.preis, { min: 0.05, max: 0.8, step: 0.01, unit: "€", hint: "Preis aus der Stromrechnung des Betriebs; netto oder brutto einheitlich" }, v => { p.preis = v; go(); }, gate),
       slider("Betriebsstunden im Jahr", p.stunden, { min: 1, max: 8760, step: 1, unit: "h", hint: "Dauerbetrieb: 8760" }, v => { p.stunden = v; go(); }, gate)), res.box, res.actions];

@@ -71,9 +71,9 @@ export function createHistory({ backend, state, mount, setDetail, setFile, openT
       if (list.isConnected && ticket === selection) renderEntry(entry);
     }
     if (!entries.length) {
-      list.replaceChildren(h("p", { class: "list-empty", text: "Noch kein Lauf in diesem Projekt." }));
+      list.hidden = true;
       setDetail(h("div", { class: "detail-inner" }, h("h2", { text: "Verlauf" }),
-        h("p", { class: "lede", text: backend.texts.historyWhere }),
+        h("p", { class: "lede", text: "Noch kein Lauf in diesem Projekt. " + backend.texts.historyWhere }),
         h("div", { class: "form" }, h("div", { class: "actions" }, h("button", { type: "button", class: "btn is-primary", text: "Zur ersten Prüfung", onclick: () => go("phase:antrag") })))));
       return;
     }
