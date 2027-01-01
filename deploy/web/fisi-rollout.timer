@@ -1,0 +1,10 @@
+[Unit]
+Description=Check FiSi main for a new tested release
+
+[Timer]
+OnStartupSec=30s
+OnUnitInactiveSec=2min
+AccuracySec=10s
+
+[Install]
+WantedBy=timers.target
