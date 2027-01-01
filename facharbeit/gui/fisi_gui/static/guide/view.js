@@ -363,8 +363,8 @@ export function createGuide(ui) {
     const form = h("form", { class: "form", novalidate: true },
       h("div", { class: "fields" },
         field("Ausbildungsberuf", beruf),
-        field("Kammer (Pflicht)", kammerprofil, { hint: "Bestimmt Fristen, Umfang und Regeln jeder Prüfung. Steht Deine nicht in der Liste, nimm „Andere Kammer“: Dann prüft das Programm nur nach der Verordnung." }),
-        kammerField, kammerNote,
+        h("div", { class: "chamber-fields" }, field("Kammer (Pflicht)", kammerprofil, { hint: "Bestimmt Fristen, Umfang und Regeln jeder Prüfung. Steht Deine nicht in der Liste, nimm „Andere Kammer“: Dann prüft das Programm nur nach der Verordnung." }),
+          kammerField, kammerNote),
         field("Prüfungstermin", pruefung, { hint: "Sommer- oder Winterprüfung, in der Du Dein Projekt abschließt." }),
         field("Betrieb", betrieb), field("Thema", thema, { wide: true })),
       h("h3", { text: "Termine, die Du schon kennst" }),
@@ -386,7 +386,7 @@ export function createGuide(ui) {
     });
     ui.mount(null, h("div", { class: "detail-inner" },
       h("h2", { text: progress.gestartet ? "Deine Angaben" : "Wo stehst Du?" }),
-      h("p", { class: "lede", text: "Fünf kurze Fragen. Deine Kammer legst Du selbst fest, alles andere darfst Du leer lassen und später ändern. Die Antworten landen in Deiner Projektakte (projektakte.md), dort stehen alle Fakten Deines Projekts." }),
+      h("p", { class: "lede", text: "Wähle Deine Kammer. Alle weiteren Angaben kannst Du später in Deiner Projektakte (projektakte.md) ergänzen." }),
       form,
       h("p", { class: "aside-line", text: backend.can.projectFolder ? "Alles bleibt in Deinem Projektordner auf diesem Gerät." : "Alles bleibt in diesem Browser auf diesem Gerät." })));
     const el = focus && form.elements[focus];
@@ -497,6 +497,9 @@ export function createGuide(ui) {
       // The bar above already names the phase, so the pane opens with what to do.
       const parts = p.next ? [h("div", { class: "next" }, stepCard(p.next, key))] : [h("h2", { text: p.label })];
       if (!p.next) parts.push(notice(p.skipped ? "Diese Phase hast Du übersprungen." : "In dieser Phase ist nichts mehr offen."));
+      if (key === "antrag" && backend.can.write) {
+        parts.push(h("button", { type: "button", class: "link", text: "Geführtes Antragsformular öffnen", onclick: () => ui.go("antrag-form") }));
+      }
       parts.push(...exportHint(key), ...claudeBlock(key));
       parts.push(h("h3", { text: "Schritte" }), h("ol", { class: "frame step-list" }, p.steps.map(s => h("li", { dataset: { done: String(s.fertig) } },
         icon(s.fertig ? "check" : "none"), h("span", { text: s.titel }),

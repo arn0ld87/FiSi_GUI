@@ -51,7 +51,7 @@ function claudeStatusLine() {
       claudeCheck = null;
       line.replaceWith(claudeStatusLine());
     } });
-    line.replaceChildren(notice(`Claude ist nicht verbunden. ${s.reason || ""}`, { error: true }), h("div", { class: "actions" }, again));
+    line.replaceChildren(h("p", { class: "aside-line", text: `Claude ist nicht verbunden. ${s.reason || ""}` }), h("div", { class: "actions" }, again));
   };
   (claudeCheck ||= backend.claudeStatus().catch(e => ({ connected: false, reason: e.message })))
     .then(show);
@@ -809,7 +809,25 @@ function listKeys(list) {
 function mount(list, detail) {
   const main = $("#main");
   const nodes = [];
-  if (list) { list.classList.add("list"); listKeys(list); nodes.push(list); }
+  if (list) {
+    list.classList.add("list");
+    listKeys(list);
+    nodes.push(list);
+    if (["templates", "library"].includes(state.view)) {
+      const back = h("button", { type: "button", class: "link list-back", text: "Zurück zur Auswahl", onclick: () => {
+        main.classList.remove("reading");
+        list.querySelector('[aria-selected="true"]')?.focus();
+      } });
+      nodes.push(back);
+      list.addEventListener("click", ev => {
+        if (!ev.target.closest(".row") || !narrowPreview.matches) return;
+        main.classList.add("reading");
+        main.scrollTop = 0;
+        back.focus();
+      });
+    }
+  }
+  main.classList.remove("reading");
   nodes.push(h("div", { class: "detail", role: list ? "tabpanel" : null, tabindex: list ? "0" : null }, detail));
   main.replaceChildren(...nodes);
   main.scrollTop = 0;   // in narrow windows .main scrolls, not .detail
@@ -914,7 +932,17 @@ function setInspector(open) {
   $("#app").dataset.inspector = open ? "open" : "closed";
   $("#toggle-inspector").setAttribute("aria-pressed", open ? "true" : "false");
   if (open) loadPreview();
+  syncPreviewOverlay();
 }
+
+// An overlay must not leave the editor or another input reachable underneath.
+const narrowPreview = window.matchMedia("(max-width: 900px)");
+function syncPreviewOverlay() {
+  const coversMain = narrowPreview.matches && $("#app").dataset.inspector === "open";
+  $("#main").inert = coversMain;
+  if (coversMain) $("#close-inspector").focus();
+}
+narrowPreview.addEventListener("change", syncPreviewOverlay);
 
 function paintMarkers() {
   const map = state.markers.get(state.preview.loaded) || new Map();
@@ -942,8 +970,14 @@ async function showPreview(path) {
   $("#insp-name").textContent = path || "Dateivorschau";
   $("#insp-meta").textContent = "";
   if (!path) {
-    body.replaceChildren(h("div", { class: "insp-empty" }, h("strong", { text: "Keine Datei gewählt" }),
-      "Wähle oben in der Leiste eine Datei. Befunde mit Zeilenangabe springen dann hier an ihre Stelle."));
+    const pick = h("select", { class: "select", "aria-label": "Datei ansehen", onchange: ev => {
+      setFile(ev.target.value);
+      guide?.handPicked();
+      body.focus();
+    } }, ...[...$("#file").options].map(option => option.cloneNode(true)));
+    pick.value = "";
+    body.replaceChildren(h("div", { class: "insp-empty" }, h("strong", { text: "Datei ansehen" }),
+      pick, h("p", { class: "aside-line", text: "Die Auswahl gilt auch für die Werkzeugleiste. Die Zuordnung im Fahrplan bleibt erhalten." })));
     return;
   }
   body.replaceChildren(h("div", { class: "insp-empty", text: "Datei wird geladen …" }));
@@ -1036,6 +1070,7 @@ function renderChrome() {
   const info = state.info;
   const name = info.project_dir.split(/[\\/]/).filter(Boolean).pop() || info.project_dir;
   $("#project-name").textContent = name;
+  $("#workspace-name").textContent = name;
   $("#project-label").textContent = backend.texts.project;
   $("#ai-note").hidden = backend.can.ai;
   $("#reload-files").hidden = !backend.can.projectFolder;
@@ -1069,7 +1104,9 @@ function findView(view) {
 
 function enter(target, isOpen) {
   const entering = Boolean(target.phase) && state.view !== target.view;
+  if (state.view !== target.view) setInspector(false);
   state.view = target.view;
+  $("#app").dataset.workspace = target.phase ? "phase" : target.view;
   $("#app").dataset.sidebar = "closed";
   $("#toggle-sidebar").setAttribute("aria-expanded", "false");
   $("#view-title").textContent = target.label;
@@ -1089,7 +1126,8 @@ function bindChrome() {
   $("#reload-files").addEventListener("click", async () => { if (!await refreshFiles()) toast("Dateiliste neu geladen"); });
   $("#add-file").addEventListener("click", () => go("setup"));
   $("#toggle-inspector").addEventListener("click", () => setInspector($("#app").dataset.inspector !== "open"));
-  $("#close-inspector").addEventListener("click", () => setInspector(false));
+  $("#close-inspector").addEventListener("click", () => { setInspector(false); $("#toggle-inspector").focus(); });
+  $("#workspace-name").addEventListener("click", () => go("setup"));
   $("#project-button").addEventListener("click", () => go("setup"));
   $("#chamber-button").addEventListener("click", setChamber);
   const side = open => {
@@ -1103,7 +1141,7 @@ function bindChrome() {
   $("#toggle-sidebar").addEventListener("click", () => side($("#app").dataset.sidebar !== "open"));
   $("#scrim").addEventListener("click", () => side(false));
   document.addEventListener("keydown", ev => {
-    if (ev.key !== "Escape") return;
+    if (ev.key !== "Escape" || ev.target.closest("dialog")) return;
     if ($("#app").dataset.sidebar === "open") side(false);
     else if ($("#app").dataset.inspector === "open" && !ev.target.closest("input, textarea, select")) { setInspector(false); $("#toggle-inspector").focus(); }
   });
@@ -1138,5 +1176,4 @@ function bindChrome() {
   const legacy = params.get("mode");
   if (legacy && mode(legacy)) { go("phase:antrag"); openTool(`m:${legacy}`); }
   else go(params.get("view") || (guide ? "plan" : backend.can.projectFolder || state.files.length ? "phase:antrag" : "setup"));
-  if (window.matchMedia("(min-width: 1360px)").matches) setInspector(true);
 })();
