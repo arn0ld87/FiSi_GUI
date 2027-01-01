@@ -812,6 +812,23 @@ function mount(list, detail) {
   if (list) {
     list.classList.add("list");
     listKeys(list);
+    if (state.view.startsWith("phase:")) {
+      list.id = "phase-tools";
+      const toggle = h("button", { type: "button", class: "link phase-menu", text: "Aufgaben und Werkzeuge",
+        "aria-controls": list.id, "aria-expanded": "false" });
+      const expand = on => {
+        list.classList.toggle("expanded", on);
+        toggle.setAttribute("aria-expanded", String(on));
+      };
+      toggle.addEventListener("click", () => expand(!list.classList.contains("expanded")));
+      list.addEventListener("click", ev => {
+        if (ev.target.closest(".row") && compactWindow.matches && ev.detail) {
+          expand(false);
+          toggle.focus();
+        }
+      });
+      nodes.push(toggle);
+    }
     nodes.push(list);
     if (["templates", "library"].includes(state.view)) {
       const back = h("button", { type: "button", class: "link list-back", text: "Zurück zur Auswahl", onclick: () => {
@@ -820,7 +837,7 @@ function mount(list, detail) {
       } });
       nodes.push(back);
       list.addEventListener("click", ev => {
-        if (!ev.target.closest(".row") || !narrowPreview.matches) return;
+        if (!ev.target.closest(".row") || !compactWindow.matches) return;
         main.classList.add("reading");
         main.scrollTop = 0;
         back.focus();
@@ -936,13 +953,13 @@ function setInspector(open) {
 }
 
 // An overlay must not leave the editor or another input reachable underneath.
-const narrowPreview = window.matchMedia("(max-width: 900px)");
+const compactWindow = window.matchMedia("(max-width: 900px)");
 function syncPreviewOverlay() {
-  const coversMain = narrowPreview.matches && $("#app").dataset.inspector === "open";
+  const coversMain = compactWindow.matches && $("#app").dataset.inspector === "open";
   $("#main").inert = coversMain;
   if (coversMain) $("#close-inspector").focus();
 }
-narrowPreview.addEventListener("change", syncPreviewOverlay);
+compactWindow.addEventListener("change", syncPreviewOverlay);
 
 function paintMarkers() {
   const map = state.markers.get(state.preview.loaded) || new Map();
@@ -976,6 +993,7 @@ async function showPreview(path) {
       body.focus();
     } }, ...[...$("#file").options].map(option => option.cloneNode(true)));
     pick.value = "";
+    pick.disabled = !state.files.length;
     body.replaceChildren(h("div", { class: "insp-empty" }, h("strong", { text: "Datei ansehen" }),
       pick, h("p", { class: "aside-line", text: "Die Auswahl gilt auch für die Werkzeugleiste. Die Zuordnung im Fahrplan bleibt erhalten." })));
     return;

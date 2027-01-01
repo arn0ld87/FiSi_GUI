@@ -188,10 +188,11 @@ export function createEditor(ui) {
     // Shadow root: there CodeMirror uses constructed style sheets, which the strict CSP (style-src 'self')
     // allows; in the document it would insert <style> tags, which the CSP blocks.
     const host = h("div", { class: "editor-host" });
-    const outline = h("details", { class: "outline", open: true },
+    const outline = h("details", { class: "outline", open: window.matchMedia("(min-width: 640px)").matches },
       h("summary", { text: "Im Dokument" }));
     const sections = h("div", { class: "outline-links" });
     outline.append(sections);
+    // Keep headings in sync with unsaved edits. Skip code examples in fenced blocks.
     function updateOutline() {
       const doc = own.state.doc;
       const links = [];
@@ -280,15 +281,21 @@ export function createEditor(ui) {
         .then(ok => { if (!ok) mark(open.path); })   // the file before stays open until it is saved
         .catch(e => detail.replaceChildren(notice(`Der Editor ließ sich nicht laden: ${e.message}`, { error: true })));
     };
-    const create = h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: () => dialog.showModal() });
+    const create = h("button", { type: "button", class: "btn", text: "Neue Datei", onclick: () => {
+      error.textContent = "";
+      dialog.showModal();
+      input.select();
+    } });
     const input = h("input", { class: "input", value: "entwurf.md", required: true, autofocus: true });
     const error = h("p", { role: "alert", class: "field-error" });
     const submit = h("button", { type: "submit", class: "btn is-primary", text: "Datei anlegen" });
-    const dialog = h("dialog", { class: "new-file", "aria-label": "Neue Datei" },
+    const dialog = h("dialog", { class: "new-file", "aria-label": "Neue Datei", onclose: () => create.focus() },
       h("form", { class: "stack", onsubmit: ev => { ev.preventDefault(); newFile(); } },
         field("Name der neuen Datei", input), error,
-        h("div", { class: "actions" }, submit, h("button", { type: "button", class: "btn", text: "Abbrechen", onclick: () => dialog.close() }))));
+        h("div", { class: "actions" }, submit, h("button", { type: "button", class: "btn", text: "Abbrechen", onclick: () => { if (!submit.disabled) dialog.close(); } }))));
+    dialog.addEventListener("cancel", ev => { if (submit.disabled) ev.preventDefault(); });
     const newFile = async () => {
+      if (submit.disabled) return;
       const name = input.value.trim();
       if (!name) { error.textContent = "Gib einen Dateinamen ein."; input.focus(); return; }
       const path = /\.(md|txt)$/i.test(name) ? name : `${name}.md`;
